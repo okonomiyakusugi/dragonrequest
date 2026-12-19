@@ -81,6 +81,7 @@ function create(cfg={}){
      ...(spellCommand||skills||hd||fighterEnabled?{commandOptions:commands(s).map(v=>caption[v]),...((skills||hd||fighterEnabled)?{commandLabels:commands(s).map(v=>abilityLabel(s,v)),canRun:canRun()}: {}),...(spellView()?{spellChoices:choiceSpells.map(v=>({...v})),spellRow,spellHeader,spellPage:Math.floor(spellRow/SPELL_PAGE),noSpellMp:!!noSpellMp}:{}),...(phase==='spellTarget'?{spellTargets:spellTargets(s).map(a=>({id:a.id,label:a.name})),...(hasSpellTargetSides()?{spellTargetHeader,spellEnemyTarget}:{})}:{} )}:{}),
      encounter:e.id,evidence:e.evidence,step:e.step??null,
      ...(ledger?{rewardLedger:ledger}:{}),...(phase==='levelUp'?{levelUp:growthLog.at(-1),levelUpLines:growthLog.slice(-3),levelUpIndex:growthIndex}:{}),
+     ...(cfg.nativeDefeatAudio&&(phase==='action'&&box?.defeatMusic&&age>=3||phase==='result'&&s.phase==='defeated')?{defeatAudio:'defeat'}:{}),
      ...(cfg.nativeVictoryAudio&&box?.victoryMusic?{victoryAudio:'victory'}:
          cfg.nativeVictoryAudio&&hasReward()&&s.phase==='victory'?{victoryAudio:phase==='levelUp'&&ledger?.growth?.[growthIndex]?.head&&age<levelMusicFrames?'level-up':'area'}:{})};
  }
@@ -194,7 +195,7 @@ function create(cfg={}){
      else if(event.type==='escape-blocked')emit({frames:65,lines:['しかし','まわりこまれてしまった！']});
      else if(event.type==='victory'&&!cfg.suppressVictoryMessage)emit({frames:cfg.nativeVictoryAudio?79:76,
        ...(cfg.nativeVictoryAudio?{victoryMusic:true,noSkipUntil:79}:{}),lines:['てきを　やっつけた！']});
-     else if(event.type==='defeated')emit({frames:70,lines:['ぜんめつ　してしまった。']});
+     else if(event.type==='defeated')emit({frames:70,defeatMusic:true,lines:['ぜんめつ　してしまった。']});
    }
    return out;
  }
