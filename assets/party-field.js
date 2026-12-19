@@ -5,7 +5,7 @@ const D={up:[0,-1],right:[1,0],down:[0,1],left:[-1,0]};
 const p=(s)=>({room:s.room,x:s.x,y:s.y,dir:D[s.dir]?s.dir:'down'});
 const facing=(a,b)=>a.x<b.x?'right':a.x>b.x?'left':a.y<b.y?'down':a.y>b.y?'up':a.dir;
 const down=a=>a&&((Number.isFinite(a.hp)&&a.hp<=0)||a.condition==='dead'||a.status==='dead');
-const spriteFor=a=>down(a)?'coffin':!a||a.job==='hero'?'hero':'party:'+a.job+':'+(a.sex==='female'?'female':'male');
+const spriteFor=a=>down(a)?'coffin':!a||a.job==='hero'?'hero':'party:'+(g.DQ3JobMastery?.sprite(a.job)||a.job)+':'+(a.sex==='female'?'female':'male');
 // Native coffin recovered after a real KO, battle exit and walking.
 const corpsePose=['AAqoAAAv/gAALV4AAC1eAAC1V4AAtVeAALVXgALVleAC1ZXgAtal4AOXtbAD5dbwA3lbcADercAAN/cAAA/8AA==',['#ffd1c7','#ffffff','#00882c']];
 const order=members=>members.filter(a=>!down(a)).concat(members.filter(down));
@@ -36,7 +36,28 @@ function create(){
   });
  }
  function reorder(s,members){if(!trail.length||trail[0].room!==s.room||trail[0].x!==s.x||trail[0].y!==s.y)reset(s,members);else crewKey=key(members);}
- return Object.freeze({reset,step,view,reorder});
+ function stageRecruit(s,members,free){
+  reorder(s,members);
+  const limit=Math.min(4,members.length), first=p(s);
+  // Prefer the real trail and then the tile directly behind each predecessor.
+  // Backtrack only if needed to fit the rest of the party without overlaps.
+  const search=(route)=>{
+   if(route.length>=limit)return route;
+   const prev=route.at(-1),old=trail[route.length],dir=D[prev.dir],cells=[old,[prev.x-dir[0],prev.y-dir[1]],...Object.values(D).map(([x,y])=>[prev.x+x,prev.y+y])];
+   let best=route;
+   for(const cell of cells){
+    if(!cell)continue;
+    const [x,y]=Array.isArray(cell)?cell:[cell.x,cell.y];
+    if(Math.abs(x-prev.x)+Math.abs(y-prev.y)!==1||route.some(a=>a.x===x&&a.y===y)||!free(x,y))continue;
+    const pos={room:s.room,x,y,dir:dir&&Array.isArray(cell)?facing({x,y},prev):cell.dir};
+    const next=search([...route,pos]);if(next.length>=limit)return next;
+    if(next.length>best.length)best=next;
+   }
+   return best;
+  };
+  trail=search([first]);
+ }
+ return Object.freeze({reset,step,view,reorder,stageRecruit});
 }
 const sprites=Object.create(null);
 function load(art){Object.assign(sprites,art);}

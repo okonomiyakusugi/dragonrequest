@@ -32,11 +32,12 @@ const knownName=(m,x)=>x===m.id||x===m.name;
 const usableCore=new Set(['heal','healAllHP','revivePartial','reviveFull','poison','paralyzed','return','escape']);
 function list(member){
  if(!member)return [];
+ const job=globalThis.DQ3JobMastery?.spellBase(member.job)||member.job;
  const supplied=Array.isArray(member.spells)?member.spells:null;
  // Native learned list can include carried spells; class ordering controls the normal window.
- const ids=(order[member.job]||'').split(' ').filter(Boolean);
+ const ids=(order[job]||'').split(' ').filter(Boolean);
  if(supplied){for(const id of Object.keys(catalog))if(!ids.includes(id)&&supplied.some(x=>knownName(catalog[id],x)))ids.push(id);}
- return ids.map(id=>catalog[id]).filter(m=>supplied?supplied.some(x=>knownName(m,x)):(m.levels[member.job]??Infinity)<=Math.max(1,member.level||1));
+ return ids.map(id=>catalog[id]).filter(m=>supplied?supplied.some(x=>knownName(m,x)):(m.levels[job]??Infinity)<=Math.max(1,member.level||1));
 }
 const name=m=>m?.name||'';
 const dead=m=>m?.hp<=0||m?.condition==='dead';

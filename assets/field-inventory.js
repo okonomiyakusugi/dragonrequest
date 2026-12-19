@@ -14,6 +14,7 @@ function iteminfo(item){
 const neverDiscard=new Set(['とうぞくのカギ','まほうのカギ','さいごのカギ','とうぞくのかぎ','まほうのかぎ','さいごのかぎ','まほうのたま','おうのてがみ','くろこしょう']);
 const useTargets=new Set(['やくそう','どくけしそう','せかいじゅのは','まんげつそう']);
 function equipmentBonuses(equipment=[],job){
+ job=g.DQ3JobMastery?.gear(job)||job;
  let attack=0,defense=0;
  const used=new Set();
  for(const item of equipment||[]){
@@ -24,6 +25,7 @@ function equipmentBonuses(equipment=[],job){
  return {attack,defense};
 }
 function allowed(row,job){
+ job=g.DQ3JobMastery?.gear(job)||job;
  if(!row)return false;
  if(row[2]==null)return true;
  const jobs=['hero','mage','cleric','sage','warrior','merchant','fighter','jester'];
@@ -48,7 +50,7 @@ function clean(p){
 function remove(from,index){const p=clean(from);p.items.splice(index,1);p.equippedSlots=p.equippedSlots.filter(i=>i!==index).map(i=>i>index?i-1:i);p.equipment=p.equippedSlots.map(i=>p.items[i]);return p;}
 function strongestHeld(p){
  const jobs=['hero','mage','cleric','sage','warrior','merchant','fighter','jester'];
- if(!jobs.includes(p.job)||!Array.isArray(p.items)||p.items.length>8||p.items.some(x=>typeof x!=='string'))return p;
+ if(!jobs.includes(g.DQ3JobMastery?.gear(p.job)||p.job)||!Array.isArray(p.items)||p.items.length>8||p.items.some(x=>typeof x!=='string'))return p;
  const old=clean(p).equippedSlots,keep=new Set(),lock=new Set(),best=new Map();
  const bad=new Set(['はかいのつるぎ','もろはのつるぎ','じごくのよろい','なげきのたて','ふこうのかぶと','はんにゃのめん',...(Array.isArray(p.cursed)?p.cursed:[])]);
  const valid=r=>Array.isArray(r)&&Number.isInteger(r[0])&&r[0]>=0&&r[0]<4&&Number.isInteger(r[1]);

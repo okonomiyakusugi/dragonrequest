@@ -2,7 +2,7 @@
 (function(g){
 'use strict';
 const JOBS=Object.freeze({hero:'ゆ',warrior:'せ',fighter:'ぶ',mage:'ま',cleric:'そ',merchant:'し',jester:'あ',sage:'け','monster-wrangler':'ま',thief:'と'});
-const LABEL=Object.freeze({hero:'ゆうしゃ',warrior:'せんし',fighter:'ぶとうか',mage:'まほうつかい',cleric:'そうりょ',merchant:'しょうにん',jester:'あそびにん',sage:'けんじゃ','monster-wrangler':'まものつかい',thief:'とうぞく'});
+const LABEL=Object.freeze({hero:'ゆうしゃ',warrior:'せんし',fighter:'ぶとうか',mage:'まほうつかい',cleric:'そうりょ',merchant:'しょうにん',jester:'あそびにん',sage:'けんじゃ','monster-wrangler':'まものつかい',thief:'とうぞく',...g.DQ3JobMastery?.advancedLabels});
 const WIDTH=[0,64,96,144,176]; 
 const CONDITION=Object.freeze({
  dead:'しに',poison:'どく',paralyzed:'マヒ',asleep:'ねむり',confused:'こんらん',curse:'のろい'
@@ -36,7 +36,7 @@ function draw(ctx,ui,party){
    ctx.fillStyle='#000';ctx.fillRect(tx,y,32,8);ui.text(name(u.name),tx,y);
    ui.text('H'+digits(u.hp,3),tx,y+16);
    ui.text('M'+digits(u.mp,3),tx,y+32);
-   ui.text((JOBS[u.job]||'？')+'：'+((u.condition==='dead'||u.hp===0)?'しに':digits(u.level,2)),tx,y+48);
+   ui.text((JOBS[u.job]||g.DQ3JobMastery?.config[u.job]?.symbol||'？')+'：'+((u.condition==='dead'||u.hp===0)?'しに':digits(u.level,2)),tx,y+48);
  });
  return true;
 }

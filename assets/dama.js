@@ -20,15 +20,22 @@ const text={
 const matches=(room,x,y,dir)=>(room==='r51'||room===51)&&x===13&&y===14&&dir==='up';
 const reject=row=>!row||row.id==='hero'||row.job==='hero'?579:row.condition==='dead'||row.status==='dead'||(row.hp??row.stats?.hp)===0?666:(row.level||1)<20?580:null;
 const extra=['monster-wrangler','thief'];
-const choices=(row,hdJobs=false)=>reject(row)?[]:[...ordinary,...(hdJobs?extra:[]),...(row.job==='jester'||row.items?.includes(BOOK)?['sage']:[])];
+const advanced=['battle-master','armamentalist','paladin','ranger'];
+const jobLabel=job=>JOBS[job]||g.DQ3JobMastery?.config?.[job]?.label||'';
+const choices=(row,hdJobs=false,mastery={})=>{
+ if(reject(row))return [];
+ const api=g.DQ3JobMastery;
+ return [...ordinary,...(hdJobs?extra:[]),...(row.job==='jester'||row.items?.includes(BOOK)?['sage']:[]),
+  ...(mastery?.enabled===true?advanced.filter(job=>api?.config?.[job]&&api?.eligible?.(job,mastery.wins??row.masteryWins??{})):[])];
+};
 const half=n=>Math.max(0,Math.floor((Number(n)||0)/2));
-function promote(row,next,known=[],hdJobs=false){
+function promote(row,next,known=[],hdJobs=false,mastery={}){
  const blocked=reject(row);if(blocked)return {ok:false,messageId:blocked};
  if(next===row.job)return {ok:false,messageId:582};
- if(!choices(row,hdJobs).includes(next))return {ok:false,messageId:587};
+ if(!choices(row,hdJobs,mastery).includes(next))return {ok:false,messageId:587};
  const s0=row.stats||row,stats={...s0};
  for(const n of ['str','agi','vit','int','luck','maxHp','maxMp','mp'])stats[n]=half(s0[n]);
- if(extra.includes(next)){
+ if(extra.includes(next)||advanced.includes(next)){
   const starter=g.DQ3Levels?.sample(next,1)?.[6]||0;
   stats.maxMp=Math.max(stats.maxMp,starter);stats.mp=Math.min(stats.maxMp,Math.max(stats.mp,starter));
  }
@@ -42,11 +49,12 @@ function promote(row,next,known=[],hdJobs=false){
 function create(cfg){
  let mode='closed',cursor=0,page=0,id=null,target=null,next=null,pages=[],after;
  const row=()=>cfg.getParty().find(a=>a.id===target);
- const opts=()=>mode==='member'?cfg.getParty().map(a=>[a.id,a.name]):mode==='job'?choices(row(),cfg.hdJobs===true).map(a=>[a,JOBS[a]]):['welcome','confirm','reset'].includes(mode)?[['yes','はい'],['no','いいえ']]:[];
+ const mastery=()=>({enabled:cfg.mastery===true,wins:cfg.masteryWins?.(row())});
+ const opts=()=>mode==='member'?cfg.getParty().map(a=>[a.id,a.name]):mode==='job'?choices(row(),cfg.hdJobs===true,mastery()).map(a=>[a,jobLabel(a)]):['welcome','confirm','reset'].includes(mode)?[['yes','はい'],['no','いいえ']]:[];
  const view=()=>({mode,cursor,page,messageId:id,lines:pages[page]||[],choices:opts().map(([id,label])=>({id,label})),target,next});
  function set(m,t,fn){
   mode=m;id=t;page=cursor=0;after=fn;
-  let a=row(),name=a?.name||'',job=JOBS[next||a?.job]||'';
+  let a=row(),name=a?.name||'',job=jobLabel(next||a?.job);
   pages=(text[t]||[]).map(p=>p.map(s=>s.replaceAll('{name}',name).replaceAll('{job}',job)));cfg.onChange?.();
  }
  function close(){mode='closed';cfg.onClose?.();}
@@ -72,9 +80,13 @@ function create(cfg){
   box(32,144,176,80);(o.lines||view().lines).forEach((s,i)=>text(s,40,160+i*16));
   if(o.revealChoices===false||mode==='welcome'&&page+1<pages.length)return;
   const rows=opts();if(!rows.length)return;
-  const [x,y,w]=mode==='job'?(cfg.hdJobs===true?[136,8,104]:[144,16,88]):mode==='member'?[160,48,64]:[160,48,48];
-  const pitch=mode==='job'&&cfg.hdJobs===true?14:16;
-  box(x,y,w,16+rows.length*pitch);rows.forEach(([,s],i)=>text(s,x+16,y+16+i*pitch));point(x+8,y+16+cursor*pitch);
+  const enhanced=mode==='job'&&(cfg.hdJobs===true||rows.some(([id])=>advanced.includes(id)));
+  const masterList=mode==='job'&&rows.some(([id])=>advanced.includes(id));
+  const [x,y,w]=masterList?[112,8,128]:mode==='job'?(enhanced?[136,8,104]:[144,16,88]):mode==='member'?[160,48,64]:[160,48,48];
+  const pitch=enhanced?14:16;
+  const limit=masterList?8:rows.length,start=masterList?Math.min(Math.max(0,rows.length-limit),Math.max(0,cursor-limit+1)):0;
+  const visible=rows.slice(start,start+limit);
+  box(x,y,w,16+visible.length*pitch);visible.forEach(([,s],i)=>text(s,x+16,y+16+i*pitch));point(x+8,y+16+(cursor-start)*pitch);
  }
  return {open(){target=next=null;set('welcome',577);},input,view,draw};
 }

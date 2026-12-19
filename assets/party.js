@@ -2,7 +2,7 @@
  * For evidence, supported scope and adapter interface see PARTY_NOTES.md. */
 (function(g){
 'use strict';
-const JOBS={hero:'ゆうしゃ',warrior:'せんし',fighter:'ぶとうか',mage:'まほうつかい',cleric:'そうりょ',merchant:'しょうにん',jester:'あそびにん',sage:'けんじゃ','monster-wrangler':'まものつかい',thief:'とうぞく'};
+const JOBS={hero:'ゆうしゃ',warrior:'せんし',fighter:'ぶとうか',mage:'まほうつかい',cleric:'そうりょ',merchant:'しょうにん',jester:'あそびにん',sage:'けんじゃ','monster-wrangler':'まものつかい',thief:'とうぞく',...g.DQ3JobMastery?.advancedLabels};
 const SEED=[
  {id:'staron',name:'スタロン',job:'warrior',sex:'male',level:1,stats:{str:10,agi:2,vit:8,int:1,luck:2,hp:17,mp:0,maxHp:17,maxMp:0,attack:10,defense:5,exp:0},equipment:['ぬののふく']},
  {id:'marin',name:'マーリン',job:'mage',sex:'male',level:1,stats:{str:2,agi:5,vit:2,int:10,luck:2,hp:8,mp:10,maxHp:8,maxMp:10,attack:2,defense:6,exp:0},equipment:['ぬののふく']},
