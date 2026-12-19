@@ -48,6 +48,7 @@ function create(cfg={}){
   if(phase==='notice'||phase==='orderComplete'){if(k==='a'||k==='b')return close();return view();}
   if(phase==='menu'){
    if(k==='b')return close(cfg.stepBack===true);
+   if(k==='right'&&typeof cfg.onSettings==='function'){cfg.onSettings();return view();}
    if(k==='up'||k==='down'){cursor=Math.max(0,Math.min(commands().length-1,cursor+(k==='up'?-1:1)));return changed();}
    if(k!=='a'||!n)return view();
    member=0;

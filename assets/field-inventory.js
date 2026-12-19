@@ -359,7 +359,7 @@ function create(cfg={}){
  }
  return Object.freeze({open,view,input,tick,draw,close});
 }
-const api=Object.freeze({create,canonicalBag:clean,removeBagSlot:remove,equipmentBonuses,iteminfo,strongestHeld,canEquip:(item,job)=>allowed(iteminfo(item),job),categories:Object.freeze(categories)});
+const api=Object.freeze({create,equipmentNames:()=>Object.keys(table()),canonicalBag:clean,removeBagSlot:remove,equipmentBonuses,iteminfo,strongestHeld,canEquip:(item,job)=>allowed(iteminfo(item),job),categories:Object.freeze(categories)});
 g.DQ3FieldInventory=api;
 if(typeof module!=='undefined')module.exports=api;
 })(globalThis);
