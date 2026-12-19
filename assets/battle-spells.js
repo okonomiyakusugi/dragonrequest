@@ -91,6 +91,23 @@ function validate(input){
 function roll(rng){
  const v=Number(rng());return Number.isFinite(v)?Math.min(1-Number.EPSILON,Math.max(0,v)):0;
 }
+// FC Rev0A's Manusa resistance class by native monster record ID, not display name.
+const manusaClasses='0000000000001010013201111001112112112001101011022311022110121211112111331111121212111200101110311211112101113322110121210011111023121033131';
+const blindThreshold=[0,77,179,255];
+function manusaFoeResists(u,rng){
+ const id=u.nativeId??u.monsterRecordId;
+ const cls=u.resistances?.blind??(Number.isInteger(id)&&id>=0&&id<manusaClasses.length?Number(manusaClasses[id]):undefined);
+ if(cls===0)return false;
+ if(cls===3)return true;
+ if(cls===1||cls===2)return Math.floor(roll(rng)*256)<blindThreshold[cls];
+ return undefined;
+}
+function manusaPartyResists(u,rng){
+ const luck=u.nativeLuck;
+ if(!Number.isInteger(luck)||luck<0||luck>255)return undefined;
+ const threshold=(((384-luck)>>1)*160)>>7;
+ return Math.floor(roll(rng)*256)>=threshold;
+}
 const amount=(s,rng)=>s.min+Math.floor(roll(rng)*(s.max-s.min+1));
 function resists(v,element,rng){
  const n=v?.resistances?.[element];
@@ -136,7 +153,10 @@ function cast(input={}){
   }
   const specialFoe=['zoma','king-hydra','baramos-bros','baramos-zombie','baramos','orochi','boss-troll'].some(id=>u.id?.startsWith(id+':'));
   const bossProtection=specialFoe&&['banish','death','confuse','sleep','seal','blind'].includes(s.element);
-  if(s.element&&eff!=='cure'&&(args.nativeResistance?.(u,s.element,rng)??(bossProtection|| (extra?.resists(u,s,rng)??resists(u,s.element,rng))))){notify('spell-fail',u,{reason:'resisted'});notifiedFailure=true;continue;}
+  const resisted=()=>args.nativeResistance?.(u,s.element,rng)
+    ??(s.id==='manusa'?(caster.side==='enemy'&&u.side==='party'?manusaPartyResists(u,rng):u.side==='enemy'&&!bossProtection?manusaFoeResists(u,rng):undefined):undefined)
+    ??(bossProtection||(extra?.resists(u,s,rng)??resists(u,s.element,rng)));
+  if(s.element&&eff!=='cure'&&resisted()){notify('spell-fail',u,{reason:'resisted'});notifiedFailure=true;continue;}
   const sideEffect=extra?.apply({s,caster,u,party,groups,rng,notify,emit,args});
   if(sideEffect!==undefined){if(sideEffect)affected.push(u.id);else if(u.hp>0){notify('spell-fail',u,{reason:'no-effect'});notifiedFailure=true;}continue;}
   let delta=0;
