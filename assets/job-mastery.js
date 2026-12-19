@@ -1,5 +1,5 @@
 /* Optional DQ3 extension. Thresholds are the reference DQ6 round counts,
- * applied to living participants on each victory without regional caps. */
+ * scaled to 2/3 cumulatively; living participants gain 1 win without regional caps. */
 ((g)=>{'use strict';
 const rows=[
  ['hero','ゆうしゃ',[8,12,20,20,30,30,30]],
@@ -18,7 +18,8 @@ const rows=[
  ['ranger','レンジャー',[20,30,30,30,30,30,30],'merchant',['merchant','thief','monster-wrangler'],null,'thief','レ']
 ];
 const config=Object.freeze(Object.fromEntries(rows.map(([job,label,step,base,requirements=[],spellBase,sprite,symbol])=>{
- let n=0;return [job,Object.freeze({label,base,requirements:Object.freeze(requirements),thresholds:Object.freeze([0,...step.map(x=>n+=x)]),spellBase:spellBase||job,sprite:sprite||job,symbol})];
+ let n=0;const thresholds=Object.freeze([0,...step.map(x=>Math.round((n+=x)*2/3))]);
+ return [job,Object.freeze({label,base,requirements:Object.freeze(requirements),thresholds,legacyCap:n,spellBase:spellBase||job,sprite:sprite||job,symbol})];
 })));
 const entry=j=>Object.hasOwn(config,j)?config[j]:null;
 const valid=v=>Number.isInteger(v)&&v>=0?v:0;
@@ -38,7 +39,7 @@ function restore(x,allowedIds){
   if(typeof id!=='string'||!Object.hasOwn(x,id)||x[id]===null||typeof x[id]!=='object')continue;
   const wins=Object.create(null);
   for(const j of Object.keys(config))if(Object.hasOwn(x[id],j)){
-   const v=info(j,x[id][j]).wins;if(v>0)wins[j]=v;
+   const v=Math.min(valid(x[id][j]),config[j].legacyCap);if(v>0)wins[j]=v;
   }
   if(Object.keys(wins).length)clean[id]=wins;
  }
@@ -49,7 +50,7 @@ function victory(state,fighters){
   const c=entry(r.job);
   if(!c||!r.id||!(r.hp>0)||r.condition==='dead')continue;
   if(!Object.hasOwn(state,r.id))state[r.id]=Object.create(null);
-  const wins=state[r.id];wins[r.job]=Math.min(c.thresholds[7],valid(wins[r.job])+1);
+  const wins=state[r.id],prev=valid(wins[r.job]);wins[r.job]=prev>=c.thresholds[7]?prev:prev+1;
  }
  return state;
 }

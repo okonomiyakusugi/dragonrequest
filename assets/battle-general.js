@@ -29,17 +29,27 @@ const fighterCatalog=Object.freeze(Object.fromEntries([
  ['fighter-vital','きゅうしょづき',125,'enemy'],
  ['fighter-throw','ともえなげ',158,'enemy'],
  ['fighter-flurry','ばくれつけん',200,'all']
-].map(([id,label,wins,target])=>[id,Object.freeze({id,label,wins,target,job:'fighter',mp:0,kind:id})])));
-const catalog=Object.freeze({...hdCatalog,...fighterCatalog});
+].map(([id,label,baseWins,target],i)=>[id,Object.freeze({id,label,rank:i+1,baseWins,target,job:'fighter',mp:0,kind:id})])));
+const warriorCatalog=Object.freeze(Object.fromEntries([
+ ['warrior-focus','きあいため',2,10,'self'],
+ ['warrior-recoil','もろばぎり',4,35,'enemy'],
+ ['warrior-gust','しっぷうづき',5,55,'enemy'],
+ ['warrior-frenzy','みなごろし',6,85,'self'],
+ ['warrior-double','はやぶさぎり',7,115,'enemy'],
+ ['warrior-critical','まじんぎり',8,150,'enemy']
+].map(([id,label,rank,baseWins,target])=>[id,Object.freeze({id,label,rank,baseWins,target,job:'warrior',mp:0,kind:id})])));
+const catalog=Object.freeze({...hdCatalog,...fighterCatalog,...warriorCatalog});
+const requiredWins=s=>g.DQ3JobMastery?.config[s.job]?.thresholds[s.rank-1]??Math.round(s.baseWins*2/3);
 const hdSkills=(a,{hd=true,fighter=hd}={})=>a?Object.values(catalog).filter(s=>{
- const fm=s.job==='fighter';
- if(fm?!fighter:!hd)return false;
+ const mastery=s.rank!=null;
+ if(mastery?!fighter:!hd)return false;
  if(Array.isArray(a.debugSkills))return a.debugSkills.includes(s.id);
- return s.job===a.job&&(fm?(a.masteryWins?.fighter??0)>=s.wins:(a.level??1)>=s.lv);
+ return s.job===a.job&&(mastery?(a.masteryWins?.[s.job]??0)>=requiredWins(s):(a.level??1)>=s.lv);
 }):[];
-const fighterSkills=a=>hdSkills(a,{hd:false,fighter:true});
-const skillDefinitions=()=>Object.values(catalog).map(s=>({id:s.id,label:s.label,job:s.job,...(s.wins!=null?{wins:s.wins}:{})}));
-function executeSkill(c,op,{party,foes,groupWithTargets,living,rnd,add,rules,snapshot,flinch,hdSand,fighterDodge,special,turn}){
+const masterySkills=a=>hdSkills(a,{hd:false,fighter:true});
+const fighterSkills=a=>masterySkills(a).filter(s=>s.job==='fighter');
+const skillDefinitions=()=>Object.values(catalog).map(s=>({id:s.id,label:s.label,job:s.job,...(s.rank!=null?{rank:s.rank,wins:requiredWins(s)}:{})}));
+function executeSkill(c,op,{party,foes,groupWithTargets,living,rnd,add,rules,snapshot,flinch,hdSand,fighterDodge,special,turn,warriorCharge,warriorHit,warriorCritical}){
   const h=catalog[op.skill], amount=(lo,hi)=>lo+Math.floor(rnd()*(hi-lo+1));
   if(!h)return;
   if(c.mp<h.mp){add('hd-skill-mp',{actor:c.id});return;}
@@ -61,6 +71,36 @@ function executeSkill(c,op,{party,foes,groupWithTargets,living,rnd,add,rules,sna
     t.hp=Math.max(0,t.hp-n);add('hd-hurt',{actor:c.id,target:t.id,damage:n,remainingHp:t.hp});
     if(!t.hp)add('knockout',{actor:t.id});
   };
+  if(h.job==='warrior'){
+    if(h.id==='warrior-focus'){warriorCharge.set(c.id,turn+1);announce(c,'warrior-focus',true);return;}
+    if(h.id==='warrior-frenzy'){
+      const pool=[...living(party),...living(foes)].filter(u=>!special?.immune(u,turn));
+      if(pool.length)warriorCritical(c,pool[Math.floor(rnd()*pool.length)]);
+      return;
+    }
+    const t=targets[0];
+    if(!t)return;
+    if(special?.immune(t,turn)){announce(t,'miss',false);return;}
+    if(h.id==='warrior-critical'){
+      if(rnd()<3/8)warriorCritical(c,t);else announce(t,'miss',false);
+      return;
+    }
+    const focus=warriorCharge.get(c.id)===turn;
+    warriorCharge.delete(c.id);
+    if(h.id==='warrior-double'){
+      for(let i=0;i<2&&t.hp>0;i++)warriorHit(c,t,.75,focus);
+    }else if(h.id==='warrior-gust')warriorHit(c,t,.8,focus);
+    else if(h.id==='warrior-recoil'){
+      const dealt=warriorHit(c,t,1.5,focus);
+      const recoil=Math.floor(dealt/4);
+      if(recoil>0){
+        c.hp=Math.max(0,c.hp-recoil);
+        add('hd-hurt',{actor:c.id,target:c.id,damage:recoil,remainingHp:c.hp});
+        if(!c.hp){c.condition='dead';add('knockout',{actor:c.id});}
+      }
+    }
+    return;
+  }
   if(h.job==='fighter'){
     // DQ6-inspired optional mechanics, balanced for the FC encounter data.
     // Protected enemies/metal enemies cannot be ejected or instant-killed.
@@ -152,7 +192,8 @@ function fighter(v,side,base,abilities,items){
      if(Array.isArray(v.debugSkills))o.debugSkills=v.debugSkills.filter(i=>Object.hasOwn(hdCatalog,i));
      if(typeof v.job==='string')o.job=v.job;
      if(INT(v.level,1,99))o.level=v.level;
-     if(INT(v.masteryWins?.fighter,0,Number.MAX_SAFE_INTEGER))o.masteryWins={fighter:v.masteryWins.fighter};
+     const career=['fighter','warrior'].filter(k=>INT(v.masteryWins?.[k],0,Number.MAX_SAFE_INTEGER));
+     if(career.length)o.masteryWins=Object.fromEntries(career.map(k=>[k,v.masteryWins[k]]));
      if(INT(v.native07c,0,255))o.native07c=v.native07c;
      if(INT(v.nativeLuck,0,255))o.nativeLuck=v.nativeLuck;
    }
@@ -185,7 +226,7 @@ function createBattle(cfg={}){
  const spellRules=typeof rules.spells?.list==='function'&&typeof rules.spells?.validate==='function'&&typeof rules.spells?.cast==='function'?rules.spells:null;
  const special=spellRules?.special;
  const itemRules=['list','targets','validate','use'].every(k=>typeof rules.items?.[k]==='function')?rules.items:null;
- const skills=cfg.skillsEnabled===true,hd=cfg.hdJobs===true,fighterEnabled=typeof cfg.fighterSkills==='boolean'?cfg.fighterSkills:hd,covers=new Map(),flinch=new Set(),hdSand=new Set(),fighterDodge=new Map();
+ const skills=cfg.skillsEnabled===true,hd=cfg.hdJobs===true,fighterEnabled=typeof cfg.fighterSkills==='boolean'?cfg.fighterSkills:hd,covers=new Map(),flinch=new Set(),hdSand=new Set(),fighterDodge=new Map(),warriorCharge=new Map();
  const party=cfg.party.map(v=>fighter(v,'party',undefined,spellRules||skills||hd||fighterEnabled,itemRules));
  const groups=cfg.groups.map(group=>{
    if(!text(group.id)||!text(group.name)||!Array.isArray(group.members)||!group.members.length||group.members.length>9)
@@ -239,6 +280,26 @@ function createBattle(cfg={}){
    add('critical-hit',{actor:attacker.id,target:actor.id,damage,remainingHp:actor.hp,defended});
    if(actor.hp===0){if(actor.side==='party')actor.condition='dead';add('knockout',{actor:actor.id});}
  }
+ function physicalMiss(attacker,actor){
+   if(attacker.side==='party'&&typeof rules.playerHitGate==='function')return rules.playerHitGate(snapshot(attacker),snapshot(actor),rnd);
+   if(rules.dodge(snapshot(attacker),snapshot(actor),rnd()))return 'dodge';
+   if((attacker.blinded||hdSand.has(attacker.id))&&
+      ((rules.blindedMiss||spellRules?.blindMiss)?.({...snapshot(attacker),blinded:true},rnd)??(hdSand.has(attacker.id)&&rnd()<.625)))return 'attack-miss';
+   return null;
+ }
+ function doWarriorHit(attacker,target,guards,scale,focus){
+   const miss=!focus&&physicalMiss(attacker,target);
+   if(miss){add('hd-skill-effect',{actor:attacker.id,target:target.id,kind:'miss',ok:false});return 0;}
+   let damage=Math.floor(rules.damage(snapshot(attacker),snapshot(target),rnd())*scale*(focus?2:1));
+   if(guards.has(target.id))damage=rules.defend(damage);
+   if(/メタル/.test(target.name))damage=Math.min(1,damage);
+   if(!INT(damage))throw new RangeError('Invalid skill damage');
+   const dealt=Math.min(damage,target.hp);
+   target.hp-=dealt;
+   add('hd-hurt',{actor:attacker.id,target:target.id,damage:dealt,remainingHp:target.hp});
+   if(!target.hp){if(target.side==='party')target.condition='dead';add('knockout',{actor:target.id});}
+   return dealt;
+ }
  function combat(attacker,actor,guards,special=false,estimate=null,poison=false){
    if(!actor?.hp)return;
    if(skills&&attacker.side==='enemy'&&actor.side==='party'&&!spellRules?.special?.immune(actor,turn)&&covers.has(actor.id)){
@@ -251,19 +312,16 @@ function createBattle(cfg={}){
    if(spellRules?.special?.immune(actor,turn)){add('spell-special',{actor:attacker.id,target:actor.id,kind:'iron-hit'});return;}
    if(attacker.side==='enemy'&&actor.side==='party'&&(fighterDodge.get(actor.id)??0)>=turn&&rnd()<.5){add('dodge',{actor:attacker.id,target:actor.id});return;}
    if(attacker.battleCritical||special&&typeof rules.criticalDamage==='function'){landCritical(attacker,actor,guards);return;}
-   if(attacker.side==='party'&&typeof rules.playerHitGate==='function'){
-     const miss=rules.playerHitGate(snapshot(attacker),snapshot(actor),rnd);
-     if(miss){add(miss,{actor:attacker.id,target:actor.id});return;}
-   }else{
-     if(rules.dodge(snapshot(attacker),snapshot(actor),rnd())){add('dodge',{actor:attacker.id,target:actor.id});return;}
-     if((attacker.blinded||hdSand.has(attacker.id))&&
-       ((rules.blindedMiss||spellRules?.blindMiss)?.({...snapshot(attacker),blinded:true},rnd)??(hdSand.has(attacker.id)&&rnd()<.625))){add('attack-miss',{actor:attacker.id,target:actor.id});return;}
-   }
+   const focus=warriorCharge.get(attacker.id)===turn;
+   if(focus)warriorCharge.delete(attacker.id);
+   const miss=!focus&&physicalMiss(attacker,actor);
+   if(miss){add(miss,{actor:attacker.id,target:actor.id});return;}
    // Native party crits, where enabled, are rolled after the hit gates.
    if(attacker.side==='party'&&typeof rules.criticalDamage==='function'&&rules.playerCritical?.(snapshot(attacker),snapshot(actor),rnd)){
      landCritical(attacker,actor,guards);return;
    }
    let amt=estimate??rules.damage(snapshot(attacker),snapshot(actor),rnd());
+   if(focus&&!/メタル/.test(actor.name))amt=Math.min(65535,amt*2);
    if(guards.has(actor.id))amt=rules.defend(amt);
    if(!INT(amt,0,65535))throw new RangeError('Damage rule returned invalid value');
    actor.hp=Math.max(0,actor.hp-amt);
@@ -312,7 +370,7 @@ function createBattle(cfg={}){
    }
    combat(actor,pickTarget(living(party),actor),guards);
  }
- const turnOrder=(list,commands)=>list.map((c,i)=>[c,rules.initiative(snapshot(c),rnd()),i,special?.prioritizes(commands?.get(c.id),c,[...party,...foes],turn)||0])
+ const turnOrder=(list,commands)=>list.map((c,i)=>[c,rules.initiative(snapshot(c),rnd()),i,(special?.prioritizes(commands?.get(c.id),c,[...party,...foes],turn)||0)+(commands?.get(c.id)?.skill==='warrior-gust'?.5:0)])
   .sort((a,b)=>b[3]-a[3]||b[1]-a[1]||(rules.laterInitiativeFirst?b[2]-a[2]:a[2]-b[2]));
  function repeatEnemy(actor,guards){
    const n=rules.enemyActionCount?.(snapshot(actor))??1;
@@ -380,7 +438,7 @@ function createBattle(cfg={}){
        }}))continue;
        const op=by.get(c.id);
        if(op.type==='skill'){
-         executeSkill(c,op,{party,foes,groupWithTargets,living,rnd,add,rules,snapshot,flinch,hdSand,fighterDodge,special,turn});
+         executeSkill(c,op,{party,foes,groupWithTargets,living,rnd,add,rules,snapshot,flinch,hdSand,fighterDodge,special,turn,warriorCharge,warriorHit:(a,t,scale,focus)=>doWarriorHit(a,t,guards,scale,focus),warriorCritical:(a,t)=>landCritical(a,t,guards)});
          continue;
        }
        if(op.type==='cover'){
@@ -419,6 +477,7 @@ function createBattle(cfg={}){
        const recovered=Math.min(want,foe.maxHp-foe.hp);
        if(recovered>0){foe.hp+=recovered;add('regenerate',{actor:foe.id,amount:recovered,remainingHp:foe.hp});}
      }
+     for(const [id,expires] of warriorCharge)if(expires<=turn||!party.find(a=>a.id===id&&a.hp>0))warriorCharge.delete(id);
      special?.finishRound([...party,...foes],turn,add);
      turn++;
    }
@@ -461,7 +520,7 @@ const observations=Object.freeze({
  slimeCrowSample:Object.freeze({fieldX:170,fieldY:224,slimeHp:Object.freeze([8,6]),crowHp:Object.freeze([8]),goldTotal:6,experienceTotal:13,heroFinalHp:3}),
  notes:'Early replay confirms candidate species and one group sample. No original zone table, encounter rate, escape odds, multi-party reward division, AI or damage formula implied.',
 });
-const api=Object.freeze({hdSkills,fighterSkills,skillDefinitions,executeSkill,createBattle,createEncounterSampler,provisionalRules:APPROX,observations});
+const api=Object.freeze({hdSkills,fighterSkills,masterySkills,skillDefinitions,executeSkill,createBattle,createEncounterSampler,provisionalRules:APPROX,observations});
 g.DQ3_WAR_RESEARCH=api;
 if(typeof module!=='undefined')module.exports=api;
 })(globalThis);

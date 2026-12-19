@@ -211,6 +211,9 @@ function losesTurn(actor,{rng=Math.random,emit=()=>{},sleepRecovery}={}){
  if(actor.condition==='paralyzed'){emit('inactive-turn',{actor:actor.id,condition:'paralyzed'});return true;}
  if(Number.isInteger(actor.battleSleep)||['sleep','asleep'].includes(actor.condition)){
   const v=Number.isInteger(actor.battleSleep)?actor.battleSleep:3;
+  // Optional deep sleep: one guaranteed inactive turn before normal FC
+  // recovery rolls. Existing counters 0..3 take the exact prior route.
+  if(v===4){actor.battleSleep=3;emit('sleep-turn',{actor:actor.id,woke:false});return true;}
   const fallback=(counter,random)=>{const woke=Math.floor(random()*256)<=[255,192,128,64][counter];return {woke,next:woke?0:Math.max(0,counter-1)};};
   const check=(sleepRecovery||globalThis.DQ3StatusTactics?.recovery||fallback)(v,rng);
   if(check.woke){delete actor.battleSleep;if(['sleep','asleep'].includes(actor.condition))actor.condition='normal';}
