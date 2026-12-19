@@ -756,18 +756,19 @@
     };
     let sfcAreaSampler=null;
     function startNormalEncounter(prev){
-      if(airborne()||!encounterSampler||!globalThis.DQ3_NORMAL_BATTLE||!s.complete||s.aboard)return;
+      if(airborne()||!encounterSampler||!globalThis.DQ3_NORMAL_BATTLE||!s.complete)return;
       const spot={room:s.room,x:s.x,y:s.y,heroLead:(guild?.snapshot()?.party?.[0]??'hero')==='hero',terrain:worldLayer(s.room)?fieldTile(s.room,s.x,s.y):nativeTile(s.x,s.y),aboard:s.aboard,night:!!s.quest.overworldNight};
       spot.hunterFlyModel=opt.nativeHunterFly===true;
       let encounter;
-      const measuredDungeon=noanielsDungeonSampler&&noanielsDungeonRules.scope(spot)?[noanielsDungeonSampler,noanielsDungeonRules]:
-        upperDungeonSampler&&upperDungeonRules.scope(spot)?[upperDungeonSampler,upperDungeonRules]:standardNajimi(spot)||standardNoaniels(spot)||standardForest(spot)||standardCape(spot)||standardLower(spot);
+      const measuredDungeon=!s.aboard&&(noanielsDungeonSampler&&noanielsDungeonRules.scope(spot)?[noanielsDungeonSampler,noanielsDungeonRules]:
+        upperDungeonSampler&&upperDungeonRules.scope(spot)?[upperDungeonSampler,upperDungeonRules]:standardNajimi(spot)||standardNoaniels(spot)||standardForest(spot)||standardCape(spot)||standardLower(spot));
       const sfc=globalThis.DQ3SfcAreas;
       if(opt.sfcEncounterAreas===true&&!comparisonOnly&&!s.checkpoint&&sfc?.scope(spot)&&globalThis.DQ3DebugMonsters){
         sfcAreaSampler??=sfc.create({rng:opt.encounterRandom??opt.battleRandom});
         const result=sfcAreaSampler.step({...spot,storyLate:s.quest.f60c5,storyBaramos:s.quest.f60cb});
         if(result.kind==='battle')encounter=result.encounter;
-      }else if(measuredDungeon&&!s.checkpoint){
+      }else if(s.aboard)return;
+      else if(measuredDungeon&&!s.checkpoint){
         const [sampler,rules]=measuredDungeon;
         // A missed, unverified, or no-profile roll is terminal for this step.
         const lastRaw=!worldLayer(s.room)&&nativeTile(...prev);
@@ -1055,6 +1056,7 @@
           if(scene?.ghost)s.quest.ghost=scene.ghost;
           s.quest.boat={room,x,y,dir};
           if(doQuest('step',{from:prev}))return true;
+          startNormalEncounter(prev);
         }else s.quest.boat={room,x,y,dir};
         return true;
       }
