@@ -86,6 +86,14 @@
       defaultForestSampler??=rules.create(basis,{rng:opt.encounterRandom??opt.battleRandom});
       return defaultForestSampler?[defaultForestSampler,rules]:null;
     }
+    let defaultCapeSampler=null;
+    function standardCape(spot){
+      if(!opt.nativeCapeCave||s.checkpoint||comparisonOnly)return null;
+      const rules=globalThis.DQ3CapeObserved,basis=globalThis.DQ3NativeEncounters;
+      if(!basis||!rules?.scope(spot))return null;
+      defaultCapeSampler??=rules.create(basis,{rng:opt.encounterRandom??opt.battleRandom});
+      return defaultCapeSampler?[defaultCapeSampler,rules]:null;
+    }
     function standardLower(spot){
       if(!opt.nativeLowerField||s.checkpoint||spot.room!=='lower')return null;
       const book=globalThis.DQ3UpperDungeonObserved, decoder=globalThis.DQ3NativeEncounters;
@@ -436,7 +444,7 @@
     };
     const airborne=()=>s.room==='surface'&&s.quest.ramia?.aboard===true;
     const state=()=>({...s,addons: {bag:addonBag,dangerRed:addonDanger},lastLevelUps:(s.lastLevelUps||[]).map(a=>({...a})),reserveBag:reserve?.restore(s.reserveBag)||[],airborne:airborne(),oliviaPush:!!olivia,roomName:room().name,level:heroLevel(),quest:{...s.quest,boat:s.quest.boat?{...s.quest.boat}:null},flags:{...s.flags},items:[...s.items],menu:s.mode==='menu'||fieldPanel?{cursor:menu,party:fieldParty(),panel:fieldPanel?.api?.view?.()||null,commands:fieldMenuRows().slice()}:null,
-      presentationTransition:screenCut?.kind||null,innGold:innWallet?s.gold:null,innMusic:(!!innCut&&innCut.age>=77&&innCut.age<229)||!!restCut&&restCut.age>=restCut.lead&&restCut.age-restCut.lead<(restCut.night?174:171),mapMusic:screenCut?.music&&screenCut.age>=screenCut.music[0]?screenCut.music[1]:null,battleTransitionMusic:screenCut?.kind==='battle'&&screenCut.age>=transitionFx.battleMusicAt(reducedMotion),battleMusicCue:battle?priorBattleCue:null,encounter:battle?.state()||null, residents:npcs().map(n=>({id:n.id||n.sprite,x:n.x,y:n.y,cellX:n.cellX??n.x,cellY:n.cellY??n.y,dir:n.dir})), shop:shop?.state()||null, registration:registration?.view()||null, party:assaram?.split?['hero']:guild?.snapshot().party||['hero']});
+      presentationTransition:screenCut?.kind||null,innGold:innWallet?s.gold:null,innMusic:(!!innCut&&innCut.age>=77&&innCut.age<229)||!!restCut&&restCut.age>=restCut.lead&&restCut.age-restCut.lead<(restCut.night?174:171),mapMusic:screenCut?.music&&screenCut.age>=screenCut.music[0]?screenCut.music[1]:screenCut?.defeatMusic?'defeat':null,battleTransitionMusic:screenCut?.kind==='battle'&&screenCut.age>=transitionFx.battleMusicAt(reducedMotion),battleMusicCue:battle?priorBattleCue:null,encounter:battle?.state()||null, residents:npcs().map(n=>({id:n.id||n.sprite,x:n.x,y:n.y,cellX:n.cellX??n.x,cellY:n.cellY??n.y,dir:n.dir})), shop:shop?.state()||null, registration:registration?.view()||null, party:assaram?.split?['hero']:guild?.snapshot().party||['hero']});
     let questionPanel=null;
     function questionFromPanel(view){
       const menu=fieldPanel?.kind||s.mode, v=view||null;
@@ -694,7 +702,7 @@
     }
     const canStartMeasuredBattle=()=>globalThis.DQ3_BATTLE&&!s.flags.crowTrace&&s.gold===50&&s.hp===15&&s.mp===6&&s.experience===0&&(!guild||guild.snapshot().party.join(',')==='hero');
     let priorBattleCue=null;
-    const battleMusicCue=view=>view?.victoryAudio||(
+    const battleMusicCue=view=>view?.defeatAudio||view?.victoryAudio||(
       view?.fixture==='opening-crows'&&view.sourceFrame>=15687
       ?view.sourceFrame<15766?'victory':'area':null);
     function startMeasuredBattle(){
@@ -713,12 +721,12 @@
       if(!battleDef){doQuest('battleFinish',{battleId:id,outcome:'unavailable'});s.goal='この戦闘は準備中です。';emit();return false;}
       return startBattle(battleDef,id);
     }
-    function beginScreenCut(kind,arrive,after){
+    function beginScreenCut(kind,arrive,after,defeatMusic=false){
       if(!fxEnabled||screenCut){arrive();after?.();return;}
       let old=null;
       if(!reducedMotion){try{old=document.createElement('canvas');old.width=256;old.height=240;old.getContext('2d').drawImage(canvas,0,0);}catch{old=null;}}
       const mapCue=transitionFx.mapCues?.[kind];
-      screenCut={kind,arrive,after,age:0,old,music:mapCue?[reducedMotion?1:mapCue[1],mapCue[2]]:null};inputs.length=0;emit();
+      screenCut={kind,arrive,after,defeatMusic,age:0,old,music:defeatMusic?[reducedMotion?4:86,'castle']:mapCue?[reducedMotion?1:mapCue[1],mapCue[2]]:null};inputs.length=0;emit();
     }
     const crossMap=(id,pos,dir,silent=false)=>{
       bitmap(phasedBackground(source(id),id));
@@ -733,7 +741,7 @@
       spot.hunterFlyModel=opt.nativeHunterFly===true;
       let encounter;
       const measuredDungeon=noanielsDungeonSampler&&noanielsDungeonRules.scope(spot)?[noanielsDungeonSampler,noanielsDungeonRules]:
-        upperDungeonSampler&&upperDungeonRules.scope(spot)?[upperDungeonSampler,upperDungeonRules]:standardNajimi(spot)||standardNoaniels(spot)||standardForest(spot)||standardLower(spot);
+        upperDungeonSampler&&upperDungeonRules.scope(spot)?[upperDungeonSampler,upperDungeonRules]:standardNajimi(spot)||standardNoaniels(spot)||standardForest(spot)||standardCape(spot)||standardLower(spot);
       if(measuredDungeon&&!s.checkpoint){
         const [sampler,rules]=measuredDungeon;
         // A missed, unverified, or no-profile roll is terminal for this step.
@@ -801,7 +809,7 @@
         s.mode='innRest';s.goal='やどで　ひとやすみ';clearInputs();emit();
       },pages(537).map((p,i,all)=>({...p,choice:i===all.length-1}))),opening);
     }
-    function returnFromDefeat(){
+    function returnFromDefeat(defeatMusic=false){
       if(s.checkpoint){if(debugSession){startDebugScenario(debugSession.id,debugSession.flags,debugSession.party);return;}startResearchCheckpoint(s.checkpointId);return;}
       s.gold=Math.floor(s.gold/2);
       const rows=fieldParty();
@@ -822,7 +830,7 @@
         {lines:['　　しんでしまうとは　ふがいない！','＊「そなたに　もういちど','　　きかいを　あたえよう！'],carry:true,blink:true,wait:true}
       ]),[
         {lines:['＊「おお　ああああ！','　　しんでしまうとは　ふがいない！'],blink:true,wait:true}
-      ]));
+      ]),defeatMusic);
     }
     function startBattle(encounter,story){
       const team=guild?.snapshot();
@@ -900,7 +908,7 @@
          return growthPlan.ledger;
       }
       battle=controller.create({
-        id:story,encounter,party:formation,onSound:sound,allowDebugSkills:!!debugSession,fighterSkills:!!debugSession||masteryLive()&&((!story&&!zomaMimic)||controller===globalThis.DQ3EndgameBattle),hdJobs:!!debugSession||opt.hdJobs===true&&!story&&!comparisonOnly&&!s.checkpoint&&!zomaMimic,skillsEnabled:opt.skillsEnabled===true&&!story&&!comparisonOnly&&!s.checkpoint&&!zomaMimic,nativeVictoryAudio:!story,rng:opt.battleRandom,
+        id:story,encounter,party:formation,onSound:sound,allowDebugSkills:!!debugSession,fighterSkills:!!debugSession||masteryLive()&&((!story&&!zomaMimic)||controller===globalThis.DQ3EndgameBattle),hdJobs:!!debugSession||opt.hdJobs===true&&!story&&!comparisonOnly&&!s.checkpoint&&!zomaMimic,skillsEnabled:opt.skillsEnabled===true&&!story&&!comparisonOnly&&!s.checkpoint&&!zomaMimic,nativeVictoryAudio:!story,nativeDefeatAudio:!story&&!comparisonOnly&&!s.checkpoint,rng:opt.battleRandom,
         nativeCrowCadence:!story&&!comparisonOnly&&!s.checkpoint&&s.room==='surface'&&encounter.id==='crows-788'&&
           formation.length===1&&formation[0].id==='hero'&&formation[0].level===1,
         ...(!story||!comparisonOnly&&!s.checkpoint?{rewardLedger:rewardPlan}:{}),enemyArt:encounter?.enemyArt,dangerRed:()=>addonDanger,reducedMotion,
@@ -953,7 +961,7 @@
           s.lastLevelUps=gains;s.mode='walk';
           s.goal=gains.length?gains.map(a=>a.name+'は　レベル'+fullWidth(a.level)+'に　なった！').join('　'):r.outcome==='victory'?'せんとうに　かった':'たびを　つづける';
           if(story)doQuest('battleFinish',{battleId:story,outcome:r.outcome});
-          if(r.outcome==='defeated')returnFromDefeat();
+          if(r.outcome==='defeated')returnFromDefeat(priorBattleCue==='defeat');
           if(r.departure==='rura'){
             if(s.quest.shipGranted&&(s.quest.f60b8&192)===128)s.quest.boat={room:'surface',x:168,y:220,dir:'down'};
             s.aboard=false;stairScene('surface',[172,219],'down',90,false);s.goal='アリアハンに　もどってきた';
@@ -3386,7 +3394,7 @@
             c.fillStyle='#ffffff';c.fillRect(x-1,y-1,3,3);
           }
         }
-        const people=npcs().map(n=>({...n,key:n.sprite||n.id||n.type}));
+        const people=npcs().filter(n=>campaign?.actorOnDisplayPlane?.(s.room,n,s.quest,s)!==false).map(n=>({...n,key:n.sprite||n.id||n.type}));
         const rescue=fieldRescueActor();
         if(rescue)people.push({...rescue,key:'field-rescue-slime'});
         if(s.room==='r37'||s.room==='surface')for(const a of ramia?.actors(s.quest.ramia,s.room)||[])if(a.kind!=='priestess')people.push({...a,key:'ramia:'+a.kind});
