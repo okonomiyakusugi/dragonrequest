@@ -52,7 +52,10 @@ function mount({game,canvas,initial,onPause,onChange,doc=document}){
    const buckets={};
    for(const [k,name,limit] of itemFields){
     const options=optionRows(c[k]),sub=doc.createElement('details'),heading=doc.createElement('summary');heading.textContent=name;sub.append(heading);
-    buckets[k]=options.map(opt=>{const item=doc.createElement('label'),i=doc.createElement('input');i.type='checkbox';i.checked=v[k].includes(opt.id);item.append(i,doc.createTextNode(' '+opt.label));sub.append(item);return {id:opt.id,input:i};});
+    buckets[k]=options.map(opt=>{const item=doc.createElement('label'),i=doc.createElement('input');i.type='checkbox';i.checked=v[k].includes(opt.id);item.append(i,doc.createTextNode(' '+opt.label+({field:'（フィールド）',battle:'（せんとう）',both:'（りょうほう）'}[opt.context]||'')));sub.append(item);return {id:opt.id,input:i};});
+    if(k==='skills')for(const opt of optionRows(c.unavailableSkills)){
+      const note=doc.createElement('p');note.textContent=opt.label;sub.append(note);
+    }
     group.append(sub);
    }
    partyFields.push({base,level,job,jobs,buckets});partyRoot.append(group);

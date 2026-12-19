@@ -22,11 +22,16 @@ function patch(base,overrides){
 }
 function catalog(){
  const gear=g.DQ3FieldInventory?.equipmentNames?.()||[];
- const spells=Object.values(g.DQ3BattleSpells?.catalog||{}).map(q=>({id:q.id,label:q.label||q.name}));
- for(const [id,label] of g.DQ3SpecialSpells?.entries||[])if(!spells.some(s=>s.id===id))spells.push({id,label});
+ const battle=new Map(Object.values(g.DQ3BattleSpells?.catalog||{}).map(q=>[q.id,q.label||q.name]));
+ for(const [id,label] of g.DQ3SpecialSpells?.entries||[])battle.set(id,label);
+ const field=new Map(Object.values(g.DQ3FieldSpells?.catalog||{}).map(q=>[q.id,q.label||q.name]));
+ const spells=[...new Map([...battle,...field])].map(([id,label])=>({id,label,context:field.has(id)?battle.has(id)?'both':'field':'battle'}));
+ const skills=[...(g.DQ3_WAR_RESEARCH?.skillDefinitions?.()||[]).map(s=>({...s,context:'battle'})),
+  ...(g.DQ3ThiefField?.definitions||[]).map(s=>({id:s.id,label:s.label,context:'field'})),
+  ...(g.DQ3FieldRescue?.definitions||[]).map(s=>({id:s.id,label:s.label,context:'field'}))];
  return {jobs:Object.entries(g.DQ3Party?.JOBS||{}).map(([id,label])=>({id,label})),
   equipment:gear.map(id=>({id,label:id})),spells,
-  skills:g.DQ3_WAR_RESEARCH?.skillDefinitions?.()||[]};
+  skills,unavailableSkills:[{id:'cover',label:'かばう（通常戦のみ。デバッグでは設定できません）'}]};
 }
 function party(overrides,ids){
  if(!Array.isArray(overrides)||overrides.length>ids.length)return null;

@@ -113,7 +113,8 @@ function create(cfg={}){
        const cast=event.type==='spell'||event.type==='spell-cast',lines=event.lines??[actorName+desc];
        lastSpell=cast||event.type==='item'&&event.spell?{actor:event.actor,id:event.spell,text:lines[0]}:null;
        const measuredCast=cast&&['mera','merami','merazoma','mahyado','メラ','メラミ','メラゾーマ','マヒャド'].some(v=>[event.spell,event.name,event.spellName].includes(v));
-       emit({frames:cast?74:50,spellFx:cast?'cast':null,paletteFlash:measuredCast,lines});
+       const breath=event.type==='breath', freezingBreath=breath&&event.name==='こごえるふぶき';
+       emit({frames:cast?74:freezingBreath?60:50,spellFx:cast?'cast':null,paletteFlash:measuredCast,lines,...(breath?{attackCue:'battle-breath',noSkipUntil:freezingBreath?60:0}:{})});
      }else if(event.type==='item-thunder'){
        emit({frames:54,spellFx:'cast',lines:event.lines});
      }else if(event.type==='spell-banish'||event.type==='spell-death'){
@@ -141,7 +142,7 @@ function create(cfg={}){
        const lines=event.lines??(suffix?[targetName+suffix]:[]);
        if(lines.length){
         const paletteWave=e.id==='zoma'&&lines.some(v=>v.includes('いてつくはどう'));
-        emit({frames:event.frames??(paletteWave?70:54),lines,paletteWave,noSkipUntil:paletteWave?54:0});
+        emit({frames:event.frames??(paletteWave?70:54),lines,paletteWave,noSkipUntil:paletteWave?54:0,...(paletteWave?{timedCue:'battle-freezing-wave',timedCueAt:53}:{})});
        }
      }else if(event.type==='spell-status'){
        if(Number.isFinite(event.remainingHp))hp[event.target]=event.remainingHp;
@@ -168,7 +169,7 @@ function create(cfg={}){
        if(before.party.some(q=>q.id===event.actor))conditions[event.actor]='dead';
        emit({frames:47,lines:[actorName+'は　たおれた！']});
      }
-     else if(event.type==='hd-skill'){mp[event.actor]=event.remainingMp;emit({frames:47,lines:[actorName+'は　'+event.skill+'を','つかった！']});}
+     else if(event.type==='hd-skill'){mp[event.actor]=event.remainingMp;emit({frames:47,lines:[actorName+'は　'+event.skill+'を','つかった！'],...(['fire','parabreath','ice'].includes(event.skillId)?{attackCue:'battle-breath'}:{})});}
      else if(event.type==='hd-skill-mp')emit({frames:47,lines:[actorName+'は　ＭＰがたりない！']});
      else if(event.type==='hd-heal'){hp[event.target]=event.remainingHp;emit({frames:47,lines:[targetName+'の　ＨＰが',' '+japaneseDigits(event.amount)+'かいふく！']});}
      else if(event.type==='hd-hurt'){hp[event.target]=event.remainingHp;emit({frames:47,attackCue:'enemy-impact',flash:event.target,lines:[targetName+'に　'+japaneseDigits(event.damage)+'のダメージ！']});}
@@ -366,6 +367,7 @@ function create(cfg={}){
    if(!Number.isSafeInteger(frames)||frames<0)throw new RangeError('Invalid battle ticks');
    const previousAge=age;age+=frames;noSpellMp=Math.max(0,noSpellMp-frames);
    if(phase==='action'&&box?.impactCue&&previousAge<box.hold&&age>=box.hold)announce(box.impactCue);
+   if(phase==='action'&&box?.timedCue&&previousAge<box.timedCueAt&&age>=box.timedCueAt)announce(box.timedCue);
    if(phase==='appearance'&&age>=112)choose();
    if(phase==='action'&&age>=box.frames)advance();
    if(phase==='rewardText'&&age>=16){phase=ledgerFor(model.state())?.growth?.length?'growthPrompt':'result';age=0;}

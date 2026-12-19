@@ -44,7 +44,7 @@
     }
 
     const fieldMenuRows=()=>fieldSkillUsers().length?[...MENU,'とくぎ']:MENU;
-    const extraFieldOn=()=>opt.hdJobs===true&&!comparisonOnly&&!s.checkpoint&&!s.quest.crownKing;
+    const extraFieldOn=()=>!s.quest.crownKing&&(!!debugSession||opt.hdJobs===true&&!comparisonOnly&&!s.checkpoint);
     let fieldGlow=null;
     const stealthRandom=opt.fieldSkillRandom??Math.random;
     const boundedSneak=n=>Number.isInteger(n)?Math.max(0,Math.min(128,n)):0;
@@ -1015,7 +1015,10 @@
         if(chapter.room==='r147'&&id!=='r147')s.quest.shrineDoor=0;
         if(chapter.frames===744)s.goal='たびのとびらを　ぬける';
         if(chapter.stair)stairScene(chapter.room,chapter.pos,chapter.dir,chapter.frames||80);
-        else if(chapter.cut==='giagaDrop')beginScreenCut('giagaDrop',()=>setScene(chapter.room,chapter.pos,chapter.dir));
+        else if(chapter.cut==='giagaDrop'){
+          if(!fxEnabled)sound('giaga-drop');
+          beginScreenCut('giagaDrop',()=>setScene(chapter.room,chapter.pos,chapter.dir));
+        }
         else if(chapter.perimeter||worldLayer(id)!==worldLayer(chapter.room))crossMap(chapter.room,chapter.pos,chapter.dir,chapter.silentMapEntry===true);
         else setScene(chapter.room,chapter.pos,chapter.dir);
         return;
@@ -1224,7 +1227,7 @@
       }
       const p=merchant?.phases?.find(v=>v.room===next.room);
       if(p&&next.x===p.x+1&&next.y===p.y&&next.dir==='right')return {room:'surface',pos:[237,75],dir:'down'};
-      return globalThis.DQ3LowerRoute?.transition(next)
+      return globalThis.DQ3LowerRoute?.transition(next,(r,x,y)=>nativeTile(x,y,r))
        ||globalThis.DQ3Endgame?.transition(next)
        ||globalThis.DQ3Baramos?.transition(next)
        ||globalThis.DQ3SamanaoQuest?.transition?.(next)
@@ -1864,6 +1867,8 @@
       if(!r)return false;
       if(r.ok||r.cost>0)applyFieldParty(r.party);
       closeFieldPanel(false);
+      const successfulRura=spellId==='rura'&&r.ok&&r.transition?.type==='return'&&!!r.transition.to?.room&&Array.isArray(r.transition.to.pos);
+      if(successfulRura)sound('rura-cast');
       if(r.ok&&['r197','r195','r56'].includes(s.room)&&['door','time','invisible'].includes(r.stepEffect?.type)){
        fieldNotice([...(r.lines||[]),'しかし　じゅもんは　かきけされた！']);return true;
       }
@@ -1910,13 +1915,17 @@
          if(r.transition.type==='return'&&s.quest.shipGranted&&(s.quest.f60b8&192)===128&&Array.isArray(d.dock)){
           s.quest.boat={room:'surface',x:d.dock[0],y:d.dock[1],dir:'down'};s.aboard=false;
          }
+         if(successfulRura)sound('rura-warp');
          s.goal=d.name||'もどってきた';stairScene(d.room,d.pos,d.dir||'down',90,false);
         }
        }
       });
       return true;
     }
-    const fieldSkillList=actor=>[...(globalThis.DQ3ThiefField?.skills(actor)||[]),...(globalThis.DQ3FieldRescue?.skills(actor)||[])];
+    const fieldSkillList=actor=>{
+      if(debugActor(actor?.id))actor={...actor,debugSkills:debugActor(actor.id).skills};
+      return [...(globalThis.DQ3ThiefField?.skills(actor)||[]),...(globalThis.DQ3FieldRescue?.skills(actor)||[])];
+    };
     const rescueScope=()=>({enabled:extraFieldOn(),room:s.room,x:s.x,y:s.y,dir:s.dir,doorOpen:s.room==='r69'&&(nativeTile(8,5)&31)===8});
     const fieldRescueActor=()=>globalThis.DQ3FieldRescue?.actor(rescueScope(),s.fieldRescue);
     function tryFieldRescue(x,y){
@@ -1938,6 +1947,7 @@
     function castJobFieldSkill(id,owner){
       if(!extraFieldOn())return false;
       const rows=fieldParty(),actor=rows.find(a=>a.id===owner);
+      if(actor&&debugActor(owner))actor.debugSkills=debugActor(owner).skills;
       if(id==='wild-sense'){
         if(!fieldSkillList(actor).some(x=>x.id===id))return false;
         const report=globalThis.DQ3FieldRescue.hint(rescueScope(),s.fieldRescue);
@@ -3416,8 +3426,9 @@
       return [snap.hero,...(all?snap.roster:[])].map(r=>{
        const xp=base==='zoma'?levels.maxExp:base==='baharata'?56711:all?140000:1400;
        const level=base==='zoma'&&r.id!=='hero'?45:levels.levelFor(r.job,xp);
-       const skills=globalThis.DQ3_WAR_RESEARCH?.hdSkills({job:r.job,level}).map(s=>s.id)||[];
-       return {name:r.name,id:r.id,job:r.job,level,equipment:comparisonKits[base]?.[r.job]||[],spells:known?.list({job:r.job,level,hp:1,mp:99}).map(s=>s.id)||[],skills};
+       const actor={job:r.job,level,hp:1,mp:99};
+       const skills=[...(globalThis.DQ3_WAR_RESEARCH?.hdSkills(actor)||[]),...fieldSkillList({...actor,id:undefined})].map(s=>s.id);
+       return {name:r.name,id:r.id,job:r.job,level,equipment:comparisonKits[base]?.[r.job]||[],spells:[...new Set([...(known?.list(actor)||[]),...(globalThis.DQ3FieldSpells?.list(actor)||[])].map(s=>s.id))],skills};
       });
     }
     function debugXP(job,n){

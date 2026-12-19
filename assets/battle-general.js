@@ -26,7 +26,7 @@ function executeSkill(c,op,{party,foes,groupWithTargets,living,rnd,add,rules,sna
   const h=hdCatalog[op.skill], amount=(lo,hi)=>lo+Math.floor(rnd()*(hi-lo+1));
   if(!h)return;
   if(c.mp<h.mp){add('hd-skill-mp',{actor:c.id});return;}
-  c.mp-=h.mp;add('hd-skill',{actor:c.id,skill:h.label,remainingMp:c.mp});
+  c.mp-=h.mp;add('hd-skill',{actor:c.id,skill:h.label,skillId:h.id,remainingMp:c.mp});
   if(h.kind==='heal'){
     for(const t of living(party).filter(v=>h.target==='party'||v.id===op.target)){
       const gain=Math.min(t.maxHp-t.hp,amount(h.min,h.max));
