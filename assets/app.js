@@ -72,7 +72,7 @@ function launchLabels(){
  else status.textContent='タイトル';
  return true;
 }
-function show(s){if(launchLabels()||!s)return;if(s.mode!=='walk')stopAssist();const place=String(s.room||s.scene||'');location.textContent=s.roomName||names[place]||'アリアハン';
+function show(s){if(launchLabels()||!s)return;if(s.mode!=='walk')stopAssist();const place=String(s.room||s.scene||'');location.textContent=s.encounter?.encounter==='debug-monsters'?'試験戦闘':s.roomName||names[place]||'アリアハン';
 status.textContent=mapAssetState==='loading'?'場面の画像を読み込んでいます…':mapAssetState==='failed'?'場面の画像を読み込めませんでした。進行はそのままで再試行できます。':hint(s);
 const arena=s.menu?.panel;
 const watching=arena?.kind==='arena'&&(
@@ -131,7 +131,7 @@ function openBooks(){
 function enterDebugFromTitle(){
  if(launchPhase!=='books'||comparisonRun||Number.isInteger(game?.activeBook?.()))return false;
  const url=new URL(window.location.href);
- url.search='?debug=1';url.hash='';
+ url.search='?debug=1&compare=monster-test';url.hash='';
  window.location.assign(url.href);
  return true;
 }
@@ -320,10 +320,14 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)releasePad(
     document.head.appendChild(el);
   });
   const [nativeReady,clawReady,localDungeonReady,noanielsReady]=await Promise.all([
-    (compareEncounter||compareDungeon)&&loadEncounterScript('encounters-native-candidate','DQ3NativeEncounters'),
+    (compareEncounter||compareDungeon||debug.enabled)&&loadEncounterScript('encounters-native-candidate','DQ3NativeEncounters'),
     compareDungeon&&loadEncounterScript('encounter-golden-claws','DQ3GoldenClawEncounter'),
-    compareDungeon&&loadEncounterScript('encounters-upper-dungeons-observed','DQ3UpperDungeonObserved'),
-    compareDungeon&&loadEncounterScript('encounters-noaniels-observed','DQ3NoanielsDungeonObserved')
+    (compareDungeon||debug.enabled)&&loadEncounterScript('encounters-upper-dungeons-observed','DQ3UpperDungeonObserved'),
+    (compareDungeon||debug.enabled)&&loadEncounterScript('encounters-noaniels-observed','DQ3NoanielsDungeonObserved')
+  ]);
+  if(debug.enabled)await Promise.all([
+    loadEncounterScript('debug-monster-facts','DQ3DebugMonsterFacts'),
+    loadEncounterScript('debug-monsters','DQ3DebugMonsters')
   ]);
   const dungeonReady=compareDungeon&&nativeReady&&clawReady&&localDungeonReady&&noanielsReady&&typeof window.DQ3NativeEncounters.gate==='function';
   if(compareEncounter&&!nativeReady||compareDungeon&&!dungeonReady)get('research-banner').textContent='原作遭遇の比較データを読み込めなかったため、従来の遭遇で起動しました。';

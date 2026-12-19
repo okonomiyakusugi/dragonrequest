@@ -2,6 +2,7 @@
 (function(root){
 'use strict';
 const groups=Object.freeze([
+ ['試験戦闘',[['monster-test','モンスターを えらぶ（139件）']]],
  ['進行イベント',[['baharata','バハラタ：誘拐事件の前'],['baharata-minions','バハラタ：こぶん4体戦'],['baharata-kandar','バハラタ：カンダタ戦'],['romaria-crown','ロマリア：王冠を返す'],['portoga-truth','ポルトガ：老人の質問']]],
  ['町・ダンジョン',[['assaram','アッサラーム：武器の値切り'],['assaram-night','アッサラーム：夜の住人'],['isis-door','イシス：鍵で扉を開ける'],['baramos-barrier','バラモス城：バリア床']]],
  ['終盤',[['baramos','バラモス戦の直前'],['giaga','ギアガの大穴'],['zoma','ゾーマ：四連戦の直前'],['zoma-battle','ゾーマ：最終戦に直接入る']]]
@@ -21,6 +22,7 @@ function catalog(raw){
 function mount({game,canvas,initial,onPause,onChange,doc=document}){
  if(!known.has(initial)||!game||typeof game.startDebugScenario!=='function'||typeof game.debugFlags!=='function'||typeof game.debugParty!=='function'||typeof game.debugCatalog!=='function')return null;
  const btn=doc.getElementById('debugOpen'),panel=doc.getElementById('debugPanel'),select=doc.getElementById('debugScenario'),flagRoot=doc.getElementById('debugFlags'),partyRoot=doc.getElementById('debugParty');
+ const monsterRoot=doc.getElementById('debugMonsters');
  const launch=doc.getElementById('debugLaunch'),clear=doc.getElementById('debugClear'),close=doc.getElementById('debugClose'),out=doc.getElementById('debugStatus');
  if(![btn,panel,select,flagRoot,partyRoot,launch,clear,close,out].every(Boolean))return null;
  for(const [name,rows] of groups){
@@ -28,7 +30,44 @@ function mount({game,canvas,initial,onPause,onChange,doc=document}){
   for(const [id,label] of rows){const o=doc.createElement('option');o.value=id;o.textContent=label;og.append(o);}
   select.append(og);
  }
- let active=initial, applied=Object.create(null), fields=[],partyFields=[],partyApplied=[],opened=false;
+ const monsterRows=game.debugMonsters?.()||[];
+ const monsterById=new Map(monsterRows.map(row=>[String(row.id),row]));
+ let active=initial, applied=Object.create(null), fields=[],partyFields=[],partyApplied=[],opened=false,recipeApplied=[0],monsterFields=[];
+ function showMonsters(recipe){
+  if(!monsterRoot)return;
+  monsterRoot.replaceChildren();
+  monsterRoot.hidden=select.value!=='monster-test';
+  monsterFields=[];
+  if(monsterRoot.hidden)return;
+  const box=doc.createElement('fieldset'), title=doc.createElement('legend');
+  title.textContent='たたかう モンスター（1〜4体）';box.append(title);
+  const hint=doc.createElement('p');
+  hint.textContent='全139レコード。基本能力はFC版の値です。行動・特殊効果・編成は照合前。画像がない敵は「仮画像」と表示します。';
+  box.append(hint);
+  if(monsterById.size!==139){
+   const msg=doc.createElement('p');msg.textContent='モンスターデータを読み込めませんでした。ページを再読み込みしてください。';box.append(msg);monsterRoot.append(box);return;
+  }
+  for(let i=0;i<4;i++){
+   const label=doc.createElement('label'),sel=doc.createElement('select'),empty=doc.createElement('option'),info=doc.createElement('small');
+   empty.value='';empty.textContent='なし';sel.append(empty);
+   for(const first of [0,20,40,60,80,100,120]){
+    const group=doc.createElement('optgroup');group.label='番号 '+first+'〜'+Math.min(first+19,138);
+    for(let id=first;id<=Math.min(first+19,138);id++){
+     const row=monsterById.get(String(id)),o=doc.createElement('option');o.value=String(id);o.textContent=String(id).padStart(3,'0')+' '+row.name+(row.art?'':'（仮画像）');group.append(o);
+    }
+    sel.append(group);
+   }
+   sel.value=recipe[i]==null?'':String(recipe[i]);
+   const summarize=()=>{const r=monsterById.get(sel.value);info.textContent=r?'HP '+r.maxHP+' / MP '+(r.unlimitedMp?'∞':r.mp)+' / こうげき '+r.attack+' / しゅび '+r.defense:'';};
+   sel.addEventListener('change',summarize);summarize();
+   label.append(doc.createTextNode((i+1)+'体目 '),sel,info);box.append(label);monsterFields.push(sel);
+  }
+  monsterRoot.append(box);
+ }
+ function getRecipe(){
+  const ids=monsterFields.map(s=>s.value).filter(Boolean);
+  return ids.length&&ids.every(id=>monsterById.has(id))?ids.map(Number):null;
+ }
  const itemFields=[['equipment','そうび',4],['spells','おぼえた　じゅもん',80],['skills','おぼえた　とくぎ',20]];
  const validId=id=>(typeof id==='string'&&id.length>0&&id.length<=60&&id!=='__proto__'&&id!=='constructor'&&id!=='prototype')||Number.isInteger(id)&&id>=0&&id<=65535;
  const optionRows=rows=>Array.isArray(rows)?rows.filter(q=>q&&validId(q.id)&&typeof q.label==='string'&&q.label.length>0&&q.label.length<=100).slice(0,180):[];
@@ -76,6 +115,9 @@ function mount({game,canvas,initial,onPause,onChange,doc=document}){
  const label=id=>groups.flatMap(g=>g[1]).find(r=>r[0]===id)?.[1]||'';
  function rebuild(defaults=false){
   flagRoot.replaceChildren();fields=[];
+  const testing=select.value==='monster-test';
+  flagRoot.hidden=testing;
+  showMonsters(!defaults&&select.value===active?recipeApplied:[0]);
   const rows=catalog(game.debugFlags(select.value));
   const sections=new Map();
   for(const r of rows){
@@ -95,19 +137,24 @@ function mount({game,canvas,initial,onPause,onChange,doc=document}){
  function dismiss(){
   if(!opened)return;opened=false;panel.hidden=true;btn.setAttribute('aria-expanded','false');game.pause?.(false);canvas.focus({preventScroll:true});
  }
- function start(id,values,party=[]){
+ function start(id,values,party=[],recipe=[0]){
   if(!known.has(id))return false;
   const flags=Object.create(null),allowed=new Set(catalog(game.debugFlags(id)).map(x=>x.id));
   for(const k of Object.keys(values||{}))if(allowed.has(k)&&typeof values[k]==='boolean')flags[k]=values[k];
   onPause?.();
-  if(game.startDebugScenario(id,flags,party)!==true){out.textContent='この比較場面を開始できませんでした。';return false;}
-  active=id;applied=flags;partyApplied=party;onChange?.(game.state(),id,label(id));return true;
+  if(game.startDebugScenario(id,flags,party,recipe)!==true){out.textContent='この比較場面を開始できませんでした。';return false;}
+  active=id;applied=flags;partyApplied=party;
+  if(id==='monster-test')recipeApplied=recipe.slice();
+  const title=id==='monster-test'?'試験戦闘（未照合）｜'+recipe.map(i=>monsterById.get(String(i))?.name).filter(Boolean).join('・'):label(id);
+  onChange?.(game.state(),id,title);return true;
  }
  select.addEventListener('change',()=>{rebuild();out.textContent='';});
  launch.addEventListener('click',()=>{
   const v=Object.create(null);for(const {input,row} of fields)if(input.checked!==row.value)v[row.id]=input.checked;
   const party=partyValues();if(!party){out.textContent='レベルは1〜99です。そうびは4点まで選べます。';return;}
-  if(start(select.value,v,party))dismiss();
+  const recipe=select.value==='monster-test'?getRecipe():[0];
+  if(!recipe){out.textContent='モンスターを1体以上選んでください。';return;}
+  if(start(select.value,v,party,recipe))dismiss();
  });
  clear.addEventListener('click',()=>{rebuild(true);out.textContent='初期値に戻しました。「この条件で開始」で再開します。';});
  close.addEventListener('click',dismiss);btn.addEventListener('click',()=>opened?dismiss():open());
@@ -125,7 +172,7 @@ function mount({game,canvas,initial,onPause,onChange,doc=document}){
   e.stopPropagation();
  },true);
  btn.hidden=false;select.value=initial;
- return Object.freeze({open,restart:()=>start(active,applied,partyApplied),start});
+ return Object.freeze({open,restart:()=>start(active,applied,partyApplied,recipeApplied),start});
 }
 const api=Object.freeze({boot,catalog,mount,groups});
 root.DQ3DebugMenu=api;if(typeof module!=='undefined')module.exports=api;

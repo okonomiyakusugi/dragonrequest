@@ -1,0 +1,88 @@
+/* Optional, save-free comparison encounter builder. No campaign encounter registrations. */
+(function(g){'use strict';
+const LIMIT=4, COUNT=139;
+const rowsToRecord=(table,mp,art,id)=>{
+ const r=table[id], n=mp.get(id);
+ if(!r||!n)return null;
+ const [name,maxHP,attack,defense,agility,experience,gold]=r;
+ return {id,name,maxHP,attack,defense,agility,experience,gold,level:n.level,mp:n.mp,unlimitedMp:n.unlimitedMp,art:art.has(id)};
+};
+let artCache=null;
+function measuredArt(){
+ if(artCache)return artCache;
+ const out=new Map();
+ const add=(id,r)=>{
+  if(r?.packed&&Number.isInteger(r.w)&&Number.isInteger(r.h)){
+   const raw=g.atob(r.packed);
+   const rows=Array.from({length:r.h},(_,y)=>Array.from({length:r.w},(_,x)=>{
+    const k=y*r.w+x;return ((raw.charCodeAt(k>>1)>>(k&1?0:4))&15).toString(16);
+   }).join(''));
+   r={...r,rows};
+  }
+  if(!out.has(id)&&Number.isInteger(id)&&id>=0&&id<COUNT&&Array.isArray(r?.rows)&&r.rows.length&&Number.isInteger(r.w)&&r.w>0&&Array.isArray(r.pal))out.set(id,r);
+ };
+ for(const lib of [g.DQ3NajimiObserved,g.DQ3NoanielsDungeonObserved,g.DQ3UpperDungeonObserved]){
+  for(const key of lib?.certifiedKeys||[]){
+   const raw=key.split('+').map(x=>{const [id,count]=x.split('x').map(Number);return {id,count};});
+   const e=lib.certify(raw,0)?.encounter;
+   for(const group of e?.groups||[])add(group.nativeId,e.enemyArt?.art[group.id]);
+  }
+ }
+ for(const [id,r] of Object.entries(g.DQ3ArenaArt||{}))add(+id,r);
+ for(const [id,r] of Object.entries(g.DQ3NativeEncounters?.art||{}))if(+id!==3)add(+id,r);
+ for(const [id,key] of [[129,'king-hydra'],[130,'baramos-bros'],[131,'baramos-zombie'],[133,'zoma'],[134,'zoma-light']])add(id,g.DQ3EndgameArt?.art?.[key]||g.DQ3EndgameArt?.[key]);
+ add(111,g.DQ3_BOSS_TROLL_BATTLE?.art?.['boss-troll']);
+ add(132,g.DQ3Baramos?.art?.baramos);
+ add(136,g.DQ3FirstKandataArt?.kandar);
+ add(137,g.DQ3_BAHARATA_BATTLE?.art?.kandar);
+ add(138,g.DQ3_BAHARATA_BATTLE?.art?.underling);
+ return artCache=out;
+}
+function catalog(){
+ const table=g.DQ3DebugMonsterFacts,mp=g.DQ3_ENEMY_NATIVE_STATS;
+ if(!Array.isArray(table)||table.length!==COUNT||!mp?.get)return [];
+ const art=measuredArt();
+ return Array.from({length:COUNT},(_,id)=>rowsToRecord(table,mp,art,id));
+}
+const valid_recipe=recipe=>Array.isArray(recipe)&&recipe.length>=1&&recipe.length<=LIMIT&&
+ Array.from(recipe).every(id=>Number.isInteger(id)&&id>=0&&id<COUNT);
+function make(recipe){
+ if(!valid_recipe(recipe))return null;
+ const facts=catalog();if(facts.length!==COUNT||facts.some(r=>!r))return null;
+ const original=measuredArt(), byId=new Map();
+ recipe.forEach(id=>byId.set(id,(byId.get(id)||0)+1));
+ const art=Object.create(null), positions=Object.create(null), groups=[];
+ const width=Math.floor(228/recipe.length), height=60;
+ const pixels=new Map();
+ let i=0;
+ for(const [id,count] of byId){
+  const row=facts[id], name='debug-enemy-'+id;
+  const source=original.get(id);
+  const scale=source?Math.min(1,(width-8)/source.w,height/source.rows.length):1;
+  const w=source?Math.max(1,Math.floor(source.w*scale)):20,h=source?Math.max(1,Math.floor(source.rows.length*scale)):20;
+  art[name]={w,h,baseY:136-h};
+  const data=[];
+  if(source)for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+   const ch=source.rows[Math.floor(y/scale)]?.[Math.floor(x/scale)],n=parseInt(ch,16);
+   if(n&&source.pal[n])data.push([x,y,source.pal[n]]);
+  }
+  else for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+   const t=Math.abs(x-9.5)+Math.abs(y-9.5);
+   if(t>=7&&t<=10)data.push([x,y,'#a0a0a0']);
+  }
+  pixels.set(name,data);
+  const members=Array.from({length:count},(_,j)=>{
+   const key=name+':'+j;
+   positions[key]=[14+i++*width+Math.floor((width-w)/2),136-h];
+   return {id:key,nativeId:id,maxHp:row.maxHP,hp:row.maxHP,mp:row.mp,maxMp:row.mp};
+  });
+  groups.push({...row,id:name,nativeId:id,members});
+ }
+ const enemyArt={art,drawEnemy(c,id,x,y){const p=pixels.get(id);if(!p)return false;for(const [u,v,color] of p){c.fillStyle=color;c.fillRect(x+u,y+v,1,1);}return true;}};
+ return {id:'debug-monsters',nativeDungeon:true,positions,groups,enemyArt,
+  evidence:'試験用の任意編成。基本能力はFC版。敵の行動・特殊効果・配置は原作未照合。'};
+}
+const api=Object.freeze({catalog,make,LIMIT,COUNT});
+g.DQ3DebugMonsters=api;
+if(typeof module!=='undefined')module.exports=api;
+})(globalThis);

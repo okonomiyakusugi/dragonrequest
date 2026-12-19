@@ -810,7 +810,7 @@
       },pages(537).map((p,i,all)=>({...p,choice:i===all.length-1}))),opening);
     }
     function returnFromDefeat(defeatMusic=false){
-      if(s.checkpoint){if(debugSession){startDebugScenario(debugSession.id,debugSession.flags,debugSession.party);return;}startResearchCheckpoint(s.checkpointId);return;}
+      if(s.checkpoint){if(debugSession){startDebugScenario(debugSession.id,debugSession.flags,debugSession.party,debugSession.recipe);return;}startResearchCheckpoint(s.checkpointId);return;}
       s.gold=Math.floor(s.gold/2);
       const rows=fieldParty();
       if(rows.some(v=>v.id==='hero')){s.hp=heroCap()[5];s.mp=heroCap()[6];s.condition=null;}
@@ -3523,11 +3523,12 @@
       fill(s,s.items,plan.hero);
       const team=guild.snapshot();for(const a of team.roster)fill(a,a.items||[],plan[a.job]);setGuild(team);s.checkpointKit=true;
     }
-    const debugDirect={'baharata-minions':'baharata','baharata-kandar':'baharata','zoma-battle':'zoma'};
+    const debugDirect={'monster-test':'baharata','baharata-minions':'baharata','baharata-kandar':'baharata','zoma-battle':'zoma'};
     const debugBase=id=>debugDirect[id]||id;
     function acceptedDebug(id){const base=debugBase(id);return debugMode&&debugSandbox&&(Object.hasOwn(researchScenes,base)||['baharata','zoma'].includes(base));}
+    function debugMonsters(){return acceptedDebug('monster-test')?globalThis.DQ3DebugMonsters?.catalog()??[]:[];}
     function debugFlags(id){
-      if(!acceptedDebug(id))return [];
+      if(!acceptedDebug(id)||id==='monster-test')return [];
       const base=debugBase(id),baseFlags={baharata:{f60b6:34},zoma:{f60cb:144,f60b6:128}}[base]||researchScenes[base]?.q||{};
       return debugSandbox.list(baseFlags);
     }
@@ -3549,11 +3550,13 @@
       while(low<high){const m=Math.floor((low+high)/2);if(levels.levelFor(job,m)>=n)high=m;else low=m+1;}
       return low;
     }
-    function startDebugScenario(id,flags={},partyOverrides=[]){
+    function startDebugScenario(id,flags={},partyOverrides=[],recipe){
       if(!acceptedDebug(id)||!debugSandbox.patch({},flags))return false;
+      const monsterTest=id==='monster-test', trial=monsterTest?globalThis.DQ3DebugMonsters?.make(recipe):null;
+      if(monsterTest&&!trial)return false;
       const base=debugBase(id),rows=debugParty(id),p=debugSandbox.party(partyOverrides,rows.map(x=>x.id));
       if(!p||!startResearchCheckpoint(base))return false;
-      debugSession={id,flags:{...flags},party:p};
+      debugSession={id,flags:{...flags},party:p,...(monsterTest?{recipe:recipe.slice()}: {})};
       s.quest=quest.restore(debugSandbox.patch(s.quest,flags));
       if(p.length){
        const team=guild.snapshot();
@@ -3568,7 +3571,9 @@
        }
        setGuild(team);s.checkpointKit=true;
       }
-      if(id==='baharata-minions'||id==='baharata-kandar'){
+      if(monsterTest){
+       if(!startBattle(trial))return false;
+      }else if(id==='baharata-minions'||id==='baharata-kandar'){
        Object.assign(s.quest,{baharataStage:id==='baharata-kandar'?3:0,shipBattle:id});setScene('r178',[13,id==='baharata-kandar'?15:13],'up');startStoryBattle(id);
       }else if(id==='zoma-battle'){
        s.quest.f60c5=4;setScene('r204',[11,7],'up');startStoryBattle('zoma');
@@ -3671,7 +3676,7 @@
     return {
       press,release,tap,state,reset:strictBook?()=>false:()=>{expectedBookRaw=undefined;reset();return true;},retryAssets,resume,startResearchCheckpoint,
       books,selectBook,prepareBookCopy,activeBook:()=>slot,
-      debugFlags,debugParty,debugCatalog:()=>debugMode?debugSandbox?.catalog():null,startDebugScenario,
+      debugFlags,debugParty,debugMonsters,debugCatalog:()=>debugMode?debugSandbox?.catalog():null,startDebugScenario,
       setAddons(on,{dangerRed=on}={}){
         addonBag=!!on&&!!reserve;addonDanger=!!dangerRed;
         if(['items','status'].includes(fieldPanel?.kind))closeFieldPanel(false);
