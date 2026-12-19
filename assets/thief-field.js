@@ -8,7 +8,7 @@ const definitions=Object.freeze([
 ]);
 const mpOf=a=>Number(a?.mp??a?.stats?.mp??0);
 const eligible=a=>a?.job==='thief'&&(a.hp??a.stats?.hp??0)>0&&a.condition!=='dead'&&a.status!=='dead';
-const skills=a=>eligible(a)?definitions.filter(x=>Number(a.level)>=x.level):[];
+const skills=a=>Array.isArray(a?.debugSkills)?((a.hp??a.stats?.hp??0)>0&&a.condition!=='dead'&&a.status!=='dead'?definitions.filter(x=>a.debugSkills.includes(x.id)):[]):eligible(a)?definitions.filter(x=>Number(a.level)>=x.level):[];
 function markers(room,quest,catalog=g.DQ3Treasure){
  if(!catalog?.entries||typeof catalog.inspect!=='function')return [];
  const found=new Map();
@@ -25,6 +25,6 @@ function use(id,{actor,room,quest,catalog=g.DQ3Treasure}={}){
  const points=markers(room,quest,catalog);
  return id==='treasure-nose'?{ok:true,mpCost:0,count:points.length}:{ok:true,mpCost:skill.mp,points};
 }
-const api=Object.freeze({skills,markers,use});
+const api=Object.freeze({definitions,skills,markers,use});
 g.DQ3ThiefField=api;if(typeof module!=='undefined')module.exports=api;
 })(globalThis);

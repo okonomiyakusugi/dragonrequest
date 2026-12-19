@@ -108,8 +108,10 @@ function transition(s,getTile){
   if(f)return land(L,...f);
   return null;
  }
- if(r==='r166'&&(q.f60cb&giaga.flag)&&same(x,y,giaga.pit)&&dir==='left'){
-  return land(L,145,...giaga.portArrival,'down',{aboard:false,boat:fboat('r145',...port.boat,'up'),cut:'giagaDrop'});
+ if(r==='r166'&&(q.f60cb&giaga.flag)){
+  const pit=towerRaw(r,x,y,getTile);
+  if(pit==null?same(x,y,giaga.pit):(pit&31)===0x1e)
+   return land(L,145,...giaga.portArrival,'down',{aboard:false,boat:fboat('r145',...port.boat,'up'),cut:'giagaDrop'});
  }
  if(r==='r145'&&s.aboard&&same(x,y,port.shipExit)&&dir==='right'){
   return field(L,...port.offshore,'right',{aboard:true,boat:fboat(L,...port.offshore,'right')});
