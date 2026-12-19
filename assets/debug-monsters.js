@@ -36,6 +36,7 @@ function measuredArt(){
  add(136,g.DQ3FirstKandataArt?.kandar);
  add(137,g.DQ3_BAHARATA_BATTLE?.art?.kandar);
  add(138,g.DQ3_BAHARATA_BATTLE?.art?.underling);
+ for(const [id,r] of Object.entries(g.DQ3SfcAreas?.art||{}))add(+id,r);
  return artCache=out;
 }
 function catalog(){
@@ -46,7 +47,7 @@ function catalog(){
 }
 const valid_recipe=recipe=>Array.isArray(recipe)&&recipe.length>=1&&recipe.length<=LIMIT&&
  Array.from(recipe).every(id=>Number.isInteger(id)&&id>=0&&id<COUNT);
-function make(recipe){
+function build(recipe,field=false){
  if(!valid_recipe(recipe))return null;
  const facts=catalog();if(facts.length!==COUNT||facts.some(r=>!r))return null;
  const original=measuredArt(), byId=new Map();
@@ -79,10 +80,10 @@ function make(recipe){
   groups.push({...row,id:name,nativeId:id,members});
  }
  const enemyArt={art,drawEnemy(c,id,x,y){const p=pixels.get(id);if(!p)return false;for(const [u,v,color] of p){c.fillStyle=color;c.fillRect(x+u,y+v,1,1);}return true;}};
- return {id:'debug-monsters',nativeDungeon:true,positions,groups,enemyArt,
-  evidence:'試験用の任意編成。基本能力はFC版。敵の行動・特殊効果・配置は原作未照合。'};
+ return {id:field?'sfc-area-'+recipe.join('-'):'debug-monsters',nativeDungeon:true,positions,groups,enemyArt,
+  evidence:field?'出現種はSFC版資料。確率と編成数は暫定。敵の基本能力と画像はFC版。':'試験用の任意編成。基本能力はFC版。敵の行動・特殊効果・配置は原作未照合。'};
 }
-const api=Object.freeze({catalog,make,LIMIT,COUNT});
+const api=Object.freeze({catalog,record:id=>catalog()[id]??null,make:recipe=>build(recipe),field:recipe=>build(recipe,true),LIMIT,COUNT});
 g.DQ3DebugMonsters=api;
 if(typeof module!=='undefined')module.exports=api;
 })(globalThis);

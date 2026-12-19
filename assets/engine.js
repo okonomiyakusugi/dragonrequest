@@ -754,6 +754,7 @@
            s.room==='surface'&&id==='r1'?'romaria-in':s.room==='r1'&&id==='surface'?'romaria-out':null;
       beginScreenCut(measured??(worldLayer(id)?'map':'map-in'),()=>setScene(id,pos,dir));
     };
+    let sfcAreaSampler=null;
     function startNormalEncounter(prev){
       if(airborne()||!encounterSampler||!globalThis.DQ3_NORMAL_BATTLE||!s.complete||s.aboard)return;
       const spot={room:s.room,x:s.x,y:s.y,heroLead:(guild?.snapshot()?.party?.[0]??'hero')==='hero',terrain:worldLayer(s.room)?fieldTile(s.room,s.x,s.y):nativeTile(s.x,s.y),aboard:s.aboard,night:!!s.quest.overworldNight};
@@ -761,7 +762,12 @@
       let encounter;
       const measuredDungeon=noanielsDungeonSampler&&noanielsDungeonRules.scope(spot)?[noanielsDungeonSampler,noanielsDungeonRules]:
         upperDungeonSampler&&upperDungeonRules.scope(spot)?[upperDungeonSampler,upperDungeonRules]:standardNajimi(spot)||standardNoaniels(spot)||standardForest(spot)||standardCape(spot)||standardLower(spot);
-      if(measuredDungeon&&!s.checkpoint){
+      const sfc=globalThis.DQ3SfcAreas;
+      if(opt.sfcEncounterAreas===true&&!comparisonOnly&&!s.checkpoint&&sfc?.scope(spot)&&globalThis.DQ3DebugMonsters){
+        sfcAreaSampler??=sfc.create({rng:opt.encounterRandom??opt.battleRandom});
+        const result=sfcAreaSampler.step({...spot,storyLate:s.quest.f60c5,storyBaramos:s.quest.f60cb});
+        if(result.kind==='battle')encounter=result.encounter;
+      }else if(measuredDungeon&&!s.checkpoint){
         const [sampler,rules]=measuredDungeon;
         // A missed, unverified, or no-profile roll is terminal for this step.
         const lastRaw=!worldLayer(s.room)&&nativeTile(...prev);
@@ -3551,7 +3557,7 @@
       endingPlayer?.release();endingPlayer=null;
       innWallet=false;
       dlg=walk=sequence=townCut=battle=guild=registration=shop=stairsCut=restCut=sealCut=itemPanel=fieldPanel=chapterCut=rescuePose=rockMove=innCut=lateCut=olivia=null;mainReveal?.clear();panelReveal?.clear();
-      clearInputs();encounterSampler?.reset();midSampler?.reset();frame=menu=elderAge=elderStep=0;elderX=112;elderY=80;elderTarget=null;elderDir='left';
+      clearInputs();encounterSampler?.reset();midSampler?.reset();sfcAreaSampler?.reset();frame=menu=elderAge=elderStep=0;elderX=112;elderY=80;elderTarget=null;elderDir='left';
       s={goldenClawsResearch:opt.goldenClawsResearch===true,room:'upstairs',x:4,y:6,dir:'down',mode:'walk',event:null,page:-1,goal:'おかあさんの　はなしをきく',quest:quest?.restore()||{},complete:false,aboard:false,checkpoint:false,visited:['aliahan'],gold:0,hp:15,mp:6,experience:0,items:initialEquipment.slice(),equipment:initialEquipment.slice(),reserveBag:[],vault:{gold:0,items:[]},vaultPending:[],vaultMerchantMigrated:false,condition:null,flags:{},referenceFrame:null};
       if(heroName!=='ああああ'||starters)setGuild({hero:{name:heroName},...(starters?{roster:starters}:{})});
       setScene(maps.upstairs?'upstairs':Object.keys(maps)[0],[4,6],'left');

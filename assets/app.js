@@ -314,20 +314,21 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)releasePad(
   const loadEncounterScript=(file,check)=>window[check]?Promise.resolve(true):new Promise(resolve=>{
     const el=document.createElement('script');
     const timeout=setTimeout(()=>{el.remove();resolve(false);},5000);
-    el.src='./assets/'+file+'.js';
+    const [name,cache]=file.split('?');el.src='./assets/'+name+'.js'+(cache?'?'+cache:'');
     const done=ok=>{clearTimeout(timeout);resolve(ok);};
     el.onload=()=>done(!!window[check]);el.onerror=()=>done(false);
     document.head.appendChild(el);
   });
+  const sfcEncounterAreas=standardPlay&&options.get('encounters')!=='fc';
   const [nativeReady,clawReady,localDungeonReady,noanielsReady]=await Promise.all([
-    (compareEncounter||compareDungeon||debug.enabled)&&loadEncounterScript('encounters-native-candidate','DQ3NativeEncounters'),
+    (sfcEncounterAreas||compareEncounter||compareDungeon||debug.enabled)&&loadEncounterScript('encounters-native-candidate','DQ3NativeEncounters'),
     compareDungeon&&loadEncounterScript('encounter-golden-claws','DQ3GoldenClawEncounter'),
-    (compareDungeon||debug.enabled)&&loadEncounterScript('encounters-upper-dungeons-observed','DQ3UpperDungeonObserved'),
-    (compareDungeon||debug.enabled)&&loadEncounterScript('encounters-noaniels-observed','DQ3NoanielsDungeonObserved')
+    (sfcEncounterAreas||compareDungeon||debug.enabled)&&loadEncounterScript('encounters-upper-dungeons-observed','DQ3UpperDungeonObserved'),
+    (sfcEncounterAreas||compareDungeon||debug.enabled)&&loadEncounterScript('encounters-noaniels-observed','DQ3NoanielsDungeonObserved')
   ]);
-  if(debug.enabled)await Promise.all([
+  if(debug.enabled||sfcEncounterAreas)await Promise.all([
     loadEncounterScript('debug-monster-facts','DQ3DebugMonsterFacts'),
-    loadEncounterScript('debug-monsters','DQ3DebugMonsters')
+    loadEncounterScript('debug-monsters?v=1.0.106','DQ3DebugMonsters')
   ]);
   const dungeonReady=compareDungeon&&nativeReady&&clawReady&&localDungeonReady&&noanielsReady&&typeof window.DQ3NativeEncounters.gate==='function';
   if(compareEncounter&&!nativeReady||compareDungeon&&!dungeonReady)get('research-banner').textContent='原作遭遇の比較データを読み込めなかったため、従来の遭遇で起動しました。';
@@ -343,7 +344,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)releasePad(
      (compareEncounter||compareDungeon)?Promise.resolve(true):loadEncounterScript('encounters-noaniels-observed','DQ3NoanielsDungeonObserved')
     ]).then(flags=>{if(!flags.every(Boolean))lowerLoad=null;});
   }
-  game=await window.DQ3.create(canvas,{reserveBag:bagRequested,hdJobs:hdJobsRequested,registrationSeeds:seedsRequested,equipmentExtras:equipRequested,settingsEnabled:standardPlay,fieldSettings:{bgm:volume(audioPreference.bgm),se:volume(audioPreference.se),travelers:travelersRequested,mastery:standardPlay&&(options.has('mastery')?options.get('mastery')!=='0':userSettings.mastery!==false),textSpeed:userSettings.textSpeed,battleSpeed:userSettings.battleSpeed,bag:bagRequested,equip:equipRequested,mantan:standardPlay&&userSettings.mantan!==false},onSettingsChange:settings=>{updateVolumes(settings);if(standardPlay)try{window.localStorage.setItem(settingsKey,JSON.stringify(settings));}catch{}},stepBack:true,skillsEnabled:!comparisonRun&&!compareEncounter&&!compareDungeon&&options.get('skills')==='1',dangerRed:options.get('red')==='1',nativeEncounters:compareEncounter&&nativeReady,upperDungeonEncounters:dungeonReady,nativeLowerField:!comparisonRun,najimiLive:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeHoimiSlime:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeHunterFly:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeBaharataAnt:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeNoanielsEntrances:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeForestBasement:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeCapeCave:!comparisonRun&&!compareEncounter&&!compareDungeon,measuredBattle:!(compareEncounter&&nativeReady),requireBookSelection:!comparisonRun,startPaused:!comparisonRun,comparisonOnly:comparisonRun,debugMode:debug.enabled,onChange:show,onStairLanding:stopAssist,onAssetState:k=>{
+  game=await window.DQ3.create(canvas,{reserveBag:bagRequested,hdJobs:hdJobsRequested,registrationSeeds:seedsRequested,equipmentExtras:equipRequested,settingsEnabled:standardPlay,fieldSettings:{bgm:volume(audioPreference.bgm),se:volume(audioPreference.se),travelers:travelersRequested,mastery:standardPlay&&(options.has('mastery')?options.get('mastery')!=='0':userSettings.mastery!==false),textSpeed:userSettings.textSpeed,battleSpeed:userSettings.battleSpeed,bag:bagRequested,equip:equipRequested,mantan:standardPlay&&userSettings.mantan!==false},onSettingsChange:settings=>{updateVolumes(settings);if(standardPlay)try{window.localStorage.setItem(settingsKey,JSON.stringify(settings));}catch{}},stepBack:true,skillsEnabled:!comparisonRun&&!compareEncounter&&!compareDungeon&&options.get('skills')==='1',dangerRed:options.get('red')==='1',nativeEncounters:compareEncounter&&nativeReady,upperDungeonEncounters:dungeonReady,nativeLowerField:!comparisonRun,najimiLive:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeHoimiSlime:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeHunterFly:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeBaharataAnt:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeNoanielsEntrances:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeForestBasement:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeCapeCave:!comparisonRun&&!compareEncounter&&!compareDungeon,measuredBattle:!(compareEncounter&&nativeReady),requireBookSelection:!comparisonRun,startPaused:!comparisonRun,sfcEncounterAreas,comparisonOnly:comparisonRun,debugMode:debug.enabled,onChange:show,onStairLanding:stopAssist,onAssetState:k=>{
     mapAssetState=k;
     if(game)show(game.state());
   },onBlocked:()=>stopAssist(),onSound:k=>{if(soundOn)useSound(()=>audio?.play(k));},onScene:k=>{if(['lower','r46','r163','r60','r214','r215','r151','r159','r45'].includes(k))prepareLowerField();scene=({upstairs:'home',downstairs:'home',home_up:'home',home_down:'home',king:'castle',throne:'castle',registration:'town'})[k]||k;},onFinish:show});
