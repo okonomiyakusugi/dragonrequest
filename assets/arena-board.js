@@ -447,7 +447,7 @@ function create({entries,lookup,byte:sample,action,other,actionCount,precacheFor
    const loss=defense[target]>>>1;
    if(!r.accept(turn.token,now.units.map(u=>u.hp),true))return denied('Rukanan commit');
    if(hit)defense[target]-=loss;
-   queue.push({type:'text',id:2,actor,target,spell:'ルカナン',effectFollows:true,canPause:true},{type:'text',id:hit?21:18,actor,target,spell:'ルカナン',loss:hit?loss:null,canPause:true});
+   queue.push({type:'text',id:2,actor,target,spell:'ルカナン',effectFollows:true,canPause:true,nativeRukananPrelude:16},{type:'text',id:hit?21:18,actor,target,spell:'ルカナン',loss:hit?loss:null,canPause:true});
    return null;
   }
   if(proposed.kind!=='ordinary'&&proposed.kind!=='critical'){
@@ -877,7 +877,7 @@ function create({readGold,commitGold,loadCard,exposedLevel,allocateMatch,maxGold
   if(w.hide!=null)hiddenSlots.add(w.hide);
   // Original arena even uses the enemy swing for both sides (X=$16).
   // Reuse the original $0E impact and $1A miss waveforms, not the party $18 miss.
-  const cue=({1:'enemy-attack',12:'enemy-impact',34:'party-dodge'})[w.id];
+  const cue=w.id===2&&w.nativeRukananPrelude===16?'arena-rukanan':({1:'enemy-attack',12:'enemy-impact',17:'arena-critical',34:'party-dodge'})[w.id];
   if(cue)combatCue={seq:++cueSeq,name:cue,id:w.id};
   pending={...w};entry={...pending};show('battle',pending.id);return true;
  }
@@ -1462,7 +1462,7 @@ const autoDefaults=new Map([[1,23],[2,45],[12,69],[13,41],[18,67],[34,59],[47,67
 function cadence(v){
  if(v.phase==='appearance')return 96;
  if(v.id===17||v.id===1&&v.entry?.criticalFollows)return 22;
- if(v.id===2&&v.entry?.spell==='ルカナン')return 26;
+ if(v.id===2&&v.entry?.spell==='ルカナン')return 26+(v.entry.nativeRukananPrelude||0);
  if(v.id===21)return 45;
  if(v.id===2&&v.entry?.spell==='メラ'&&v.entry?.effectFollows)return 21;
  if(v.id===2&&v.entry?.effectFollows)return 26;
@@ -1494,7 +1494,8 @@ function timed(base,{textInstant=false,heroName=()=>'',getText,timing}={}){
  function state(){
   const v=sync();
   const copy=getText(v,heroName());
-  const ready=v.phase==='battle'?age>=(v.id===12?7:4):v.phase==='appearance'?age>=52:reveal.done();
+  const lead=v.phase==='battle'&&v.id===2?v.entry?.nativeRukananPrelude||0:0;
+  const ready=v.phase==='battle'?age>=lead+(v.id===12?7:4):v.phase==='appearance'?age>=52:reveal.done();
   let lines=reveal.lines();
   if(v.phase==='appearance')lines=age>=52?[]:copy.slice(0,Math.floor(age/5));
   if(v.phase==='battle'){
@@ -1503,7 +1504,7 @@ function timed(base,{textInstant=false,heroName=()=>'',getText,timing}={}){
    if(v.id===12||v.id===34||v.id===122)lines=age>=7?copy:copy.slice(0,v.entry?.critical?2:1);
    else if(v.id===17)lines=age>=4?copy:copy.slice(0,1);
    else if(v.id===13&&v.entry?.critical)lines=age>=4?copy:copy.slice(0,3);
-   else lines=age>=4?copy:[];
+   else lines=age>=lead+4?copy:[];
   }
   if(v.phase==='result'&&v.id===206)lines=age>=43?copy:age>=4?copy.slice(0,1):[];
   const presenting=(manual.has(v.phase)||watched.has(v.phase))&&active;

@@ -2,6 +2,25 @@
 (function (g) {
 'use strict';
 const INT=(n,min=0,max=65535)=>Number.isInteger(n)&&n>=min&&n<=max;
+// HD-inspired optional jobs. Uses the browser battle balance; no rescue unlocks.
+const hdCatalog=Object.freeze(Object.fromEntries([
+ ['lick','なめまわし','monster-wrangler',1,2,'enemy','flinch'],
+ ['song','やすらぎのうた','monster-wrangler',6,5,'party','heal',20,30],
+ ['groom','けづくろい','monster-wrangler',11,5,'ally','heal',50,60],
+ ['blade','やいばくだき','monster-wrangler',13,6,'enemy','blade'],
+ ['yell','おたけび','monster-wrangler',18,4,'all','flinch'],
+ ['biglick','ひゃくれつなめ','monster-wrangler',20,7,'enemy','biglick'],
+ ['fire','かえんのいき','monster-wrangler',23,5,'all','breath',30,40],
+ ['rock','がんせきおとし','monster-wrangler',27,14,'all','rock',80,120],
+ ['parabreath','やけつくいき','monster-wrangler',36,9,'all','paralysis'],
+ ['ice','かがやくいき','monster-wrangler',44,22,'all','breath',120,140],
+ ['sand','すなけむり','thief',1,3,'group','sand'],
+ ['sleep','ねむりアタック','thief',5,5,'enemy','sleep'],
+ ['wind','ウイングブロウ','thief',9,3,'enemy','wind'],
+ ['para','しびれアタック','thief',12,5,'enemy','paraHit'],
+ ['assassin','アサシンアタック','thief',16,4,'enemy','assassin']
+].map(([id,label,job,lv,mp,target,kind,min,max])=>[id,Object.freeze({id,label,job,lv,mp,target,kind,min,max})])));
+const hdSkills=a=>a?Object.values(hdCatalog).filter(s=>s.job===a.job&&(a.level??1)>=s.lv):[];
 const listTypes=Object.freeze(['attack','defend','escape']);
 const APPROX=Object.freeze({
  source:'仮計算: 単独3羽の実測の範囲に合わせた近似。FC版の式としては未検証。',
@@ -63,8 +82,8 @@ function createBattle(cfg={}){
  const spellRules=typeof rules.spells?.list==='function'&&typeof rules.spells?.validate==='function'&&typeof rules.spells?.cast==='function'?rules.spells:null;
  const special=spellRules?.special;
  const itemRules=['list','targets','validate','use'].every(k=>typeof rules.items?.[k]==='function')?rules.items:null;
- const skills=cfg.skillsEnabled===true,covers=new Map();
- const party=cfg.party.map(v=>fighter(v,'party',undefined,spellRules||skills,itemRules));
+ const skills=cfg.skillsEnabled===true,hd=cfg.hdJobs===true,covers=new Map(),flinch=new Set(),hdSand=new Set();
+ const party=cfg.party.map(v=>fighter(v,'party',undefined,spellRules||skills||hd,itemRules));
  const groups=cfg.groups.map(group=>{
    if(!text(group.id)||!text(group.name)||!Array.isArray(group.members)||!group.members.length||group.members.length>9)
      throw new TypeError('Invalid enemy group');
@@ -125,7 +144,8 @@ function createBattle(cfg={}){
      if(miss){add(miss,{actor:attacker.id,target:actor.id});return;}
    }else{
      if(rules.dodge(snapshot(attacker),snapshot(actor),rnd())){add('dodge',{actor:attacker.id,target:actor.id});return;}
-     if(attacker.blinded&&(rules.blindedMiss||spellRules?.blindMiss)?.(snapshot(attacker),rnd)){add('attack-miss',{actor:attacker.id,target:actor.id});return;}
+     if((attacker.blinded||hdSand.has(attacker.id))&&
+       ((rules.blindedMiss||spellRules?.blindMiss)?.({...snapshot(attacker),blinded:true},rnd)??(hdSand.has(attacker.id)&&rnd()<.625))){add('attack-miss',{actor:attacker.id,target:actor.id});return;}
    }
    // Native party crits, where enabled, are rolled after the hit gates.
    if(attacker.side==='party'&&typeof rules.criticalDamage==='function'&&rules.playerCritical?.(snapshot(attacker),snapshot(actor),rnd)){
@@ -190,7 +210,7 @@ function createBattle(cfg={}){
  function enemyTurn(guards){
    const order=turnOrder(living(foes));
    rules.reserveEnemy?.({foes:clone(living(foes)),party:clone(living(party)),rng:rnd,turn});
-   for(const [e] of order){if(!living(party).length)break;if(!sleepUsesTurn(e)&&!confusion(e,guards))repeatEnemy(e,guards);}
+   for(const [e] of order){if(!living(party).length)break;if(flinch.delete(e.id)){add('hd-flinch',{actor:e.id});continue;}if(!sleepUsesTurn(e)&&!confusion(e,guards))repeatEnemy(e,guards);}
  }
  function round(commands){
    if(phase!=='command')throw new Error('Battle is not awaiting commands');
@@ -200,6 +220,11 @@ function createBattle(cfg={}){
    const by=new Map(commands.map(c=>[c?.actor,c]));
    for(const actor of actors){
      const c=by.get(actor.id);
+     if(c?.type==='skill'){
+       const h=hd&&hdSkills(actor).find(v=>v.id===c.skill);
+       if(!h||actor.mp<h.mp||!(['party','all'].includes(h.target)||h.target==='ally'&&actors.some(v=>v.id===c.target)||h.target==='enemy'&&usable.some(v=>v.id===c.target)||h.target==='group'&&groups.some(v=>v.id===c.target&&living(v.members).length)))throw new TypeError('Invalid skill or target for '+actor.id);
+       continue;
+     }
      if(c?.type==='cover'){
        if(!skills||actor.job!=='warrior'||!actors.some(v=>v!==actor&&v.id===c.target))throw new TypeError('Invalid cover target');
        continue;
@@ -230,6 +255,7 @@ function createBattle(cfg={}){
      if(rules.reserveBeforeInitiative!==true)rules.reserveEnemy?.({foes:clone(usable),party:clone(actors),rng:rnd,turn});
      for(const [c] of order){
        if(!c.hp||!living(party).length||!living(foes).length||special?.immune(c,turn)||special&&!special.canAct(c,[...party,...foes],turn))continue;
+       if(c.side==='enemy'&&flinch.delete(c.id)){add('hd-flinch',{actor:c.id});continue;}
        if(sleepUsesTurn(c)||confusion(c,guards))continue;
        if(c.side==='enemy'){repeatEnemy(c,guards);continue;}
        if(special?.dragon(c,turn)&&special.dragonBreath(c,living(foes),turn,{rng:rnd,emit:add,hit:(target,amount)=>{
@@ -238,6 +264,53 @@ function createBattle(cfg={}){
         if(!target.hp)add('knockout',{actor:target.id});
        }}))continue;
        const op=by.get(c.id);
+       if(op.type==='skill'){
+         const h=hdCatalog[op.skill], amount=(lo,hi)=>lo+Math.floor(rnd()*(hi-lo+1));
+         if(c.mp<h.mp){add('hd-skill-mp',{actor:c.id});continue;}
+         c.mp-=h.mp;add('hd-skill',{actor:c.id,skill:h.label,remainingMp:c.mp});
+         if(h.kind==='heal'){
+           for(const t of living(party).filter(v=>h.target==='party'||v.id===op.target)){
+             const gain=Math.min(t.maxHp-t.hp,amount(h.min,h.max));
+             t.hp+=gain;add('hd-heal',{actor:c.id,target:t.id,amount:gain,remainingHp:t.hp});
+           }
+           continue;
+         }
+         const targets=h.target==='group'?living(groups.find(v=>v.id===op.target).members):h.target==='all'?living(foes):living(foes).filter(v=>v.id===op.target);
+         const announce=(t,kind,ok)=>add('hd-skill-effect',{actor:c.id,target:t.id,kind,ok});
+         const hurt=(t,n)=>{
+           // Do not let the optional moves bypass metal immunity or deal more than legal HP.
+           if(/メタル/.test(t.name))n=Math.min(1,n);
+           t.hp=Math.max(0,t.hp-n);add('hd-hurt',{actor:c.id,target:t.id,damage:n,remainingHp:t.hp});
+           if(!t.hp)add('knockout',{actor:t.id});
+         };
+         for(const t of targets){
+           if(special?.immune(t,turn)){announce(t,h.kind,false);continue;}
+           if(h.kind==='sand'){
+             const ok=hdSand.has(t.id)||rnd()<.65;if(ok)hdSand.add(t.id);announce(t,'sand',ok);
+           }else if(h.kind==='flinch'||h.kind==='biglick'||h.kind==='paralysis'){
+             const ok=rnd()<(h.kind==='biglick'?.7:.5);
+             if(ok){if(h.kind==='paralysis')t.condition='paralyzed';else flinch.add(t.id);if(h.kind==='biglick')t.defense=Math.floor(t.defense/2);}
+             announce(t,h.kind,ok);
+           }else if(h.kind==='breath'||h.kind==='rock'){
+             if(h.kind==='rock'&&rnd()<.12){announce(t,'miss',false);continue;}
+             hurt(t,amount(h.min,h.max));
+           }else{
+             const impact=Math.max(0,rules.damage(snapshot(c),snapshot(t),rnd()));
+             hurt(t,impact);
+             if(!t.hp)continue;
+             if(h.kind==='wind'){hurt(t,amount(6,14));continue;}
+             const ok=rnd()<(h.kind==='assassin'?.12:.5);
+             if(ok){
+               if(h.kind==='blade')t.attack=Math.max(1,Math.floor(t.attack*.75));
+               if(h.kind==='sleep')t.battleSleep=3;
+               if(h.kind==='paraHit')t.condition='paralyzed';
+               if(h.kind==='assassin'&&!/メタル/.test(t.name))hurt(t,t.hp);
+             }
+             if(h.kind!=='assassin'||!ok||t.hp)announce(t,h.kind,h.kind==='assassin'?false:ok);
+           }
+         }
+         continue;
+       }
        if(op.type==='cover'){
         const target=party.find(v=>v.id===op.target);
         if(target?.hp>0&&!covers.has(target.id)){covers.set(target.id,c);add('cover-ready',{actor:c.id,target:target.id});}
@@ -311,7 +384,7 @@ const observations=Object.freeze({
  slimeCrowSample:Object.freeze({fieldX:170,fieldY:224,slimeHp:Object.freeze([8,6]),crowHp:Object.freeze([8]),goldTotal:6,experienceTotal:13,heroFinalHp:3}),
  notes:'Early replay confirms candidate species and one group sample. No original zone table, encounter rate, escape odds, multi-party reward division, AI or damage formula implied.',
 });
-const api=Object.freeze({createBattle,createEncounterSampler,provisionalRules:APPROX,observations});
+const api=Object.freeze({hdSkills,createBattle,createEncounterSampler,provisionalRules:APPROX,observations});
 g.DQ3_WAR_RESEARCH=api;
 if(typeof module!=='undefined')module.exports=api;
 })(globalThis);

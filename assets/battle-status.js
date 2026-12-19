@@ -1,8 +1,8 @@
 /* FC Rev 0A battle HUD, independently testable from battle progression. */
 (function(g){
 'use strict';
-const JOBS=Object.freeze({hero:'ゆ',warrior:'せ',fighter:'ぶ',mage:'ま',cleric:'そ',merchant:'し',jester:'あ',sage:'け'});
-const LABEL=Object.freeze({hero:'ゆうしゃ',warrior:'せんし',fighter:'ぶとうか',mage:'まほうつかい',cleric:'そうりょ',merchant:'しょうにん',jester:'あそびにん',sage:'けんじゃ'});
+const JOBS=Object.freeze({hero:'ゆ',warrior:'せ',fighter:'ぶ',mage:'ま',cleric:'そ',merchant:'し',jester:'あ',sage:'け','monster-wrangler':'ま',thief:'と'});
+const LABEL=Object.freeze({hero:'ゆうしゃ',warrior:'せんし',fighter:'ぶとうか',mage:'まほうつかい',cleric:'そうりょ',merchant:'しょうにん',jester:'あそびにん',sage:'けんじゃ','monster-wrangler':'まものつかい',thief:'とうぞく'});
 const WIDTH=[0,64,96,144,176]; 
 const CONDITION=Object.freeze({
  dead:'しに',poison:'どく',paralyzed:'マヒ',asleep:'ねむり',confused:'こんらん',curse:'のろい'

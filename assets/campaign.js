@@ -14,6 +14,7 @@
    'r150:r80':'right','r80:r85':'up','r85:r86':'right','r86:r85':'left','r85:r84':'left','r84:r83':'left',
    'r83:r84':'right','r84:r85':'right',
    'r59:r209':'right','r209:r59':'left','r209:r210':'right','r210:r209':'left',
+   'r210:r211':'right','r211:r210':'left','r211:r212':'right','r212:r211':'left','r212:r213':'right','r213:r212':'left',
    'r10:r113':'up','r43:r148':'left','r44:r148':'left','r148:r43':'right','r148:r44':'right','r52:r178':'left','r178:r52':'right','r24:r139':'left','r139:r24':'right','r2:r78':'right','r78:r2':'left','r54:r188':'left','r188:r54':'right','r188:r189':'left','r189:r188':'right','r69:r159':'left','r159:r69':'right','r1:r74':'right','r74:r1':'left','r1:r72':'left','r72:r1':'right','r15:r126':'right','r126:r15':'left','r74:r75':'right','r74:r155':'right','r155:r77':'right','r75:r76':'right','r76:r75':'left','r75:r74':'left','r155:r74':'left','r77:r155':'left','r10:r112':'right','r112:r10':'left','r10:r111':'left','r111:r10':'right','r98:r99':'right','r99:r98':'left','r99:r100':'right','r100:r99':'left','r55:r190':'left','r190:r55':'right','r190:r191':'left','r191:r190':'right','r21:r134':'left','r134:r21':'right','r14:r125':'right','r125:r14':'left'
  };
  const sideStairs={
@@ -131,7 +132,10 @@
   'r164:14,24':['ur',165,[7,31],'left'],'r165:7,31':['rd',164,[14,24],'right'],
   'r46:27,49':['rd',163,[31,12],'left'],'r163:31,12':['ur',46,[27,49],'right'],
   'r163:22,13':['dl',164,[23,11],'left'],'r164:23,11':['rd',163,[22,13],'right'],
-  'r164:29,20':['rl',165,[22,9],'left'],'r165:22,9':['urdl',164,[29,20],'right']
+  'r164:29,20':['rl',165,[22,9],'left'],'r165:22,9':['urdl',164,[29,20],'right'],
+  // Rev0A: separate original stairs that the town-specific guard previously hid.
+  'r46:13,47':['rd',163,[5,40],'left'],'r163:5,40':['ru',46,[13,47],'right'],
+  'r163:7,45':['rd',164,[13,2],'left'],'r164:13,2':['rlu',163,[7,45],'right']
  };
  function townEntry({x,y,dir,aboard,airborne,quest}){
    if(aboard||airborne||quest?.ramia?.aboard)return null;
