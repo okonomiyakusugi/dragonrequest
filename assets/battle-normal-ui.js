@@ -8,8 +8,8 @@ function create(cfg={}){
  const HUD=g.DQ3_BATTLE_STATUS??(typeof module!=='undefined'?require('./battle-status.js'):null);
  const enemyArt=cfg.enemyArt??g.DQ3_ENCOUNTERS;
  if(!g.DQ3_WAR_RESEARCH||!enemyArt)throw new Error('Load battle-general.js and enemy art first');
- const e=cfg.encounter, p=cfg.party,skills=cfg.skillsEnabled===true&&!cfg.createModel,hd=cfg.hdJobs===true&&!cfg.createModel;
- const model=(cfg.createModel??g.DQ3_WAR_RESEARCH.createBattle)({party:p,groups:e?.groups,encounterId:e.id,rng:cfg.rng,rules:cfg.rules,skillsEnabled:skills,hdJobs:hd,
+ const e=cfg.encounter, p=cfg.party,skills=cfg.skillsEnabled===true&&!cfg.createModel,hd=cfg.hdJobs===true&&(!cfg.createModel||cfg.allowDebugSkills===true);
+ const model=(cfg.createModel??g.DQ3_WAR_RESEARCH.createBattle)({party:p,groups:e?.groups,encounterId:e.id,rng:cfg.rng,rules:cfg.rules,skillsEnabled:skills,hdJobs:hd,debugSkillsEnabled:cfg.allowDebugSkills===true,
    canEscape:cfg.canEscape,allowBattleReturn:cfg.allowBattleReturn,onFinish:out=>cfg.onFinish?.({...out,encounter:e.id})});
  const spellModule=!cfg.createModel&&typeof cfg.rules?.spells?.list==='function'&&typeof cfg.rules.spells.validate==='function'&&typeof cfg.rules.spells.cast==='function'?cfg.rules.spells:null;
  const spellCommand=cfg.createModel?cfg.spellCommand:spellModule&&(cfg.spellCommand??(({actor})=>spellModule.list(actor)));

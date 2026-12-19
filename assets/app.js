@@ -2,7 +2,9 @@
 const get=id=>document.getElementById(id),canvas=get('play'), status=get('status'), location=get('location'), pick=get('refpick'), pic=get('refpic');
 const eventChecks=Object.freeze({'portoga-truth':'老人に「はなす」と、「はい」「いいえ」で返事が変わります。','assaram-night':'夜のアッサラーム。正面の住人に「はなす」と始まります。',assaram:'武器屋に向いています。Aでコマンドを開き、「はなす」。', 'romaria-crown':'王さまに「はなす」と、王位を引き受けるか試せます。','isis-door':'まほうのかぎを所持。正面の扉に向いたままA。',baharata:'バハラタ入口。町で話を聞いて、誘拐事件を進めます。','baramos-barrier':'右に1マス進むとバリア床を踏みます。効果音は「音声オン」で確認できます。',giaga:'バラモス撃破後。左に1マスで大穴に落ちます。',baramos:'バラモスに向いています。Aでコマンドを開き、「はなす」。',zoma:'上に1マス進むと四連戦が始まります。'});
 const jumpId=new URLSearchParams(window.location.search).get('compare');
-const comparisonId=Object.hasOwn(eventChecks,jumpId)?jumpId:null,comparisonRun=comparisonId!==null;
+const debug=window.DQ3DebugMenu?.boot(window.location.search)??{enabled:false,id:'baharata'};
+const comparisonId=debug.enabled?debug.id:Object.hasOwn(eventChecks,jumpId)?jumpId:null,comparisonRun=comparisonId!==null;
+let debugPanel=null;
 const bootCanvas=get('bootScreen'),bootContext=bootCanvas.getContext('2d');
 let launchPhase=comparisonRun?'play':'title',bookScreen=null,titleEpoch=0,mapAssetState='ready';
 bootCanvas.hidden=comparisonRun;
@@ -22,20 +24,12 @@ function setRef(){let r=refs[Number(pick.value)];if(r){pic.src=r.url;pic.alt=r.n
 pick.addEventListener('change',()=>{setRef();canvas.focus({preventScroll:true});});
 get('compare').addEventListener('click',e=>{const on=e.currentTarget.getAttribute('aria-pressed')!=='true';e.currentTarget.setAttribute('aria-pressed',on);get('reference').hidden=!on;get('frame').classList.toggle('compare',on);if(on){const s=game?.state();const ii=refs.findIndex(r=>r.room&&r.room===s?.room);const i=ii>=0?ii:s?.complete?6:s?.event==='king'?5:s?.event==='wake'&&s.page===0?7:s?.event==='wake'?0:s?.event==='story'?8:({upstairs:1,town:2,castle:3,king:4})[s?.room];if(i!==undefined)pick.value=String(i);setRef();}canvas.focus({preventScroll:true});});
 let game, audio, soundOn=false, scene=null;
-const options=new URLSearchParams(window.location.search), addonKey='aliahan-options-v1:bag';
-const readAddon=()=>{try{return window.localStorage.getItem(addonKey);}catch{return null;}};
+const options=new URLSearchParams(window.location.search), settingsKey='aliahan-options-v2:preferences';
 const standardPlay=!comparisonRun&&!compareEncounter&&!compareDungeon;
-const bagRequested=options.has('bag')?options.get('bag')==='1':standardPlay&&readAddon()!=='0';
-const equipRequested=standardPlay&&options.get('equip')!=='0';
-const setAddonLabel=s=>{const b=get('addons');b.textContent='ふくろ・まんたん：'+(s?'オン':'オフ');b.setAttribute('aria-pressed',String(s));};
-setAddonLabel(bagRequested);
-get('addons').addEventListener('click',()=>{
- if(!game)return;
- const {bag,dangerRed}=game.state().addons;
- const on=game.setAddons(!bag,{dangerRed});
- if(!comparisonRun)try{window.localStorage.setItem(addonKey,on?'1':'0');}catch{}
- setAddonLabel(on);
-});
+const readSettings=()=>{try{return JSON.parse(window.localStorage.getItem(settingsKey)||'{}')||{};}catch{return {};}};
+const userSettings=standardPlay?readSettings():{};
+const bagRequested=options.has('bag')?options.get('bag')==='1':standardPlay&&userSettings.bag!==false;
+const equipRequested=standardPlay&&(options.has('equip')?options.get('equip')!=='0':userSettings.equip!==false);
 let assistEnabled=false, assistDir=null;
 const directions=new Set(['up','down','left','right']);
 function stopAssist(){
@@ -143,7 +137,9 @@ get('resume').addEventListener('click',openBooks);
 get('restart').addEventListener('click',()=>{
  if(!game)return;
  if(!comparisonRun){openBooks();return;}
- stopAssist();releasePad();game.startResearchCheckpoint?.(comparisonId);show(game.state());canvas.focus({preventScroll:true});
+ stopAssist();releasePad();
+ if(debugPanel)debugPanel.restart();else game.startResearchCheckpoint?.(comparisonId);
+ show(game.state());canvas.focus({preventScroll:true});
 });
 const soundButton=get('audio');
 let soundAttempt=0,soundStatus='off',lastSoundTry=-Infinity,bookConfirmPending=null;
@@ -326,13 +322,21 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)releasePad(
      (compareEncounter||compareDungeon)?Promise.resolve(true):loadEncounterScript('encounters-noaniels-observed','DQ3NoanielsDungeonObserved')
     ]).then(flags=>{if(!flags.every(Boolean))lowerLoad=null;});
   }
-  game=await window.DQ3.create(canvas,{reserveBag:bagRequested,hdJobs:!comparisonRun&&!compareEncounter&&!compareDungeon&&options.get('jobs')==='1',registrationSeeds:!comparisonRun&&!compareEncounter&&!compareDungeon&&options.get('seeds')==='1',equipmentExtras:equipRequested,stepBack:standardPlay&&options.get('back')!=='0',skillsEnabled:!comparisonRun&&!compareEncounter&&!compareDungeon&&options.get('skills')==='1',dangerRed:options.get('red')==='1',nativeEncounters:compareEncounter&&nativeReady,upperDungeonEncounters:dungeonReady,nativeLowerField:!comparisonRun,najimiLive:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeHoimiSlime:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeHunterFly:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeBaharataAnt:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeNoanielsEntrances:!comparisonRun&&!compareEncounter&&!compareDungeon,measuredBattle:!(compareEncounter&&nativeReady),requireBookSelection:!comparisonRun,startPaused:!comparisonRun,comparisonOnly:comparisonRun,onChange:show,onStairLanding:stopAssist,onAssetState:k=>{
+  game=await window.DQ3.create(canvas,{reserveBag:bagRequested,hdJobs:!comparisonRun&&!compareEncounter&&!compareDungeon&&options.get('jobs')==='1',registrationSeeds:!comparisonRun&&!compareEncounter&&!compareDungeon&&options.get('seeds')==='1',equipmentExtras:equipRequested,settingsEnabled:standardPlay,fieldSettings:{textSpeed:userSettings.textSpeed,battleSpeed:userSettings.battleSpeed,bag:bagRequested,equip:equipRequested,mantan:standardPlay&&userSettings.mantan!==false},onSettingsChange:settings=>{if(standardPlay)try{window.localStorage.setItem(settingsKey,JSON.stringify(settings));}catch{}},stepBack:standardPlay&&options.get('back')!=='0',skillsEnabled:!comparisonRun&&!compareEncounter&&!compareDungeon&&options.get('skills')==='1',dangerRed:options.get('red')==='1',nativeEncounters:compareEncounter&&nativeReady,upperDungeonEncounters:dungeonReady,nativeLowerField:!comparisonRun,najimiLive:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeHoimiSlime:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeHunterFly:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeBaharataAnt:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeNoanielsEntrances:!comparisonRun&&!compareEncounter&&!compareDungeon,measuredBattle:!(compareEncounter&&nativeReady),requireBookSelection:!comparisonRun,startPaused:!comparisonRun,comparisonOnly:comparisonRun,debugMode:debug.enabled,onChange:show,onStairLanding:stopAssist,onAssetState:k=>{
     mapAssetState=k;
     if(game)show(game.state());
   },onBlocked:()=>stopAssist(),onSound:k=>{if(soundOn)useSound(()=>audio?.play(k));},onScene:k=>{if(['lower','r46','r163','r60','r214','r215'].includes(k))prepareLowerField();scene=({upstairs:'home',downstairs:'home',home_up:'home',home_down:'home',king:'castle',throne:'castle',registration:'town'})[k]||k;},onFinish:show});
-  get('addons').disabled=false;
   get('restart').disabled=false;
-  if(comparisonRun){const launcher=get('restart');launcher.textContent='イベントをやり直す';launcher.removeAttribute('aria-haspopup');launcher.removeAttribute('aria-controls');if(!game.startResearchCheckpoint(comparisonId))throw new Error('確認用イベントのロードに失敗');}
+  if(comparisonRun){
+   const launcher=get('restart');launcher.textContent='イベントをやり直す';launcher.removeAttribute('aria-haspopup');launcher.removeAttribute('aria-controls');
+   if(debug.enabled){
+    debugPanel=window.DQ3DebugMenu.mount({game,canvas,initial:comparisonId,onPause:()=>{stopAssist();releasePad();},onChange:(state,id,label)=>{
+     get('research-banner').textContent='比較専用・保存なし｜'+label+'　'+(eventChecks[id]||'');show(state);
+    }});
+    if(!debugPanel||!debugPanel.start(comparisonId))throw new Error('デバッグ用チェックポイントを読み込めませんでした');
+    debugPanel.open();
+   }else if(!game.startResearchCheckpoint(comparisonId))throw new Error('確認用イベントのロードに失敗');
+  }
   else {
    bookScreen=window.DQ3BookScreen?.create(bootCanvas,{books:()=>game.books(),prepareCopy:game.prepareBookCopy,activeBook:()=>game.activeBook(),select:chooseBook,close:closeBooks,onConfirm:bookConfirm});
    if(!bookScreen)throw new Error('冒険の書の画面が読み込めませんでした。');

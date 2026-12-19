@@ -20,7 +20,57 @@ const hdCatalog=Object.freeze(Object.fromEntries([
  ['para','しびれアタック','thief',12,5,'enemy','paraHit'],
  ['assassin','アサシンアタック','thief',16,4,'enemy','assassin']
 ].map(([id,label,job,lv,mp,target,kind,min,max])=>[id,Object.freeze({id,label,job,lv,mp,target,kind,min,max})])));
-const hdSkills=a=>a?Object.values(hdCatalog).filter(s=>s.job===a.job&&(a.level??1)>=s.lv):[];
+const hdSkills=a=>a?Object.values(hdCatalog).filter(s=>Array.isArray(a.debugSkills)?a.debugSkills.includes(s.id):s.job===a.job&&(a.level??1)>=s.lv):[];
+const skillDefinitions=()=>Object.values(hdCatalog).map(s=>({id:s.id,label:s.label}));
+function executeSkill(c,op,{party,foes,groupWithTargets,living,rnd,add,rules,snapshot,flinch,hdSand,special,turn}){
+  const h=hdCatalog[op.skill], amount=(lo,hi)=>lo+Math.floor(rnd()*(hi-lo+1));
+  if(!h)return;
+  if(c.mp<h.mp){add('hd-skill-mp',{actor:c.id});return;}
+  c.mp-=h.mp;add('hd-skill',{actor:c.id,skill:h.label,remainingMp:c.mp});
+  if(h.kind==='heal'){
+    for(const t of living(party).filter(v=>h.target==='party'||v.id===op.target)){
+      const gain=Math.min(t.maxHp-t.hp,amount(h.min,h.max));
+      t.hp+=gain;add('hd-heal',{actor:c.id,target:t.id,amount:gain,remainingHp:t.hp});
+    }
+    return;
+  }
+  const selected=h.target==='enemy'?foes.find(v=>v.id===op.target):null;
+  const targets=h.target==='all'?living(foes):h.target==='group'?living(groupWithTargets(op.target)?.members??[]):
+    selected?.hp>0?[selected]:living(groupWithTargets(selected?.group)?.members??[]).slice(0,1);
+  const announce=(t,kind,ok)=>add('hd-skill-effect',{actor:c.id,target:t.id,kind,ok});
+  const hurt=(t,n)=>{
+    // Do not let the optional moves bypass metal immunity or deal more than legal HP.
+    if(/メタル/.test(t.name))n=Math.min(1,n);
+    t.hp=Math.max(0,t.hp-n);add('hd-hurt',{actor:c.id,target:t.id,damage:n,remainingHp:t.hp});
+    if(!t.hp)add('knockout',{actor:t.id});
+  };
+  for(const t of targets){
+    if(special?.immune(t,turn)){announce(t,h.kind,false);continue;}
+    if(h.kind==='sand'){
+      const ok=hdSand.has(t.id)||rnd()<.65;if(ok)hdSand.add(t.id);announce(t,'sand',ok);
+    }else if(h.kind==='flinch'||h.kind==='biglick'||h.kind==='paralysis'){
+      const ok=rnd()<(h.kind==='biglick'?.7:.5);
+      if(ok){if(h.kind==='paralysis')t.condition='paralyzed';else flinch.add(t.id);if(h.kind==='biglick')t.defense=Math.floor(t.defense/2);}
+      announce(t,h.kind,ok);
+    }else if(h.kind==='breath'||h.kind==='rock'){
+      if(h.kind==='rock'&&rnd()<.12){announce(t,'miss',false);continue;}
+      hurt(t,amount(h.min,h.max));
+    }else{
+      const impact=Math.max(0,rules.damage(snapshot(c),snapshot(t),rnd()));
+      hurt(t,impact);
+      if(!t.hp)continue;
+      if(h.kind==='wind'){hurt(t,amount(6,14));continue;}
+      const ok=rnd()<(h.kind==='assassin'?.12:.5);
+      if(ok){
+        if(h.kind==='blade')t.attack=Math.max(1,Math.floor(t.attack*.75));
+        if(h.kind==='sleep')t.battleSleep=3;
+        if(h.kind==='paraHit')t.condition='paralyzed';
+        if(h.kind==='assassin'&&!/メタル/.test(t.name))hurt(t,t.hp);
+      }
+      if(h.kind!=='assassin'||!ok||t.hp)announce(t,h.kind,h.kind==='assassin'?false:ok);
+    }
+  }
+}
 const listTypes=Object.freeze(['attack','defend','escape']);
 const APPROX=Object.freeze({
  source:'仮計算: 単独3羽の実測の範囲に合わせた近似。FC版の式としては未検証。',
@@ -48,6 +98,7 @@ function fighter(v,side,base,abilities,items){
           agility:v.agility??base?.agility, mp:v.mp??base?.mp??(side==='enemy'?nativeStats?.get(v.nativeId??base?.nativeId)?.mp:0)??0};
  if(abilities){
    if(side==='party'){
+     if(Array.isArray(v.debugSkills))o.debugSkills=v.debugSkills.filter(i=>Object.hasOwn(hdCatalog,i));
      if(typeof v.job==='string')o.job=v.job;
      if(INT(v.level,1,99))o.level=v.level;
      if(INT(v.native07c,0,255))o.native07c=v.native07c;
@@ -274,52 +325,7 @@ function createBattle(cfg={}){
        }}))continue;
        const op=by.get(c.id);
        if(op.type==='skill'){
-         const h=hdCatalog[op.skill], amount=(lo,hi)=>lo+Math.floor(rnd()*(hi-lo+1));
-         if(c.mp<h.mp){add('hd-skill-mp',{actor:c.id});continue;}
-         c.mp-=h.mp;add('hd-skill',{actor:c.id,skill:h.label,remainingMp:c.mp});
-         if(h.kind==='heal'){
-           for(const t of living(party).filter(v=>h.target==='party'||v.id===op.target)){
-             const gain=Math.min(t.maxHp-t.hp,amount(h.min,h.max));
-             t.hp+=gain;add('hd-heal',{actor:c.id,target:t.id,amount:gain,remainingHp:t.hp});
-           }
-           continue;
-         }
-         const selected=h.target==='enemy'?foes.find(v=>v.id===op.target):null;
-         const targets=h.target==='all'?living(foes):h.target==='group'?living(groupWithTargets(op.target)?.members??[]):
-           selected?.hp>0?[selected]:living(groupWithTargets(selected?.group)?.members??[]).slice(0,1);
-         const announce=(t,kind,ok)=>add('hd-skill-effect',{actor:c.id,target:t.id,kind,ok});
-         const hurt=(t,n)=>{
-           // Do not let the optional moves bypass metal immunity or deal more than legal HP.
-           if(/メタル/.test(t.name))n=Math.min(1,n);
-           t.hp=Math.max(0,t.hp-n);add('hd-hurt',{actor:c.id,target:t.id,damage:n,remainingHp:t.hp});
-           if(!t.hp)add('knockout',{actor:t.id});
-         };
-         for(const t of targets){
-           if(special?.immune(t,turn)){announce(t,h.kind,false);continue;}
-           if(h.kind==='sand'){
-             const ok=hdSand.has(t.id)||rnd()<.65;if(ok)hdSand.add(t.id);announce(t,'sand',ok);
-           }else if(h.kind==='flinch'||h.kind==='biglick'||h.kind==='paralysis'){
-             const ok=rnd()<(h.kind==='biglick'?.7:.5);
-             if(ok){if(h.kind==='paralysis')t.condition='paralyzed';else flinch.add(t.id);if(h.kind==='biglick')t.defense=Math.floor(t.defense/2);}
-             announce(t,h.kind,ok);
-           }else if(h.kind==='breath'||h.kind==='rock'){
-             if(h.kind==='rock'&&rnd()<.12){announce(t,'miss',false);continue;}
-             hurt(t,amount(h.min,h.max));
-           }else{
-             const impact=Math.max(0,rules.damage(snapshot(c),snapshot(t),rnd()));
-             hurt(t,impact);
-             if(!t.hp)continue;
-             if(h.kind==='wind'){hurt(t,amount(6,14));continue;}
-             const ok=rnd()<(h.kind==='assassin'?.12:.5);
-             if(ok){
-               if(h.kind==='blade')t.attack=Math.max(1,Math.floor(t.attack*.75));
-               if(h.kind==='sleep')t.battleSleep=3;
-               if(h.kind==='paraHit')t.condition='paralyzed';
-               if(h.kind==='assassin'&&!/メタル/.test(t.name))hurt(t,t.hp);
-             }
-             if(h.kind!=='assassin'||!ok||t.hp)announce(t,h.kind,h.kind==='assassin'?false:ok);
-           }
-         }
+         executeSkill(c,op,{party,foes,groupWithTargets,living,rnd,add,rules,snapshot,flinch,hdSand,special,turn});
          continue;
        }
        if(op.type==='cover'){
@@ -400,7 +406,7 @@ const observations=Object.freeze({
  slimeCrowSample:Object.freeze({fieldX:170,fieldY:224,slimeHp:Object.freeze([8,6]),crowHp:Object.freeze([8]),goldTotal:6,experienceTotal:13,heroFinalHp:3}),
  notes:'Early replay confirms candidate species and one group sample. No original zone table, encounter rate, escape odds, multi-party reward division, AI or damage formula implied.',
 });
-const api=Object.freeze({hdSkills,createBattle,createEncounterSampler,provisionalRules:APPROX,observations});
+const api=Object.freeze({hdSkills,skillDefinitions,executeSkill,createBattle,createEncounterSampler,provisionalRules:APPROX,observations});
 g.DQ3_WAR_RESEARCH=api;
 if(typeof module!=='undefined')module.exports=api;
 })(globalThis);

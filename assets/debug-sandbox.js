@@ -1,0 +1,48 @@
+/* A small allowlist for comparison-only state. Not part of the save format. */
+((g)=>{'use strict';
+const bit=(key,mask)=>({read:q=>!!(q[key]&mask),write:(q,on)=>{q[key]=on?(q[key]||0)|mask:(q[key]||0)&~mask;}});
+const prop=key=>({read:q=>q[key]===true,write:(q,on)=>{q[key]=on;}});
+const fields=[
+ ['seal','いざないの洞窟：封印解除','序盤',bit('f60b6',2)],
+ ['nord','ノルドの洞窟：壁を開けた','序盤',bit('f60b6',32)],
+ ['pyramid','ピラミッド：仕掛けを解いた','序盤',bit('f60b7',16)],
+ ['kidnap','バハラタ：誘拐の話を聞いた','バハラタ',prop('baharataHeard')],
+ ['pepper','バハラタ：黒こしょうを受け取った','バハラタ',prop('pepperTaken')],
+ ['ship','ポルトガ：船を受け取った','バハラタ',prop('shipGranted')],
+ ['shoal','浅瀬：ほこらが現れた','中盤以降',bit('f60b6',4)],
+ ['baramos','バラモスを倒した','中盤以降',bit('f60cb',128)],
+ ['rainbow','虹の橋を架けた','アレフガルド',bit('f60b6',128)],
+ ['zomaStair','ゾーマ城：隠し階段を見つけた','アレフガルド',prop('zomaStair')]
+];
+const plain=x=>x&&typeof x==='object'&&(Object.getPrototypeOf(x)===Object.prototype||Object.getPrototypeOf(x)===null);
+const list=q=>fields.map(([id,label,group,f])=>({id,label,group,value:f.read(q)}));
+function patch(base,overrides){
+ if(!plain(overrides)||Object.keys(overrides).some(k=>!fields.some(f=>f[0]===k)||typeof overrides[k]!=='boolean'))return null;
+ const out={...base};for(const [id,,,f] of fields)if(Object.hasOwn(overrides,id))f.write(out,overrides[id]);return out;
+}
+function catalog(){
+ const gear=g.DQ3FieldInventory?.equipmentNames?.()||[];
+ const spells=Object.values(g.DQ3BattleSpells?.catalog||{}).map(q=>({id:q.id,label:q.label||q.name}));
+ for(const [id,label] of g.DQ3SpecialSpells?.entries||[])if(!spells.some(s=>s.id===id))spells.push({id,label});
+ return {jobs:Object.entries(g.DQ3Party?.JOBS||{}).map(([id,label])=>({id,label})),
+  equipment:gear.map(id=>({id,label:id})),spells,
+  skills:g.DQ3_WAR_RESEARCH?.skillDefinitions?.()||[]};
+}
+function party(overrides,ids){
+ if(!Array.isArray(overrides)||overrides.length>ids.length)return null;
+ const defs=catalog(),sets=Object.fromEntries(Object.entries(defs).map(([k,v])=>[k,new Set(v.map(x=>x.id))]));
+ const seen=new Set(),out=[];
+ for(const r of overrides){
+  if(!plain(r)||!ids.includes(r.id)||seen.has(r.id)||!sets.jobs.has(r.job)||!Number.isInteger(r.level)||r.level<1||r.level>99||r.id!=='hero'&&r.job==='hero')return null;
+  const x={id:r.id,job:r.job,level:r.level};seen.add(r.id);
+  for(const [key,max] of [['equipment',4],['spells',80],['skills',20]]){
+   if(!Array.isArray(r[key])||r[key].length>max||new Set(r[key]).size!==r[key].length||r[key].some(y=>!sets[key].has(y)))return null;x[key]=r[key].slice();
+  }
+  const items=x.equipment.map(i=>g.DQ3FieldInventory?.iteminfo(i)?.[0]);
+  if(new Set(items).size!==items.length||x.equipment.some(i=>!g.DQ3FieldInventory?.canEquip(i,r.job)))return null;
+  out.push(x);
+ }
+ return out;
+}
+g.DQ3DebugSandbox=Object.freeze({list,patch,catalog,party});
+})(globalThis);
