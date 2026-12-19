@@ -21,6 +21,8 @@
    catch(e){if(e===budget)return {kind:'unhandled',reason:'rng-budget'};throw e;}
    const sig=raw.map(r=>r.id+'x'+r.count).join('+');
    const specs={
+    '3x2':[[3,[84,132],104]],
+    '3x3':[[3,[60,108,156],104]],
     '2x9+0x6':[[2,[25,73,121,169],104],[0,[216],120]],
     '2x2+1x1':[[2,[65,113],104],[1,[160],104]],
     '2x3+0x3':[[2,[25,73,121],104],[0,[168,192,216],120]],
@@ -59,17 +61,21 @@
    };
    const spec=specs[sig];
    if(!spec)return {kind:'unhandled',reason:'allocator-layout',raw};
+   // ID 3's site-wide demonstration art is a composite, not a single actor.
+   // Reuse the existing original-checked Najimi frame, not the composite.
+   const anteater=spec.some(([id])=>id===3)?g.DQ3NajimiObserved?.certify([{id:3,count:1}],profile)?.encounter:null;
+   if(spec.some(([id])=>id===3)&&!anteater)return {kind:'unhandled',reason:'missing-anteater-art',raw};
    const positions={},art={},native={};
    const groups=spec.map(([species,xs,y],j)=>{
     const facts=basis.stats[species],id=species+'~'+j,maxHp=facts.maxHP,mp=0;
-    art[id]=basis.art[species];native[id]=species;
+    art[id]=species===3?anteater.enemyArt.art[anteater.groups[0].id]:basis.art[species];native[id]=species;
     const members=xs.map((x,i)=>{
      const key=id+':'+i;positions[key]=[x,y];
      next();return {id:key,nativeId:species,hp:maxHp-(((1+(maxHp>>2))*next())>>8),maxHp,mp,maxMp:mp};
     });
     return {...facts,id,nativeId:species,members};
    });
-   const enemyArt={art,drawEnemy(c,id,x,y){return basis.drawEnemy(c,native[id],x,y);}};
+   const enemyArt={art,drawEnemy(c,id,x,y){return native[id]===3?anteater.enemyArt.drawEnemy(c,anteater.groups[0].id,x,y):basis.drawEnemy(c,native[id],x,y);}};
    return {kind:'battle',profile,raw,encounter:{id:'cape-cave-'+sig,nativeDungeon:true,enemyArt,groups,positions,
     evidence:'FC Rev0A 岬の洞窟の実歩行で照合：出現判定・編成・配置・初期HP。ほかの編成や特殊行動は未確認。'}};
 
