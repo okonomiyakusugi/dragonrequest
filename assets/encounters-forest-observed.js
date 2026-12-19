@@ -26,6 +26,7 @@
     '2x5':[2,[33,81,129,177],104],
     '3x4':[3,[36,84,132,180],104],
     '3x5':[3,[36,84,132,180],104],
+    '4x3':[4,[72,112,152],96],
     '5x2':[5,[84,132],100],
     '5x3':[5,[60,108,156],100]
    };
@@ -57,8 +58,8 @@
     const id=group.id+':'+i;positions[id]=[x,y];
     next();return {...base,id,hp:base.maxHp-(((1+(base.maxHp>>2))*next())>>8)};
    });
-   return {kind:'battle',profile,raw,encounter:{...shell,id:species===5?'forest-basement-frog-'+xs.length:species===3?'forest-basement-anteater-4':'forest-basement-rabbit-4',
-    nativeForestFrogs:species===5,nativeForestEarly:species!==5,groups:[{...group,members}],positions,
+   return {kind:'battle',profile,raw,encounter:{...shell,id:species===4?'forest-basement-butterfly-3':species===5?'forest-basement-frog-'+xs.length:species===3?'forest-basement-anteater-4':'forest-basement-rabbit-4',
+    nativeForestFrogs:species===5,nativeForestButterfly:species===4,nativeForestEarly:species!==5&&species!==4,groups:[{...group,members}],positions,
     evidence:'FC Rev0A 地下通路の実歩行で照合：出現判定・編成・配置・初期HP。ほかの編成や特殊行動は未確認。'}};
 
   }};

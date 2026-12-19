@@ -846,7 +846,7 @@
       const useHerbs=(!story||((!s.checkpoint||debugSession)&&controller?.supportsItems))&&!!globalThis.DQ3BattleItems;
       const baseSpells=globalThis.DQ3BattleSpells;
       const spells=canCast&&baseSpells?(globalThis.DQ3SpecialSpells?.wrap(baseSpells)||baseSpells):null;
-      const observedNajimi=!story&&(encounter?.nativeForestFrogs===true||(opt.najimiLive||opt.najimiResearch)&&['r60','r214','r215'].includes(s.room))?globalThis.DQ3NajimiActions?.prepare(encounter,spells):null;
+      const observedNajimi=!story&&(encounter?.nativeForestFrogs===true||encounter?.nativeForestButterfly===true||(opt.najimiLive||opt.najimiResearch)&&['r60','r214','r215'].includes(s.room))?globalThis.DQ3NajimiActions?.prepare(encounter,spells):null;
       if(observedNajimi)encounter=observedNajimi.encounter;
       const observedForest=!story&&s.room==='r159'?globalThis.DQ3ForestObserved?.prepareEarly(encounter,formation.find(u=>u.id==='hero')?.level):null;
       const observedHunterFly=!story&&!s.checkpoint&&!comparisonOnly&&opt.nativeHunterFly===true?
