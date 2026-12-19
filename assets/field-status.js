@@ -105,8 +105,7 @@ function create(cfg={}){
    }
    if(k==='a'){
     if(page+1<detailPages.length)return go(page+1);
-    if(!detailPages.length)return close();
-    return view();
+    return close();
    }
    if(phase==='mastery'&&(k==='up'||k==='down')){
     masteryRow=Math.max(0,Math.min(noticePage().rows.length-1,masteryRow+(k==='up'?-1:1)));return changed();
