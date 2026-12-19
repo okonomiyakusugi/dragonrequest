@@ -702,7 +702,7 @@
     }
     const canStartMeasuredBattle=()=>globalThis.DQ3_BATTLE&&!s.flags.crowTrace&&s.gold===50&&s.hp===15&&s.mp===6&&s.experience===0&&(!guild||guild.snapshot().party.join(',')==='hero');
     let priorBattleCue=null;
-    const battleMusicCue=view=>view?.defeatAudio||view?.victoryAudio||(
+    const battleMusicCue=view=>view?.defeatAudio||view?.victoryAudio||view?.flightAudio||(
       view?.fixture==='opening-crows'&&view.sourceFrame>=15687
       ?view.sourceFrame<15766?'victory':'area':null);
     function startMeasuredBattle(){
@@ -848,6 +848,7 @@
       const spells=canCast&&baseSpells?(globalThis.DQ3SpecialSpells?.wrap(baseSpells)||baseSpells):null;
       const observedNajimi=!story&&(encounter?.nativeForestFrogs===true||(opt.najimiLive||opt.najimiResearch)&&['r60','r214','r215'].includes(s.room))?globalThis.DQ3NajimiActions?.prepare(encounter,spells):null;
       if(observedNajimi)encounter=observedNajimi.encounter;
+      const observedForest=!story&&s.room==='r159'?globalThis.DQ3ForestObserved?.prepareEarly(encounter,formation.find(u=>u.id==='hero')?.level):null;
       const observedHunterFly=!story&&!s.checkpoint&&!comparisonOnly&&opt.nativeHunterFly===true?
        globalThis.DQ3OrdinaryHunterFly?.prepare(encounter,spells):null;
       if(observedHunterFly)encounter=observedHunterFly.encounter;
@@ -908,11 +909,11 @@
          return growthPlan.ledger;
       }
       battle=controller.create({
-        id:story,encounter,party:formation,onSound:sound,allowDebugSkills:!!debugSession,fighterSkills:!!debugSession||masteryLive()&&((!story&&!zomaMimic)||controller===globalThis.DQ3EndgameBattle),hdJobs:!!debugSession||opt.hdJobs===true&&!story&&!comparisonOnly&&!s.checkpoint&&!zomaMimic,skillsEnabled:opt.skillsEnabled===true&&!story&&!comparisonOnly&&!s.checkpoint&&!zomaMimic,nativeVictoryAudio:!story,nativeDefeatAudio:!story&&!comparisonOnly&&!s.checkpoint,rng:opt.battleRandom,
+        id:story,encounter,party:formation,onSound:sound,allowDebugSkills:!!debugSession,fighterSkills:!!debugSession||masteryLive()&&((!story&&!zomaMimic)||controller===globalThis.DQ3EndgameBattle),hdJobs:!!debugSession||opt.hdJobs===true&&!story&&!comparisonOnly&&!s.checkpoint&&!zomaMimic,skillsEnabled:opt.skillsEnabled===true&&!story&&!comparisonOnly&&!s.checkpoint&&!zomaMimic,nativeVictoryAudio:!story,nativeAllFled:!story,nativeDefeatAudio:!story&&!comparisonOnly&&!s.checkpoint,rng:opt.battleRandom,
         nativeCrowCadence:!story&&!comparisonOnly&&!s.checkpoint&&s.room==='surface'&&encounter.id==='crows-788'&&
           formation.length===1&&formation[0].id==='hero'&&formation[0].level===1,
         ...(!story||!comparisonOnly&&!s.checkpoint?{rewardLedger:rewardPlan}:{}),enemyArt:encounter?.enemyArt,dangerRed:()=>addonDanger,reducedMotion,
-        rules:{...(usesNativePhysical?globalThis.DQ3_NATIVE_RULES?.create()||{}:{}),...(spells?{spells}:{}),...(useHerbs?{items:globalThis.DQ3BattleItems}:{}),...observedHunterFly?.rules,...observedNajimi?.rules,...observedAnt,...mage,
+        rules:{...(usesNativePhysical?globalThis.DQ3_NATIVE_RULES?.create()||{}:{}),...(spells?{spells}:{}),...(useHerbs?{items:globalThis.DQ3BattleItems}:{}),...observedHunterFly?.rules,...observedNajimi?.rules,...observedForest,...observedAnt,...mage,
          ...(observedHunterFly&&observedAnt?{enemyAction:q=>observedAnt.enemyAction(q)??observedHunterFly.rules.enemyAction(q)}:{}),...zomaMimic?.rules,...observedVampire,...observedHoimiSlime,...(story?opt.storyBattleRules:{})},
         canEscape:!story,allowBattleReturn:!story&&s.room==='surface'&&!s.aboard,onFinish:r=>{
           if(r.outcome==='victory')rewardPlan(r.party,r.reward);
@@ -962,6 +963,7 @@
           s.goal=gains.length?gains.map(a=>a.name+'は　レベル'+fullWidth(a.level)+'に　なった！').join('　'):r.outcome==='victory'?'せんとうに　かった':'たびを　つづける';
           if(story)doQuest('battleFinish',{battleId:story,outcome:r.outcome});
           if(r.outcome==='defeated')returnFromDefeat(priorBattleCue==='defeat');
+          if(r.outcome==='enemies-fled'){clearInputs();beginScreenCut('all-fled',()=>{});}
           if(r.departure==='rura'){
             if(s.quest.shipGranted&&(s.quest.f60b8&192)===128)s.quest.boat={room:'surface',x:168,y:220,dir:'down'};
             s.aboard=false;stairScene('surface',[172,219],'down',90,false);s.goal='アリアハンに　もどってきた';

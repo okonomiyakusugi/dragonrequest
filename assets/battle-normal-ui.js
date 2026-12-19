@@ -10,7 +10,7 @@ function create(cfg={}){
  if(!g.DQ3_WAR_RESEARCH||!enemyArt)throw new Error('Load battle-general.js and enemy art first');
  const e=cfg.encounter, p=cfg.party,skills=cfg.skillsEnabled===true&&!cfg.createModel,hd=cfg.hdJobs===true&&(!cfg.createModel||cfg.allowDebugSkills===true),fighterEnabled=(typeof cfg.fighterSkills==='boolean'?cfg.fighterSkills:hd)&&(!cfg.createModel||cfg.allowDebugSkills===true||cfg.allowFighterSkills===true);
  const model=(cfg.createModel??g.DQ3_WAR_RESEARCH.createBattle)({party:p,groups:e?.groups,encounterId:e.id,rng:cfg.rng,rules:cfg.rules,skillsEnabled:skills,hdJobs:hd,fighterSkills:fighterEnabled,debugSkillsEnabled:cfg.allowDebugSkills===true,
-   canEscape:cfg.canEscape,allowBattleReturn:cfg.allowBattleReturn,onFinish:out=>cfg.onFinish?.({...out,encounter:e.id})});
+   canEscape:cfg.canEscape,nativeAllFled:cfg.nativeAllFled===true,allowBattleReturn:cfg.allowBattleReturn,onFinish:out=>cfg.onFinish?.({...out,encounter:e.id})});
  const spellModule=!cfg.createModel&&typeof cfg.rules?.spells?.list==='function'&&typeof cfg.rules.spells.validate==='function'&&typeof cfg.rules.spells.cast==='function'?cfg.rules.spells:null;
  const spellCommand=cfg.createModel?cfg.spellCommand:spellModule&&(cfg.spellCommand??(({actor})=>spellModule.list(actor)));
  const itemModule=!cfg.createModel&&['list','targets','validate','use'].every(k=>typeof cfg.rules?.items?.[k]==='function')?cfg.rules.items:null;
@@ -81,6 +81,7 @@ function create(cfg={}){
      ...(spellCommand||skills||hd||fighterEnabled?{commandOptions:commands(s).map(v=>caption[v]),...((skills||hd||fighterEnabled)?{commandLabels:commands(s).map(v=>abilityLabel(s,v)),canRun:canRun()}: {}),...(spellView()?{spellChoices:choiceSpells.map(v=>({...v})),spellRow,spellHeader,spellPage:Math.floor(spellRow/SPELL_PAGE),noSpellMp:!!noSpellMp}:{}),...(phase==='spellTarget'?{spellTargets:spellTargets(s).map(a=>({id:a.id,label:a.name})),...(hasSpellTargetSides()?{spellTargetHeader,spellEnemyTarget}:{})}:{} )}:{}),
      encounter:e.id,evidence:e.evidence,step:e.step??null,
      ...(ledger?{rewardLedger:ledger}:{}),...(phase==='levelUp'?{levelUp:growthLog.at(-1),levelUpLines:growthLog.slice(-3),levelUpIndex:growthIndex}:{}),
+     ...(cfg.nativeAllFled&&phase==='result'&&s.phase==='enemies-fled'&&age>=18?{flightAudio:'area'}:{}),
      ...(cfg.nativeDefeatAudio&&(phase==='action'&&box?.defeatMusic&&age>=3||phase==='result'&&s.phase==='defeated')?{defeatAudio:'defeat'}:{}),
      ...(cfg.nativeVictoryAudio&&box?.victoryMusic?{victoryAudio:'victory'}:
          cfg.nativeVictoryAudio&&hasReward()&&s.phase==='victory'?{victoryAudio:phase==='levelUp'&&ledger?.growth?.[growthIndex]?.head&&age<levelMusicFrames?'level-up':'area'}:{})};
@@ -190,7 +191,7 @@ function create(cfg={}){
      else if(event.type==='defend')emit({frames:47,lines:[actorName+'は　みをまもっている。']});
      else if(event.type==='sleep-turn')emit({frames:52,lines:[actorName+(event.woke?'は　めを　さました！':'は　ねむっている！')]});
      else if(event.type==='fighter-ring-out'){hp[event.target]=0;emit({frames:54,lines:[targetName+'を　なげとばした！']});}
-     else if(event.type==='enemy-flee'){hp[event.actor]=0;emit({frames:54,lines:[actorName+'は　にげだした！']});}
+     else if(event.type==='enemy-flee'){hp[event.actor]=0;const last=info.phase==='enemies-fled'&&info.events[eventIndex+1]?.type==='enemies-fled';emit({frames:last?57:54,...(last?{noSkipUntil:57}:{}),lines:[actorName+'は　にげだした！']});}
      else if(event.type==='escape-attempt')emit({frames:54,lines:[actorName+'は　にげだした！']});
      else if(event.type==='escape-blocked')emit({frames:65,lines:['しかし','まわりこまれてしまった！']});
      else if(event.type==='victory'&&!cfg.suppressVictoryMessage)emit({frames:cfg.nativeVictoryAudio?79:76,
@@ -369,8 +370,10 @@ function create(cfg={}){
        const row=ledgerCache.growth[++growthIndex];age=0;
        if(row)appendGrowth(row);else phase='result';
      }
-   }else if(phase==='result'&&(k==='a'||k==='b')){
-     acknowledge();
+   }else if(phase==='result'){
+     if(model.state().phase==='enemies-fled'){
+       if(age>=56&&['a','b','up','down','left','right'].includes(k))acknowledge();
+     }else if(k==='a'||k==='b')acknowledge();
    }
    return state();
  }
@@ -547,6 +550,7 @@ function create(cfg={}){
           cfg.victoryLines?.(v)??[japaneseDigits(v.reward.experience)+'ポイントの　けいけんちをかくとく！',japaneseDigits(v.reward.gold)+'ゴールドを　てにいれた！'];
        }
        if(v.modelPhase==='escaped')rows=['うまく　にげきれた！'];
+       if(v.modelPhase==='enemies-fled')rows=['まものたちは　にげだした！'.slice(0,Math.floor(age/4)+1)];
        if(v.modelPhase==='defeated')rows=['ぜんめつ　してしまった。'];
        if((phase==='result'||phase==='growthPrompt'||phase==='levelUp'&&age>=growthWait())&&age%32<16)gfx.drawTile(uiCtx,115,128,208);
      }
