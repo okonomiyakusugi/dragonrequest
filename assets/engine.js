@@ -126,17 +126,17 @@
       const n=s.quest.fieldClock??(s.quest.overworldNight?151:0);
       return n===0&&surfaceDawnPending?'predawn':n<=60?'normal':n<=120?'bright':n<=150?'night':n<=180?'midnight':'predawn';
     };
-    const nativeColorNight=()=>aliahanNight()||regionalNight()||(s.room==='r86'&&s.quest.overworldNight===true)||
-      (s.room==='surface'&&['night','midnight','predawn'].includes(surfacePhase()));
+    const nativeColorNight=(id=s.room)=>aliahanNight(id)||regionalNight(id)||(id==='r86'&&s.quest.overworldNight===true)||
+      (id==='surface'&&['night','midnight','predawn'].includes(surfacePhase()));
     const nightBackgroundNames=new Set(['town-image','town-interiorImage','luida-town','castle-image','king-image','legacy-town-atlas','legacy-castle-atlas','legacy-king-atlas','r86-atlas']);
     for(const id of regionalNightRooms)nightBackgroundNames.add(id+'-atlas');
-    const phasedBackground=url=>{
+    const phasedBackground=(url,id=s.room)=>{
       if(typeof url!=='string')return url;
-      if(s.room==='surface'&&url.endsWith('/surface-atlas.png')){
+      if(id==='surface'&&url.endsWith('/surface-atlas.png')){
         const phase=surfacePhase();
         return phase==='normal'?url:url.replace(/\.png$/,'-'+phase+'.png');
       }
-      return nativeColorNight()?url.replace(/([^/]+)\.png$/, (full,name)=>nightBackgroundNames.has(name)?name+'-night.png':full):url;
+      return nativeColorNight(id)?url.replace(/([^/]+)\.png$/, (full,name)=>nightBackgroundNames.has(name)?name+'-night.png':full):url;
     };
     const source=id=>{const r=maps[id];return r&&(r.image||r.bg||r.background);};
     const luidaInside=()=>!!ext&&s.room==='town'&&!!s.flags.luidaInterior;
@@ -155,12 +155,12 @@
     // A variant uses the same map/atlas coordinates; never substitute between
     // rooms or different layers (e.g. town exterior and interiors).
     const readyPalette=new Map();
-    function paletteBitmap(base){
+    function paletteBitmap(base,shown=false){
       const current=bitmap(phasedBackground(base));
       if(!current)return {current,usable:current};
       const key=s.room+'\0'+base;
       if(current.state==='ready'){
-        readyPalette.set(key,current);
+        if(shown)readyPalette.set(key,current);
         return {current,usable:current};
       }
       const original=readyPalette.get(key);
@@ -473,7 +473,10 @@
       c.putImageData(img,0,0);
     }
     const setScene=(id,pos,dir='down',stairs=false)=>{
+      // A retained palette is only for continuous drawing within one visit
+      // (field clock changes). Re-entry must wait for the destination phase.
       if(!maps[id])return false;
+      readyPalette.clear();
       wallSoundAt=null;wallSoundNext=-1;
       if(id!==s.room)fieldGlow=null;
       if(arenaVisit&&id!==s.room){arenaVisit=null;if(fieldPanel?.kind==='arena')fieldPanel=null;}
@@ -526,8 +529,8 @@
       }
       resetResidents();
       fieldPartyVisual?.reset?.(s,displayParty());
-      bitmap(source(id));
-      if(id==='town')bitmap(maps.town?.interiorImage);
+      bitmap(phasedBackground(visibleBase(),id));
+      if(id==='town')bitmap(phasedBackground(maps.town?.interiorImage,id));
       opt.onScene?.(id);emit();return true;
     };
     function say(id,after,fallback){
@@ -710,6 +713,7 @@
       screenCut={kind,arrive,age:0,old,music:mapCue?[reducedMotion?1:mapCue[1],mapCue[2]]:null};inputs.length=0;emit();
     }
     const crossMap=(id,pos,dir,silent=false)=>{
+      bitmap(phasedBackground(source(id),id));
       if(!silent)sound('stairs');
       const measured=s.room==='surface'&&id==='town'?'aliahan-in':s.room==='town'&&id==='surface'?'aliahan-out':
            s.room==='surface'&&id==='r1'?'romaria-in':s.room==='r1'&&id==='surface'?'romaria-out':null;
@@ -920,8 +924,8 @@
     }
     function stairScene(id,at,dir,frames,cue=frames!==744){
       if(cue)sound('stairs');
-      bitmap(source(id));
-      if(id==='town'&&at[0]===6&&at[1]===10)bitmap(luidaImage);
+      bitmap(phasedBackground(source(id),id));
+      if(id==='town'&&at[0]===6&&at[1]===10)bitmap(phasedBackground(luidaImage,id));
       if(opt.fastTransitions){setScene(id,at,dir,true);return;}
       for(const [k,b] of held)if(D[b])stairSources.add(k);
       opt.onStairLanding?.();
@@ -1304,10 +1308,13 @@
       if(!forced){
        const next={...s,x,y,dir};
        const portal=chapterTransition(next)||ext?.transition(next);
-       if(portal?.room||portal?.loc)bitmap(source(portal.room||portal.loc));
-       else if(s.room==='castle'&&x===15&&y===9)bitmap(source('king'));
-       else if(s.room==='town'&&(x===15||x===16)&&y===9)bitmap(source('castle'));
-       else if(s.room==='town'&&s.flags.luidaInterior&&x===6&&y===10)bitmap(source('registration'));
+       const target=portal?.room||portal?.loc||
+         (s.room==='castle'&&x===15&&y===9?'king':
+          s.room==='town'&&(x===15||x===16)&&y===9?'castle':
+          s.room==='town'&&s.flags.luidaInterior&&x===6&&y===10?'registration':null);
+       // A surface step can cross dusk or dawn. crossMap preloads after
+       // that step commits the new clock, rather than guessing here.
+       if(target&&s.room!=='surface')bitmap(phasedBackground(source(target),target));
       }
       walk={x,y,n:0,forced};
     }
@@ -3286,19 +3293,27 @@
         transitionFx.paint(c,effect);return;
       }
       if(battle){battle.draw(c,gfx);if(effect)transitionFx.paint(c,effect);return;}
-      c.fillStyle='#000';c.fillRect(0,0,256,240);
       const sceneLook=introVisual();
+      const palette=sceneLook.world?paletteBitmap(visibleBase(),true):null;
+      const terrain=palette?.usable;
+      if(terrain&&terrain.state!=='ready'){
+        notice(palette.current.state);
+        // A cut can hold its already dark interval; a direct scene change
+        // leaves the previously drawn frame intact until the destination loads.
+        if(effect){c.fillStyle='#000';c.fillRect(0,0,256,240);}
+        return;
+      }
+      c.fillStyle='#000';c.fillRect(0,0,256,240);
       if(sceneLook.world){
-        const terrain=paletteBitmap(visibleBase()).usable;
-        if(terrain&&terrain.state!=='ready'){if(!effect)notice(terrain.state);return;}
         const elapsedWalk=walk?.arena?walk.n-16:(walk?.n||0);
         const dx=walk?(walk.dx??walk.x-s.x)*elapsedWalk:0,dy=walk?(walk.dy??walk.y-s.y)*elapsedWalk:0;
         const px=s.x*16+dx,py=s.y*16+dy;
         const camx=px-128,camy=py-112;
-        const interior=s.room==='town'?paletteBitmap(maps.town?.interiorImage).usable?.image:null;
+        const motherBlend=s.room==='town'&&sequence?.tag==='mother'&&sequence.index===4&&sequence.hold>16;
+        const interior=motherBlend?paletteBitmap(maps.town?.interiorImage,true).usable?.image:null;
         const bg=terrain?.image;
         const bx=-camx-(room().pad||0),by=-camy-(room().pad||0);
-        if(s.room==='town'&&interior&&sequence?.tag==='mother'&&sequence.index===4&&sequence.hold>16){
+        if(interior&&motherBlend){
           c.drawImage(interior,bx,by);
           if(bg){c.globalAlpha=(38-sequence.hold)/22;c.drawImage(bg,bx,by);c.globalAlpha=1;}
         } else if(bg&&!luidaInside()&&!campaign?.rooms[s.room]&&roofView()?.zone&&nativeData()?.image)
@@ -3312,7 +3327,7 @@
         if(!campaign?.rooms[s.room]){
          const changes=globalThis.DQ3FieldKeys?.edits(s.room,s.quest)||[];
          if(changes.length){
-          const atlas=paletteBitmap(nativeData()?.image).usable?.image;
+          const atlas=paletteBitmap(nativeData()?.image,true).usable?.image;
           if(atlas)for(const [x,y,raw] of changes)c.drawImage(atlas,0,(raw&31)*16,16,16,x*16-camx,y*16-camy,16,16);
          }
         }
@@ -3410,7 +3425,7 @@
         // part of the wake-up choregraphy when the browser renders again.
         const maxSteps=s.room==='upstairs'||sequence?.hd?2:4;
         let steps=0;
-        while(elapsed>=FRAME&&steps<maxSteps){tick();elapsed-=FRAME;steps++;}
+        while(elapsed>=FRAME&&steps<maxSteps){tick();elapsed-=FRAME;steps++;if(!visibleAssetsReady()){elapsed=0;break;}}
         if(elapsed>=FRAME)elapsed%=FRAME;
         draw();
       } else {
