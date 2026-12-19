@@ -197,6 +197,7 @@ function createBattle(cfg={}){
  const ids=[...party,...groups.flatMap(gr=>gr.members)].map(x=>x.id);
  if(new Set(ids).size!==ids.length||new Set(groups.map(x=>x.id)).size!==groups.length)throw new TypeError('Duplicate combat ids');
  const foes=groups.flatMap(gr=>gr.members), living=list=>list.filter(x=>x.hp>0);
+ const voluntarilyFled=new Set();
  // Resolve at execution, not when a player enters the commands. Keep the
  // selected group while any member is still in play; otherwise use list order.
  const groupWithTargets=id=>{
@@ -291,7 +292,7 @@ function createBattle(cfg={}){
    if(typeof rules.enemyAction==='function'){
      const choice=rules.enemyAction({actor:snapshot(actor),party:clone(party),enemies:clone(foes),turn,rng:rnd});
      if(choice?.type==='flee'){
-       actor.hp=0;actor.fled=true;add('enemy-flee',{actor:actor.id});return;
+       actor.hp=0;actor.fled=true;voluntarilyFled.add(actor.id);add('enemy-flee',{actor:actor.id});return;
      }
      if(choice?.type==='poison-attack'){combat(actor,pickTarget(living(party),actor),guards,false,null,true);return;}
      if(choice?.type==='guard'){
@@ -408,7 +409,7 @@ function createBattle(cfg={}){
      }
    }
    if(!living(party).length)result('defeated');
-   else if(!living(foes).length)result('victory');
+   else if(!living(foes).length)result(cfg.nativeAllFled&&foes.every(f=>voluntarilyFled.has(f.id))?'enemies-fled':'victory');
    else {
      if(typeof rules.regenerate==='function')for(const foe of living(foes)){
        if(!foe.regeneration)continue;
@@ -423,7 +424,7 @@ function createBattle(cfg={}){
    return state();
  }
  function acknowledge(){
-   if(!['victory','defeated','escaped'].includes(phase))return state();
+   if(!['victory','defeated','escaped','enemies-fled'].includes(phase))return state();
    const outcome=phase;
    phase='done';
    if(!delivered){delivered=true;const final=clone(party);final.forEach(a=>special?.clear(a));cfg.onFinish?.({outcome,departure,party:final,reward:award?{...award}:null});}

@@ -4,10 +4,15 @@
 const rows=["EGGIIJKLLMNOOPRS999:;<==>?@AABDE","DEGGIIJKLLNOPPRS799:;<==?@AABDEG","DDEGGIIJLLMNOPRS799:<=>>?@ABDEII","BDDEGGIJKLLNOPPS699;<=>?@AADEIIJ","ABDDEGGIJKLMNPPR69:;<>>?AADEIIJJ","@AABDEGGIJLLNOPR59:;=>?@ABEIIJJK","?@@ABDDGGIJLMOPR59:<=>@ABEIJJKKL","???@ABDDEGIKLNPR49:<>?ABEIJKKLLM",">>???@ABDEGIKMOP4:;=>ABEIJKKLMMN","==>>???ABDEGJLNP3:;>@AEIKKLMMNNN","<<==>>??@ADGGJMP3:<?BEIKKMMNNNOO",";;<<<==>?@@DGGKN2:>AEJKLMNNNOOPP",";;;;;;<<==?@BGGM2:?EJLMNNOOPPPRR","::::;;;;;<<=>@GG1<EKMNOOPPRRRRRR","99999999::::;<=G1ELNOPRRRRRRSSSS","99776655443322110112233445566779","SSSSSSSSRRPONLE<1=<;::::99999999","SSSRRRPPOONMKE?:1M@>=<<<;;;;::::","RRPPPOOONMLJEA>:2NKB@?==<<<<<;;;","PPOOOONMLKJEB?<:2PMJD@@?>==<==<<","OOOONMMKKIEB@>;:3PNLJDA@@?>>====","OONMMLKKIEBA>=;:3POMKIDBA@@?>>==","NMMLKKJGEBA?><:94RPNMKIDBA@@@?>>","MLLKKJGEBB@>=<:94RPOMLJIDDBA@@@?","LLLKJGEBB@?>=;:95RRONMLJIDDBA@A@","LKJIGEDBA?>><;;95RRPNMMKJIGDBAAA","KJIGEDBA@?>=<;:96SRPONMLKJIGDDBA","JIGEDBB@??>=<;:96SRPONMMLJJIGDDB","IGEDBBA@?>=<;;:97SRRPONMLKJJIGED","GEDBBA@??>=<;;:97SRRPONNMLKJJIGE"];
 const dims=[.25,.64,.91],back=[.91,.64,.25];const roll=rows.join('');
 const mapCues=Object.freeze({'aliahan-in':[90,85,'town'],'aliahan-out':[77,72,'field'],'romaria-in':[96,91,'r1'],'romaria-out':[91,86,'field']});
-const arrival=(kind,reduced)=>reduced?5:kind==='defeat'?91:kind==='aliahan-castle'?104:kind==='najimi-fall'?116:mapCues[kind]?.[0]??(kind==='giagaDrop'?43:kind==='battle'?115:kind==='map-in'?93:76);
-const frames=(kind,reduced)=>kind==='defeat'&&!reduced?107:kind==='najimi-fall'&&!reduced?130:kind==='aliahan-castle'&&!reduced?104:kind==='giagaDrop'&&!reduced?103:arrival(kind,reduced)+(reduced?1:9);
+const arrival=(kind,reduced)=>reduced?5:kind==='all-fled'?62:kind==='defeat'?91:kind==='aliahan-castle'?104:kind==='najimi-fall'?116:mapCues[kind]?.[0]??(kind==='giagaDrop'?43:kind==='battle'?115:kind==='map-in'?93:76);
+const frames=(kind,reduced)=>kind==='all-fled'&&!reduced?71:kind==='defeat'&&!reduced?107:kind==='najimi-fall'&&!reduced?130:kind==='aliahan-castle'&&!reduced?104:kind==='giagaDrop'&&!reduced?103:arrival(kind,reduced)+(reduced?1:9);
 function plan(kind,t,reduced=false){
  const a=Math.max(0,Math.floor(t)),n=arrival(kind,reduced);
+ if(kind==='all-fled'&&!reduced){
+  if(a<11)return {scene:'old',dark:a<2?0:dims[Math.floor((a-2)/3)]};
+  if(a<n)return {scene:'blank',dark:1};
+  return {scene:'new',dark:back[Math.floor((a-n)/3)]??0,done:a>=71};
+ }
  if(kind==='defeat'&&!reduced){
   // Native sampled f13193–13299: three 3f fade levels, black, reverse fade.
   if(a<10)return {scene:'old',dark:a===0?0:dims[Math.floor((a-1)/3)]};

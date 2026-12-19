@@ -4,6 +4,7 @@
  const paletteChanged=(old,next)=>Number.isInteger(old)&&Number.isInteger(next)&&!!((old^next)&32);
  function create(basis=g.DQ3NativeEncounters,{rng=Math.random}={}){
   if(typeof basis?.formation!=='function'||!g.DQ3NajimiObserved)return null;
+  const measuredMixed={"2x1+0x1":[[2,[[97,104]]],[0,[[144,120]]]],"2x1+0x3":[[2,[[73,104]]],[0,[[120,120],[144,120],[168,120]]]],"3x2+0x1":[[3,[[76,104],[124,104]]],[0,[[168,120]]]],"3x9+0x6":[[3,[[28,104],[76,104],[124,104],[172,104]]],[0,[[216,120]]]],"3x2+2x1":[[3,[[60,104],[108,104]]],[2,[[153,104]]]],"3x1+0x1":[[3,[[100,104]]],[0,[[144,120]]]],"0x4+3x1":[[0,[[56,120],[80,120],[104,120],[128,120]]],[3,[[156,104]]]],"2x2+3x1":[[2,[[57,104],[105,104]]],[3,[[156,104]]]],"0x2+2x1":[[0,[[80,120],[104,120]]],[2,[[129,104]]]],"2x12+0x8":[[2,[[25,104],[73,104],[121,104],[169,104]]],[0,[[216,120]]]],"2x2+3x3":[[2,[[33,104],[81,104]]],[3,[[132,104],[180,104]]]],"3x5+0x3":[[3,[[28,104],[76,104],[124,104],[172,104]]],[0,[[216,120]]]]};
   const next=()=>Math.floor(rng()*256);
   return {step(w){
    if(!scope(w))return {kind:'outside'};
@@ -28,6 +29,25 @@
     '5x2':[5,[84,132],100],
     '5x3':[5,[60,108,156],100]
    };
+   const mixed=Object.hasOwn(measuredMixed,sig)?measuredMixed[sig]:null;
+   if(mixed){
+    const art={},positions={},drawers={};
+    const groups=mixed.map(([nativeId,slots],j)=>{
+     const id=nativeId+'~'+j,facts=basis.stats[nativeId],maxHp=facts.maxHP;
+     const ref=nativeId===3?g.DQ3NajimiObserved.certify([{id:3,count:1}],profile).encounter:null;
+     const refId=ref?.groups[0].id;
+     art[id]=ref?ref.enemyArt.art[refId]:basis.art[nativeId];
+     drawers[id]=ref?(c,x,y)=>ref.enemyArt.drawEnemy(c,refId,x,y):(c,x,y)=>basis.drawEnemy(c,nativeId,x,y);
+     const members=slots.map((pos,i)=>{
+      const key=id+':'+i;positions[key]=pos.slice();
+      next();return {id:key,nativeId,hp:maxHp-(((1+(maxHp>>2))*next())>>8),maxHp,mp:0,maxMp:0};
+     });
+     return {...facts,id,nativeId,members};
+    });
+    const enemyArt={art,drawEnemy(c,id,x,y){return drawers[id]?.(c,x,y)??false;}};
+    return {kind:'battle',profile,raw,encounter:{id:'forest-basement-'+sig,nativeDungeon:true,nativeForestEarly:true,groups,positions,enemyArt,
+     evidence:'FC Rev0A 森のほこら地下通路の実歩行で照合した混成：編成・配置・初期HP。'}};
+   }
    const spec=specs[sig];
    if(!spec)return {kind:'unhandled',reason:'allocator-layout',raw};
    const [species,xs,y]=spec;
@@ -38,11 +58,55 @@
     next();return {...base,id,hp:base.maxHp-(((1+(base.maxHp>>2))*next())>>8)};
    });
    return {kind:'battle',profile,raw,encounter:{...shell,id:species===5?'forest-basement-frog-'+xs.length:species===3?'forest-basement-anteater-4':'forest-basement-rabbit-4',
-    nativeForestFrogs:species===5,groups:[{...group,members}],positions,
+    nativeForestFrogs:species===5,nativeForestEarly:species!==5,groups:[{...group,members}],positions,
     evidence:'FC Rev0A 地下通路の実歩行で照合：出現判定・編成・配置・初期HP。ほかの編成や特殊行動は未確認。'}};
 
   }};
  }
- const api=Object.freeze({create,scope,paletteChanged});g.DQ3ForestObserved=api;
+ // The original ordinary action table is only enabled for the locally checked forest species.
+ const rows=Object.freeze({
+ 0:Object.freeze({level:1,weights:[18,22,26,30,34,38,42,46],actions:[2,2,2,2,7,2,7,2]}),
+ 2:Object.freeze({level:2,weights:[32,32,32,32,32,32,32,32],actions:[2,7,2,2,2,7,2,2]}),
+ 3:Object.freeze({level:3,weights:[18,22,26,30,34,38,42,46],actions:[2,2,2,2,2,2,2,2]})
+});
+for(const r of Object.values(rows)){Object.freeze(r.actions);Object.freeze(r.weights);}
+function slot(id,byte,rejected=0){
+ const r=rows[id];
+ if(!r||![byte,rejected].every(n=>Number.isInteger(n)&&n>=0&&n<=255))throw new RangeError('unverified action selector input');
+ if(rejected===255)return null;
+ let reshare=0,divisor=7,cut=0;
+ for(let i=0;i<8;i++)if(rejected&(1<<i))reshare+=Math.floor(r.weights[i]/divisor--);
+ for(let i=0;i<8;i++)if(!(rejected&(1<<i))){
+  const last=((255^rejected)>>(i+1))===0;
+  cut=(cut+reshare+r.weights[i])&255;
+  if(last||byte<=((cut-1)&255))return i;
+ }
+ throw new Error('unexpected empty action selector');
+}
+function reserve(id,heroLevel,drawByte){
+ if(!Number.isInteger(heroLevel)||heroLevel<1||heroLevel>99)throw new RangeError('invalid saved hero level');
+ if(!Object.hasOwn(rows,id))return null;
+ let mask=0;
+ for(let i=0;i<8;i++){
+  const j=slot(id,drawByte(),mask);if(j===null)break;
+  const a=rows[id].actions[j];
+  if(a===2||a===7&&heroLevel>rows[id].level+5)return {type:a===7?'flee':'attack',slot:j,rejected:mask};
+  mask|=1<<j;
+ }
+ throw new Error('inconsistent action row');
+}
+ function prepareEarly(encounter,heroLevel){
+  if(!encounter?.nativeForestEarly||!Number.isInteger(heroLevel)||heroLevel<1||heroLevel>99)return null;
+  const chosen=new Map();
+  const reserveEnemy=({foes,rng})=>{
+   chosen.clear();
+   for(const actor of foes)if(Object.hasOwn(rows,actor.nativeId)&&actor.hp>0){
+    chosen.set(actor.id,reserve(actor.nativeId,heroLevel,()=>Math.floor(rng()*256)));
+   }
+  };
+  const enemyAction=({actor})=>chosen.get(actor.id)??null;
+  return {reserveEnemy,enemyAction};
+ }
+ const api=Object.freeze({create,scope,paletteChanged,prepareEarly,slot,reserve});g.DQ3ForestObserved=api;
  if(typeof module!=='undefined')module.exports=api;
 })(globalThis);
