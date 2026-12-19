@@ -1,0 +1,317 @@
+/* DQ3 research scaffold: measurable flow separated from provisional arithmetic. */
+(function (g) {
+'use strict';
+const INT=(n,min=0,max=65535)=>Number.isInteger(n)&&n>=min&&n<=max;
+const listTypes=Object.freeze(['attack','defend','escape']);
+const APPROX=Object.freeze({
+ source:'仮計算: 単独3羽の実測の範囲に合わせた近似。FC版の式としては未検証。',
+ damage(source,target,roll){
+   const mid=Math.floor(source.attack/2-target.defense/4);
+   if(mid<3)return 1+(roll>=.75?1:0);
+   return Math.max(1,Math.floor(mid*(.8+.4*roll)));
+ },
+ initiative(c,roll){return c.agility+Math.floor(roll*8);},
+ dodge(_a,_b,roll){return roll<.03;},
+ defend(n){return Math.max(1,Math.floor(n/2));},
+ escape(_info,roll){return roll<.5;},
+});
+function rngProvider(rng){
+ const next=rng??Math.random;
+ if(typeof next!=='function')throw new TypeError('rng must be a function');
+ return ()=>{const n=next();if(!Number.isFinite(n)||n<0||n>=1)throw new RangeError('rng must return 0 <= n < 1');return n;};
+}
+function text(x){return typeof x==='string'&&x.length>0;}
+const nativeStats=globalThis.DQ3_ENEMY_NATIVE_STATS||(typeof require==='function'?require('./encounter-native-stats.js'):null);
+function fighter(v,side,base,abilities,items){
+ if(!v||!text(v.id)||!text(v.name))throw new TypeError('Fighter id and name required');
+ const maxHp=v.maxHp??v.hp, hit=v.hp??maxHp;
+ const o={id:v.id,name:v.name,maxHp,hp:hit,side,attack:v.attack??base?.attack,defense:v.defense??base?.defense,
+          agility:v.agility??base?.agility, mp:v.mp??base?.mp??(side==='enemy'?nativeStats?.get(v.nativeId??base?.nativeId)?.mp:0)??0};
+ if(abilities){
+   if(side==='party'){
+     if(typeof v.job==='string')o.job=v.job;
+     if(INT(v.level,1,99))o.level=v.level;
+     if(INT(v.native07c,0,255))o.native07c=v.native07c;
+     if(INT(v.nativeLuck,0,255))o.nativeLuck=v.nativeLuck;
+   }
+   if(Array.isArray(v.spells))o.spells=v.spells.slice();
+   if(INT(v.maxMp))o.maxMp=v.maxMp;
+   if(typeof v.condition==='string')o.condition=v.condition;
+   for(const k of ['resistances','status','buffs'])if(v[k]&&typeof v[k]==='object')o[k]={...v[k]};
+ }
+ if(items&&side==='party'){
+   o.items=Array.isArray(v.items)?v.items.slice():[];
+   if(Array.isArray(v.equippedSlots))o.equippedSlots=v.equippedSlots.slice();
+   if(typeof v.condition==='string')o.condition=v.condition;
+ }
+ if(side==='enemy'&&INT(v.nativeId??base?.nativeId,0,255))o.nativeId=v.nativeId??base.nativeId;
+ if(side==='enemy'&&INT(v.monsterRecordId??base?.monsterRecordId,0,255))o.monsterRecordId=v.monsterRecordId??base.monsterRecordId;
+ if(side==='enemy'&&(v.regeneration??base?.regeneration)!=null){
+   const kind=v.regeneration??base.regeneration;
+   if(!INT(kind,0,3))throw new RangeError('Invalid regeneration class');
+   if(kind)o.regeneration=kind;
+ }
+ if(!INT(maxHp,1)||!INT(hit,0,maxHp)||!INT(o.attack)||!INT(o.defense)||!INT(o.agility)||!INT(o.mp))
+   throw new RangeError('Explicit stats required for '+v.id);
+ return o;
+}
+const pick=(arr,rng)=>arr.length?arr[Math.floor(rng()*arr.length)]:null;
+function createBattle(cfg={}){
+ const rules={...APPROX,...cfg.rules}, rnd=rngProvider(cfg.rng);
+ if(!Array.isArray(cfg.party)||cfg.party.length<1||cfg.party.length>4||!Array.isArray(cfg.groups)||!cfg.groups.length)
+   throw new TypeError('1–4 party members and enemy groups required');
+ const spellRules=typeof rules.spells?.list==='function'&&typeof rules.spells?.validate==='function'&&typeof rules.spells?.cast==='function'?rules.spells:null;
+ const special=spellRules?.special;
+ const itemRules=['list','targets','validate','use'].every(k=>typeof rules.items?.[k]==='function')?rules.items:null;
+ const skills=cfg.skillsEnabled===true,covers=new Map();
+ const party=cfg.party.map(v=>fighter(v,'party',undefined,spellRules||skills,itemRules));
+ const groups=cfg.groups.map(group=>{
+   if(!text(group.id)||!text(group.name)||!Array.isArray(group.members)||!group.members.length||group.members.length>9)
+     throw new TypeError('Invalid enemy group');
+   if(!INT(group.gold??0)||!INT(group.experience??0))throw new RangeError('Invalid enemy reward');
+   return {id:group.id,name:group.name,gold:group.gold??0,experience:group.experience??0,
+     members:group.members.map((m,i)=>({...fighter({id:m.id??group.id+':'+i,name:m.name??group.name,...m},'enemy',group,spellRules),group:group.id}))};
+ });
+ const ids=[...party,...groups.flatMap(gr=>gr.members)].map(x=>x.id);
+ if(new Set(ids).size!==ids.length||new Set(groups.map(x=>x.id)).size!==groups.length)throw new TypeError('Duplicate combat ids');
+ const foes=groups.flatMap(gr=>gr.members), living=list=>list.filter(x=>x.hp>0);
+ const snapshot=x=>spellRules||itemRules?Object.fromEntries(Object.entries(x).map(([k,v])=>[k,Array.isArray(v)?v.slice():v&&typeof v==='object'?{...v}:v])):{...x};
+ const clone=l=>l.map(snapshot);
+ const pickTarget=(list,attacker)=>{
+  if(!list.length)return null;
+  const raw=rnd();
+  const i=typeof rules.targetIndex==='function'?rules.targetIndex(list.length,raw,snapshot(attacker),rnd):Math.floor(raw*list.length);
+  if(!Number.isInteger(i)||i<0||i>=list.length)throw new RangeError('Invalid battle target index');
+  return list[i];
+ };
+
+ let phase='command',turn=1,attempts=0,sequence=0,events=[],award=null,delivered=false;
+ function state(){
+   return {phase,turn,attempts,ruleProvenance:rules.source,party:clone(party),
+     groups:groups.map(gr=>({...gr,members:clone(gr.members),remaining:living(gr.members).length})),
+     events:events.map(e=>({...e})),reward:award?{...award}:null,departure,finished:phase==='done'};
+ }
+ function add(type,extra={}){events.push({sequence:sequence++,turn,type,...extra});}
+ let departure=null;
+ function result(type){
+   phase=type;if(type==='victory'){
+     award={gold:0,experience:0};
+     for(const gr of groups){const count=gr.members.filter(u=>!u.fled&&!u.battleNoReward);award.gold+=gr.gold*count.filter(u=>!u.battleNoGold).length;award.experience+=gr.experience*count.filter(u=>!u.battleNoExp).length;}
+   }
+   add(type,award??{});
+ }
+ function landCritical(attacker,actor,guards){
+   let damage=rules.criticalDamage?.(snapshot(attacker),rnd())??g.DQ3_NATIVE_RULES?.criticalDamage(attacker.attack,Math.floor(rnd()*256))??attacker.attack;
+   const defended=guards.has(actor.id);
+   if(defended)damage=rules.defend(damage);
+   if(!INT(damage,0,65535))throw new RangeError('Invalid critical damage');
+   actor.hp=Math.max(0,actor.hp-damage);
+   add('critical-hit',{actor:attacker.id,target:actor.id,damage,remainingHp:actor.hp,defended});
+   if(actor.hp===0){if(actor.side==='party')actor.condition='dead';add('knockout',{actor:actor.id});}
+ }
+ function combat(attacker,actor,guards,special=false,estimate=null,poison=false){
+   if(!actor?.hp)return;
+   if(skills&&attacker.side==='enemy'&&actor.side==='party'&&!spellRules?.special?.immune(actor,turn)&&covers.has(actor.id)){
+     const guard=covers.get(actor.id);covers.delete(actor.id);
+     if(guard.hp>0&&!Number.isInteger(guard.battleSleep)&&!guard.battleConfused&&!['asleep','sleep','paralyzed','confused'].includes(guard.condition)&&!spellRules?.special?.immune(guard,turn)&&
+       (!spellRules?.special||spellRules.special.canAct(guard,[...party,...foes],turn))){
+       add('cover-hit',{actor:guard.id,target:actor.id});actor=guard;
+     }
+   }
+   if(spellRules?.special?.immune(actor,turn)){add('spell-special',{actor:attacker.id,target:actor.id,kind:'iron-hit'});return;}
+   if(attacker.battleCritical||special&&typeof rules.criticalDamage==='function'){landCritical(attacker,actor,guards);return;}
+   if(attacker.side==='party'&&typeof rules.playerHitGate==='function'){
+     const miss=rules.playerHitGate(snapshot(attacker),snapshot(actor),rnd);
+     if(miss){add(miss,{actor:attacker.id,target:actor.id});return;}
+   }else{
+     if(rules.dodge(snapshot(attacker),snapshot(actor),rnd())){add('dodge',{actor:attacker.id,target:actor.id});return;}
+     if(attacker.blinded&&(rules.blindedMiss||spellRules?.blindMiss)?.(snapshot(attacker),rnd)){add('attack-miss',{actor:attacker.id,target:actor.id});return;}
+   }
+   // Native party crits, where enabled, are rolled after the hit gates.
+   if(attacker.side==='party'&&typeof rules.criticalDamage==='function'&&rules.playerCritical?.(snapshot(attacker),snapshot(actor),rnd)){
+     landCritical(attacker,actor,guards);return;
+   }
+   let amt=estimate??rules.damage(snapshot(attacker),snapshot(actor),rnd());
+   if(guards.has(actor.id))amt=rules.defend(amt);
+   if(!INT(amt,0,65535))throw new RangeError('Damage rule returned invalid value');
+   actor.hp=Math.max(0,actor.hp-amt);
+   add('attack',{actor:attacker.id,target:actor.id,damage:amt,remainingHp:actor.hp,defended:guards.has(actor.id)});
+   if(actor.hp===0){if(actor.side==='party')actor.condition='dead';add('knockout',{actor:actor.id});}
+   else if(poison&&amt>0)rules.afterPoisonHit?.({attacker, target:actor, rng:rnd, emit:add});
+ }
+ function spellInput(caster,c){
+   return {caster,spellId:c.spell,targetId:c.target,groupId:c.group,party,groups,rng:rnd,emit:add,round:turn,allowBattleReturn:cfg.allowBattleReturn===true};
+ }
+ function itemInput(actor,c){
+   return {actor,itemSlot:c.item,targetId:c.target,party,groups,groupId:c.group,encounterId:cfg.encounterId,equip:c.itemEquip===true,rng:rnd,emit:add,round:turn};
+ }
+ function sleepUsesTurn(actor){
+   return !!spellRules?.losesTurn?.(actor,{rng:rnd,emit:add,sleepRecovery:rules.sleepRecovery});
+ }
+ function confusion(actor,guards){
+   const enemy=actor.side==='enemy';
+   const target=spellRules?.confusedTarget?.(actor,enemy?foes:party,enemy?party:foes,rnd);
+   if(target===undefined)return false;
+   add('effect',{actor:actor.id,lines:[actor.name+'は　こんらんしている！']});
+   if(target)combat(actor,target,guards);
+   return true;
+ }
+ function enemyAction(actor,guards){
+   if(typeof rules.enemyAction==='function'){
+     const choice=rules.enemyAction({actor:snapshot(actor),party:clone(party),enemies:clone(foes),turn,rng:rnd});
+     if(choice?.type==='flee'){
+       actor.hp=0;actor.fled=true;add('enemy-flee',{actor:actor.id});return;
+     }
+     if(choice?.type==='poison-attack'){combat(actor,pickTarget(living(party),actor),guards,false,null,true);return;}
+     if(choice?.type==='guard'){
+       if(choice.absorbs!==false)guards.add(actor.id);add('effect',{actor:actor.id,lines:[actor.name+'は　みをまもっている。']});return;
+     }
+     if(choice?.type==='critical'||choice?.type==='critical-roll'){
+       const target=pickTarget(living(party),actor);
+       combat(actor,target,guards,choice.type==='critical'||Math.floor(rnd()*256)<choice.threshold);
+       return;
+     }
+     if(choice?.type==='spell'&&spellRules){
+       const input={caster:actor,spellId:choice.id,targetId:choice.target,groupId:'party',
+         party:foes,groups:[{id:'party',members:party}],rng:rnd,emit:add,round:turn,enemyPower:choice.power,guardedTargets:guards};
+       if(spellRules.validate(input)?.ok){spellRules.cast(input);return;}
+     }
+   }
+   combat(actor,pickTarget(living(party),actor),guards);
+ }
+ const turnOrder=(list,commands)=>list.map((c,i)=>[c,rules.initiative(snapshot(c),rnd()),i,special?.prioritizes(commands?.get(c.id),c,[...party,...foes],turn)||0])
+  .sort((a,b)=>b[3]-a[3]||b[1]-a[1]||(rules.laterInitiativeFirst?b[2]-a[2]:a[2]-b[2]));
+ function repeatEnemy(actor,guards){
+   const n=rules.enemyActionCount?.(snapshot(actor))??1;
+   if(!INT(n,1,3))throw new RangeError('Invalid enemy action count');
+   for(let i=0;i<n&&activeEnemy(actor);i++)enemyAction(actor,guards);
+ }
+ const activeEnemy=actor=>actor.hp>0&&living(party).length>0;
+ function enemyTurn(guards){
+   const order=turnOrder(living(foes));
+   rules.reserveEnemy?.({foes:clone(living(foes)),party:clone(living(party)),rng:rnd,turn});
+   for(const [e] of order){if(!living(party).length)break;if(!sleepUsesTurn(e)&&!confusion(e,guards))repeatEnemy(e,guards);}
+ }
+ function round(commands){
+   if(phase!=='command')throw new Error('Battle is not awaiting commands');
+   const actors=living(party), usable=living(foes);
+   if(!actors.length||!usable.length)throw new Error('Both sides need a conscious fighter');
+   if(!Array.isArray(commands)||commands.length!==actors.length)throw new TypeError('Provide each living party member one command');
+   const by=new Map(commands.map(c=>[c?.actor,c]));
+   for(const actor of actors){
+     const c=by.get(actor.id);
+     if(c?.type==='cover'){
+       if(!skills||actor.job!=='warrior'||!actors.some(v=>v!==actor&&v.id===c.target))throw new TypeError('Invalid cover target');
+       continue;
+     }
+     if(c?.type==='dragon'&&special?.dragon(actor,turn))continue;
+     if(c?.type==='spell'&&spellRules){
+       if(!spellRules.validate(spellInput(actor,c))?.ok)throw new TypeError('Invalid spell or target for '+actor.id);
+     }else if(c?.type==='item'&&itemRules){
+       if(!itemRules.validate(itemInput(actor,c))?.ok)throw new TypeError('Invalid item or target for '+actor.id);
+     }else if(!c||!listTypes.includes(c.type)||c.type==='attack'&&!groups.some(gr=>gr.id===c.group&&living(gr.members).length))
+       throw new TypeError('Invalid command or empty target group for '+actor.id);
+   }
+   events=[];covers.clear();
+   const guards=new Set(actors.filter(c=>by.get(c.id).type==='defend').map(c=>c.id));
+   const escape=actors.find(c=>by.get(c.id).type==='escape');
+   if(escape){
+     attempts++;
+     add('escape-attempt',{actor:escape.id,attempt:attempts});
+     const permitted=cfg.canEscape!==false;
+     const success=permitted&&!!rules.escape({attempts,party:clone(actors),enemies:clone(usable)},rnd());
+     if(success){result('escaped');return state();}
+     add('escape-blocked',{actor:escape.id,allowed:permitted});
+     // Confirmed for solo; whole party behavior is a research assumption.
+     enemyTurn(new Set());
+   } else {
+     if(rules.reserveBeforeInitiative===true)rules.reserveEnemy?.({foes:clone(foes),party:clone(actors),rng:rnd,turn,commands:clone(commands)});
+     const order=turnOrder([...actors,...usable],by);
+     if(rules.reserveBeforeInitiative!==true)rules.reserveEnemy?.({foes:clone(usable),party:clone(actors),rng:rnd,turn});
+     for(const [c] of order){
+       if(!c.hp||!living(party).length||!living(foes).length||special?.immune(c,turn)||special&&!special.canAct(c,[...party,...foes],turn))continue;
+       if(sleepUsesTurn(c)||confusion(c,guards))continue;
+       if(c.side==='enemy'){repeatEnemy(c,guards);continue;}
+       if(special?.dragon(c,turn)&&special.dragonBreath(c,living(foes),turn,{rng:rnd,emit:add,hit:(target,amount)=>{
+        target.hp=Math.max(0,target.hp-amount);
+        add('effectDamage',{actor:c.id,target:target.id,damage:amount,remainingHp:target.hp});
+        if(!target.hp)add('knockout',{actor:target.id});
+       }}))continue;
+       const op=by.get(c.id);
+       if(op.type==='cover'){
+        const target=party.find(v=>v.id===op.target);
+        if(target?.hp>0&&!covers.has(target.id)){covers.set(target.id,c);add('cover-ready',{actor:c.id,target:target.id});}
+        continue;
+       }
+       if(op.type==='defend'){add('defend',{actor:c.id});continue;}
+       if(op.type==='spell'){
+        const out=spellRules.cast(spellInput(c,op));
+        if(out?.departure==='rura'){departure='rura';phase='escaped';return state();}
+        if(out?.interruptRound)break;
+        continue;
+       }
+       if(op.type==='item'){const played=itemRules.use(itemInput(c,op));if(!played?.equipped)continue;}
+       const group=groups.find(gr=>gr.id===op.group);
+       const candidates=living(group.members);
+       const chosen=candidates.length&&rules.playerTarget?.(snapshot(c),clone(candidates),rnd);
+       const target=chosen?candidates.find(t=>t.id===chosen.id):pickTarget(candidates,c);
+       if(!target){add('no-target',{actor:c.id,group:op.group});continue;}
+       combat(c,target,guards,false,chosen?.damage);
+     }
+   }
+   if(!living(party).length)result('defeated');
+   else if(!living(foes).length)result('victory');
+   else {
+     if(typeof rules.regenerate==='function')for(const foe of living(foes)){
+       if(!foe.regeneration)continue;
+       const want=rules.regenerate({foe:{...foe},round:turn},rnd());
+       if(!INT(want))throw new RangeError('Invalid regeneration amount');
+       const recovered=Math.min(want,foe.maxHp-foe.hp);
+       if(recovered>0){foe.hp+=recovered;add('regenerate',{actor:foe.id,amount:recovered,remainingHp:foe.hp});}
+     }
+     special?.finishRound([...party,...foes],turn,add);
+     turn++;
+   }
+   return state();
+ }
+ function acknowledge(){
+   if(!['victory','defeated','escaped'].includes(phase))return state();
+   const outcome=phase;
+   phase='done';
+   if(!delivered){delivered=true;const final=clone(party);final.forEach(a=>special?.clear(a));cfg.onFinish?.({outcome,departure,party:final,reward:award?{...award}:null});}
+   return state();
+ }
+ if(!living(party).length||!living(foes).length)throw new RangeError('Both sides must start with living fighters');
+ const canAutoRound=()=>phase==='command'&&!!special&&living(party).length>0&&living(party).every(a=>special.immune(a,turn)||!special.manual(a,[...party,...foes],turn));
+ const autoRound=()=>canAutoRound()?round(living(party).map(a=>({actor:a.id,type:'defend'}))):state();
+ return Object.freeze({state,round,acknowledge,canAutoRound,autoRound});
+}
+/* Rates are accepted only explicitly; never claim a measured original rate by default. */
+function createEncounterSampler(cfg={}){
+ const rnd=rngProvider(cfg.rng);
+ if(!cfg.zones||typeof cfg.zones!=='object')throw new TypeError('Explicit encounter zones required');
+ let steps=0;
+ function step({zone,terrain}={}){
+   const z=cfg.zones[zone], rate=z?.rates?.[terrain];
+   if(!z||rate==null)return null;
+   if(!Number.isFinite(rate)||rate<0||rate>1||!Array.isArray(z.entries)||!z.entries.length)throw new RangeError('Invalid encounter zone');
+   if(z.entries.some(e=>!text(e.id)||!Number.isFinite(e.weight)||e.weight<=0))throw new RangeError('Invalid encounter weights');
+   steps++;
+   if(rnd()>=rate)return null;
+   const all=z.entries.reduce((a,e)=>a+e.weight,0);
+   let r=rnd()*all;
+   for(const e of z.entries){r-=e.weight;if(r<0)return {id:e.id,zone,terrain,step:steps};}
+   return {id:z.entries.at(-1).id,zone,terrain,step:steps};
+ }
+ return Object.freeze({step,steps:()=>steps});
+}
+const observations=Object.freeze({
+ earlySurfaceNames:Object.freeze(['おおがらす','スライム']),
+ firstCrows:Object.freeze({hp:Object.freeze([7,8,8]),goldTotal:6,experienceTotal:15}),
+ slimeCrowSample:Object.freeze({fieldX:170,fieldY:224,slimeHp:Object.freeze([8,6]),crowHp:Object.freeze([8]),goldTotal:6,experienceTotal:13,heroFinalHp:3}),
+ notes:'Early replay confirms candidate species and one group sample. No original zone table, encounter rate, escape odds, multi-party reward division, AI or damage formula implied.',
+});
+const api=Object.freeze({createBattle,createEncounterSampler,provisionalRules:APPROX,observations});
+g.DQ3_WAR_RESEARCH=api;
+if(typeof module!=='undefined')module.exports=api;
+})(globalThis);

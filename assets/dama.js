@@ -1,0 +1,78 @@
+/* FC Rev0A Dama shrine. Host owns roster writes and save policy. */
+((g)=>{'use strict';
+const BOOK='さとりのしょ';
+const JOBS={hero:'ゆうしゃ',warrior:'せんし',cleric:'そうりょ',mage:'まほうつかい',fighter:'ぶとうか',merchant:'しょうにん',jester:'あそびにん',sage:'けんじゃ'};
+const ordinary=['warrior','cleric','mage','fighter','merchant'];
+const text={
+577:[['＊「ここは　てんしょくの　しんでん。','　　しょくぎょうを　かえたいものが','　　くるところじゃ。'],['＊「てんしょくを　ごきぼうかな？']],
+578:[['＊「どなたの　しょくぎょうを','　　かえたいのじゃ？']],
+579:[['＊「おろかものめ！','　　ゆうしゃを　やめたいというか？','　　それだけは　ならんっ！']],
+580:[['＊「なんと　{name}は　まだ','　　いちにんまえの{job}に','　　なってないというに……。'],['＊「みじゅくものの　ぶんざいで','　　もう　しょくを　かえたいとは','　　なにごとじゃ！']],
+581:[['＊「{name}が　なりたいのは','　　どの　しょくぎょう　じゃな？']],
+582:[['＊「ばかめ！','　　それなら　もう　なっておるでは','　　ないかっ！']],
+583:[['＊「{name}は　{job}に','　　なりたいともうすか？']],
+584:[['＊「いちど　レべル１に　もどり','　　しゅぎょうを　しなおすかくごも','　　おありじゃな？']],
+585:[['＊「よろしい。','　　では　いまから　{name}は','　　{job}じゃ！']],
+586:[['＊「さあ　ゆくがよい。']],587:[['＊「そうか。　てんしょくを','　　せぬのじゃな？','　　それも　よかろう。']],
+666:[['＊「たわけが！　{name}は　いま','　　しんでおるでは　ないか！']],
+516:[['＊「よろしい。　では　おぬしに','　　かつをいれて　しんぜよう。'],['＊「かーーーーっ']],515:[['{name}は　さとりをひらいて','けんじゃに　なった。']]
+};
+const matches=(room,x,y,dir)=>(room==='r51'||room===51)&&x===13&&y===14&&dir==='up';
+const reject=row=>!row||row.id==='hero'||row.job==='hero'?579:row.condition==='dead'||row.status==='dead'||(row.hp??row.stats?.hp)===0?666:(row.level||1)<20?580:null;
+const choices=row=>reject(row)?[]:row.job!=='jester'&&!row.items?.includes(BOOK)?ordinary.slice():[...ordinary,'sage'];
+const half=n=>Math.max(0,Math.floor((Number(n)||0)/2));
+function promote(row,next,known=[]){
+ const blocked=reject(row);if(blocked)return {ok:false,messageId:blocked};
+ if(next===row.job)return {ok:false,messageId:582};
+ if(!choices(row).includes(next))return {ok:false,messageId:587};
+ const s0=row.stats||row,stats={...s0};
+ for(const n of ['str','agi','vit','int','luck','maxHp','maxMp','mp'])stats[n]=half(s0[n]);
+ stats.hp=stats.maxHp;stats.exp=0;stats.attack=stats.str;stats.defense=half(stats.agi);
+ const items=[...(row.items||[])],consume=next==='sage'&&row.job!=='jester';
+ if(consume)items.splice(items.indexOf(BOOK),1);
+ const retainedSpells=row.job==='jester'?[]:[...new Set([...(row.retainedSpells||[]),...(row.spells||[]),...known].filter(x=>typeof x==='string'))];
+ const {spells,...base}=row;
+ return {ok:true,consume,record:{...base,id:row.id,job:next,level:1,stats,items,equipment:[],equippedSlots:[],jobChanged:true,retainedSpells}};
+}
+function create(cfg){
+ let mode='closed',cursor=0,page=0,id=null,target=null,next=null,pages=[],after;
+ const row=()=>cfg.getParty().find(a=>a.id===target);
+ const opts=()=>mode==='member'?cfg.getParty().map(a=>[a.id,a.name]):mode==='job'?choices(row()).map(a=>[a,JOBS[a]]):['welcome','confirm','reset'].includes(mode)?[['yes','はい'],['no','いいえ']]:[];
+ const view=()=>({mode,cursor,page,messageId:id,lines:pages[page]||[],choices:opts().map(([id,label])=>({id,label})),target,next});
+ function set(m,t,fn){
+  mode=m;id=t;page=cursor=0;after=fn;
+  let a=row(),name=a?.name||'',job=JOBS[next||a?.job]||'';
+  pages=(text[t]||[]).map(p=>p.map(s=>s.replaceAll('{name}',name).replaceAll('{job}',job)));cfg.onChange?.();
+ }
+ function close(){mode='closed';cfg.onClose?.();}
+ const farewell=()=>set('notice',586,close);
+ const refused=n=>set('notice',n,farewell);
+ function input(k){
+  const rows=opts(),shown=mode==='welcome'?page===pages.length-1:true;
+  if((k==='up'||k==='down')&&rows.length&&shown){cursor=Math.max(0,Math.min(rows.length-1,cursor+(k==='up'?-1:1)));cfg.onChange?.();return;}
+  if(k!=='a'&&k!=='b'||mode==='closed')return;
+  if(mode==='notice'||!shown){if(page+1<pages.length){page++;cfg.onChange?.();}else after?.();return;}
+  if(k==='b')return refused(587);
+  switch(mode){
+   case 'welcome': return cursor?refused(587):set('member',578);
+   case 'member': {target=rows[cursor]?.[0];const n=reject(row());return n?refused(n):set('job',581);}
+   case 'job': next=rows[cursor]?.[0];return next===row()?.job?refused(582):set('confirm',583);
+   case 'confirm': return cursor?refused(587):set('reset',584);
+   case 'reset':
+    if(cursor||!cfg.onCommit?.({id:target,job:next}))return refused(587);
+    return next==='sage'?set('notice',516,()=>set('notice',515,farewell)):set('notice',585,farewell);
+  }
+ }
+ function draw({box,text,cursor:point},o={}){
+  box(32,144,176,80);(o.lines||view().lines).forEach((s,i)=>text(s,40,160+i*16));
+  if(o.revealChoices===false||mode==='welcome'&&page+1<pages.length)return;
+  const rows=opts();if(!rows.length)return;
+  const [x,y,w]=mode==='job'?[144,16,88]:mode==='member'?[160,48,64]:[160,48,48];
+  box(x,y,w,16+rows.length*16);rows.forEach(([,s],i)=>text(s,x+16,y+16+i*16));point(x+8,y+16+cursor*16);
+ }
+ return {open(){target=next=null;set('welcome',577);},input,view,draw};
+}
+const api=Object.freeze({matches,reject,choices,promote,create,BOOK});
+g.DQ3Dama=api;
+if(typeof module!=='undefined')module.exports=api;
+})(globalThis);

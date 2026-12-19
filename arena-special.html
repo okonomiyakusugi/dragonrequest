@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ゾーマの特別試合 | アリアハンの朝</title>
+<style>
+:root{color-scheme:dark;font:16px/1.55 system-ui,sans-serif;background:#0f1216;color:#f5f1e6}*{box-sizing:border-box}body{margin:0}main{max-width:680px;margin:auto;padding:clamp(12px,3vw,24px)}h1{margin:0;font-size:clamp(1.3rem,5vw,1.8rem);letter-spacing:.06em}p{margin:.5rem 0}a{color:#ffcb7d}small{color:#c0c1bd}.panel{margin:14px 0;padding:clamp(5px,1vw,12px);background:#171a20;border:1px solid #3b3d44;border-radius:12px}.screen{background:#000;width:min(100%,512px);aspect-ratio:16/15;margin:auto}canvas{display:block;width:100%;height:100%;image-rendering:pixelated;object-fit:contain;user-select:none}button{padding:6px 14px;min-width:48px;min-height:45px;font:inherit;color:inherit;background:#20262e;border:1px solid #525760;border-radius:8px;cursor:pointer;touch-action:manipulation}button:focus-visible,canvas:focus-visible{outline:2px solid #ffcb7d;outline-offset:2px}.controls{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:12px auto 4px}.ab{border-radius:50%;background:#452b35;border-color:#9a535e}.status{min-height:1.55em;text-align:center;color:#f7d8a0;margin:6px 0}.foot{font-size:.875rem;color:#c0c1bd}.select-rivals{display:flex;gap:7px;flex-wrap:wrap;justify-content:center;margin-top:10px}.select-rivals button{font-size:.9rem}.select-rivals button[aria-pressed=true]{border:2px solid #ffc979}.sub-actions{margin:8px 0}[hidden]{display:none!important}
+</style></head>
+<body><main>
+<header><h1>ゾーマの特別試合</h1><small>作品をまたぐ観戦モード</small></header>
+<section class="panel" aria-label="特別試合">
+<div class="screen"><canvas id="screen" width="256" height="240" tabindex="0" aria-label="闘技場の観戦画面"></canvas></div>
+<div id="selection" class="select-rivals" aria-label="対戦相手を選択">
+<button type="button" data-rival="shinryu" aria-pressed="true">しんりゅう</button>
+<button type="button" data-rival="dark-dream" aria-pressed="false">ダークドレアム</button>
+<button type="button" data-rival="grandragon" aria-pressed="false">グランドラゴーン</button>
+</div>
+<div class="controls" aria-label="画面コントローラー">
+<button data-key="up" aria-label="上">↑</button><button data-key="down" aria-label="下">↓</button>
+<button class="ab" data-key="b" aria-label="B 戻る">B</button><button class="ab" data-key="a" aria-label="A 決定">A</button>
+</div>
+<p id="status" class="status" role="status" aria-live="polite">対戦相手を選び、Aで観戦を始めます。</p>
+</section>
+<div class="sub-actions"><button id="audio" type="button" aria-pressed="false">音楽オフ</button></div>
+<p class="foot">SFC版DQIIIのしんりゅう・DQVIのダークドレアム・GBC版DQIIIのグランドラゴーンから選べます。原作にない組み合わせなので、強さと行動は特別試合用に調整しています。対戦相手の絵はFC版のスノードラゴン、さまようよろい、やまたのおろちの色違いです。掛け金・冒険の書への影響はありません。</p>
+<details class="foot"><summary>参考にした原作の対戦映像</summary>
+<a href="https://www.youtube.com/watch?v=t1e04bTB2cU&amp;t=6318s" target="_blank" rel="noopener">SFC版DQIIIのしんりゅう</a> ／
+<a href="https://www.youtube.com/watch?v=ZaIU91q61tg" target="_blank" rel="noopener">SFC版DQVIのダークドレアム</a> ／
+<a href="https://www.youtube.com/watch?v=M-szo1iEZwI" target="_blank" rel="noopener">GBC版DQIIIのグランドラゴーン</a>
+</details>
+<p><a href="./index.html">本編へ戻る</a></p>
+</main>
+<script defer src="./assets/gfx.js"></script>
+<script defer src="./assets/battle-native-rules.js"></script>
+<script defer src="./assets/endgame-art.js"></script>
+<script defer src="./assets/endgame-battle.js"></script>
+<script defer src="./assets/battle-orochi.js"></script>
+<script defer src="./assets/arena-ex-model.js"></script>
+<script defer src="./assets/arena-ex-art.js"></script>
+<script defer src="./assets/arena-ex.js"></script>
+</body></html>

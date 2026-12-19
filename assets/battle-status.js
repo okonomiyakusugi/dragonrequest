@@ -1,0 +1,46 @@
+/* FC Rev 0A battle HUD, independently testable from battle progression. */
+(function(g){
+'use strict';
+const JOBS=Object.freeze({hero:'ゆ',warrior:'せ',fighter:'ぶ',mage:'ま',cleric:'そ',merchant:'し',jester:'あ',sage:'け'});
+const LABEL=Object.freeze({hero:'ゆうしゃ',warrior:'せんし',fighter:'ぶとうか',mage:'まほうつかい',cleric:'そうりょ',merchant:'しょうにん',jester:'あそびにん',sage:'けんじゃ'});
+const WIDTH=[0,64,96,144,176]; 
+const CONDITION=Object.freeze({
+ dead:'しに',poison:'どく',paralyzed:'マヒ',asleep:'ねむり',confused:'こんらん',curse:'のろい'
+});
+const name=v=>Array.from(String(v??'')).slice(0,4).join('');
+const digits=(v,n)=>Number.isFinite(v)&&v>=0
+  ? String(Math.min(10**n-1,Math.floor(v))).replace(/[0-9]/g,k=>'０１２３４５６７８９'[+k]).padStart(n,'　')
+  : '－'.padStart(n,'　');
+function enrich(party,source=[],hp=null,mp=null){
+ const base=new Map(source.map(a=>[a.id,a]));
+ return party.map(a=>{
+   const meta=base.get(a.id)||{};
+   const actualHp=Number.isFinite(hp?.[a.id])?hp[a.id]:a.hp;
+   const actualMp=Number.isFinite(mp?.[a.id])?mp[a.id]:a.mp;
+   const job=a.job??meta.job??(a.id==='hero'?'hero':null);
+   return {...a,hp:actualHp,mp:actualMp,job,jobName:LABEL[job]||null,
+     level:a.level??meta.level??null,
+     maxMp:a.maxMp??meta.maxMp??null,
+     condition:actualHp===0?'dead':a.condition??a.status??meta.condition??meta.status??null};
+ });
+}
+const danger=members=>members.some(a=>a.condition==='dead'||a.hp===0||Number.isFinite(a.maxHp)&&a.hp<Math.floor(a.maxHp/4));
+function draw(ctx,ui,party){
+ const members=party.slice(0,4), n=members.length;
+ if(!n)return false;
+ const x=32,y=16,w=WIDTH[n];
+ ui.window(x,y,w,64);
+ members.forEach((u,i)=>{
+   const tx=x+(n%2?16:8)+40*i;
+   if(tx>x+8&&ui.separator){ctx.fillStyle='#000';ctx.fillRect(tx-8,y,8,8);ui.separator(tx-8,y);}
+   ctx.fillStyle='#000';ctx.fillRect(tx,y,32,8);ui.text(name(u.name),tx,y);
+   ui.text('H'+digits(u.hp,3),tx,y+16);
+   ui.text('M'+digits(u.mp,3),tx,y+32);
+   ui.text((JOBS[u.job]||'？')+'：'+((u.condition==='dead'||u.hp===0)?'しに':digits(u.level,2)),tx,y+48);
+ });
+ return true;
+}
+const api=Object.freeze({draw,enrich,danger,JOBS,LABEL,CONDITION});
+g.DQ3_BATTLE_STATUS=api;
+if(typeof module!=='undefined')module.exports=api;
+})(globalThis);

@@ -1,0 +1,517 @@
+/* Interactive normal battles using original recovered early enemy art. */
+(function(g){
+'use strict';
+const baseCommands=['attack','escape','defend','item'];
+const caption={attack:'たたかう',spell:'じゅもん',escape:'にげる',defend:'ぼうぎょ',item:'どうぐ',skill:'とくぎ'};
+const japaneseDigits=v=>String(v).replace(/[0-9]/g,n=>'０１２３４５６７８９'[Number(n)]);
+function create(cfg={}){
+ const HUD=g.DQ3_BATTLE_STATUS??(typeof module!=='undefined'?require('./battle-status.js'):null);
+ const enemyArt=cfg.enemyArt??g.DQ3_ENCOUNTERS;
+ if(!g.DQ3_WAR_RESEARCH||!enemyArt)throw new Error('Load battle-general.js and enemy art first');
+ const e=cfg.encounter, p=cfg.party,skills=cfg.skillsEnabled===true&&!cfg.createModel;
+ const model=(cfg.createModel??g.DQ3_WAR_RESEARCH.createBattle)({party:p,groups:e?.groups,encounterId:e.id,rng:cfg.rng,rules:cfg.rules,skillsEnabled:skills,
+   canEscape:cfg.canEscape,allowBattleReturn:cfg.allowBattleReturn,onFinish:out=>cfg.onFinish?.({...out,encounter:e.id})});
+ const spellModule=!cfg.createModel&&typeof cfg.rules?.spells?.list==='function'&&typeof cfg.rules.spells.validate==='function'&&typeof cfg.rules.spells.cast==='function'?cfg.rules.spells:null;
+ const spellCommand=cfg.createModel?cfg.spellCommand:spellModule&&(cfg.spellCommand??(({actor})=>spellModule.list(actor)));
+ const itemModule=!cfg.createModel&&['list','targets','validate','use'].every(k=>typeof cfg.rules?.items?.[k]==='function')?cfg.rules.items:null;
+ const itemCommand=cfg.createModel?cfg.itemCommand:(itemModule?(({actor})=>itemModule.list(actor,{groups:model.state().groups,encounterId:e.id})):cfg.itemCommand);
+ let age=0, phase='appearance',cursor=0, target=0, actor=0, pending=[], messages=[], box=null, action=0, choiceItems=[], choiceSpells=[], spellRow=0, noSpellMp=0, itemRow=0,itemAction=0,spellHeader=false,spellEnemyTarget=false,spellTargetHeader=false,abilitySide='spell';
+ let ledgerCache=null,growthIndex=0,growthLog=[];const levelMusicFrames=136;
+ const subjects={};
+ for(const u of p)subjects[u.id]=u.name;
+ for(const gr of e.groups)gr.members.forEach((m,j)=>subjects[m.id]=gr.name+(gr.members.length>1?'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[j]:''));
+ const visibleGroups=(s=model.state())=>s.groups.filter(gr=>gr.remaining>0);
+ const active=(s=model.state())=>s.party.filter(u=>u.hp>0&&(cfg.rules?.spells?.special?.manual(u,[...s.party,...s.groups.flatMap(gr=>gr.members)],s.turn)??true));
+ const who=id=>subjects[id]||'？';
+ const spellbook=(s)=>spellCommand?.({party:s.party,actor:active(s)[actor],state:s})?.filter(v=>v&&(typeof v.id==='string'||Number.isInteger(v.id))&&typeof (v.label??v.name)==='string')??[];
+ const standardCommands=s=>spellCommand&&spellbook(s).length
+  ?['attack','spell',actor===0?'escape':'defend','item']:actor===0?baseCommands:['attack','defend','item'];
+ const coverTargets=(s=model.state())=>s.party.filter(u=>u.hp>0&&u.id!==active(s)[actor]?.id);
+ const canCover=s=>active(s)[actor]?.job==='warrior'&&coverTargets(s).length>0;
+ const dualAbility=s=>skills&&canCover(s)&&spellbook(s).length>0;
+ const canRun=()=>skills&&actor===0&&cfg.canEscape!==false;
+ const commands=s=>{
+   if(!skills)return standardCommands(s);
+   const magic=spellbook(s).length>0,skill=canCover(s), rows=['attack'];
+   if(magic||skill)rows.push(magic&&(abilitySide==='spell'||!skill)?'spell':'skill');
+   return [...rows,'defend','item'];
+ };
+ const abilityLabel=(s,which)=>caption[which]+(dualAbility(s)&&['spell','skill'].includes(which)?' ▶':'');
+ const skillView=()=>phase==='skills'||phase==='coverTarget';
+ const hasSpellTargetSides=()=>cfg.allowSpellEnemyTarget?.(choiceSpells[spellRow])===true;
+ const allySpellTarget=()=>!spellEnemyTarget&&['member','ally'].includes(choiceSpells[spellRow]?.target);
+ const spellTargets=(s)=>allySpellTarget()?s.party:visibleGroups(s);
+ const itemTargets=(s)=>itemModule?.targets(s.party)??active(s);
+ const itemView=()=>['items','itemTarget','itemAction','itemGroup'].includes(phase);
+ const weaponGroups=(s=model.state())=>itemAction===1?visibleGroups(s):itemModule.toolGroups(s.groups,e.id);
+ const spellView=()=>['spells','spellTarget'].includes(phase);
+ const SPELL_ROWS=4,SPELL_COLS=2,SPELL_PAGE=SPELL_ROWS*SPELL_COLS;
+ const spellPage=()=>Math.floor(spellRow/SPELL_PAGE)*SPELL_PAGE;
+ const announce=id=>{if(id)cfg.onSound?.(id);};
+ const acknowledge=()=>{phase='done';model.acknowledge();};
+ const choose=()=>{phase='command';cursor=target=actor=age=spellRow=noSpellMp=0;spellHeader=false;abilitySide='spell';pending=[];};
+ const advance=()=>{action++;age=0;if(action>=messages.length){box=null;
+   const s=model.state();
+   if(s.phase==='command'&&model.canAutoRound?.()){
+     model.autoRound();messages=renderingViews(s);action=-1;advance();
+   }else if(s.phase==='command')choose();else if(s.departure==='rura')acknowledge();else phase=s.phase==='victory'&&cfg.rewardLedger?'rewardText':'result';
+ }else{box=messages[action];announce(box.attackCue);}};
+ const hasReward=()=>['rewardText','growthPrompt','levelUp','result'].includes(phase);
+ const ledgerFor=s=>hasReward()&&s.phase==='victory'&&cfg.rewardLedger&&s.reward?(ledgerCache??=(cfg.rewardLedger(s.party,s.reward))):null;
+ const rewardCopy=(ledger)=>{const living=ledger.rows.filter(v=>v.alive);return [living.length>1?'それぞれ':(living[0]?.name||ledger.rows[0]?.name||'')+'は',
+  japaneseDigits(ledger.perMember)+'ポイントの　けいけんちをかくとく！',japaneseDigits(ledger.gainGold)+'ゴールドを　てにいれた！'];};
+ const growthWait=()=>ledgerCache?.growth?.[growthIndex]?.head?levelMusicFrames:16;
+ function state(){
+   const s=model.state(),ledger=ledgerFor(s);return {...s,party:HUD?.enrich(s.party,p)??s.party,modelPhase:s.phase,phase,age,cursor,target,actor,
+     shownPlayer:active(s)[actor]?.id??null,...(itemView()?{itemChoices:choiceItems.map(v=>({...v})),itemRow,itemAction}:{}),
+     ...(phase==='itemGroup'?{itemTargets:weaponGroups(s).map(v=>({id:v.id,label:v.name}))}:{}),
+     ...(phase==='itemTarget'?{itemTargets:itemTargets(s).map(v=>({id:v.id,label:v.name}))}:{}),
+     ...(skills&&phase==='runMenu'?{runOptions:['にげる']}:{}),
+     ...(skills&&skillView()?{skillOptions:phase==='skills'?['かばう']:coverTargets(s).map(v=>v.name)}:{}),
+     ...(spellCommand||skills?{commandOptions:commands(s).map(v=>caption[v]),...(skills?{commandLabels:commands(s).map(v=>abilityLabel(s,v)),canRun:canRun()}: {}),...(spellView()?{spellChoices:choiceSpells.map(v=>({...v})),spellRow,spellHeader,spellPage:Math.floor(spellRow/SPELL_PAGE),noSpellMp:!!noSpellMp}:{}),...(phase==='spellTarget'?{spellTargets:spellTargets(s).map(a=>({id:a.id,label:a.name})),...(hasSpellTargetSides()?{spellTargetHeader,spellEnemyTarget}:{})}:{} )}:{}),
+     encounter:e.id,evidence:e.evidence,step:e.step??null,
+     ...(ledger?{rewardLedger:ledger}:{}),...(phase==='levelUp'?{levelUp:growthLog.at(-1),levelUpLines:growthLog.slice(-3),levelUpIndex:growthIndex}:{}),
+     ...(cfg.nativeVictoryAudio&&box?.victoryMusic?{victoryAudio:'victory'}:
+         cfg.nativeVictoryAudio&&hasReward()&&s.phase==='victory'?{victoryAudio:phase==='levelUp'&&ledger?.growth?.[growthIndex]?.head&&age<levelMusicFrames?'level-up':'area'}:{})};
+ }
+ function renderingViews(before){
+   const info=model.state();const out=[];
+   const hp=Object.fromEntries([...before.party,...before.groups.flatMap(r=>r.members)].map(f=>[f.id,f.hp]));
+   const mp=Object.fromEntries(before.party.map(f=>[f.id,f.mp]));
+   const conditions=Object.fromEntries(before.party.map(f=>[f.id,f.condition??null]));
+   const emit=o=>out.push({...o,hp:{...hp},mp:{...mp},conditions:{...conditions}});
+   let lastSpell=null;
+   const measuredCrow=cfg.nativeCrowCadence===true&&before.party.length===1&&e.groups.length===1&&e.groups[0].name==='おおがらす'&&e.groups[0].members.length===3;
+   const partyIds=new Set(before.party.map(v=>v.id)),crowIds=new Set(e.groups[0].members.map(v=>v.id));
+   const measuredStrike=v=>v?.type==='attack'&&v.damage>0&&v.remainingHp>0&&crowIds.has(v.actor)&&partyIds.has(v.target);
+   for(const [eventIndex,event] of info.events.entries()){
+     const actorName=who(event.actor), targetName=who(event.target);
+     if(event.type==='attack'||event.type==='critical-hit'){
+       const isParty=before.party.some(q=>q.id===event.actor);
+       const targetParty=before.party.some(q=>q.id===event.target);
+       const direct=event.type==='attack'&&isParty!==targetParty;
+       const cues=direct?{attackCue:isParty?'party-attack':'enemy-attack',impactCue:event.damage>0?(targetParty?'party-impact':'enemy-impact'):isParty&&cfg.nativeMiss?'party-miss':null}:{};
+       const nativeCadence=measuredCrow&&measuredStrike(event)&&measuredStrike(info.events[eventIndex+1])&&event.actor!==info.events[eventIndex+1].actor;
+       const beforeHit={...hp},hold=nativeCadence?53:isParty?58:56;
+       const attack=event.type==='critical-hit'?(isParty?'かいしんの　いちげき！':actorName+'の　つうこんのいちげき！'):actorName+'の　こうげき！';
+       hp[event.target]=event.remainingHp;
+       // Rev0A #0019 for a positive enemy physical hit on the party.
+       const damageCopy=direct&&!isParty&&targetParty&&event.damage>0
+         ?targetName+'は　'+japaneseDigits(event.damage)+'のダメージをうけた！！'
+         :targetName+'に　'+japaneseDigits(event.damage)+'のダメージ！';
+       emit(event.damage===0&&cfg.nativeMiss
+         ? {frames:hold+62,hold,beforeHit,...cues,lines:[attack,'ミス！',targetName+'から　ダメージをうばえない！']}
+         : {frames:nativeCadence?138:hold+62,hold,beforeHit,...cues,lines:[attack,damageCopy],flash:event.target,partyImpact:!isParty&&event.damage>0,
+             ...(nativeCadence?{attackTextAt:4,damageTextAt:60}:{})});
+     }else if(event.type==='spell'||event.type==='spell-cast'||event.type==='breath'||event.type==='item'){
+       if(Number.isFinite(event.remainingMp))mp[event.actor]=event.remainingMp;
+       const desc=event.type==='breath'?'は　ほのおをはいた！':(event.type==='spell'||event.type==='spell-cast')?'は　'+(event.name??event.spellName)+'を　となえた！':'は　'+event.name+'を　つかった！';
+       const cast=event.type==='spell'||event.type==='spell-cast',lines=event.lines??[actorName+desc];
+       lastSpell=cast||event.type==='item'&&event.spell?{actor:event.actor,id:event.spell,text:lines[0]}:null;
+       const measuredCast=cast&&['mera','merami','merazoma','mahyado','メラ','メラミ','メラゾーマ','マヒャド'].some(v=>[event.spell,event.name,event.spellName].includes(v));
+       emit({frames:cast?74:50,spellFx:cast?'cast':null,paletteFlash:measuredCast,lines});
+     }else if(event.type==='item-thunder'){
+       emit({frames:54,spellFx:'cast',lines:event.lines});
+     }else if(event.type==='spell-banish'||event.type==='spell-death'){
+       hp[event.target]=0;
+       if(event.type==='spell-death'&&event.lines&&Object.hasOwn(conditions,event.target))conditions[event.target]='dead';
+       emit({frames:58,lines:event.lines??(event.type==='spell-banish'?[targetName+'は','ひかりのなかに　きえさった！']:[targetName+'は　たおれた！'])});
+     }else if(event.type==='spell-drain-mp'){
+       mp[event.actor]=event.casterMp;mp[event.target]=event.remainingMp;
+       emit({frames:58,lines:[targetName+'から　ＭＰを'+japaneseDigits(event.amount),'うばった！']});
+     }else if(['effectDamage','effectHeal','spell-damage','spell-heal'].includes(event.type)){
+       hp[event.target]=event.remainingHp;
+       const heals=event.type==='effectHeal'||event.type==='spell-heal';
+       const lines=event.lines??(heals?(event.spell==='hoimi'?[targetName+'の　きずが　かいふくした！']:[targetName+'の HPが',japaneseDigits(event.amount)+'　かいふくした。']):[targetName+'に　'+japaneseDigits(event.damage)+'のダメージ！']);
+       const isSpell=event.type.startsWith('spell-')||lastSpell?.actor===event.actor&&lastSpell?.id===event.spell;
+       const castLine=isSpell&&lastSpell?.actor===event.actor?lastSpell.text:null;
+       emit({frames:58,lines:castLine?[castLine,...lines]:lines,
+         spellFx:isSpell&&!heals?'hit':null,spellTarget:isSpell&&!heals?event.target:null,meraHit:event.spell==='mera'&&!heals,flash:isSpell||heals?null:event.target,partyImpact:!heals&&event.damage>0&&before.party.some(a=>a.id===event.target)});
+     }else if(event.type==='spell-special'){
+       if(Number.isFinite(event.remainingHp))hp[event.target]=event.remainingHp;
+       const lines={mirror:[targetName+'のまえに','ひかりのかべが　あらわれた！'],iron:[actorName+'たちは','てつのかたまりに　なった！'],'iron-hit':['しかし　こうかが　なかった！'],'iron-end':['アストロンの　ききめがなくなった！'],morph:[actorName+'は　'+targetName+'に','へんしんした！'],dragon:[actorName+'は','おおきな　りゅうに　すがたをかえた！'],smash:[targetName+'は　くだけちった！'],sacrifice:[actorName+'は','ちからつき　いきたえた。'],reflected:[targetName+'は　じゅもんを','はねかえした！'],terror:[targetName+'は　にげだした！'],leave:[targetName+'は　さっていった。'],seal:['あたりは　くらやみに','おおわれた！'],critical:['すばらしい　こうげきりょくが','そなわった！'],time:['じかんが　とまった！'],surprise:['ふいを　ついた！'],order:['からだが　いれかわった！'],echo:['しかし　やまびこと　なって','かえってきた！'],nothing:['しかし　なにも　おこらなかった！']}[event.kind];
+       if(lines)emit({frames:53,lines});
+     }else if(event.type==='status'||event.type==='effect'){
+       if(event.type==='effect'&&event.condition==='poison'&&Object.hasOwn(conditions,event.target))conditions[event.target]='poison';
+       const suffix={confused:'は　こんらんしている！',resisted:'には　きかなかった。',recovered:'は　しょうきに　もどった。'}[event.condition];
+       const lines=event.lines??(suffix?[targetName+suffix]:[]);
+       if(lines.length){
+        const paletteWave=e.id==='zoma'&&lines.some(v=>v.includes('いてつくはどう'));
+        emit({frames:event.frames??(paletteWave?70:54),lines,paletteWave,noSkipUntil:paletteWave?54:0});
+       }
+     }else if(event.type==='spell-status'){
+       if(Number.isFinite(event.remainingHp))hp[event.target]=event.remainingHp;
+       conditions[event.target]=event.condition==='revived'?'normal':event.condition;
+       const label=event.condition==='blind'?'は　まぼろしに　つつまれた！':event.condition==='sleep'?'は　ねむって　しまった！':event.condition==='revived'?'は　いきかえった！':event.condition==='confused'?'は　あたまが　こんらんした。':event.condition==='silenced'?'は　じゅもんを　ふうじられた！':event.status==='cured'?'は　もとに　もどった！':'の　じょうたいが　かわった！';
+       emit({frames:53,lines:[targetName+label]});
+     }else if(event.type==='spell-buff'){
+       const what={defense:'しゅびりょく',attack:'こうげきりょく',agility:'すばやさ'}[event.stat];
+       emit({frames:53,lines:[what?targetName+'の　'+what+'が':targetName+'は　ほのおから','　'+(what?Math.sign(event.amount)<0?'さがった！':'あがった！':'まもられた！')]});
+     }else if(event.type==='spell-fail'||event.type==='spell-no-target'){
+       const line=event.reason==='mp'?'MPが　たりない！':event.type==='spell-no-target'?'しかし　あいてが　いなかった！':event.reason==='resisted'?targetName+'には　きかなかった。':'しかし　きかなかった！';
+       const precise=event.reason==='resisted'&&event.spell==='rariho'&&event.target?.startsWith('baramos:')?targetName+'は　ねむらなかった！':line;
+       emit({frames:51,lines:[precise]});
+     }else if(event.type==='regenerate'){
+       hp[event.actor]=event.remainingHp;
+       if(cfg.showRegeneration)emit({frames:47,lines:[actorName+'の　HPが',japaneseDigits(event.amount)+'　かいふくした。']});
+      }else if(event.type==='attack-miss'||event.type==='dodge'){
+       const party=before.party.some(q=>q.id===event.actor),targetParty=before.party.some(q=>q.id===event.target),hold=party?58:56;
+       const attackCue=party!==targetParty?(party?'party-attack':'enemy-attack'):null;
+       const impactCue=event.type==='dodge'&&targetParty&&!party?'party-dodge':event.type==='attack-miss'&&party&&!targetParty?'party-miss':null;
+       emit({frames:hold+55,hold,attackCue,impactCue,lines:[actorName+'の　こうげき！',...(event.type==='dodge'?[targetName+'は　みをかわした！']:['ミス！',targetName+'から　ダメージをうばえない！'])]});
+     }
+     else if(event.type==='knockout'&&!event.banished&&!['zaki','zaraki'].includes(event.spell)){
+       if(before.party.some(q=>q.id===event.actor))conditions[event.actor]='dead';
+       emit({frames:47,lines:[actorName+'は　たおれた！']});
+     }
+     else if(event.type==='cover-ready')emit({frames:47,lines:[actorName+'は　'+targetName+'を','かばう　かまえを　とった！']});
+     else if(event.type==='cover-hit')emit({frames:47,lines:[actorName+'が　'+targetName+'を　かばった！']});
+     else if(event.type==='defend')emit({frames:47,lines:[actorName+'は　みをまもっている。']});
+     else if(event.type==='sleep-turn')emit({frames:52,lines:[actorName+(event.woke?'は　めを　さました！':'は　ねむっている！')]});
+     else if(event.type==='enemy-flee'){hp[event.actor]=0;emit({frames:54,lines:[actorName+'は　にげだした！']});}
+     else if(event.type==='escape-attempt')emit({frames:54,lines:[actorName+'は　にげだした！']});
+     else if(event.type==='escape-blocked')emit({frames:65,lines:['しかし','まわりこまれてしまった！']});
+     else if(event.type==='victory'&&!cfg.suppressVictoryMessage)emit({frames:cfg.nativeVictoryAudio?79:76,
+       ...(cfg.nativeVictoryAudio?{victoryMusic:true,noSkipUntil:79}:{}),lines:['てきを　やっつけた！']});
+     else if(event.type==='defeated')emit({frames:70,lines:['ぜんめつ　してしまった。']});
+   }
+   return out;
+ }
+ function record(c,group,item,abilityTarget,itemEquip=false){
+   const s=model.state(), a=active(s);pending.push({actor:a[actor].id,type:c,group,...(c==='item'?{item,target:abilityTarget,...(itemEquip?{itemEquip:true}:{})}:c==='spell'?{spell:item,target:abilityTarget}:c==='cover'?{target:abilityTarget}:{})});
+   if(c==='escape'){
+     // Solo case verified; party escape commits the round provisionally.
+     for(let i=actor+1;i<a.length;i++)pending.push({actor:a[i].id,type:'defend'});
+     actor=a.length;
+   }else actor++;
+   if(actor<a.length){phase='command';cursor=target=age=0;abilitySide='spell';return;}
+   const before=model.state();model.round(pending);messages=renderingViews(before);action=-1;phase='action';advance();
+ }
+ function input(k){
+   if(k==='a'){
+    const accepted=
+      phase==='command'&&!!commands(model.state())[cursor]||
+      phase==='target'&&!!visibleGroups()[target]||
+      phase==='runMenu'&&canRun()||phase==='skills'||
+      phase==='coverTarget'&&!!coverTargets()[target]||
+      phase==='spells'&&(spellHeader||!!choiceSpells[spellRow])||
+      phase==='spellTarget'&&(spellTargetHeader||!!spellTargets(model.state())[target])||
+      phase==='items'&&!!choiceItems[itemRow]||phase==='itemAction'||
+      phase==='itemGroup'&&!!weaponGroups()[target]||
+      phase==='itemTarget'&&!!itemTargets(model.state())[target]||
+      phase==='growthPrompt'||phase==='levelUp'&&age>=growthWait();
+    if(accepted)announce('confirm');
+   }
+   // FC ordinary encounter appearance completes on its timer, not A or B.
+   if(phase==='appearance')return state();
+   if(phase==='runMenu'){
+     if(k==='b'||k==='right'){phase='command';age=0;}
+     else if(k==='a'&&canRun())record('escape');
+     return state();
+   }
+   if(phase==='command'){
+     const view=model.state(),choices=commands(view);
+     if(k==='left'&&canRun()){phase='runMenu';age=0;return state();}
+     if(k==='right'&&dualAbility(view)&&['spell','skill'].includes(choices[cursor])){
+       abilitySide=choices[cursor]==='spell'?'skill':'spell';age=0;return state();
+     }
+     if(k==='up'||k==='down')cursor=Math.max(0,Math.min(choices.length-1,cursor+(k==='up'?-1:1)));
+     if(k==='a'){
+       const selected=choices[cursor];
+       if(selected==='attack'){phase='target';target=age=0;}
+       else if(selected==='escape')record('escape');
+       else if(selected==='defend')record('defend');
+       else if(selected==='skill'){phase='skills';target=age=0;}
+       else if(selected==='spell'){
+         choiceSpells=spellbook(model.state());
+         if(choiceSpells.length){phase='spells';target=age=spellRow=noSpellMp=0;spellHeader=false;}
+       }else if(selected==='item'){
+         const s=model.state(),a=active(s)[actor];
+         choiceItems=itemCommand?.({party:s.party,actor:a,state:s})?.filter(v=>v&&typeof v.label==='string'&&(typeof v.id==='string'||Number.isInteger(v.id)))??[];
+         if(choiceItems.length){phase='items';itemRow=target=age=0;}
+         else{phase=itemModule?'no-usable-item':'not-yet';age=0;if(!itemModule)cfg.onUnsupported?.('items');}
+       }
+     }
+     if(k==='b'&&actor>0){actor--;pending.pop();cursor=0;abilitySide='spell';}
+   }else if(phase==='target'){
+     if(k==='b'){phase='command';age=0;}
+     if(k==='up'||k==='down')target=Math.max(0,Math.min(visibleGroups().length-1,target+(k==='up'?-1:1)));
+     if(k==='a')record('attack',visibleGroups()[target].id);
+   }else if(phase==='skills'){
+     if(k==='b'){phase='command';target=age=0;}
+     if(k==='a'){phase='coverTarget';target=age=0;}
+   }else if(phase==='coverTarget'){
+     const rows=coverTargets();
+     if(k==='b'){phase='skills';target=age=0;}
+     if(k==='up'||k==='down')target=Math.max(0,Math.min(rows.length-1,target+(k==='up'?-1:1)));
+     if(k==='a'&&rows[target])record('cover',undefined,undefined,rows[target].id);
+   }else if(phase==='spells'){
+     if(k==='b'){phase='command';age=noSpellMp=0;}
+     const hasPages=choiceSpells.length>SPELL_PAGE;
+     const changePage=dir=>{
+       const pages=Math.ceil(choiceSpells.length/SPELL_PAGE);
+       const page=(Math.floor(spellRow/SPELL_PAGE)+dir+pages)%pages;
+       spellRow=page*SPELL_PAGE;
+     };
+     if(k==='up'||k==='down'){
+       if(k==='down'&&spellHeader)spellHeader=false;
+       else if(k==='up'&&hasPages&&spellRow%SPELL_ROWS===0)spellHeader=true;
+       else if(!spellHeader)spellRow=Math.max(0,Math.min(choiceSpells.length-1,spellRow+(k==='up'?-1:1)));
+       noSpellMp=0;
+     }
+     if(k==='left'||k==='right'){
+       if(spellHeader)changePage(k==='right'?1:-1);
+       else{
+         const base=spellPage(),inPage=spellRow-base;
+         const next=inPage%SPELL_ROWS+(k==='right'?SPELL_ROWS:0)+base;
+         if(next<choiceSpells.length)spellRow=next;
+       }
+       noSpellMp=0;
+     }
+     if(k==='a'){
+       if(spellHeader){changePage(1);return state();}
+       const sel=choiceSpells[spellRow];
+       if(!sel||sel.enabled===false){noSpellMp=42;return state();}
+       if(['enemyGroup','group','enemy','member','ally'].includes(sel.target)){phase='spellTarget';target=age=0;spellEnemyTarget=spellTargetHeader=false;}
+       else if(['self','party','allEnemies'].includes(sel.target))record('spell',undefined,sel.id);
+     }
+   }else if(phase==='spellTarget'){
+     if(k==='b'){phase='spells';age=0;spellEnemyTarget=spellTargetHeader=false;}
+     if(k==='up'||k==='down'){
+       if(hasSpellTargetSides()&&k==='up'&&target===0)spellTargetHeader=true;
+       else if(spellTargetHeader){if(k==='down')spellTargetHeader=false;}
+       else target=Math.max(0,Math.min(spellTargets(model.state()).length-1,target+(k==='up'?-1:1)));
+     }
+     if(k==='a'){
+       if(spellTargetHeader){spellEnemyTarget=!spellEnemyTarget;spellTargetHeader=false;target=age=0;return state();}
+       const sel=choiceSpells[spellRow],to=spellTargets(model.state())[target];
+       if(!to)return state();
+       if(allySpellTarget())record('spell',undefined,sel.id,to.id);
+       else record('spell',to.id,sel.id);
+     }
+   }else if(phase==='items'){
+     if(k==='b'){phase='command';age=0;}
+     if(k==='up'||k==='down'){itemRow=Math.max(0,Math.min(choiceItems.length-1,itemRow+(k==='up'?-1:1)));target=itemRow;}
+     if(k==='a'&&choiceItems[itemRow]){
+       if(choiceItems[itemRow].target==='enemyGroup'){phase=choiceItems[itemRow].directIfUnequippable&&!choiceItems[itemRow].canEquip?'itemGroup':'itemAction';target=itemAction=age=0;}
+       else if(['member','ally'].includes(choiceItems[itemRow].target)){phase='itemTarget';target=age=0;}
+       else record('item',undefined,choiceItems[itemRow].id);
+     }
+   }else if(phase==='itemAction'){
+     if(k==='b'){phase='items';target=itemRow;age=0;}
+     if(k==='up'||k==='down')itemAction=k==='down'&&choiceItems[itemRow]?.canEquip?1:0;
+     if(k==='a'){phase='itemGroup';target=age=0;}
+   }else if(phase==='itemGroup'){
+     const rows=weaponGroups();
+     if(k==='b'){const row=choiceItems[itemRow],direct=row.directIfUnequippable&&!row.canEquip;phase=direct?'items':'itemAction';target=direct?itemRow:0;age=0;}
+     if(k==='up'||k==='down')target=Math.max(0,Math.min(rows.length-1,target+(k==='up'?-1:1)));
+     if(k==='a'&&rows[target])record('item',rows[target].id,choiceItems[itemRow].id,undefined,itemAction===1);
+   }else if(phase==='itemTarget'){
+     if(k==='b'){phase='items';target=itemRow;age=0;}
+     const rows=itemTargets(model.state());
+     if(k==='up'||k==='down')target=Math.max(0,Math.min(rows.length-1,target+(k==='up'?-1:1)));
+     if(k==='a'&&rows[target])record('item',undefined,choiceItems[itemRow].id,rows[target].id);
+   }else if(phase==='action'){
+     if((k==='a'||k==='b')&&!box?.hold&&box?.spellFx!=='cast'&&age>=Math.max(14,box?.noSkipUntil??0))advance();
+   }else if(phase==='not-yet'||phase==='no-usable-item'){
+     if(k==='a'||k==='b'){phase='command';age=0;}
+   }else if(phase==='growthPrompt'){
+     if(k==='a'){growthIndex=0;growthLog=[...rewardCopy(ledgerCache),ledgerCache.growth[0].line];phase='levelUp';age=0;}
+   }else if(phase==='levelUp'){
+     if(k==='a'&&age>=growthWait()){
+       const row=ledgerCache.growth[++growthIndex];age=0;
+       if(row)growthLog.push(row.line);else phase='result';
+     }
+   }else if(phase==='result'&&(k==='a'||k==='b')){
+     acknowledge();
+   }
+   return state();
+ }
+ function tick(frames=1){
+   if(!Number.isSafeInteger(frames)||frames<0)throw new RangeError('Invalid battle ticks');
+   const previousAge=age;age+=frames;noSpellMp=Math.max(0,noSpellMp-frames);
+   if(phase==='action'&&box?.impactCue&&previousAge<box.hold&&age>=box.hold)announce(box.impactCue);
+   if(phase==='appearance'&&age>=112)choose();
+   if(phase==='action'&&age>=box.frames)advance();
+   if(phase==='rewardText'&&age>=16){phase=ledgerFor(model.state())?.growth?.length?'growthPrompt':'result';age=0;}
+   return state();
+ }
+ function line(ctx,gfx,str,x,y){
+   for(const c of str){
+     const lookup=gfx.glyphId??(x=>gfx.alphabet.indexOf(x==='リ'?'り':x==='ヘ'?'へ':x));
+     let k=lookup(c);
+     const b=c.normalize('NFD'), base=lookup(b[0]);
+     if(base>=0&&(b[1]==='\u3099'||b[1]==='\u309a')){k=base;gfx.drawTile(ctx,b[1]==='\u3099'?106:107,x,y-8);}
+     if(k>0)gfx.drawTile(ctx,k,x,y);x+=8;
+   }
+ }
+ const all=e.groups.flatMap(gr=>gr.members.map(m=>({id:m.id,group:gr.id,w:enemyArt.art[gr.id]?.w??24})));
+ const gap=12, span=all.reduce((a,x)=>a+x.w,0)+gap*(all.length-1);
+ let offset=Math.max(16,Math.floor((256-span)/2));
+ const slots=Object.fromEntries(all.map(u=>{const v=[u.group,offset,enemyArt.art[u.group]?.baseY??120];offset+=u.w+gap;return [u.id,v];}));
+ // Native layout for the measured 2 slime + crow formation.
+ if(e.id==='slime-slime-crow'){slots['slime:0'][1]=88;slots['slime:1'][1]=112;slots['crow:0'][1]=136;}
+ for(const [id,[x,y]] of Object.entries(e.positions??{})){
+   if(slots[id]&&Number.isInteger(x)&&Number.isInteger(y)&&x>=0&&x<256&&y>=0&&y<144){slots[id][1]=x;slots[id][2]=y;}
+ }
+ const reducedMotion=()=>(typeof cfg.reducedMotion==='function'?cfg.reducedMotion():cfg.reducedMotion)??g.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches??false;
+ function draw(ctx,gfx=g.DQ3GFX){
+   const reduced=reducedMotion();
+   const step=age-(box?.hold??0)-8;
+   const [dx,dy]=!reduced&&box?.partyImpact&&step>=0&&step<24?[[0,-2],[0,0],[-2,0],[0,0]][(step>>1)&3]:[0,0];
+   if((dx||dy)&&ctx.save&&ctx.restore&&ctx.translate){
+     ctx.fillStyle='#000';ctx.fillRect(0,0,256,240);
+     ctx.save();ctx.translate(dx,dy);
+     try{return drawScene(ctx,gfx,reduced);}finally{ctx.restore();}
+   }
+   return drawScene(ctx,gfx,reduced);
+ }
+ function drawScene(ctx,gfx,reduced){
+   const v=state();
+   ctx.fillStyle='#000';ctx.fillRect(0,0,256,240);
+   if(!gfx)return v;
+   const hudRows=box?.conditions?model.state().party.map(u=>({...u,condition:box.conditions[u.id]??'normal'})):model.state().party;
+   const preHit=box?.hold&&age<box.hold;
+   const renderHp=(preHit?box?.beforeHit:undefined)??box?.hp;
+   const shown=HUD?.enrich(hudRows,p,renderHp,box?.mp)??v.party;
+   const danger=HUD?.danger?.(shown), hasDeath=shown.some(u=>u.condition==='dead'||u.hp===0);
+   const red=typeof cfg.dangerRed==='function'?cfg.dangerRed():cfg.dangerRed;
+   const tint=red?'#f84c48':hasDeath?'#f7b400':'#2bf403';
+   const uiCtx=danger?{fillRect:(...r)=>ctx.fillRect(...r),set fillStyle(v){ctx.fillStyle=v==='#fff'?tint:v;}}:ctx;
+   const f=(str,x,y)=>line(uiCtx,gfx,str,x,y);
+   const win=(x,y,w,h,title)=>gfx.drawWindow(uiCtx,x,y,w,h,title?{title}:undefined);
+   const sceneMembers=v.groups.flatMap(r=>r.members);
+   // Original Mera/Mahyado briefly replace the entire field palette before
+   // the caster caption. A single low-brightness pulse keeps the coverage
+   // and ordering without reproducing the native 30 Hz strobe.
+   const envelope=(t,n)=>t>=0&&t<n?Math.sin(Math.PI*t/n):0;
+   const castMix=!reduced&&box?.spellFx==='cast'&&!box.paletteFlash ? .16*envelope(age,18) : 0;
+   const struckMix=!reduced&&box?.spellFx==='hit'&&!box.meraHit ? .3*envelope(age,25) : 0;
+   const shade=(amount,warm)=>{
+     if(!amount)return ctx;
+     const colors=new Map(),target=warm?[231,213,196]:[0,0,0];
+     return new Proxy(ctx,{
+       get(t,k){const value=Reflect.get(t,k,t);return typeof value==='function'?value.bind(t):value;},
+       set(t,k,c){
+         if(k==='fillStyle'&&typeof c==='string'&&/^#[a-f0-9]{6}$/i.test(c)){
+           if(!colors.has(c)){
+             const q=[1,3,5].map((n,i)=>Math.round(parseInt(c.slice(n,n+2),16)*(1-amount)+target[i]*amount).toString(16).padStart(2,'0'));
+             colors.set(c,'#'+q.join(''));
+           }
+           c=colors.get(c);
+         }
+         return Reflect.set(t,k,c,t);
+       }
+     });
+   };
+   const castContext=shade(castMix,true),hitContext=shade(struckMix,false);
+   const showHud=()=>{if(phase!=='appearance'&&HUD)HUD.draw(ctx,{window:win,text:f,separator:(x,y)=>gfx.drawTile(uiCtx,120,x,y)},shown);};
+   if(e.id==='zoma')showHud();
+   for(const u of sceneMembers){
+     const [id,x,y]=slots[u.id];
+     const spellHit=box?.spellFx==='hit'&&box.spellTarget===u.id&&age<(box.meraHit?30:25);
+     if(!(renderHp?.[u.id]??u.hp)&&box?.flash!==u.id&&!spellHit)continue;
+     const fxAge=age-(box?.hold??0)-9,zomaBlink=fxAge,meraBlink=age-2;
+     const blink=e.id==='zoma'?zomaBlink>=0&&zomaBlink<68&&zomaBlink%17<10:fxAge>=0&&fxAge<28&&fxAge%7<4;
+     if(box?.flash===u.id&&!reduced&&blink)continue;
+     if(spellHit&&box.meraHit&&!reduced&&meraBlink>=0&&meraBlink<28&&meraBlink%7<4)continue;
+     enemyArt.drawEnemy(spellHit?hitContext:castContext,id,x,y);
+   }
+   if(e.id!=='zoma')showHud();
+   if(phase==='command'||phase==='target'||phase==='runMenu'||itemView()||spellView()||skillView()){
+     const title=Array.from(who(v.shownPlayer)).slice(0,4).join('');
+     const commandsNow=commands(v);
+     win(32,144,64,16+16*commandsNow.length);
+     uiCtx.fillStyle='#000';uiCtx.fillRect(40,144,8+8*Array.from(title).length,8);gfx.drawTile(uiCtx,120,40,144);f(title,48,144);
+     commandsNow.forEach((cmd,i)=>{f(caption[cmd],48,160+i*16);if(dualAbility(v)&&['spell','skill'].includes(cmd))gfx.drawTile(uiCtx,114,80,160+i*16);});
+     if(phase==='target'||itemView()||spellView()||skillView()||age%32<16)gfx.drawTile(uiCtx,114,40,160+cursor*16);
+     const groups=visibleGroups(v);
+     const drawGroups=(gr,point=false,header=false)=>{
+       win(96,144,128,16+16*gr.length);
+       gr.forEach((row,i)=>{f(row.name,112,160+i*16);f('ー',176,160+i*16);f(japaneseDigits(row.remaining)+'ひき',192,160+i*16);});
+       if(point){uiCtx.fillStyle='#000';uiCtx.fillRect(104,144,16,8);f('→',112,144);if(age%32<16)gfx.drawTile(uiCtx,114,104,header?144:160+target*16);}
+     };
+     drawGroups(groups,phase==='target');
+     if(phase==='runMenu'){win(96,144,80,32);f('にげる',112,160);if(age%32<16)gfx.drawTile(uiCtx,114,104,160);return v;}
+     if(skillView()){const rows=phase==='skills'?['かばう']:coverTargets(v).map(q=>q.name);win(96,144,128,16+16*rows.length);rows.forEach((name,i)=>f(name,112,160+i*16));if(age%32<16)gfx.drawTile(uiCtx,114,104,160+target*16);}
+     if(spellView()){
+       const first=spellPage(), local=spellRow-first;
+       const colX=i=>72+Math.floor(i/SPELL_ROWS)*88,rowY=i=>160+(i%SPELL_ROWS)*16;
+       win(56,144,184,80);
+       choiceSpells.slice(first,first+SPELL_PAGE).forEach((row,i)=>f(Array.from(row.label??row.name).slice(0,9).join(''),colX(i),rowY(i)));
+       if(!spellHeader&&(age%32<16||phase==='spellTarget'))gfx.drawTile(uiCtx,114,colX(local)-8,rowY(local));
+       if(choiceSpells.length>SPELL_PAGE){
+         uiCtx.fillStyle='#000';uiCtx.fillRect(64,144,24,8);f('→',72,144);
+         if(spellHeader&&age%32<16)gfx.drawTile(uiCtx,114,64,144);
+         f(japaneseDigits(Math.floor(first/SPELL_PAGE)+1)+'／'+japaneseDigits(Math.ceil(choiceSpells.length/SPELL_PAGE)),192,144);
+       }
+       if(noSpellMp){win(104,192,120,32);f('MPが　たりない！',112,208);}
+       if(phase==='spellTarget'){
+         const rows=spellTargets(v);
+         if(!allySpellTarget())drawGroups(rows,true,spellTargetHeader);else{
+           // In Rev 0A healing can switch sides through the ally window header.
+           // Keep this opt-in because only the Zoma behavior is recovered here.
+           const both=hasSpellTargetSides(),left=both?168:96,width=both?80:128;
+           win(left,144,width,16+16*rows.length);
+           if(both){uiCtx.fillStyle='#000';uiCtx.fillRect(left+8,144,16,8);f('→',left+16,144);}
+           rows.forEach((row,i)=>f(Array.from(row.name).slice(0,both?8:10).join(''),left+16,160+i*16));
+           if(age%32<16)gfx.drawTile(uiCtx,114,left+8,spellTargetHeader?144:160+target*16);
+         }
+       }
+       return v;
+     }
+     if(phase==='itemTarget'){
+       const rows=itemTargets(v);
+       win(96,144,128,16+16*rows.length);
+       rows.forEach((row,i)=>f(Array.from(row.name).slice(0,10).join(''),112,160+i*16));
+       if(age%32<16)gfx.drawTile(uiCtx,114,104,160+target*16);
+       return v;
+     }
+     if(['items','itemAction','itemGroup'].includes(phase)){
+       const first=Math.max(0,itemRow-3);
+       win(64,144,160,80);
+       choiceItems.slice(first,first+4).forEach((row,i)=>f(Array.from(row.label).slice(0,16).join(''),80,160+i*16));
+       if(phase!=='items'||age%32<16)gfx.drawTile(uiCtx,114,72,160+(itemRow-first)*16);
+       if(phase==='itemAction'||phase==='itemGroup'&&!(choiceItems[itemRow].directIfUnequippable&&!choiceItems[itemRow].canEquip)){
+         win(32,176,64,choiceItems[itemRow]?.canEquip?48:32);f('つかう',48,192);
+         if(choiceItems[itemRow]?.canEquip)f('そうび',48,208);
+         if(age%32<16||phase==='itemGroup')gfx.drawTile(uiCtx,114,40,192+itemAction*16);
+       }
+       if(phase==='itemGroup')drawGroups(weaponGroups(v),true);
+     }
+   }else{
+     win(32,144,192,80);
+     let rows=phase==='appearance'?e.groups.map(gr=>gr.name+'が　あらわれた！'):phase==='no-usable-item'?['つかえる　どうぐが　ない。']:phase==='not-yet'?['どうぐは　この　たたかいでは','まだ　つかえません。']:box?.lines??[];
+     if(hasReward()){
+       if(v.modelPhase==='victory'){
+        const ledger=v.rewardLedger;
+        rows=phase==='levelUp'?growthLog.slice(-3):ledger?rewardCopy(ledger):
+          cfg.victoryLines?.(v)??[japaneseDigits(v.reward.experience)+'ポイントの　けいけんちをかくとく！',japaneseDigits(v.reward.gold)+'ゴールドを　てにいれた！'];
+       }
+       if(v.modelPhase==='escaped')rows=['うまく　にげきれた！'];
+       if(v.modelPhase==='defeated')rows=['ぜんめつ　してしまった。'];
+       if((phase==='result'||phase==='growthPrompt'||phase==='levelUp'&&age>=growthWait())&&age%32<16)gfx.drawTile(uiCtx,115,128,208);
+     }
+     const rowsShown=box?.attackTextAt!==undefined?age<box.attackTextAt?0:age<box.damageTextAt?1:3:preHit?1:3;
+     (box?.spellFx==='cast'&&age<18?[]:rows.slice(0,rowsShown)).forEach((str,i)=>f(str,40,160+i*16));
+     if(phase==='result'&&v.rewardLedger){
+       const q=v.rewardLedger,rows=q.rows,y=80;
+       const digitsAt=(v,y)=>{const n=japaneseDigits(v);f(n,176-Array.from(n).length*8,y);};
+       win(64,y,128,32+16*rows.length);
+       f('G：',104,y+16);digitsAt(q.gold,y+16);
+       rows.forEach((r,i)=>{const yy=y+32+16*i;f((r.name||who(r.id))+'：',80,yy);digitsAt(r.experience,yy);});
+     }
+     const pulseAge=box?.paletteWave?age-47:age,duration=box?.paletteWave?8:17;
+     if(!reduced&&(box?.paletteFlash||box?.paletteWave)&&pulseAge>=0&&pulseAge<duration){
+       const pulse=Math.min(1,Math.max(0,Math.min((pulseAge+1)/4,(duration-pulseAge)/5)));
+       const alpha=ctx.globalAlpha??1;ctx.globalAlpha=pulse;
+       ctx.fillStyle='#82776e';ctx.fillRect(8,0,248,240);ctx.globalAlpha=alpha;
+     }
+   }
+   return v;
+ }
+ return Object.freeze({state,input,tick,draw});
+}
+const api=Object.freeze({create});g.DQ3_NORMAL_BATTLE=api;
+if(typeof module!=='undefined')module.exports=api;
+})(globalThis);

@@ -1,0 +1,355 @@
+/* FC Rev 0A field equipment and item windows. UI state is not persisted. */
+(function(g){
+'use strict';
+const capacity=8, categories=['ぶき','よろい','たて','かぶと'];
+const actions=['つかう','わたす','すてる'];
+const digits=n=>String(Math.max(0,Math.trunc(Number(n)||0))).replace(/[0-9]/g,d=>'０１２３４５６７８９'[+d]);
+const equipmentTable=Object.freeze({"ひのきのぼう":[0,2,255,-1],"こんぼう":[0,7,253,-3],"どうのつるぎ":[0,12,253,-6],"せいなるナイフ":[0,14,255,-7],"てつのやり":[0,28,253,-14],"てつのオノ":[0,40,241,-20],"はがねのつるぎ":[0,33,121,-16],"まどうしのつえ":[0,15,10],"どくばり":[0,10,2],"てつのつめ":[0,30,64],"おうごんのつめ":[0,55,64],"とげのむち":[0,18,185],"おおばさみ":[0,48,16],"くさりがま":[0,24,253,-12],"らいじんのけん":[0,95,17],"ふぶきのつるぎ":[0,80,17],"まじんのオノ":[0,90,16],"あまぐものつえ":[0,16,14],"ガイアのつるぎ":[0,48,17],"さざなみのつえ":[0,33,14],"りりょくのつえ":[0,55,14],"ゾンビキラー":[0,65,61],"はやぶさのけん":[0,5,41],"おおかなづち":[0,55,16],"いなずまのけん":[0,85,17],"いかづちのつえ":[0,30,10],"おうじゃのけん":[0,120,1],"くさなぎのけん":[0,63,25],"ドラゴンキラー":[0,77,17],"さばきのつえ":[0,35,12],"ぬののふく":[1,4,255],"けいこぎ":[1,10,200],"かわのよろい":[1,12,61],"はでなふく":[1,28,128],"てつのよろい":[1,25,49],"はがねのよろい":[1,32,17],"まほうのよろい":[1,40,29],"みかわしのふく":[1,20,255],"ひかりのよろい":[1,75,1],"てつのまえかけ":[1,22,32],"ぬいぐるみ":[1,15,255],"ぶとうぎ":[1,23,72],"まほうのほうい":[1,30,12],"みずのはごろも":[1,40,2],"くさりかたびら":[1,20,61],"たびびとのふく":[1,8,191],"こうらのよろい":[1,16,61],"だいちのよろい":[1,50,17],"ドラゴンメイル":[1,45,17],"やいばのよろい":[1,55,17],"てんしのローブ":[1,35,14],"かわのたて":[2,4,189],"てつのたて":[2,12,49],"ちからのたて":[2,40,17],"ゆうしゃのたて":[2,50,1],"せいどうのたて":[2,7,61],"みかがみのたて":[2,30,29],"きんのかんむり":[3,6,191],"てつかぶと":[3,16,29],"ふしぎなぼうし":[3,8,174],"ターバン":[3,8,160],"かわのぼうし":[3,2,191],"てっかめん":[3,25,17]});
+const table=()=>g.DQ3NativeGearData||equipmentTable;
+function iteminfo(item){
+ if(typeof item!=='string')return null;
+ const source=table(),key=item.replace('ずく','づく');
+ return Object.hasOwn(source,item)?source[item]:Object.hasOwn(source,key)?source[key]:null;
+}
+const neverDiscard=new Set(['とうぞくのカギ','まほうのカギ','さいごのカギ','とうぞくのかぎ','まほうのかぎ','さいごのかぎ','まほうのたま','おうのてがみ','くろこしょう']);
+const useTargets=new Set(['やくそう','どくけしそう','せかいじゅのは','まんげつそう']);
+function equipmentBonuses(equipment=[],job){
+ let attack=0,defense=0;
+ const used=new Set();
+ for(const item of equipment||[]){
+  const row=iteminfo(item);
+  if(!row||used.has(row[0]))continue;
+  used.add(row[0]);if(row[0]===0)attack+=job==='fighter'&&Number.isInteger(row[3])?row[3]:row[1];else defense+=row[1];
+ }
+ return {attack,defense};
+}
+function allowed(row,job){
+ if(!row)return false;
+ if(row[2]==null)return true;
+ const jobs=['hero','mage','cleric','sage','warrior','merchant','fighter','jester'];
+ const idx=jobs.indexOf(job);return idx<0||!!(row[2]&(1<<idx));
+}
+function clean(p){
+ const items=(p.items||[]).filter(v=>typeof v==='string').slice(0,capacity);
+ const equipped=[];
+ if(Array.isArray(p.equippedSlots)){
+  for(const v of p.equippedSlots)if(Number.isInteger(v)&&v>=0&&v<items.length&&!equipped.includes(v))equipped.push(v);
+ }else{
+  for(const item of p.equipment||[]){
+   const i=items.findIndex((v,k)=>v===item&&!equipped.includes(k));
+   if(i>=0)equipped.push(i);
+  }
+ }
+ return {...p,items,equippedSlots:equipped,equipment:equipped.map(i=>items[i]),stats:p.stats?{...p.stats}:undefined};
+}
+function remove(from,index){const p=clean(from);p.items.splice(index,1);p.equippedSlots=p.equippedSlots.filter(i=>i!==index).map(i=>i>index?i-1:i);p.equipment=p.equippedSlots.map(i=>p.items[i]);return p;}
+function strongestHeld(p){
+ const jobs=['hero','mage','cleric','sage','warrior','merchant','fighter','jester'];
+ if(!jobs.includes(p.job)||!Array.isArray(p.items)||p.items.length>8||p.items.some(x=>typeof x!=='string'))return p;
+ const old=clean(p).equippedSlots,keep=new Set(),lock=new Set(),best=new Map();
+ const bad=new Set(['はかいのつるぎ','もろはのつるぎ','じごくのよろい','なげきのたて','ふこうのかぶと','はんにゃのめん',...(Array.isArray(p.cursed)?p.cursed:[])]);
+ const valid=r=>Array.isArray(r)&&Number.isInteger(r[0])&&r[0]>=0&&r[0]<4&&Number.isInteger(r[1]);
+ for(const i of old){
+  const item=p.items[i],r=iteminfo(item);
+  if(bad.has(item)){
+   if(!valid(r))return p;
+   keep.add(i);lock.add(r[0]);
+  }else if(!valid(r))keep.add(i);
+ }
+ p.items.forEach((item,i)=>{
+  const r=iteminfo(item);if(!valid(r)||lock.has(r[0])||bad.has(item)||!allowed(r,p.job)||(['あぶないみずぎ','まほうのみずぎ','まほうのビキニ'].includes(item)&&p.sex!=='female'))return;
+  const n=r[0]===0&&p.job==='fighter'&&Number.isInteger(r[3])?r[3]:r[1],prior=best.get(r[0]);
+  if(n<0||(n===0&&!old.includes(i)))return;
+  if(!prior||n>prior.n||n===prior.n&&old.includes(i)&&!old.includes(prior.i))best.set(r[0],{n,i});
+ });
+ for(const {i} of best.values())keep.add(i);
+ const equippedSlots=[...old.filter(i=>keep.delete(i)),...keep];
+ return equippedSlots.length===old.length&&equippedSlots.every((i,k)=>i===old[k])?p:{...p,equippedSlots,equipment:equippedSlots.map(i=>p.items[i])};
+}
+function create(cfg={}){
+ let party=[],mode='closed',operation='items',ownerIndex=0,row=0,act=0,recipient=0,category=0,notice=null,resumeNotice=null;
+ let proposed=null,parts=new Set(),partIndex=0,typed=null, externalNotice=false,noticeMode=null,bagRow=0,bagBack='owner';
+ const bagEnabled=()=>operation==='items'&&typeof cfg.getReserve==='function'&&typeof cfg.onReserveMove==='function';
+ const bag=()=>bagEnabled()?cfg.getReserve():[];
+ const bagOption={id:'reserve',name:'ふくろ'};
+ const recipients=(reserveTarget=false)=>[...party.map(p=>({id:p.id,name:p.name||p.id})),...(reserveTarget&&bagEnabled()?[bagOption]:[])];
+ const reasonText={protected:'たいせつなものは　わたせない。',equipped:'そうびを　はずしてから。','member-full':'もちものが　いっぱいです。','stack-full':'これいじょうは　はいらない。',slot:'うつせる　どうぐが　ない。'};
+ const ready=()=>!typed||typed.done();
+ const fresh=()=>{party=(cfg.getParty?.()||[]).slice(0,4).map(clean);};
+ const owner=()=>party[ownerIndex];
+ const active=()=>owner()?.items[row]||null;
+ const choices=()=>owner()?.items.map((item,slot)=>({item,slot,record:iteminfo(item)}))
+   .filter(v=>v.record?.[0]===category&&allowed(v.record,owner().job))
+   .concat({item:'なにももたない',slot:-1,record:null})||[{item:'なにももたない',slot:-1}];
+ const slotAt=(a,i)=>a.equippedSlots.find(n=>iteminfo(a.items[n])?.[0]===i);
+ const partChanges=i=>proposed&&slotAt(owner(),i)!==slotAt(proposed,i);
+ const chosenProposal=()=>{
+  const a=owner();if(!proposed||!a)return a;
+  const part=i=>iteminfo(a.items[i])?.[0];
+  const keep=new Set([...a.equippedSlots.filter(i=>!parts.has(part(i))),...proposed.equippedSlots.filter(i=>parts.has(part(i)))]);
+  const equippedSlots=[...a.equippedSlots.filter(i=>keep.delete(i)),...keep];
+  return equippedSlots.length===a.equippedSlots.length&&equippedSlots.every((i,k)=>i===a.equippedSlots[k])?a:
+   {...a,equippedSlots,equipment:equippedSlots.map(i=>a.items[i])};
+ };
+ const proposalRows=()=>{
+  if(!proposed)return [];
+  const x=chosenProposal(),list=x.equippedSlots.map(i=>x.items[i]);
+  const rows=categories.map((category,i)=>({category,item:x.items[slotAt(x,i)]||'なし',change:partChanges(i),selected:parts.has(i)&&partChanges(i)}));
+  for(const item of list)if(!categories[iteminfo(item)?.[0]])rows.push({category:'そのほか',item});
+  return rows;
+ };
+ const status=(a=owner())=>{return a?{attack:Math.max(0,Number(a.stats?.str||0)+equipmentBonuses(a.equipment,a.job).attack),
+  defense:Math.floor(Number(a.stats?.agi||0)/2)+equipmentBonuses(a.equipment,a.job).defense}:null;};
+ const cursedPrior=(a,cur)=>a.equippedSlots.find(i=>iteminfo(a.items[i])?.[0]===category&&i!==cur.slot&&a.cursed?.includes(a.items[i]));
+ const candidateSlots=(a,cur)=>[...a.equippedSlots.filter(i=>iteminfo(a.items[i])?.[0]!==category),...(cur.slot>=0?[cur.slot]:[])];
+ const preview=()=>{
+  const a=owner(),cur=mode==='equip'?choices()[row]:null;
+  return cfg.equipmentExtras===true&&a&&cur&&cursedPrior(a,cur)===undefined?status(clean({...a,equippedSlots:candidateSlots(a,cur)})):null;
+ };
+ function view(){
+   return {mode,operation,owner:owner()?.id??null,ownerIndex,row,action:act,recipient,category,
+    items:[...(owner()?.items||[])],...(bagEnabled()?{bag:bag().map(r=>({...r})),bagRow,ownerChoices:recipients(true),recipientChoices:recipients(mode==='recipient')}:{}),equipment:[...(owner()?.equipment||[])],equippedSlots:[...(owner()?.equippedSlots||[])],
+    party:party.map(x=>({id:x.id,name:x.name||x.id})),choices:operation==='equip'?choices():[],notice:notice?[...notice]:null,values:status(),...(cfg.equipmentExtras===true&&operation==='equip'?{preview:preview(),...(['equipConfirm','equipParts'].includes(mode)?{proposal:proposalRows(),proposalValues:status(chosenProposal()),partIndex,yesNo:mode==='equipConfirm'}: {})}: {})};
+ }
+ function commit(next){const output=next.map(clean);if(cfg.onCommit?.(output)===false)return false;party=output;return true;}
+ function open(which='items'){
+  fresh();operation=which==='equip'?'equip':'items';ownerIndex=row=act=recipient=category=bagRow=0;bagBack='owner';
+  proposed=null;notice=null;typed=null;externalNotice=false;mode='owner';return view();
+ }
+ function close(){
+  mode='closed';proposed=null;notice=null;typed=null;externalNotice=false;cfg.onClose?.();return view();
+ }
+ function inform(lines,go=close){
+  notice=lines;resumeNotice=go;noticeMode=mode;mode='notice';externalNotice=typeof cfg.onMessage==='function';
+  if(externalNotice)cfg.onMessage(lines,()=>{
+   if(mode!=='notice')return;
+   notice=null;externalNotice=false;
+   go();
+  });
+  else{typed=g.DQ3DialogueTiming?.create({instant:cfg.fastText===true});typed?.sync('items',lines);}
+  return view();
+ }
+ function tick(frames=1){typed?.tick(frames);}
+ function selectEquip(cat=category){
+  category=cat;const all=choices();
+  const eq=owner().equippedSlots.find(i=>iteminfo(owner().items[i])?.[0]===category);
+  row=all.findIndex(a=>a.slot===eq);
+  if(row<0)row=all.length-1;mode='equip';return view();
+ }
+ function reserveMove(direction,next){
+  const withdrawing=direction==='withdraw';
+  const from=owner(),dest=party[next],stack=bag()[bagRow];
+  if(withdrawing&&(!stack||!dest))return view();
+  const back=()=>{if(withdrawing){mode='bag';bagRow=Math.max(0,Math.min(bagRow,bag().length-1));}
+    else{mode=owner()?.items.length?'item':'owner';row=Math.max(0,Math.min(row,(owner()?.items.length||0)-1));}return view();};
+  const response=cfg.onReserveMove({direction,owner:withdrawing?dest.id:from.id,slot:withdrawing?bagRow:row});
+  if(!response?.ok)return inform([reasonText[response?.reason]||'しかし　なにも　おこらなかった！'],()=>{
+    if(withdrawing){mode='bagRecipient';return view();}mode='recipient';return view();
+  });
+  fresh();
+  return inform(withdrawing?['ふくろから　'+response.item+'を',dest.name+'に　わたした。']:[from.name+'は　'+response.item+'を','ふくろに　いれた。'],back);
+ }
+ function give(next){
+  if(next===party.length&&bagEnabled())return reserveMove('deposit',next);
+  if(next===ownerIndex||party.length<=1)return inform([owner().name+'は　わたすふりをしたが','けっきょく　じぶんで　もった。']);
+  const dest=party[next];
+  if(!dest||dest.items.length>=capacity)return inform(['しかし　'+(dest?.name||'')+'は　これいじょう','ものを　もてない。']);
+  if(owner().equippedSlots.includes(row)&&owner().cursed?.includes(active()))return inform(['のろいで　'+active()+'が','からだから　はずれない！']);
+  const item=active(),all=party.slice();
+  all[ownerIndex]=remove(owner(),row);all[next]={...dest,items:[...dest.items,item]};
+  if(!commit(all))return inform(['しかし　なにも　おこらなかった！']);
+  return inform([owner().name+'は　'+item+'を',dest.name+'に　てわたした。']);
+ }
+ function discard(){
+  const item=active();
+  if(neverDiscard.has(item)||cfg.protectedItems?.includes(item)||cfg.canDiscard?.({item,owner:owner().id})===false)
+   return inform(['それを　すてるなんてとんでもない！']);
+  if(owner().equippedSlots.includes(row)&&owner().cursed?.includes(item))return inform(['のろいで　'+item+'が','からだから　はずれない！']);
+  const all=party.slice();all[ownerIndex]=remove(owner(),row);
+  if(!commit(all))return inform(['しかし　なにも　おこらなかった！']);
+  return inform([owner().name+'は　'+item+'を','なげすてた。']);
+ }
+ function use(next=ownerIndex){
+  if((owner().stats?.hp===0||owner().status==='dead')&&!g.DQ3FieldStatItems?.lookup(active()))return inform([owner().name+'は　しんでいるので','どうぐを　つかえない。']);
+  if(owner().status==='paralyzed')return inform([owner().name+'は　うごけないので','どうぐを　つかえない。']);
+  const effective={owner:owner().id,item:active(),slot:row,target:party[next]?.id??owner().id};
+  if(cfg.onUse?.(effective)===true){mode='closed';return view();}
+  return inform(['しかし　なにも　おこらなかった！']);
+ }
+ function chooseEquip(){
+  const cur=choices()[row];
+  if(!cur)return view();
+  const a=owner();
+  const prior=a.equippedSlots.find(i=>iteminfo(a.items[i])?.[0]===category);
+  if(prior!==undefined&&prior!==cur.slot&&a.cursed?.includes(a.items[prior]))
+   return inform(['のろいで　'+a.items[prior]+'が','からだから　はずれない！'],()=>selectEquip());
+  const equippedSlots=candidateSlots(a,cur);
+  const next=party.slice();
+  next[ownerIndex]={...a,equippedSlots};
+  if(!commit(next))return inform(['しかし　なにも　おこらなかった！'],()=>selectEquip());
+  if(category<3)return selectEquip(category+1);
+  mode='equipResult';return view();
+ }
+ function cancelProposal(){proposed=null;parts.clear();mode='owner';return view();}
+ function offerStrongest(){
+  const a=owner();if(!a)return view();
+  if(a.stats?.hp===0||a.status==='dead')return inform([a.name+'は　しんでいるので','そうびできない。'],()=>{mode='owner';return view();});
+  proposed=strongestHeld(a);
+  if(proposed===a){proposed=null;return inform(['そうびは　かわりません。'],()=>{mode='owner';return view();});}
+  parts=new Set([0,1,2,3]);partIndex=0;act=1;mode='equipConfirm';return view();
+ }
+ function chooseStrongest(){
+  if(!proposed||act!==0)return cancelProposal();
+  const chosen=chosenProposal(),a=owner(),next=party.slice();next[ownerIndex]=chosen;proposed=null;parts.clear();
+  if(chosen!==a&&!commit(next))return inform(['しかし　なにも　おこらなかった！'],cancelProposal);
+  mode='equipResult';return view();
+ }
+ function input(k){
+  if(mode==='closed')return view();
+  if(mode==='notice'){
+   if(!externalNotice&&(k==='a'||k==='b')&&ready()){const next=resumeNotice;notice=null;typed=null;return next();}
+   return view();
+  }
+  const delta=k==='up'?-1:k==='down'?1:0,clip=(n,count)=>Math.max(0,Math.min(Math.max(0,count-1),n+delta));
+  if(bagEnabled()){
+   if(k==='right'&&['owner','item'].includes(mode)){bagBack=mode;mode='bag';bagRow=Math.max(0,Math.min(bagRow,bag().length-1));return view();}
+   if((k==='left'||k==='b')&&mode==='bagRecipient'){mode='bag';return view();}
+   if(k==='left'&&mode==='bag'){mode=bagBack;return view();}
+  }
+  if(k==='right'&&mode==='owner'&&operation==='equip'&&cfg.equipmentExtras===true)return offerStrongest();
+  if(k==='left'&&mode==='equipConfirm'){mode='equipParts';return view();}
+  if((k==='b'||k==='right')&&mode==='equipParts'){mode='equipConfirm';act=1;return view();}
+  if(k==='b'){
+   // Native inventory cancels the whole field menu; equipment can
+   // step back through already confirmed categories without undoing them.
+   if(mode==='equipConfirm')return cancelProposal();
+   if(mode==='equip'&&category>0)return selectEquip(category-1);
+   return close();
+  }
+  if(delta){
+   if(mode==='owner')ownerIndex=clip(ownerIndex,recipients(bagEnabled()).length);
+   else if(mode==='item')row=clip(row,owner().items.length);
+   else if(mode==='action')act=clip(act,actions.length);
+   else if(mode==='recipient'||mode==='target'||mode==='bagRecipient')recipient=clip(recipient,recipients(mode==='recipient').length);
+   else if(mode==='bag')bagRow=clip(bagRow,bag().length);
+   else if(mode==='equip')row=clip(row,choices().length);
+   else if(mode==='equipConfirm')act=clip(act,2);
+   else if(mode==='equipParts')partIndex=clip(partIndex,4);
+   return view();
+  }
+  if(k!=='a')return view();
+  if(mode==='owner'){
+   if(bagEnabled()&&ownerIndex===party.length){bagBack='owner';mode='bag';bagRow=0;return view();}
+   if(!owner())return close();
+   if(operation==='equip'){
+    if(owner().stats?.hp===0||owner().status==='dead')return inform([owner().name+'は　しんでいるので','そうびできない。'],()=>{mode='owner';return view();});
+    return selectEquip(0);
+   }
+   if(!owner().items.length)return inform([owner().name+'は','まだ　どうぐを　もっていない。'],()=>{mode='owner';return view();});
+   row=0;mode='item';
+  } else if(mode==='item'){
+   if(!active())return view();act=0;mode='action';
+  } else if(mode==='action'){
+   if(act===0){
+    if(party.length>1&&useTargets.has(active())){recipient=0;mode='target';return view();}
+    return use();
+   }
+   if(act===1){
+    if(party.length<2&&!bagEnabled())return give(ownerIndex);
+    recipient=0;mode='recipient';
+   }else return discard();
+  }else if(mode==='recipient')return give(recipient);
+  else if(mode==='bag'){
+   if(!bag()[bagRow])return view();
+   recipient=Math.min(ownerIndex,party.length-1);mode='bagRecipient';
+  }else if(mode==='bagRecipient')return reserveMove('withdraw',recipient);
+  else if(mode==='target')return use(recipient);
+  else if(mode==='equipConfirm')return chooseStrongest();
+  else if(mode==='equipParts'&&partChanges(partIndex)){if(parts.has(partIndex))parts.delete(partIndex);else parts.add(partIndex);return view();}
+  else if(mode==='equip')return chooseEquip();
+  else if(mode==='equipResult')return close();
+  return view();
+ }
+ function draw(first,arg){
+  if(mode==='closed')return;
+  const renderer=arg||first,{box:boxFn,windowBox,text,cursor}=renderer;
+  const box=boxFn||windowBox;
+  if(!box||!text||!cursor)return;
+  const person=(x,y,title,sel,recipient=false,includeBag=false)=>{const off=recipient?16:24;
+   const list=recipients(includeBag);
+   box(x,y,recipient?64:80,16+16*list.length,title);
+   list.forEach((p,i)=>text(p.name||p.id,x+off,y+16+16*i));
+   if(list.length)cursor(x+off-8,y+16+16*sel);
+  };
+  const itemList=(rs,req,title)=>{const x=operation==='equip'?152:144;
+   box(x,16,80,16+16*rs.length,title);
+   rs.forEach((v,i)=>{
+    if(owner().equippedSlots.includes(v.slot))text('E',x,32+16*i);
+    text(v.item,x+16,32+16*i);
+   });if(rs.length)cursor(x+8,32+16*req);
+  };
+  const realMode=mode==='notice'?(['bag','bagRecipient'].includes(noticeMode)?noticeMode:operation==='equip'?'equipResult':owner()?.items.length?'action':'owner'):mode;
+  if(['bag','bagRecipient'].includes(realMode)){
+   const rows=bag(),first=Math.max(0,Math.min(bagRow-5,rows.length-6)),display=rows.slice(first,first+6);
+   box(64,48,168,128,'ふくろ');
+
+   if(!display.length)text('なにも　ない。',80,64);
+   display.forEach((r,i)=>{
+    const yy=64+16*i;
+    text(Array.from(r.item).slice(0,14).join(''),88,yy);
+    text(digits(r.count).padStart(2,'　'),200,yy);
+    if(first+i===bagRow)cursor(72,yy);
+   });
+   if(realMode==='bagRecipient')person(0,16,'だれに',recipient,true);
+   return;
+  }
+  if(operation==='equip'){
+   person(32,64,'そうび',ownerIndex);
+   if(realMode==='owner'&&cfg.equipmentExtras===true){
+    box(120,64,96,32);text('→さいきょう',128,80);
+   }
+   if(realMode==='equipConfirm'||realMode==='equipParts'){
+    const rows=proposalRows().slice(0,5),from=status(),to=status(chosenProposal()),n=v=>digits(v).padStart(3,'　');
+    box(24,8,208,16+16*rows.length,'さいきょう');
+    rows.forEach(({category,item,selected},i)=>{text(category,40,24+16*i);if(selected)text('E',88,24+16*i);text(item,104,24+16*i);});
+    box(24,104,208,48,'そうびご');
+    text('こうげきカ　'+n(from.attack)+'→'+n(to.attack),40,120);
+    text('　しゅびカ　'+n(from.defense)+'→'+n(to.defense),40,136);
+    box(24,152,144,64);
+    if(realMode==='equipParts'){
+     cursor(32,24+16*partIndex);
+     text('Ａで　ぶいをきりかえ',32,168);text('みぎで　かくにん',32,184);
+    }else{
+     text('こちらの　そうびに',32,168);text('かわります。',32,184);text('よろしいですか？',32,200);
+     box(176,152,56,48);text('はい',192,168);text('いいえ',192,184);cursor(184,168+16*act);
+     text('ひだり：ぶいを　えらぶ',40,224);
+    }
+   }
+   if(realMode==='equip'||realMode==='equipResult'){
+    const z=status(),q=realMode==='equip'?preview():null;
+    if(q&&z){
+     const n=v=>digits(v).padStart(3,'　');
+     box(16,16,128,48,'そうびご');
+     text('こうげきカ'+n(z.attack)+'→'+n(q.attack),24,32);
+     text('　しゅびカ'+n(z.defense)+'→'+n(q.defense),24,48);
+    }else{box(48,32,96,48);
+     if(z){text('こうげきカ：'+digits(z.attack).padStart(3,'　'),64,48);text('　しゅびカ：'+digits(z.defense).padStart(3,'　'),64,64);}
+    }
+    if(realMode==='equip')itemList(choices(),row,categories[category]);
+   }
+  }else{
+   person(80,48,'どうぐ',ownerIndex,false,bagEnabled());
+   if(['item','action','recipient','target'].includes(realMode))itemList(owner().items.map((item,slot)=>({item,slot})),Math.min(row,owner().items.length-1));
+   if(['action','recipient','target'].includes(realMode)){
+    box(32,96,48,64,'どうする');actions.forEach((name,i)=>text(name,48,112+16*i));cursor(40,112+16*act);
+   }
+   if(realMode==='recipient'||realMode==='target')person(32,16,'だれに',recipient,true,realMode==='recipient');
+  }
+  if(notice&&!externalNotice){box(48,144,160,80);(typed?.lines()||notice).slice(0,4).forEach((s,i)=>text(s,56,160+i*16));}
+ }
+ return Object.freeze({open,view,input,tick,draw,close});
+}
+const api=Object.freeze({create,canonicalBag:clean,removeBagSlot:remove,equipmentBonuses,iteminfo,strongestHeld,canEquip:(item,job)=>allowed(iteminfo(item),job),categories:Object.freeze(categories)});
+g.DQ3FieldInventory=api;
+if(typeof module!=='undefined')module.exports=api;
+})(globalThis);

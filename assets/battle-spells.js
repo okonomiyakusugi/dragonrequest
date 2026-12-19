@@ -1,0 +1,218 @@
+/* FC battle spell subset. Baseline amounts and resources separated from provisional learning and resistance. */
+(()=>{'use strict';
+const H='hero',C='cleric',M='mage',S='sage';
+const extra=globalThis.DQ3BattleSpellExtra||(typeof require==='function'?require('./battle-spell-extra.js'):null);
+const m=(m,s=m)=>({[M]:m,[S]:s}),c=(c,s=c)=>({[C]:c,[S]:s});
+const entries=[
+ ['rura','ルーラ',8,'self','battleReturn',0,0,{[H]:8,...m(14)}],
+ ['hoimi','ホイミ',3,'member','heal',30,39,{[H]:4,...c(1,2)}],
+ ['behoimi','ベホイミ',5,'member','heal',75,94,{[H]:29,...c(14)}],
+ ['behoma','ベホマ',7,'member','fullHeal',0,0,{[H]:33,...c(30)}],
+ ['behomalar','ベホマラー',18,'party','heal',75,94,c(34)],
+ ['behomazun','ベホマズン',62,'party','fullHeal',0,0,{[H]:38}],
+ ['kiary','キアリー',2,'member','cure',0,0,c(11),'poison'],
+ ['kiarik','キアリク',6,'member','cure',0,0,c(15),'paralyzed'],
+ ['zaoral','ザオラル',10,'member','revive',0,0,{[H]:35,...c(24)}],
+ ['zaorik','ザオリク',20,'member','fullRevive',0,0,c(38)],
+ ['mera','メラ',2,'enemyGroup','singleDamage',8,13,{[H]:2,...m(1)},'fire'],
+ ['merami','メラミ',6,'enemyGroup','singleDamage',70,89,m(17),'fire'],
+ ['merazoma','メラゾーマ',12,'enemyGroup','singleDamage',160,199,m(36),'fire'],
+ ['gira','ギラ',4,'enemyGroup','groupDamage',16,23,{[H]:10,...m(7)},'fire'],
+ ['begirama','ベギラマ',6,'enemyGroup','groupDamage',30,41,{[H]:23,...m(14)},'fire'],
+ ['begiragon','ベギラゴン',12,'enemyGroup','groupDamage',88,111,m(29),'fire'],
+ ['hyado','ヒャド',3,'enemyGroup','singleDamage',25,34,m(5),'ice'],
+ ['hyadaruko','ヒャダルコ',6,'enemyGroup','groupDamage',42,57,m(20),'ice'],
+ ['mahyado','マヒャド',12,'enemyGroup','groupDamage',88,111,m(26),'ice'],
+ ['hyadain','ヒャダイン',9,'allEnemies','groupDamage',60,79,m(32),'ice'],
+ ['bagi','バギ',4,'enemyGroup','groupDamage',8,23,c(12),'wind'],
+ ['bagima','バギマ',6,'enemyGroup','groupDamage',25,54,c(26),'wind'],
+ ['bagicross','バギクロス',9,'enemyGroup','groupDamage',60,119,c(36),'wind'],
+ ['io','イオ',5,'allEnemies','groupDamage',16,23,m(11),'fire'],
+ ['iora','イオラ',9,'allEnemies','groupDamage',52,67,{[H]:31,...m(23)},'fire'],
+ ['ionazun','イオナズン',18,'allEnemies','groupDamage',120,159,m(38),'fire'],
+ ['raidein','ライデイン',8,'enemyGroup','singleDamage',70,89,{[H]:26},'lightning'],
+ ['gigadein','ギガデイン',30,'allEnemies','groupDamage',175,224,{[H]:41},'lightning'],
+ ['sukara','スカラ',3,'member','defenseUp',100,100,m(4)],
+ ['sukuruto','スクルト',4,'party','defenseUp',50,50,m(9)],
+ ['rukani','ルカニ',3,'enemyGroup','defenseDownSingle',100,100,c(8),'defenseDown'],
+ ['rukanan','ルカナン',4,'enemyGroup','defenseDown',50,50,c(18),'defenseDown'],
+ ['piorimu','ピオリム',3,'party','agilityUp',100,100,c(5)],
+ ['baikiruto','バイキルト',6,'member','attackUp',100,100,m(21)],
+ ['fubahha','フバーハ',6,'party','breathWard',50,50,c(32)],
+ ['zameha','ザメハ',3,'party','cure',0,0,c(16),'sleep'],
+ ...(extra?.entries||[])
+];
+const catalog=Object.freeze(Object.fromEntries(entries.map(([id,name,mp,target,effect,min,max,level,element])=>[id,Object.freeze({id,name,label:name,mp,target,effect,min,max,level:Object.freeze(level),element})])));
+// ROM master names and class learned-bit lists, separate from level fallbacks.
+const nativeNames=['メラ','メラミ','メラゾーマ','ギラ','ベギラマ','ベギラゴン','イオ','イオラ','イオナズン','ヒャド','ヒャダルコ','マヒャド','ヒャダイン','バギ','バギマ','バギクロス','ライデイン','ギガデイン','ザキ','ザラキ','メガンテ','ニフラム','バシルーラ','マホトラ','ボミオス','ピオリム','ホイミ','ベホイミ','ベホマ',null,'ベホマラー','ベホマズン','ザオラル','ザオリク','ラリホー','ザメハ','マホトーン','マヌーサ','ルーラ','メダパニ','モシャス','ドラゴラム','アストロン','ルカニ','ルカナン','スカラ','スクルト','スクルト','マホカンタ','フバーハ','バイキルト','パルプンテ','キアリー','キアリク','シャナク','トヘロス','ラナルータ','アバカム','インパス','リレミト','レムオル','トラマナ'];
+const mageOrder=[0,45,9,46,3,38,6,24,1,23,10,12,4,50,7,48,2,39,11,41,5,40,8,51];
+const clericOrder=[43,26,21,52,13,25,37,34,44,27,18,53,14,36,22,35,49,28,19,30,15,32,20,33];
+const order={[H]:[0,26,21,42,3,38,36,34,16,27,4,28,7,32,17,31],[M]:mageOrder,[C]:clericOrder,[S]:[...mageOrder,...clericOrder]};
+const rank=(job,label)=>{const i=order[job]?.findIndex(id=>nativeNames[id]===label)??-1;return i<0?999:i;};
+function lookup(id){return catalog[id]||Object.values(catalog).find(s=>s.name===id)||null;}
+const hp=u=>Number(u?.hp)||0,ceil=u=>Math.max(1,Number(u?.maxHp)||hp(u)||1);
+const dead=u=>hp(u)<=0||u?.condition==='dead';
+const unable=u=>dead(u)||u?.battleSeal===true||['paralyzed','sleep','asleep','confused','silenced'].includes(u?.condition)||u?.spellSilenced===true;
+const living=rows=>rows.filter(u=>!dead(u));
+function list(actor){
+ if(!actor)return [];
+ const planned=Array.isArray(actor.spells)?new Set(actor.spells.map(lookup).filter(Boolean).map(v=>v.id)):null;
+ return Object.values(catalog).filter(s=>planned?planned.has(s.id):(s.level[actor.job]??Infinity)<=Math.max(1,Number(actor.level)||1))
+ .sort((a,b)=>rank(actor.battleSpellJob??actor.job,a.name)-rank(actor.battleSpellJob??actor.job,b.name)||(a.level[actor.job]??999)-(b.level[actor.job]??999))
+ .map(s=>({...s,enabled:!unable(actor)&&(Number(actor.mp)||0)>=s.mp}));
+}
+const sortBook=(rows,actor)=>rows.sort((a,b)=>rank(actor?.battleSpellJob??actor?.job,a.name)-rank(actor?.battleSpellJob??actor?.job,b.name));
+function command({party=[],actor}){return list(typeof actor==='string'?party.find(x=>x.id===actor):actor);}
+function normalize(input={}){
+ const {party=[],groups=[],command={}}=input;
+ const caster=input.caster??input.actor;
+ return {...input,party,groups,caster:typeof caster==='string'?party.find(x=>x.id===caster):caster,
+  spellId:input.spellId??input.spell?.id??input.spell??command.spell,targetId:input.targetId??command.target,groupId:input.groupId??command.group};
+}
+function validate(input){
+ const {caster,party,groups,spellId,targetId,groupId}=normalize(input);
+ const fail=(reason,spell)=>({ok:false,reason,spell});
+ if(!caster||unable(caster))return fail('caster');
+ const spell=list(caster).find(s=>s.id===lookup(spellId)?.id);
+ if(!spell)return fail('not-learned');
+ if((Number(caster.mp)||0)<spell.mp)return fail('mp',spell);
+ if(spell.target==='member'){
+  const a=party.find(v=>v.id===targetId);
+  if(!a)return fail('missing-target',spell);
+ }
+ if(spell.target==='enemyGroup'){
+  const g=groups.find(v=>v.id===groupId&&(!targetId||v.members.some(m=>m.id===targetId)));
+  if(!g||!living(g.members).length)return fail('missing-target',spell);
+ }
+ if(spell.target==='allEnemies'&&!groups.some(g=>living(g.members).length))return fail('missing-target',spell);
+ return {ok:true,spell};
+}
+function roll(rng){
+ const v=Number(rng());return Number.isFinite(v)?Math.min(1-Number.EPSILON,Math.max(0,v)):0;
+}
+const amount=(s,rng)=>s.min+Math.floor(roll(rng)*(s.max-s.min+1));
+function resists(v,element,rng){
+ const n=v?.resistances?.[element];
+ // Optional host hints; exact per-enemy resistance data and probability are not yet recovered.
+ return Number.isInteger(n)&&n>0&&roll(rng)>=[1,.70,.30,0][Math.min(3,n)];
+}
+function baseOf(u,k){const initial='battleBase'+k[0].toUpperCase()+k.slice(1);if(!Number.isFinite(u[initial]))u[initial]=Number(u[k])||0;return u[initial];}
+const cap=v=>Math.max(0,Math.min(999,Math.floor(v)));
+function changeStat(u,k,v){
+ const prev=Number(u[k])||0;u[k]=cap(v);
+ return u[k]-prev;
+}
+function cast(input={}){
+ const args=normalize(input), {caster,party,groups,groupId,targetId,rng=Math.random,emit=()=>{}}=args;
+ const chk=validate(args);
+ if(!chk.ok){
+  if(caster)emit(chk.reason==='missing-target'?'spell-no-target':'spell-fail',{actor:caster.id,spell:lookup(args.spellId)?.id,reason:chk.reason});
+  return {...chk,spent:0};
+ }
+ const s=chk.spell, eff=s.effect, foeRows=s.target==='enemyGroup'?living(groups.find(v=>v.id===groupId).members):s.target==='allEnemies'?living(groups.flatMap(g=>g.members)):[];
+ let rows=s.target==='member'?[party.find(v=>v.id===targetId)]:s.target==='party'?party:s.target==='self'?[caster]:foeRows;
+ if(foeRows.length&&(['singleDamage','defenseDownSingle'].includes(eff)||extra?.isSingle(eff))){
+  const selected=foeRows.find(a=>a.id===targetId);
+  rows=[selected||foeRows[Math.floor(roll(rng)*foeRows.length)]];
+ }
+ caster.mp=(Number(caster.mp)||0)-s.mp;
+ const meta={actor:caster.id,spell:s.id,name:s.name,spellName:s.name,mp:s.mp,cost:s.mp,remainingMp:caster.mp,group:groupId};
+ emit('spell-cast',meta);
+ if(caster.battleDarkness){emit('spell-fail',{...meta,reason:'darkness',lines:['しかし　じゅもんは　かきけされた！']});return {ok:true,spell:s,spent:s.mp,affected:[]};}
+ if(eff==='battleReturn'){
+  if(!args.allowBattleReturn)emit('spell-fail',{...meta,reason:'cannot-return',lines:['しかし　なにも　おこらなかった！']});
+  return {ok:true,spell:s,spent:s.mp,affected:[],departure:args.allowBattleReturn?'rura':null};
+ }
+ const notify=(type,u,value={})=>emit(type,{...meta,target:u?.id,...value});
+ const affected=[];let notifiedFailure=false;
+ for(let u of rows){
+  if(!u)continue;
+  if(args.spellWard){
+   const redirect=args.spellWard({id:s.id,caster,target:u,round:args.round});
+   if(redirect.reflected)notify('spell-special',u,{kind:'reflected',reflectedTo:redirect.target?.id});
+   if(redirect.blocked){notify('spell-special',redirect.target||u,{kind:'iron-hit'});notifiedFailure=true;continue;}
+   if(redirect.target)u=redirect.target;
+  }
+  const specialFoe=['zoma','king-hydra','baramos-bros','baramos-zombie','baramos','orochi','boss-troll'].some(id=>u.id?.startsWith(id+':'));
+  const bossProtection=specialFoe&&['banish','death','confuse','sleep','seal','blind'].includes(s.element);
+  if(s.element&&eff!=='cure'&&(args.nativeResistance?.(u,s.element,rng)??(bossProtection|| (extra?.resists(u,s,rng)??resists(u,s.element,rng))))){notify('spell-fail',u,{reason:'resisted'});notifiedFailure=true;continue;}
+  const sideEffect=extra?.apply({s,caster,u,party,groups,rng,notify,emit,args});
+  if(sideEffect!==undefined){if(sideEffect)affected.push(u.id);else if(u.hp>0){notify('spell-fail',u,{reason:'no-effect'});notifiedFailure=true;}continue;}
+  let delta=0;
+  if(eff.includes('Damage')){
+   const span=args.enemyPower;
+   const power=caster.side==='enemy'&&Array.isArray(span)&&span.length===2&&span.every(Number.isInteger)&&span[0]>=0&&span[1]>=span[0]&&span[1]<=999?{min:span[0],max:span[1]}:s;
+   const d=amount(power,rng);u.hp=Math.max(0,hp(u)-d);
+   notify('spell-damage',u,{damage:d,amount:d,remainingHp:u.hp});
+   if(!u.hp){u.condition='dead';emit('knockout',{actor:u.id,spell:s.id});}
+   affected.push(u.id);continue;
+  }
+  if(eff==='heal'||eff==='fullHeal'){
+   if(dead(u))continue;
+   const old=hp(u),next=Math.max(old,Math.min(ceil(u),old+(eff==='fullHeal'?ceil(u):amount(s,rng))));
+   u.hp=next;
+   notify('spell-heal',u,{amount:next-old,healed:next-old,remainingHp:next});
+   affected.push(u.id);continue;
+  }
+  if(eff==='revive'||eff==='fullRevive'){
+   if(!dead(u)||eff==='revive'&&roll(rng)>=.50)continue;
+   u.condition='normal';u.hp=eff==='fullRevive'?ceil(u):Math.max(1,Math.floor(ceil(u)/2));
+   notify('spell-status',u,{condition:'revived',status:'revived',amount:u.hp,remainingHp:u.hp});
+   affected.push(u.id);continue;
+  }
+  if(dead(u))continue;
+  if(eff==='cure'){
+   const sleepy=s.element==='sleep'&&(u.condition==='asleep'||Number.isInteger(u.battleSleep));
+   if(u.condition!==s.element&&!sleepy)continue;
+   if(s.element==='sleep')delete u.battleSleep;
+   if(u.condition===s.element||u.condition==='asleep')u.condition='normal';
+   notify('spell-status',u,{condition:'normal',status:'cured',previous:s.element});affected.push(u.id);continue;
+  }
+  let stat=null;
+  if(eff==='defenseUp'){
+   stat='defense';const base=baseOf(u,stat),now=Number(u[stat])||0;
+   delta=changeStat(u,stat,args.nativeSupport?Math.min(999,now+Math.floor(base*s.min/100)):Math.min(base*3,now+base*s.min/100));
+  }else if(eff.startsWith('defenseDown')){
+   stat='defense';const base=baseOf(u,stat),now=Number(u[stat])||0;
+   delta=changeStat(u,stat,now-Math.floor((s.id==='rukanan'?now:base)*s.min/100));
+  }else if(eff==='agilityUp'||eff==='attackUp'){
+   stat=eff==='agilityUp'?'agility':'attack';const base=baseOf(u,stat);
+   delta=changeStat(u,stat,eff==='agilityUp'?Math.min(255,(Number(u[stat])||0)+base):base*2);
+  }else if(eff==='breathWard'){
+   stat='breathWard';if(u.battleBreathWard!==true){u.battleBreathWard=true;delta=1;}
+  }
+  if(stat&&delta){notify('spell-buff',u,{stat,amount:delta,delta});affected.push(u.id);}
+ }
+ if(!affected.length&&!notifiedFailure&&rows.every(v=>!v?.resistances?.[s.element]))notify('spell-fail',null,{reason:'no-effect'});
+ return {ok:true,spell:s,spent:s.mp,affected};
+}
+function losesTurn(actor,{rng=Math.random,emit=()=>{},sleepRecovery}={}){
+ if(actor.condition==='paralyzed'){emit('inactive-turn',{actor:actor.id,condition:'paralyzed'});return true;}
+ if(Number.isInteger(actor.battleSleep)||['sleep','asleep'].includes(actor.condition)){
+  const v=Number.isInteger(actor.battleSleep)?actor.battleSleep:3;
+  const fallback=(counter,random)=>{const woke=Math.floor(random()*256)<=[255,192,128,64][counter];return {woke,next:woke?0:Math.max(0,counter-1)};};
+  const check=(sleepRecovery||globalThis.DQ3StatusTactics?.recovery||fallback)(v,rng);
+  if(check.woke){delete actor.battleSleep;if(['sleep','asleep'].includes(actor.condition))actor.condition='normal';}
+  else actor.battleSleep=check.next;
+  emit('sleep-turn',{actor:actor.id,woke:check.woke});return true;
+ }
+ return false;
+}
+function confusedTarget(actor,same,other,rng=Math.random){
+ if(!actor.battleConfused)return undefined;
+ const allies=same.filter(a=>a.id!==actor.id&&a.hp>0);
+ const options=allies.length?allies:other.filter(a=>a.hp>0);
+ return options.length?options[Math.floor(roll(rng)*options.length)]:null;
+}
+function blindMiss(actor,rng){return actor.blinded===true&&Math.floor(roll(rng)*256)<160;}
+function mitigateBreath(target,damage){return target?.battleBreathWard?Math.floor(damage/2):damage;}
+function removeBuffs(target){
+ let done=false;
+ for(const [k,t] of [['battleBaseDefense','defense'],['battleBaseAttack','attack'],['battleBaseAgility','agility']])if(Number.isFinite(target[k])){target[t]=target[k];delete target[k];done=true;}
+ if(target.battleBreathWard){delete target.battleBreathWard;done=true;}
+ return done;
+}
+const api=Object.freeze({catalog,list,sortBook,command,validate,validateSpell:validate,cast,useSpell:cast,mitigateBreath,removeBuffs,losesTurn,confusedTarget,blindMiss,
+ provenance:'FC版の対象・MP・基本範囲。習得はレベル目安、個別耐性・乱数・バフ上限・復活成功率は仮。'});
+globalThis.DQ3BattleSpells=api;if(typeof module!=='undefined')module.exports=api;
+})();

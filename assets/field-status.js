@@ -1,0 +1,156 @@
+/* FC Rev 0A field status panes. Canvas draws through supplied native glyph helpers. */
+(function(g){
+'use strict';
+const labels=['つよさをみる','じょうたい','ならびかた'];
+const JOBS={hero:'ゆうしゃ',warrior:'せんし',fighter:'ぶとうか',mage:'まほうつかい',cleric:'そうりょ',merchant:'しょうにん',jester:'あそびにん',sage:'けんじゃ'};
+const symbols={hero:'ゆ',warrior:'せ',fighter:'ぶ',mage:'ま',cleric:'そ',merchant:'し',jester:'あ',sage:'け'};
+const known=['str','agi','vit','int','luck','hp','mp','maxHp','maxMp','attack','defense','exp'];
+const fmt=(v,n)=>typeof v==='number'&&Number.isFinite(v)?String(Math.max(0,Math.trunc(v))).replace(/[0-9]/g,c=>'０１２３４５６７８９'[c]).padStart(n,'　'):'－'.padStart(n,'　');
+const title=p=>Array.from(String(p?.name||'')).slice(0,4).join('');
+const width=n=>Math.max(64,16*Math.ceil((16+n*40)/16));
+function members(party=[]){
+ return party.slice(0,4).filter(p=>p&&p.id).map(p=>{
+  const stats=Object.fromEntries(known.map(k=>[k,p.stats?.[k]??p[k]??null]));
+  return {...p,name:title(p),stats};
+ });
+}
+function drawHud(ctx,api,party){
+ const p=members(party), n=p.length;if(!n)return;
+ const w=width(n),x=224-w,y=160;
+ api.windowBox(x,y,w,64,n===1?p[0].name:undefined);
+ const first=x+(n===1?16:8);
+ p.forEach((a,i)=>{
+  const at=first+i*40;
+  if(n>1){ctx.fillStyle='#000';ctx.fillRect(at,y,32,8);api.text(a.name,at,y);}
+  api.text('H'+fmt(a.stats.hp,3),at,y+16);
+  api.text('M'+fmt(a.stats.mp,3),at,y+32);
+  api.text((symbols[a.job]||'？')+'：'+fmt(a.level,2),at,y+48);
+ });
+}
+const box={menu:[32,48,80,64],detail:[32,48,80,96],numbers:[112,48,112,176],equipment:[32,144,80,80],gold:[160,16,64,32]};
+function create(cfg={}){
+ let phase='closed',cursor=0,member=0,chosen=[],error='',onlyHero=false;
+ const commands=()=>[...labels,...(cfg.onBagSort?[g.DQ3ReserveBag?.sortLabel||'ふくろせいり']:[]),...(cfg.onAutoHeal?['まんたん']:[])];
+ function get(){return members(cfg.getParty?.()||[]);}
+ function view(){return {phase,mode:phase,cursor,member,party:get(),commands:commands(),order:[...chosen],error,onlyHero};}
+ function changed(){cfg.onChange?.(view());return view();}
+ function open(){phase='menu';cursor=member=0;chosen=[];error='';onlyHero=false;return changed();}
+ function close(){phase='closed';cfg.onClose?.();return changed();}
+ function doOrder(p){
+  if(chosen.length<p.length)return changed();
+  const first=[...chosen];
+  if(cfg.onReorder?.(first)===false){error='この　ならびかたには　できない。';phase='notice';return changed();}
+  phase='orderComplete';return changed();
+ }
+ function input(k){
+  const p=get(),n=p.length;
+  if(phase==='closed')return view();
+  if(phase==='notice'||phase==='orderComplete'){if(k==='a'||k==='b')return close();return view();}
+  if(phase==='menu'){
+   if(k==='b')return close();
+   if(k==='up'||k==='down'){cursor=Math.max(0,Math.min(commands().length-1,cursor+(k==='up'?-1:1)));return changed();}
+   if(k!=='a'||!n)return view();
+   member=0;
+   const commanded=commands()[cursor];
+   if(commanded==='ふくろせいり'||commanded==='まんたん'){
+    const lines=(commanded==='ふくろせいり'?cfg.onBagSort?.():cfg.onAutoHeal?.())||['なにも　おこらなかった。'];
+    error=lines;phase='notice';return changed();
+   }
+   if(cursor===0)phase='member';
+   else if(cursor===1)phase='summary';
+   else if(n===1){error=p[0].name+'には　なかまが　いません。';phase='notice';}
+   else{phase='order';chosen=[];onlyHero=cfg.heroFirst===true;if(onlyHero){chosen=[p.find(a=>a.job==='hero')?.id||p[0].id];member=p.findIndex(a=>a.id!==chosen[0]);}}
+   return changed();
+  }
+  if(phase==='summary'){if(k==='a'||k==='b')return close();return view();}
+  if(phase==='detail')return ['up','left','right','down','a','b'].includes(k)?close():view();
+  if(!n)return close();
+  if(k==='b'){
+   if(phase==='order'&&chosen.length>(onlyHero?1:0)){const id=chosen.pop();member=p.findIndex(a=>a.id===id);return changed();}
+   chosen=[];return close();
+  }
+  if(k==='up'||k==='down'){
+   const d=k==='up'?-1:1;
+   for(let i=member+d;i>=0&&i<n;i+=d){
+    if(phase!=='order'||!chosen.includes(p[i].id)){member=i;break;}
+   }
+   return changed();
+  }
+  if(k!=='a')return view();
+  if(phase==='member'){phase='detail';return changed();}
+  if(phase==='order'&&p[member]&&!chosen.includes(p[member].id)){
+   chosen.push(p[member].id);
+   member=p.findIndex(a=>!chosen.includes(a.id));
+   return doOrder(p);
+  }
+  return view();
+ }
+ function draw(ctx,api){
+  const p=get(),n=p.length,a=p[member], w=api.windowBox,t=api.text,c=api.cursor||(()=>{});
+  const tile=api.tile||((id,x,y)=>g.DQ3GFX?.drawTile(ctx,id,x,y));
+  if(phase==='closed'||!n)return;
+  if(phase!=='detail'){
+   const [x,y,width]=box.menu;const options=commands();w(x,y,width,16+16*options.length,'つよさ');
+   options.forEach((name,i)=>t(name,56,64+i*16));c(48,64+cursor*16);
+  }
+  if(phase==='member'||phase==='order'){
+   const sy=phase==='order'?80:64,visible=phase==='order'?p.filter(v=>!chosen.includes(v.id)):p;
+   w(64,sy,64,16+visible.length*16);
+   visible.forEach((v,i)=>t(v.name,80,sy+16+i*16));
+   const selected=visible.findIndex(v=>v.id===p[member]?.id);
+   if(selected>=0)c(72,sy+16+selected*16);
+  }
+  if(phase==='order'||phase==='orderComplete'){
+   w(128,80,80,16+n*16);
+   p.forEach((_,i)=>{
+    t(fmt(i+1,1),144,96+i*16);
+    const v=p.find(q=>q.id===chosen[i]);if(v)t(v.name,160,96+i*16);
+   });
+  }
+  if(phase==='summary'){
+   const start=[0,112,80,64,32][n];
+   w(start,48,width(n),96);
+   const lines=['H','M'];
+   p.forEach((q,i)=>{
+    const x=start+(n===1?16:8)+i*40;t(q.name,x,64);
+    lines.forEach((label,j)=>{
+     const y=80+j*32;
+     t(label+fmt(q.stats[j?'mp':'hp'],3),x,y);
+     t('ーーー',x+8,y+8);
+     t(fmt(q.stats[j?'maxMp':'maxHp'],3),x+8,y+16);
+    });
+   });
+  }
+  if(phase==='detail'&&a){
+   const s=a.stats;
+   w(...box.gold);t('G',168,32);t(fmt(api.gold?.()??cfg.getGold?.(),5),176,32);
+   w(...box.detail,a.name);t(JOBS[a.job]||a.job||'？',56,64);
+   t('せいべつ：'+(a.sex==='female'?'おんな':'おとこ'),40,80);
+   t('レベル：'+fmt(a.level,2),48,96);t('HP：'+fmt(s.hp,3),48,112);t('MP：'+fmt(s.mp,3),48,128);
+   w(...box.numbers);
+   // The original status window uses the katakana カ, not the kanji 力.
+   const rows=[['ちから：','str',3],['すばやさ：','agi',3],['たいりょく：','vit',3],['かしこさ：','int',3],['うんのよさ：','luck',3],['さいだいHP：','maxHp',3],['さいだいMP：','maxMp',3],['こうげきカ：','attack',3],['しゅびカ：','defense',3]];
+   rows.forEach(([label,key,n],i)=>{
+    t(label,208-8*(n+Array.from(label).length),64+i*16);
+    t(fmt(s[key],n),208-8*n,64+i*16);
+   });
+   // Rev0A experience label is a pure E and a separate X, not the edge E.
+   tile(0x89,128,208);tile(0x67,136,208);tile(0x74,144,208);
+   t(fmt(s.exp,7),152,208);
+   w(...box.equipment);
+   (a.equipment||[]).slice(0,4).forEach((item,i)=>{
+    const y=160+i*16;
+    // $61 combines the equipped indicator with the left frame. Replace that
+    // border tile; don't insert it as a text character inside the window.
+    tile(0x61,32,y);
+    t(Array.from(typeof item==='string'?item:item?.name||'').slice(0,7).join(''),48,y,true);
+   });
+  }
+  if(phase==='notice'){w(48,144,160,80);(Array.isArray(error)?error:[error]).forEach((line,i)=>t(line,56,160+16*i));}
+ }
+ return Object.freeze({input,open,view,draw,close});
+}
+const api=Object.freeze({create,drawHud,labels,members,width});
+g.DQ3FieldStatus=api;
+if(typeof module!=='undefined')module.exports=api;
+})(globalThis);
