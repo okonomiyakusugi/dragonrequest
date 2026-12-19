@@ -236,6 +236,10 @@ function create(cfg={}){
    // step back through already confirmed categories without undoing them.
    if(mode==='equipConfirm')return cancelProposal();
    if(mode==='equip'&&category>0)return selectEquip(category-1);
+   if(cfg.stepBack&&operation==='equip'){
+    if(mode==='equip'||mode==='equipResult'){mode='owner';return view();}
+    if(mode==='owner')return close(true);
+   }
    return close();
   }
   if(delta){

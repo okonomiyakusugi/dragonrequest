@@ -164,6 +164,13 @@ function create(cfg={}){
   if(k==='b'){
    if(['service','greeting'].includes(phase))return end();
    if(phase==='notice')return callback?.()||more();
+   if(cfg.stepBack){
+    if(phase==='category')return service();
+    if(phase==='amount')return category();
+    if(phase==='items')return mode==='deposit'&&party().length>1?set('owner',622):category();
+    if(phase==='owner'){if(mode==='deposit')return category();const it=vault().items[picked];return it?set('confirm',636,{item:it,amount:itemFee(it)}):items();}
+    if(phase==='confirm')return set('items',mode==='deposit'?651:635);
+   }
    return phase==='more'?end():notice(625);
   }
   if(k!=='a')return view();

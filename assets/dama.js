@@ -65,7 +65,15 @@ function create(cfg){
   if((k==='up'||k==='down')&&rows.length&&shown){cursor=Math.max(0,Math.min(rows.length-1,cursor+(k==='up'?-1:1)));cfg.onChange?.();return;}
   if(k!=='a'&&k!=='b'||mode==='closed')return;
   if(mode==='notice'||!shown){if(page+1<pages.length){page++;cfg.onChange?.();}else after?.();return;}
-  if(k==='b')return refused(587);
+  if(k==='b'){
+   if(cfg.stepBack){
+    if(mode==='reset')return set('confirm',583);
+    if(mode==='confirm'){set('job',581);cursor=Math.max(0,opts().findIndex(([id])=>id===next));cfg.onChange?.();return;}
+    if(mode==='job'){set('member',578);cursor=Math.max(0,cfg.getParty().findIndex(a=>a.id===target));cfg.onChange?.();return;}
+    if(mode==='member'){set('welcome',577);page=pages.length-1;cfg.onChange?.();return;}
+   }
+   return refused(587);
+  }
   switch(mode){
    case 'welcome': return cursor?refused(587):set('member',578);
    case 'member': {target=rows[cursor]?.[0];const n=reject(row());return n?refused(n):set('job',581);}

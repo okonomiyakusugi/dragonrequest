@@ -32,7 +32,7 @@ function char(c){
  const items=Array.isArray(c.items)?strings(c.items):equipment.slice();
  const condition=['poison','paralyzed','dead','norm','normal','confused','curse'].includes(c.condition)?c.condition:null;
  const equippedSlots=Array.isArray(c.equippedSlots)?c.equippedSlots.filter(i=>Number.isInteger(i)&&i>=0&&i<items.length).slice(0,8):undefined;
- const spells=Array.isArray(c.spells)?strings(c.spells):undefined;
+ const spells=Array.isArray(c.spells)?[...new Set(c.spells.filter(x=>typeof x==='string'&&x.length<=24))].slice(0,64):undefined;
  const retainedSpells=Array.isArray(c.retainedSpells)?[...new Set(c.retainedSpells.filter(x=>typeof x==='string'&&x.length<=24))].slice(0,64):undefined;
  return {id:c.id,name:c.name,job:c.job,sex:c.sex==='female'?'female':'male',level:number(c.level)||1,stats,equipment,items,condition,equippedSlots,spells,...(c.jobChanged?{jobChanged:true,retainedSpells:retainedSpells||[]}:{} )};
 }
@@ -142,7 +142,10 @@ function create(cfg={}){
  }
  function input(key){
    if(state.mode==='closed')return view();
-   if(state.mode==='detail'){return key==='a'||key==='b'?more():view();}
+   if(state.mode==='detail'){
+     if(key==='b'&&cfg.stepBack){const id=state.context;inspectList();state.cursor=Math.max(0,state.choices.findIndex(x=>x.id===id));return signal();}
+     return key==='a'||key==='b'?more():view();
+   }
    if(state.mode==='dialogue'){
      if(key!=='a'&&key!=='b')return view();
      if(state.page+1===state.pages.length)return state.after();

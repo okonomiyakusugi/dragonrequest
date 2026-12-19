@@ -17,6 +17,12 @@ function create(cfg={}){
  const itemCommand=cfg.createModel?cfg.itemCommand:(itemModule?(({actor})=>itemModule.list(actor,{groups:model.state().groups,encounterId:e.id})):cfg.itemCommand);
  let age=0, phase='appearance',cursor=0, target=0, actor=0, pending=[], messages=[], box=null, action=0, choiceItems=[], choiceSpells=[], spellRow=0, noSpellMp=0, itemRow=0,itemAction=0,spellHeader=false,spellEnemyTarget=false,spellTargetHeader=false,abilitySide='spell';
  let ledgerCache=null,growthIndex=0,growthLog=[];const levelMusicFrames=136;
+ const shownGrowthLevels=new Map();
+ function appendGrowth(row){
+   if(Number.isInteger(row.level)&&row.head&&row.id!=null)shownGrowthLevels.set(row.id,row.level);
+   growthLog.push(row.line);
+ }
+ const showGrowth=rows=>shownGrowthLevels.size?rows.map(a=>shownGrowthLevels.has(a.id)?{...a,level:shownGrowthLevels.get(a.id)}:a):rows;
  const subjects={};
  for(const u of p)subjects[u.id]=u.name;
  for(const gr of e.groups)gr.members.forEach((m,j)=>subjects[m.id]=gr.name+(gr.members.length>1?'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[j]:''));
@@ -66,7 +72,7 @@ function create(cfg={}){
   japaneseDigits(ledger.perMember)+'ポイントの　けいけんちをかくとく！',japaneseDigits(ledger.gainGold)+'ゴールドを　てにいれた！'];};
  const growthWait=()=>ledgerCache?.growth?.[growthIndex]?.head?levelMusicFrames:16;
  function state(){
-   const s=model.state(),ledger=ledgerFor(s);return {...s,party:HUD?.enrich(s.party,p)??s.party,modelPhase:s.phase,phase,age,cursor,target,actor,
+   const s=model.state(),ledger=ledgerFor(s);return {...s,party:showGrowth(HUD?.enrich(s.party,p)??s.party),modelPhase:s.phase,phase,age,cursor,target,actor,
      shownPlayer:active(s)[actor]?.id??null,...(itemView()?{itemChoices:choiceItems.map(v=>({...v})),itemRow,itemAction}:{}),
      ...(phase==='itemGroup'?{itemTargets:weaponGroups(s).map(v=>({id:v.id,label:v.name}))}:{}),
      ...(phase==='itemTarget'?{itemTargets:itemTargets(s).map(v=>({id:v.id,label:v.name}))}:{}),
@@ -276,7 +282,10 @@ function create(cfg={}){
      if(k==='up'||k==='down')target=Math.max(0,Math.min(rows.length-1,target+(k==='up'?-1:1)));
      if(k==='a'&&rows[target])record('cover',undefined,undefined,rows[target].id);
    }else if(phase==='spells'){
-     if(k==='b'){phase='command';age=noSpellMp=0;}
+     if(k==='b'){
+       if(noSpellMp){noSpellMp=0;age=0;return state();}
+       phase='command';age=noSpellMp=0;return state();
+     }
      const hasPages=choiceSpells.length>SPELL_PAGE;
      const changePage=dir=>{
        const pages=Math.ceil(choiceSpells.length/SPELL_PAGE);
@@ -353,11 +362,11 @@ function create(cfg={}){
    }else if(phase==='not-yet'||phase==='no-usable-item'){
      if(k==='a'||k==='b'){phase='command';age=0;}
    }else if(phase==='growthPrompt'){
-     if(k==='a'){growthIndex=0;growthLog=[...rewardCopy(ledgerCache),ledgerCache.growth[0].line];phase='levelUp';age=0;}
+     if(k==='a'){growthIndex=0;growthLog=rewardCopy(ledgerCache);appendGrowth(ledgerCache.growth[0]);phase='levelUp';age=0;}
    }else if(phase==='levelUp'){
      if(k==='a'&&age>=growthWait()){
        const row=ledgerCache.growth[++growthIndex];age=0;
-       if(row)growthLog.push(row.line);else phase='result';
+       if(row)appendGrowth(row);else phase='result';
      }
    }else if(phase==='result'&&(k==='a'||k==='b')){
      acknowledge();
@@ -411,7 +420,7 @@ function create(cfg={}){
    const hudRows=box?.conditions?model.state().party.map(u=>({...u,condition:box.conditions[u.id]??'normal'})):model.state().party;
    const preHit=box?.hold&&age<box.hold;
    const renderHp=(preHit?box?.beforeHit:undefined)??box?.hp;
-   const shown=HUD?.enrich(hudRows,p,renderHp,box?.mp)??v.party;
+   const shown=showGrowth(HUD?.enrich(hudRows,p,renderHp,box?.mp)??v.party);
    const danger=HUD?.danger?.(shown), hasDeath=shown.some(u=>u.condition==='dead'||u.hp===0);
    const red=typeof cfg.dangerRed==='function'?cfg.dangerRed():cfg.dangerRed;
    const tint=red?'#f84c48':hasDeath?'#f7b400':'#2bf403';

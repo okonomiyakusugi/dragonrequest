@@ -166,6 +166,14 @@ function create(cfg={}){
    if((key==='up'||key==='down')&&opts.length){cursor=Math.max(0,Math.min(opts.length-1,cursor+(key==='up'?-1:1)));return view();}
    if(key!=='a'&&key!=='b')return view();
    const yes=key==='a'&&cursor===0, a=key==='a';
+   if(key==='b'&&cfg.stepBack){
+     if(phase==='buyWho'){
+       const i=def.stock.findIndex(x=>x.item===pending?.item);
+       pending=null;ownerId=null;list();cursor=Math.max(0,i);cfg.onChange?.(view());return view();
+     }
+     if(phase==='buyList'){stocked=false;return goto(wp()?'weaponGreeting':'itemGreeting',wp()?542:556);}
+     if(phase==='sellList'&&party().length>1){const i=party().findIndex(x=>x.id===ownerId);sellStart();cursor=Math.max(0,i);cfg.onChange?.(view());return view();}
+   }
    switch(phase){
      case 'bargainIntro':if(!yes)return goto('bargainIntro',1513);stocked=true;return goto('bargainList',null);
      case 'bargainList':return a?bargainQuote(cursor):bye(1514);

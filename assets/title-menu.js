@@ -156,6 +156,7 @@
     }
     function input(key){
       if(phase==='closed'||!ACTIVE.has(key))return false;
+      if(key==='b'&&error){error='';draw();return true;}
       error='';
       const dy=key==='up'?-1:key==='down'?1:0;
       if(phase==='top'){
@@ -171,7 +172,7 @@
       }else if(phase==='slots'){
         refresh();
         if(dy&&choice+dy>=0&&choice+dy<options.length)choice+=dy;
-        else if(key==='b'){phase='top';top=0;kind=null;picked=null;refresh();}
+        else if(key==='b'){phase='top';kind=null;picked=null;refresh();}
         else if(key==='a'&&options[choice]){
           if(kind!=='copy')cfg.onConfirm?.();
           picked=options[choice];
@@ -184,7 +185,7 @@
           }else finish();
         }
       }else if(phase==='copyTo'){
-        if(key==='b')resetCopy();
+        if(key==='b'){phase='slots';picked=null;copyCommit=null;copySlots=[];copyCursor=0;refresh();}
         else if(dy&&copyCursor+dy>=0&&copyCursor+dy<copySlots.length)copyCursor+=dy;
         else if(key==='a'){
           const ok=copyCommit?.(copySlots[copyCursor]?.slot)===true;
@@ -192,7 +193,8 @@
         }
       }else if(phase==='name'){
         if(key==='a'){if(CELLS[cell].label!=='おわり'||edit>0)cfg.onConfirm?.();enterKana();}
-        else if(key!=='b')gridMove(key);
+        else if(key==='b'){phase='slots';picked=null;cell=edit=0;chars=[];refresh();}
+        else gridMove(key);
       }else if(phase==='confirm'){
         if(dy)confirmation=dy===-1?0:1;
         else if(key==='b'||key==='a'&&confirmation===1)finishBack();
