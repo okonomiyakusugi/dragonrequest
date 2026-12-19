@@ -15,6 +15,7 @@
 
  const maxExp=9999999;
  function levelFor(job,experience){
+  job=globalThis.DQ3JobMastery?.base(job)||job;
   if(!jobs.includes(job))return 1;
   const arr=optional[job]?.xp||data?.experience[job]||[0],xp=Math.max(0,Math.min(maxExp,Number(experience)||0));
   let lo=0,hi=arr.length-1;
@@ -22,6 +23,7 @@
   return lo+1;
  }
  function sample(job,lv){
+  job=globalThis.DQ3JobMastery?.base(job)||job;
   const rows=optional[job]?.growth||data?.growth[job]||data?.growth.hero||[[7,6,7,6,4,15,6]];
   return rows[Math.max(0,Math.min(rows.length-1,Math.trunc(lv||1)-1))].slice();
  }
@@ -30,6 +32,7 @@
   return after.map((b,i)=>Math.max(0,b-before[i]));
  }
  function next(job,experience){
+  job=globalThis.DQ3JobMastery?.base(job)||job;
   const level=levelFor(job,experience),t=(optional[job]?.xp||data?.experience[job])?.[level];
   return Number.isFinite(t)?Math.max(0,t-experience):0;
  }

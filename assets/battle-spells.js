@@ -56,9 +56,10 @@ const unable=u=>dead(u)||u?.battleSeal===true||['paralyzed','sleep','asleep','co
 const living=rows=>rows.filter(u=>!dead(u));
 function list(actor){
  if(!actor)return [];
+ const job=globalThis.DQ3JobMastery?.spellBase(actor.job)||actor.job;
  const planned=Array.isArray(actor.spells)?new Set(actor.spells.map(lookup).filter(Boolean).map(v=>v.id)):null;
- return Object.values(catalog).filter(s=>planned?planned.has(s.id):(s.level[actor.job]??Infinity)<=Math.max(1,Number(actor.level)||1))
- .sort((a,b)=>rank(actor.battleSpellJob??actor.job,a.name)-rank(actor.battleSpellJob??actor.job,b.name)||(a.level[actor.job]??999)-(b.level[actor.job]??999))
+ return Object.values(catalog).filter(s=>planned?planned.has(s.id):(s.level[job]??Infinity)<=Math.max(1,Number(actor.level)||1))
+ .sort((a,b)=>rank(actor.battleSpellJob??actor.job,a.name)-rank(actor.battleSpellJob??actor.job,b.name)||(a.level[job]??999)-(b.level[job]??999))
  .map(s=>({...s,enabled:!unable(actor)&&(Number(actor.mp)||0)>=s.mp}));
 }
 const sortBook=(rows,actor)=>rows.sort((a,b)=>rank(actor?.battleSpellJob??actor?.job,a.name)-rank(actor?.battleSpellJob??actor?.job,b.name));

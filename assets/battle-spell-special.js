@@ -199,7 +199,7 @@ function clear(a){for(const k of ['battleMirror','battleIronUntil','battleTimeUn
 const rows=Object.freeze(entries.map(([id,name,mp,target,effect,_a,_b,level])=>Object.freeze({id,name,label:name,mp,target,effect,level})));
 function wrap(base){
  const byId=Object.fromEntries(rows.map(v=>[v.id,v]));
- const book=a=>rows.filter(x=>Array.isArray(a?.spells)?a.spells.some(v=>v===x.id||v===x.name):(x.level[a?.job]??Infinity)<=Number(a?.level||0));
+ const book=a=>rows.filter(x=>Array.isArray(a?.spells)?a.spells.some(v=>v===x.id||v===x.name):(x.level[g.DQ3JobMastery?.spellBase(a?.job)||a?.job]??Infinity)<=Number(a?.level||0));
  const absent=x=>!x||x.hp<=0||x.battleSeal||['dead','asleep','sleep','paralyzed','confused','silenced'].includes(x.condition);
  function list(actor){
   const choices=[...base.list(actor),...book(actor).map(s=>({...s,enabled:!absent(actor)&&(actor.mp??0)>=s.mp}))];

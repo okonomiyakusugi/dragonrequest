@@ -11,9 +11,14 @@
   const decoded = {};
   let voiceNode=null, voiceEpoch=0, voiceHoldUntil=0;
   let onStateChange=null;
-  let ctx, output, selection = 'silent', music, enabled = false, muted = false, epoch = 0;
+  // Nominal mix trims only; decoded native waveforms/timings stay unchanged.
+  const mixMusic=Object.freeze({victory:1.35,'level-up':0.53});
+  const mixEffect=Object.freeze({confirm:1.45,'enemy-attack':0.25,'party-attack':0.25,
+    'enemy-impact':0.19,'party-impact':0.19,'party-dodge':0.25,'party-miss':0.25});
+  const volumes={bgm:1,se:1};
+  let ctx, output, bgmBus, seBus, selection = 'silent', music, enabled = false, muted = false, epoch = 0;
   function init() {
-    if(ctx?.state==='closed'){ctx=output=music=undefined;enabled=false;voiceNode=null;epoch++;}
+    if(ctx?.state==='closed'){ctx=output=bgmBus=seBus=music=undefined;enabled=false;voiceNode=null;epoch++;}
     if (ctx) return true;
     const AC = g.AudioContext || g.webkitAudioContext;
     if (!AC) return false;
@@ -22,7 +27,23 @@
     output = ctx.createGain();
     output.gain.value = muted ? 0 : 0.74;
     output.connect(ctx.destination);
+    bgmBus=ctx.createGain();seBus=ctx.createGain();
+    bgmBus.gain.value=volumes.bgm;seBus.gain.value=volumes.se;
+    bgmBus.connect(output);seBus.connect(output);
     return true;
+  }
+  function getVolumes(){return {...volumes};}
+  function setVolumes(values={}){
+    for(const key of ['bgm','se']){
+      const value=values?.[key];
+      if(typeof value!=='number'||!Number.isFinite(value))continue;
+      const next=Math.max(0,Math.min(1,value));
+      if(next===volumes[key])continue;
+      volumes[key]=next;
+      const bus=key==='bgm'?bgmBus:seBus;
+      if(bus)bus.gain.setTargetAtTime(next,ctx.currentTime,0.015);
+    }
+    return getVolumes();
   }
   function buffer(name) {
     if (!(name in decoded)) {
@@ -50,8 +71,8 @@
       if (token!==epoch) return;
       const src=ctx.createBufferSource(), gain=ctx.createGain(), t=ctx.currentTime;
       src.buffer=pcm; src.loop=name!=='victory'&&name!=='level-up'&&name!=='inn-rest'; if(name==='village')src.loopEnd=Math.min(pcm.duration,46.00815625);else if(name==='pyramid')src.loopEnd=Math.min(pcm.duration,31.2489375);else if(name==='sea')src.loopEnd=Math.min(pcm.duration,67.57290625);else if(name==='ramia')src.loopEnd=Math.min(pcm.duration,41.265875);else if(name==='zoma'){src.loopStart=Math.min(pcm.duration,12.77925);src.loopEnd=Math.min(pcm.duration,54.478125);}
-      src.connect(gain); gain.connect(output);
-      gain.gain.setValueAtTime(0,t); gain.gain.linearRampToValueAtTime(0.82,t+0.012);
+      src.connect(gain); gain.connect(bgmBus);
+      gain.gain.setValueAtTime(0,t); gain.gain.linearRampToValueAtTime(mixMusic[name]??0.82,t+0.012);
       src.start(t); music={src,gain};
     } catch (error) { console.warn('DQ3Audio: audio track could not be decoded',error); }
   }
@@ -100,9 +121,9 @@
         node.onended=()=>{if(voiceNode===node)voiceNode=null;};
       }
       node.buffer=pcm;
-      gain.gain.value=id==='stairs'||id==='dialogue-confirm'?0.82:id==='wall-bump'?0.18:id==='dialogue-voice'||id==='question'?0.82:Object.hasOwn(stepEffects,id)?0.74:0.68;
-      node.connect(gain);gain.connect(output);node.start();
+      gain.gain.value=mixEffect[id]??(id==='stairs'||id==='dialogue-confirm'?0.82:id==='wall-bump'?0.18:id==='dialogue-voice'||id==='question'?0.82:Object.hasOwn(stepEffects,id)?0.74:0.68);
+      node.connect(gain);gain.connect(seBus);node.start();
     } catch (error) { console.warn('DQ3Audio: effect could not be decoded',error); }
   }
-  g.DQ3Audio=Object.freeze({enable,mute,scene,play,state:()=>ctx?.state??'uninitialized',onState:callback=>{onStateChange=typeof callback==='function'?callback:null;}});
+  g.DQ3Audio=Object.freeze({enable,mute,scene,play,setVolumes,getVolumes,state:()=>ctx?.state??'uninitialized',onState:callback=>{onStateChange=typeof callback==='function'?callback:null;}});
 })(window);

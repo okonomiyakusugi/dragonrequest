@@ -14,7 +14,7 @@
   const CELLS = KANA.flatMap((r,y)=>r.flatMap((label,x)=>label?
     [{label,x,y,span:y===5&&x>=6?2:1}]:[]));
   const NUM = '０１２３';
-  const COMMANDS = [['resume','ぼうけんをする'],['new','ぼうけんのしょをつくる'],['copy','ぼうけんのしょをうつす']];
+  const COMMANDS = [['resume','ぼうけんをする'],['new','ぼうけんのしょをつくる'],['copy','ぼうけんのしょをうつす'],['debug','デバッグ']];
   const ACTIVE = new Set(['a','b','up','right','down','left']);
 
   function create(canvas, cfg={}) {
@@ -98,7 +98,7 @@
     }
     function refresh(){
       rows=acquireRows();
-      commands=COMMANDS.filter(([key])=>key==='copy'
+      commands=COMMANDS.filter(([key])=>key==='debug'? !active()&&typeof cfg.onDebug==='function' : key==='copy'
         ? !active()&&typeof cfg.prepareCopy==='function'&&rows.some(b=>b.status==='empty')&&rows.some(b=>b.status==='ready')
         : rows.some(b=>b.status===(key==='new'?'empty':'ready')));
       top=Math.min(top,Math.max(commands.length-1,0));
@@ -161,7 +161,12 @@
       if(phase==='top'){
         refresh();
         if(dy&&top+dy>=0&&top+dy<commands.length)top+=dy;
-        else if(key==='a'&&commands[top]){if(commands[top][0]!=='copy')cfg.onConfirm?.();descend();}
+        else if(key==='a'&&commands[top]){
+          const id=commands[top][0];
+          if(id!=='copy')cfg.onConfirm?.();
+          if(id==='debug')cfg.onDebug?.();
+          else descend();
+        }
         else if(key==='b'&&active())close();
       }else if(phase==='slots'){
         refresh();

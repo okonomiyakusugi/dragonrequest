@@ -20,15 +20,21 @@
     let addonBag=opt.reserveBag===true&&!!reserve,addonDanger=opt.dangerRed===true;
     const canSettings=opt.settingsEnabled===true&&opt.comparisonOnly!==true;
     const speed=v=>Number.isInteger(v)?Math.min(8,Math.max(1,v)):3;
-    const preferences={textSpeed:canSettings?speed(opt.fieldSettings?.textSpeed):3,battleSpeed:canSettings?speed(opt.fieldSettings?.battleSpeed):3,
+    const jobMastery=globalThis.DQ3JobMastery;
+    let masteryRecord=Object.create(null),travelerVisit=0,travelerOffer=null;
+    const masteryLive=()=>preferences.mastery===true&&!comparisonOnly&&!s.checkpoint;
+    const masteryRows=id=>jobMastery?.labelsFor(masteryRecord[id],true)??[];
+    const volume=v=>Number.isInteger(v)?Math.min(10,Math.max(0,v)):10;
+    const preferences={bgm:volume(opt.fieldSettings?.bgm),se:volume(opt.fieldSettings?.se),travelers:canSettings&&opt.fieldSettings?.travelers===true,mastery:canSettings&&(opt.masteryEnabled===true||opt.fieldSettings?.mastery===true),textSpeed:canSettings?speed(opt.fieldSettings?.textSpeed):3,battleSpeed:canSettings?speed(opt.fieldSettings?.battleSpeed):3,
       bag:addonBag,equip:opt.equipmentExtras===true,mantan:canSettings?opt.fieldSettings?.mantan!==false:addonBag};
     function updateSettings(patch){
       for(const k of Object.keys(preferences)){
         if(!Object.hasOwn(patch,k))continue;
         if(k==='textSpeed'||k==='battleSpeed'){if(Number.isInteger(patch[k]))preferences[k]=speed(patch[k]);}
+        else if(k==='bgm'||k==='se'){if(Number.isInteger(patch[k]))preferences[k]=volume(patch[k]);}
         else if(typeof patch[k]==='boolean')preferences[k]=patch[k];
       }
-      addonBag=preferences.bag&&!!reserve;opt.onSettingsChange?.({...preferences});
+      addonBag=preferences.bag&&!!reserve;if(!preferences.travelers)travelerOffer=null;opt.onSettingsChange?.({...preferences});
     }
     const rates=[160,130,100,82,68,55,45,35];const credits=new Map();
     function scaledFrames(channel,setting){
@@ -326,7 +332,7 @@
       const hero={id:'hero',name:h?.name||'ああああ',job:heroJob,sex:h?.sex||'male',level:heroLevel(),
         stats:status,items:s.items.slice(),equipment,cursed:cursedGear(),equippedSlots:s.equippedSlots?.slice(),spells:debugActor('hero')?.spells??h?.spells,status:s.condition||null,condition:s.condition||null};
       return (assaram?.split?['hero']:(v?.party||['hero'])).map(id=>{
-        if(id==='hero')return {...hero,...status, experience:status.exp};
+        if(id==='hero')return {...hero,...status,experience:status.exp,masteryWins:{...masteryRecord[id]}};
         const a=v.roster.find(x=>x.id===id), stats={...a.stats};
         if(Number.isFinite(stats.agi))stats.agi=bangleAgi(stats.agi,a);
         if(calc&&(!s.checkpoint||s.checkpointKit)){
@@ -334,7 +340,7 @@
           stats.defense=Math.floor((stats.agi||0)/2)+native.defense;
         }
         const spells=a.jobChanged?[...new Set([...(a.retainedSpells||[]),...(a.level>1?knownSpellLabels({...a,...stats,spells:undefined}):[])])]:a.spells;
-        return {...a,spells:debugActor(id)?.spells??spells,stats,...stats,cursed:cursedGear(),maxHp:stats.maxHp??stats.hp??8,hp:stats.hp??stats.maxHp??8,mp:stats.mp??0,
+        return {...a,masteryWins:{...masteryRecord[id]},spells:debugActor(id)?.spells??spells,stats,...stats,cursed:cursedGear(),maxHp:stats.maxHp??stats.hp??8,hp:stats.hp??stats.maxHp??8,mp:stats.mp??0,
           maxMp:stats.maxMp??stats.mp??0,status:a.condition,experience:stats.exp||0};
       });
     }
@@ -473,7 +479,11 @@
       if(reached&&Array.isArray(s.visited)&&!s.visited.includes(reached))s.visited.push(reached);
       if(!['r12','r122'].includes(id)||!s.quest.overworldNight)assaram=null;
       if(assaram?.split&&s.room==='r122'&&id==='r12'&&assaram.stage==='inside')assaram.backtrack=true;
+      const arrivedRegistration=id==='registration'&&s.room!=='registration';
       s.room=id;[s.x,s.y]=pair(pos||room().spawn||room().start,[8,7]);s.dir=dir;
+      if(id!=='registration')travelerOffer=null;
+      else if(arrivedRegistration)chooseTraveler();
+
       s.mode='walk';s.event=null;s.page=-1;s.referenceFrame=null;s.flags.luidaInterior=false;walk=null;
       const merchant=globalThis.DQ3MerchantQuest;
       if(merchant?.phases?.some(a=>a.room===id)){
@@ -648,7 +658,7 @@
       s.goal='原作で計測した単独戦闘です。こうげきで進めます。';
       battle=globalThis.DQ3_BATTLE.create({fixture:'opening-crows',onSound:sound,heroName:fieldParty().find(a=>a.id==='hero')?.name??'ああああ',gold:s.gold,experience:s.experience,hp:s.hp,mp:s.mp,
         onUnsupported:()=>{s.goal='この戦闘見本では「こうげき」のみ検証済みです。';emit();},
-        onFinish:r=>{battle=null;Object.assign(s,{gold:s.gold+r.gold,experience:s.experience+r.experience,hp:r.hp,mp:r.mp,mode:'walk',goal:'戦闘見本を終えた（15経験値・6G）'});s.flags.crowTrace=true;emit();}
+        onFinish:r=>{battle=null;if(masteryLive())jobMastery?.victory(masteryRecord,[{id:'hero',job:'hero',hp:r.hp}]);Object.assign(s,{gold:s.gold+r.gold,experience:s.experience+r.experience,hp:r.hp,mp:r.mp,mode:'walk',goal:'戦闘見本を終えた（15経験値・6G）'});s.flags.crowTrace=true;emit();}
       });
       held.clear();inputs.length=0;emit();
     }
@@ -824,6 +834,7 @@
             if(useHerbs&&Array.isArray(hero.items)){s.items=hero.items.slice();s.equippedSlots=hero.equippedSlots?.slice();if(Array.isArray(s.equippedSlots))s.equipment=s.equippedSlots.map(i=>s.items[i]).filter(Boolean);}
           }
 
+          if(r.outcome==='victory'&&masteryLive())jobMastery?.victory(masteryRecord,r.party.map(row=>({...row,job:memberById.get(row.id)?.job})));
           const oldLevel=heroLevel(), gains=[];
           const xp=r.outcome==='victory'?share(r.party,r.reward):0;
           if(r.outcome==='victory'){s.gold+=r.reward.gold;if(hero?.hp>0)s.experience=Math.min(levels?.maxExp??9999999,s.experience+xp);}
@@ -1117,7 +1128,11 @@
         }
         return [mk('r47actor4',x,y,{id:'nord',dir,phase})];
       }
-      if(s.room==='registration')return [mk('registrationClerk',2,3),mk('registrationGuest',8,5)];
+      if(s.room==='registration'){
+        const people=[mk('registrationClerk',2,3,{phase:Math.floor((frame+1)/16)&1}),mk('registrationGuest',8,5),mk('registrationTavernGuest',7,10)];
+        if(travelerOffer&&preferences.travelers)people.push(mk(globalThis.DQ3PartyField?.spriteFor(travelerOffer.record)||'registrationGuest',2,9,{id:'luida-traveler'}));
+        return people;
+      }
       if(s.room==='castle')return [mk('guard',12,28),mk('castleRightGuard',17,28)];
       if(s.room==='king'&&aliahanNight())return [];
       if(s.room==='king')return [mk(s.event==='king'?'g_07622_kingA:24':'king',9,4),mk(s.event==='king'?'g_07622_kingA:12':'courtier',11,5)];
@@ -1248,7 +1263,12 @@
       guild=globalThis.DQ3Party.create({
         ...(snapshot||{}),
         allowHeroReserve:s.rotoTitle===true,
-        onChange(v){s.mode=v.mode==='closed'?'walk':'guild';s.goal=v.mode==='closed'?'ルイーダの　さかば':'ルイーダの酒場：登録済みの仲間';emit();},
+        onChange(v){
+          if(luidaInside()&&v.messageId===607&&v.page===2)
+            fieldPartyVisual?.stageRecruit?.(s,displayParty(),(x,y)=>walkable(x,y)&&!serviceCounter(x,y)&&
+              !npcs().some(n=>n.x===x&&n.y===y)&&!residents?.block(x,y,residentVisible)&&
+              (!globalThis.DQ3Interiors||globalThis.DQ3Interiors.visible(roofView(),{x,y})));
+          s.mode=v.mode==='closed'?'walk':'guild';s.goal=v.mode==='closed'?'ルイーダの　さかば':'ルイーダの酒場：登録済みの仲間';emit();},
         onSave:writeSave
       });
     }
@@ -1263,12 +1283,51 @@
           if(target.state!=='ready'&&target.state!=='empty')return false;
           expectedBookRaw=target.raw??null;
         }
-        const data={version:1,origin,...(s.fieldRescue?.length?{fieldRescue:globalThis.DQ3FieldRescue.restore(s.fieldRescue)}:{}),...(s.sneakSteps>0?{sneakSteps:boundedSneak(s.sneakSteps)}:{}),...(s.rotoTitle?{rotoTitle:true}:{}),quest:s.quest,party:snapshot,reserveBag:reserve?.restore(s.reserveBag)||[],vault:globalThis.DQ3FieldVault?.normalize(s.vault),vaultMerchantMigrated:s.vaultMerchantMigrated===true,vaultPending:s.vaultPending?.slice(),hero:{
+        const data={version:1,origin,...(Object.keys(masteryRecord).length?{masteryRecord}:{}),...(s.fieldRescue?.length?{fieldRescue:globalThis.DQ3FieldRescue.restore(s.fieldRescue)}:{}),...(s.sneakSteps>0?{sneakSteps:boundedSneak(s.sneakSteps)}:{}),...(s.rotoTitle?{rotoTitle:true}:{}),quest:s.quest,party:snapshot,reserveBag:reserve?.restore(s.reserveBag)||[],vault:globalThis.DQ3FieldVault?.normalize(s.vault),vaultMerchantMigrated:s.vaultMerchantMigrated===true,vaultPending:s.vaultPending?.slice(),hero:{
           gold:s.gold,hp:s.hp,mp:s.mp,experience:s.experience,items:[...s.items],equipment:[...s.equipment],equippedSlots:s.equippedSlots,condition:s.condition,seedMods:globalThis.DQ3FieldStatItems?.restore(s.heroSeedMods),visited:s.visited?.slice(),crowTrace:s.flags.crowTrace===true
         }};
         if(!bookStore.write(slot,data,expectedBookRaw))return false;
         expectedBookRaw=JSON.stringify(data);return true;
       }catch{return false;}
+    }
+    function travelerContext(){
+      return {...guild?.snapshot(),enabled:preferences.travelers&&!!guild,room:s.room,comparisonOnly,checkpoint:s.checkpoint,visit:{serial:travelerVisit,spent:false}};
+    }
+    function chooseTraveler(){
+      travelerOffer=null;
+      const ctx=travelerContext(),api=globalThis.DQ3LuidaTraveler;
+      if(!ctx.enabled||ctx.comparisonOnly||ctx.checkpoint||!api||ctx.roster.length>=api.maxRoster)return;
+      for(const a of ctx.roster){
+        const n=Number(/^luida-traveler-(\d+)$/.exec(a.id)?.[1]);if(Number.isSafeInteger(n))travelerVisit=Math.max(travelerVisit,n);
+      }
+      travelerVisit++;
+      const rng=opt.travelerRandom??Math.random;
+      if(rng()>=.75)return;
+      travelerOffer=api.offer({...ctx,visit:{serial:travelerVisit},heroLevel:heroLevel(),rng});
+    }
+    function talkTraveler(){
+      const t=travelerOffer;
+      if(!t)return;
+      say('luidaTravelerTalk',()=>{
+        if(travelerOffer!==t)return;
+        say('luidaTravelerInvite',yes=>{
+          if(travelerOffer!==t||!yes)return;
+          const context=travelerContext(),r=globalThis.DQ3LuidaTraveler.decide({...context,current:t,token:t.id,yes});
+          if(r.ok){setGuild({...context,roster:r.roster,party:r.party});travelerOffer=null;say('luidaTravelerJoined',null,[[t.record.name+'を','ルイーダの　めいぼに　くわえた！']]);}
+          else say('luidaTravelerRejected',null,[[r.reason==='full'?'めいぼが　いっぱいです。':'めいぼに　くわえられませんでした。']]);
+        },[{lines:[t.prompt],choice:true}]);
+      },[t.lines]);
+    }
+    function drawTravelerStatus(){
+      if(s.event!=='luidaTravelerInvite'||!travelerOffer)return;
+      const {record:r,jobLabel,sexLabel}=travelerOffer,st=r.stats;
+      windowBox(24,8,208,120,r.name);
+      nativeText(jobLabel+'　'+sexLabel+'　Lv'+fullWidth(r.level),40,24);
+      nativeText('H'+fullWidth(st.hp)+'　M'+fullWidth(st.mp),40,40);
+      nativeText('ちか'+fullWidth(st.str)+'　すば'+fullWidth(st.agi)+'　たい'+fullWidth(st.vit),40,56);
+      nativeText('かし'+fullWidth(st.int)+'　うん'+fullWidth(st.luck),40,72);
+      nativeText('こうげき'+fullWidth(st.attack)+'　しゅび'+fullWidth(st.defense),40,88);
+      nativeText(r.equipment.join('　')||'そうびなし',40,104);
     }
     function openRegistration(){
       if(!globalThis.DQ3Registration||!globalThis.DQ3Party)return;
@@ -1352,7 +1411,7 @@
       screenCut=null;s.lastLevelUps=[];
       endingPlayer?.release();endingPlayer=null;
       dlg=walk=sequence=townCut=battle=registration=shop=stairsCut=restCut=sealCut=itemPanel=fieldPanel=chapterCut=rescuePose=rockMove=innCut=lateCut=olivia=null;mainReveal?.clear();panelReveal?.clear();clearInputs();
-      setGuild(d.party);const {gold,hp,mp,experience,items,crowTrace}=d.hero;
+      setGuild(d.party);masteryRecord=jobMastery?.restore(d.masteryRecord,['hero',...guild.snapshot().roster.map(x=>x.id)])??Object.create(null);const {gold,hp,mp,experience,items,crowTrace}=d.hero;
       Object.assign(s,{gold,hp,mp,experience,items,heroSeedMods:globalThis.DQ3FieldStatItems?.restore(d.hero.seedMods),reserveBag:reserve?.restore(d.reserveBag)||[],vault:globalThis.DQ3FieldVault?.normalize(d.vault),vaultMerchantMigrated:d.vaultMerchantMigrated===true,vaultPending:cleanVaultPending(d.vaultPending),equipment:Array.isArray(d.hero.equipment)?d.hero.equipment.filter(i=>typeof i==='string'&&items.includes(i)).slice(0,8):initialEquipment.filter(i=>items.includes(i)),condition:d.hero.condition??null,equippedSlots:Array.isArray(d.hero.equippedSlots)?d.hero.equippedSlots.filter(i=>Number.isInteger(i)&&i>=0&&i<items.length):undefined,quest:quest?.restore(d.quest)||{},complete:true,
         aboard:false,checkpoint:false,escapeAnchor:null,visited:['aliahan',...new Set((Array.isArray(d.hero.visited)?d.hero.visited:[]).filter(id=>id!=='aliahan'&&spellDestinations.some(k=>k.id===id)))],flags:{audience:true,reward:true,wake:true,stairs:true,departed:true,escorted:true,travelClothes:true,crowTrace},
         goal:'開発版の記録から再開'});
@@ -2007,7 +2066,7 @@
     function openSettings(){
       if(!canSettings||s.checkpoint||fieldPanel?.kind!=='status')return false;
       const from=fieldPanel;
-      const api=globalThis.DQ3FieldSettings?.create({getSettings:()=>({...preferences}),setSettings:updateSettings,onChange:emit,onBack:()=>{fieldPanel=from;openFieldPanel('status');}});
+      const api=globalThis.DQ3FieldSettings?.create({getSettings:()=>({...preferences}),setSettings:updateSettings,features:[{key:'bgm',label:'BGMの おんりょう',type:'volume'},{key:'se',label:'こうかおんの おんりょう',type:'volume'},{key:'mastery',label:'しゅくれんど',default:false},{key:'travelers',label:'ルイーダの たびびと',default:false}],onChange:emit,onBack:()=>{fieldPanel=from;openFieldPanel('status');}});
       if(!api)return false;
       fieldPanel={kind:'settings',api};s.mode='fieldPanel';api.open();return true;
     }
@@ -2015,7 +2074,7 @@
       let api=null;
       if(kind==='status')api=globalThis.DQ3FieldStatus?.create({
         getParty:fieldParty,getGold:()=>s.gold,onReorder:reorderFieldParty,stepBack:opt.stepBack===true,onClose:back=>closeFieldPanel(back===true),onChange:emit,
-        ...(addonBag?{onBagSort:packReserve}:{}),...(preferences.mantan?{onAutoHeal:healPartyFully}:{}),...(canSettings?{onSettings:openSettings}:{})});
+        ...(addonBag?{onBagSort:packReserve}:{}),...(preferences.mantan?{onAutoHeal:healPartyFully}:{}),...(canSettings?{onSettings:openSettings}:{}),...(masteryLive()?{getMasteryRows:masteryRows}:{})});
       else if(kind==='spell')api=basicSpellMenu();
       else api=globalThis.DQ3FieldInventory?.create({fastText:opt.fastText,equipmentExtras:preferences.equip&&!s.checkpoint,
         getParty:fieldParty,onCommit:applyFieldParty,onUse:doFieldUse,
@@ -2057,13 +2116,15 @@
     function openDama(){
       const dama=globalThis.DQ3Dama;
       if(!guild||!dama?.matches(s.room,s.x,s.y,s.dir))return false;
+      const mastery=masteryLive();
       const api=dama.create({
-        getParty:fieldParty,onChange:emit,onClose:()=>closeFieldPanel(false),hdJobs:opt.hdJobs===true&&!comparisonOnly&&!s.checkpoint,
+        getParty:fieldParty,onChange:emit,onClose:()=>closeFieldPanel(false),hdJobs:(opt.hdJobs===true||mastery)&&!comparisonOnly&&!s.checkpoint,
+        mastery,masteryWins:row=>row?.masteryWins,
         onCommit:({id,job})=>{
           const snap=guild.snapshot(),i=snap.roster.findIndex(r=>r.id===id);
           if(i<0||!snap.party.includes(id))return false;
           const visible=fieldParty().find(a=>a.id===id);
-          const changed=dama.promote(snap.roster[i],job,knownSpellLabels(visible),opt.hdJobs===true&&!comparisonOnly&&!s.checkpoint);
+          const changed=dama.promote(snap.roster[i],job,knownSpellLabels(visible),(opt.hdJobs===true||mastery)&&!comparisonOnly&&!s.checkpoint,{enabled:mastery,wins:visible?.masteryWins});
           if(!changed.ok)return false;
           snap.roster[i]=changed.record;setGuild(snap);
           fieldPartyVisual?.reorder?.(s,displayParty());return true;
@@ -2558,6 +2619,13 @@
       if(n?.id==='r12actor13night'&&s.room==='r12'&&s.quest.overworldNight&&!s.quest.crownKing&&fieldParty()[0]?.id==='hero'&&fieldParty()[0]?.hp>0&&!assaram){assaramOffer();return;}
       if(n?.id==='assaram-guide'&&assaram?.stage==='refused'){assaramSay(1690);return;}
       if(n?.id==='assaram-host'&&assaram?.stage==='shown'){assaram.hostDir={up:'down',down:'up',left:'right',right:'left'}[s.dir];assaramSay(1013);return;}
+      if(s.room==='registration'&&n?.id==='luida-traveler'&&travelerOffer){talkTraveler();return;}
+      if(s.room==='registration'&&n?.sprite==='registrationGuest'){
+        say('npc:1025',null,[['＊「あそびにんは　ほんとうに','　　やくたたずだ。'],['＊「つれてゆきたいなら','　　じゅうぶんに　つよくなってから','　　シャレのつもりで　なかまにしろ。']]);return;
+      }
+      if(s.room==='registration'&&n?.sprite==='registrationTavernGuest'){
+        say('npc:1024',null,[['＊「けんじゃは　えらばれしもの。','　　しゅぎょうを　つんだものだけが','　　なれるそうな。']]);return;
+      }
       if(n?.id==='motherHome'){residents?.face(n.id,s.dir);motherVisit();return;}
       if(n?.id){
         residents?.face(n.id,s.dir);
@@ -3197,7 +3265,7 @@
       const fieldDeath=statusRows.some(r=>globalThis.DQ3PartyField?.down(r));
       fieldInk=addonDanger&&globalThis.DQ3_BATTLE_STATUS?.danger?.(statusRows)?'#f84c48':fieldDeath?'#f7b400':nativeColorNight()?'#3cabff':null;
       drawMenus();drawItems();drawGuild();drawRegistration();if(shop)shop.draw(c,gfx,{lines:panelLines(shop.state()),revealChoices:panelDone()});
-      if(dlg&&sceneLook.text)message();
+      if(dlg&&sceneLook.text){drawTravelerStatus();message();}
       if(innWallet&&sceneLook.world){const amount=fullWidth(s.gold),width=Math.max(64,24+8*amount.length);windowBox(224-width,16,width,32);nativeText('G',232-width,32);nativeText(amount,216-8*amount.length,32);}
       fieldInk=null;
       if(sealCut&&sealCut.age>420&&sealCut.age<475){
@@ -3253,7 +3321,7 @@
       clock=now;loop=requestAnimationFrame(update);
     }
     function reset(heroName='ああああ',starters=null){
-      assaram=null;arenaVisit=null;fieldGlow=null;debugSession=null;
+      assaram=null;arenaVisit=null;fieldGlow=null;debugSession=null;masteryRecord=Object.create(null);travelerOffer=null;travelerVisit=0;
       ++bookSession;
       screenCut=null;
       endingPlayer?.release();endingPlayer=null;
