@@ -428,7 +428,7 @@
     };
     const airborne=()=>s.room==='surface'&&s.quest.ramia?.aboard===true;
     const state=()=>({...s,addons: {bag:addonBag,dangerRed:addonDanger},lastLevelUps:(s.lastLevelUps||[]).map(a=>({...a})),reserveBag:reserve?.restore(s.reserveBag)||[],airborne:airborne(),oliviaPush:!!olivia,roomName:room().name,level:heroLevel(),quest:{...s.quest,boat:s.quest.boat?{...s.quest.boat}:null},flags:{...s.flags},items:[...s.items],menu:s.mode==='menu'||fieldPanel?{cursor:menu,party:fieldParty(),panel:fieldPanel?.api?.view?.()||null,commands:fieldMenuRows().slice()}:null,
-      presentationTransition:screenCut?.kind||null,innGold:innWallet?s.gold:null,innMusic:(!!innCut&&innCut.age>=77&&innCut.age<229)||!!restCut?.night&&restCut.age>=62&&restCut.age<236,mapMusic:screenCut?.music&&screenCut.age>=screenCut.music[0]?screenCut.music[1]:null,battleTransitionMusic:screenCut?.kind==='battle'&&screenCut.age>=transitionFx.battleMusicAt(reducedMotion),battleMusicCue:battle?priorBattleCue:null,encounter:battle?.state()||null, residents:npcs().map(n=>({id:n.id||n.sprite,x:n.x,y:n.y,cellX:n.cellX??n.x,cellY:n.cellY??n.y,dir:n.dir})), shop:shop?.state()||null, registration:registration?.view()||null, party:assaram?.split?['hero']:guild?.snapshot().party||['hero']});
+      presentationTransition:screenCut?.kind||null,innGold:innWallet?s.gold:null,innMusic:(!!innCut&&innCut.age>=77&&innCut.age<229)||!!restCut&&restCut.age>=restCut.lead&&restCut.age-restCut.lead<(restCut.night?174:171),mapMusic:screenCut?.music&&screenCut.age>=screenCut.music[0]?screenCut.music[1]:null,battleTransitionMusic:screenCut?.kind==='battle'&&screenCut.age>=transitionFx.battleMusicAt(reducedMotion),battleMusicCue:battle?priorBattleCue:null,encounter:battle?.state()||null, residents:npcs().map(n=>({id:n.id||n.sprite,x:n.x,y:n.y,cellX:n.cellX??n.x,cellY:n.cellY??n.y,dir:n.dir})), shop:shop?.state()||null, registration:registration?.view()||null, party:assaram?.split?['hero']:guild?.snapshot().party||['hero']});
     let questionPanel=null;
     function questionFromPanel(view){
       const menu=fieldPanel?.kind||s.mode, v=view||null;
@@ -576,7 +576,7 @@
       });
       return {writes,end:(writes.at(-1)?.age||1)+146};
     }
-    const openingAuto=(ev,page)=>ev?.startsWith('assaram:')?(dlg?.pages[page]?.autoAt||0):ev==='story'?(dlg?.nativeStory?.end??172):ev==='wake'&&page===0?253:0;
+    const openingAuto=(ev,page)=>ev==='motherWelcome'&&page===1?Math.max(100,(dlg?.readyAge??40)+60):ev?.startsWith('assaram:')?(dlg?.pages[page]?.autoAt||0):ev==='story'?(dlg?.nativeStory?.end??172):ev==='wake'&&page===0?253:0;
     const autoDialogue=p=>p.auto===true||p.wait===false&&p.auto!==false;
     const readyDialogue=()=>mainReveal?.done()??visibleChars()>=maxChars(dlg.pages[s.page]);
     const manualDialogue=p=>!p.choice&&!openingAuto(s.event,s.page)&&!autoDialogue(p);
@@ -616,9 +616,13 @@
         emit();return;
       }
       if(s.event==='npc:1466'&&s.room==='town'&&aliahanNight())sound('dialogue-confirm');
+      const frozen=['motherWelcome','npc:1466'].includes(s.event)?{dlg,event:s.event,page:s.page,referenceFrame:s.referenceFrame}:null;
       const done=dlg.after;dlg=null;
       s.mode='walk';s.event=null;s.page=-1;s.referenceFrame=null;
-      done?.(answer);if(!dlg)mainReveal?.clear();emit();
+      done?.(answer);
+      // The original leaves the finished page on screen until blackout.
+      if(restCut&&frozen){dlg=frozen.dlg;s.event=frozen.event;s.page=frozen.page;s.referenceFrame=frozen.referenceFrame;}
+      if(!dlg)mainReveal?.clear();emit();
     }
     function auto(points,after,tag='hero'){
       sequence={points:points.map(p=>[...p]),after,tag,wait:0};
@@ -1471,13 +1475,14 @@
         special('motherMorning',['＊「おはよう！','あさですよ　ああああや。','さあ　いってらっしゃい。'],{wait:true,blink:true})
       ]);
     }
+    function beginMotherRest(night){
+      restCut={age:0,night,lead:night?62:0};s.mode='rest';s.goal='じたくで　ひとやすみ';clearInputs();emit();
+    }
     function motherVisit(){
       if(!s.flags.audience){say('reminder');return;}
-      say('motherWelcome',()=>{
-        restCut={age:0};s.mode='rest';inputs.length=0;emit();
-      },[
+      say('motherWelcome',()=>beginMotherRest(false),[
         special('motherWelcome',['＊「おかえりなさい','わたしのかわいい　ああああ。'],{blink:true}),
-        special('motherRest',['わたしのかわいい　ああああ。','＊「さぞや　つかれたでしょう。','さあ　もう　おやすみ。'],{carry:true,wait:false,autoFrames:65})
+        special('motherRest',['わたしのかわいい　ああああ。','＊「さぞや　つかれたでしょう。','さあ　もう　おやすみ。'],{carry:true,wait:false})
       ]);
     }
     function royalContinue(origin){
@@ -2688,9 +2693,7 @@
       if(n?.id==='town-night-watch'&&aliahanNight()){
         residents?.face(n.id,s.dir);
         bitmap(source('upstairs'));
-        say('npc:1466',()=>{
-          restCut={age:0,night:true};s.mode='rest';s.goal='じたくで　ひとやすみ';clearInputs();emit();
-        },aliahanNightText[1466].map(lines=>({lines,blink:true})));
+        say('npc:1466',()=>beginMotherRest(true),aliahanNightText[1466].map(lines=>({lines,blink:true})));
         return;
       }
       if(n?.id==='motherHome'){residents?.face(n.id,s.dir);motherVisit();return;}
@@ -2930,31 +2933,27 @@
         if(!dlg)return;
       }
       if(restCut){
-        const q=restCut;const at=++q.age;
-        if(q.night){
-          // Rev 0A, frames after the last dialogue confirmation.
-          if(at===62||at===236)emit();
-          if(at===74){
-            setScene('upstairs',[4,4],'down');s.mode='rest';emit();
-          }
-          if(at===198){
-            s.quest.fieldClock=0;s.quest.overworldNight=false;
-            const rows=fieldParty();
-            for(const a of rows)if(a.hp>0&&a.condition!=='dead'){a.hp=a.maxHp;a.mp=a.maxMp;}
-            applyFieldParty(rows);
-            resetResidents();residents?.face('motherHome','down');emit();
-          }
-          if(at===258){restCut=null;clearInputs();motherMorning();}
-          return;
+        const q=restCut,at=++q.age-q.lead;
+        // Milestones measured from the common native inn cue ($14).
+        if(at===0||at===(q.night?174:171))emit();
+        if(at===(q.night?8:11)){
+          dlg=null;mainReveal?.clear();s.event=null;s.page=-1;s.referenceFrame=null;emit();
         }
-        if(at===32){
-          s.hp=heroCap()[5];s.mp=heroCap()[6];setScene('upstairs',[4,4],'down');s.mode='rest';s.goal='じたくで　ひとやすみ';
-          residents?.face('motherHome','down');emit();
+        if(at===12){
+          const rows=fieldParty();
+          for(const a of rows)if(a.hp>0&&a.condition!=='dead'){a.hp=a.maxHp;a.mp=a.maxMp;}
+          applyFieldParty(rows);
+          if(q.night){setScene('upstairs',[4,4],'down');s.mode='rest';}
+          emit();
         }
-        if(at===92){
-          restCut=null;inputs.length=0;
-          motherMorning();
+        if(at===136){
+          s.quest.fieldClock=0;s.quest.overworldNight=false;
+          resetResidents();residents?.face('motherHome','down');emit();
         }
+        if(at===170&&!q.night){
+          setScene('upstairs',[4,4],'down');s.mode='rest';residents?.face('motherHome','down');emit();
+        }
+        if(at===(q.night?196:193)){restCut=null;clearInputs();motherMorning();}
         return;
       }
       if(stairsCut){
@@ -3145,7 +3144,7 @@
         drawTile(114,168,64+dlg.choice*16);
       }
       const marker=p.blink??s.page+1<dlg.pages.length;
-      if(readyDialogue()&&marker&&manualDialogue(p)&&(opt.fastText?p.nextMark:Math.floor((dlg.age-(dlg.readyAge??dlg.age))/16)%2===0)){
+      if(!restCut&&readyDialogue()&&marker&&manualDialogue(p)&&(opt.fastText?p.nextMark:Math.floor((dlg.age-(dlg.readyAge??dlg.age))/16)%2===0)){
         const y=Math.min(216,160+16*(p.lines?.length||3));
         if(gfx.drawTile)drawTile(115,128,y);else tri(128,y+2,'down');
       }
@@ -3357,9 +3356,8 @@
         c.fillStyle='rgba(0,0,0,'+k+')';c.fillRect(0,0,256,240);
       }
       if(restCut){
-        const a=restCut.age,opacity=restCut.night
-          ?(a<64?0:a<67?.25:a<70?.64:a<242?1:a<245?.91:a<248?.64:a<251?.25:0)
-          :(a<10?a/10:a>80?(92-a)/12:1);
+        const {night,age,lead}=restCut,t=age-lead,up=night?180:177;
+        const opacity=t<2?0:t<5?.25:t<8?.64:!night&&t<11?.91:t<up?1:t<up+3?.91:t<up+6?.64:t<up+9?.25:0;
         c.fillStyle=`rgba(0,0,0,${opacity})`;c.fillRect(0,0,256,240);
       }
       if(stairsCut){
