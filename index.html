@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>アリアハンの朝 | FC版再現 v1.0.95</title>
+<title>アリアハンの朝 | FC版再現 v1.0.96</title>
 <style>
 :root{color-scheme:dark;--bg:#0f1216;--panel:#151a20;--ink:#f4f0e5;--dim:#b7b9b7;--line:#373e45;--accent:#ffc979;font:16px/1.55 system-ui,sans-serif}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink)}
@@ -38,12 +38,14 @@ details{margin:14px 0;color:var(--dim);font-size:.875rem}summary{cursor:pointer;
 #debugDialog label{display:block;padding:.25rem}
 #debugDialog input[type=number]{width:5em}
 #debugDialog select{max-width:100%}
+#debugMonsters label select{width:min(100%,22rem);display:block;margin:.18rem 0}
+#debugMonsters label small{display:block;color:#dad9de}
 #debugDialog .debug-actions{display:flex;gap:.6rem;flex-wrap:wrap}
 #debugDialog a{color:#b6d6ff}
 </style>
 </head>
 <body><main>
-<header><div><h1>アリアハンの朝</h1><small>FC版 Rev 0A・ブラウザ版 v1.0.95</small></div>
+<header><div><h1>アリアハンの朝</h1><small>FC版 Rev 0A・ブラウザ版 v1.0.96</small></div>
 <div class="tools"><button id="debugOpen" type="button" hidden aria-controls="debugPanel" aria-expanded="false">デバッグ（F2）</button><button id="compare" aria-controls="reference" aria-pressed="false">原作と比較</button><button id="audio" aria-pressed="false" disabled>音声オフ</button><button id="restart" type="button" disabled aria-controls="bootScreen">冒険の書</button><button id="resume" type="button" hidden>開発記録から再開</button><small id="activeBookLabel" hidden></small><button id="retryMap" hidden>画像を再読み込み</button></div></header>
 <div id="frame" class="frame">
 <section class="box"><div class="row"><b>プレイ画面</b><small id="location">読み込み中</small></div>
@@ -64,6 +66,7 @@ details{margin:14px 0;color:var(--dim);font-size:.875rem}summary{cursor:pointer;
 <p>比較だけの試験です。通常の冒険の書は読み込みも保存もしません。</p>
 <label>比較場面 <select id="debugScenario"></select></label>
 <div id="debugFlags"></div>
+<div id="debugMonsters" hidden></div>
 <details><summary>パーティーを調整する</summary><div id="debugParty"></div></details>
 <p id="debugStatus" role="status"></p>
 <div class="debug-actions"><button id="debugLaunch" type="button">この条件で開始</button><button id="debugClear" type="button">初期値に戻す</button><button id="debugClose" type="button">閉じる</button><a href="./">通常版に戻る</a></div>
@@ -166,10 +169,10 @@ details{margin:14px 0;color:var(--dim);font-size:.875rem}summary{cursor:pointer;
 <script defer src="./assets/zoma-mimic.js"></script>
 <script defer src="./assets/dungeon-vampire.js"></script>
 <script defer src="./assets/ordinary-hoimi-slime.js"></script>
-<script defer src="./assets/engine.js?v=1.0.93"></script>
+<script defer src="./assets/engine.js?v=1.0.96"></script>
 <script defer src="./assets/encounters-najimi-observed.js?v=1.0.92"></script>
 <script defer src="./assets/encounters-forest-observed.js?v=1.0.95"></script>
 <script defer src="./assets/encounters-cape-observed.js?v=1.0.95"></script>
 <script defer src="./assets/encounters-ant-observed.js?v=1.0.89"></script>
 <script defer src="./assets/title-menu.js?v=1.0.83"></script>
-<script defer src="./assets/field-settings.js?v=1.0.78"></script><script defer src="./assets/debug-sandbox.js?v=1.0.82"></script><script defer src="./assets/debug-menu.js?v=1.0.81"></script><script defer src="./assets/defeat-cue.js?v=1.0.93"></script><script defer src="./assets/app.js?v=1.0.93"></script><script src="./assets/watch.js"></script></body></html>
+<script defer src="./assets/field-settings.js?v=1.0.78"></script><script defer src="./assets/debug-sandbox.js?v=1.0.82"></script><script defer src="./assets/debug-menu.js?v=1.0.96"></script><script defer src="./assets/defeat-cue.js?v=1.0.93"></script><script defer src="./assets/app.js?v=1.0.96"></script><script src="./assets/watch.js"></script></body></html>
