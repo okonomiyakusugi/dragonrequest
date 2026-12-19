@@ -33,18 +33,38 @@ function star(ctx,x,y,filled){ctx.fillStyle='#fff';(filled?STAR:STAR_EDGE).forEa
 const box={menu:[32,48,80,64],detail:[32,48,80,96],numbers:[112,48,112,176],equipment:[32,144,80,80],gold:[160,16,64,32]};
 function create(cfg={}){
  let phase='closed',cursor=0,member=0,chosen=[],error='',onlyHero=false;
- let masteryRow=0;
+ let detailPages=[],page=-1,masteryRow=0;
+ const noticePage=()=>detailPages[page];
+ const reading=()=>['detail','spells','skills','mastery'].includes(phase);
+ const groups=(rows,size)=>Array.from({length:Math.max(1,Math.ceil(rows.length/size))},(_,i)=>rows.slice(i*size,(i+1)*size));
+ const known=(fn,id)=>{const rows=fn?.(id);return Array.isArray(rows)?rows.filter(s=>typeof s==='string'&&s.trim()):[];};
+ function prepare(p){
+  detailPages=[];
+  const a=p[member];
+  if(!a)return;
+  for(const [type,title,fn] of [['spells','じゅもん',cfg.getKnownSpells],['skills','とくぎ',cfg.getKnownSkills]]){
+   if(typeof fn!=='function')continue;
+   const pages=groups(known(fn,a.id),8);
+   pages.forEach((rows,i)=>detailPages.push({type,title,rows,i,total:pages.length}));
+  }
+  if(masteryEnabled){
+   const pages=groups(mastery(p),6);
+   pages.forEach((rows,i)=>detailPages.push({type:'mastery',title:'じゅくれんど',rows,i,total:pages.length}));
+  }
+ }
+ function go(index){page=index;masteryRow=0;phase=detailPages[page]?.type||'detail';return changed();}
  const masteryEnabled=typeof cfg.getMasteryRows==='function'&&cfg.masteryEnabled!==false;
  const mastery=(p=get())=>masteryEnabled&&p[member]?(cfg.getMasteryRows(p[member].id)||[]).filter(x=>x&&typeof x.job==='string').map(x=>({
    job:x.job,label:x.label||JOBS[x.job]||x.job,rank:Math.max(0,Math.min(8,Math.trunc(Number(x.rank)||0))),
    wins:Math.max(0,Math.trunc(Number(x.wins)||0)),nextWins:Number.isFinite(x.nextWins)?Math.max(0,Math.trunc(x.nextWins)):null
  })): [];
- const fighterSkills=(p=get())=>p[member]?(cfg.getFighterSkills?.(p[member].id)||[]):[];
- const commands=()=>[...labels,...(cfg.onBagSort?[g.DQ3ReserveBag?.sortLabel||'ふくろせいり']:[]),...(cfg.onAutoHeal?['まんたん']:[]),...(masteryEnabled?['しゅくれんど']:[])];
+ const commands=()=>[...labels,...(cfg.onBagSort?[g.DQ3ReserveBag?.sortLabel||'ふくろせいり']:[]),...(cfg.onAutoHeal?['まんたん']:[])];
  function get(){return members(cfg.getParty?.()||[]);}
- function view(){return {phase,mode:phase,cursor,member,party:get(),commands:commands(),...(masteryEnabled?{masteryEnabled:true,masteryRow,masteryRows:phase==='mastery'?mastery():[]}:{}),...(phase==='fighterSkills'?{fighterSkills:fighterSkills()}:{}),order:[...chosen],error,onlyHero};}
+ function view(){const shown=noticePage();return {phase,mode:phase,cursor,member,party:get(),commands:commands(),
+  ...(shown?{detailPage:{...shown,rows:shown.rows.map(r=>typeof r==='string'?r:{...r})}}:{}),
+  ...(masteryEnabled?{masteryEnabled:true,masteryRow,masteryRows:phase==='mastery'?shown.rows.map(r=>({...r})):[]}:{}),order:[...chosen],error,onlyHero};}
  function changed(){cfg.onChange?.(view());return view();}
- function open(){phase='menu';cursor=member=0;chosen=[];error='';onlyHero=false;return changed();}
+ function open(){phase='menu';cursor=member=0;page=-1;detailPages=[];chosen=[];error='';onlyHero=false;return changed();}
  function close(back=false){phase='closed';cfg.onClose?.(back);return changed();}
  function doOrder(p){
   if(chosen.length<p.length)return changed();
@@ -55,7 +75,11 @@ function create(cfg={}){
  function input(k){
   const p=get(),n=p.length;
   if(phase==='closed')return view();
-  if(phase==='notice'||phase==='orderComplete'){if(k==='a'||k==='b')return close();return view();}
+  if(phase==='notice'||phase==='orderComplete'){
+   if(k==='b'&&cfg.stepBack){phase='menu';chosen=[];error='';return changed();}
+   if(k==='a'||k==='b')return close();
+   return view();
+  }
   if(phase==='menu'){
    if(k==='b')return close(cfg.stepBack===true);
    if(k==='right'&&typeof cfg.onSettings==='function'){cfg.onSettings();return view();}
@@ -63,7 +87,6 @@ function create(cfg={}){
    if(k!=='a'||!n)return view();
    member=0;
    const commanded=commands()[cursor];
-   if(commanded==='しゅくれんど'){masteryRow=0;phase='masteryMember';return changed();}
    if(commanded==='ふくろせいり'||commanded==='まんたん'){
     const lines=(commanded==='ふくろせいり'?cfg.onBagSort?.():cfg.onAutoHeal?.())||['なにも　おこらなかった。'];
     error=lines;phase='notice';return changed();
@@ -74,28 +97,27 @@ function create(cfg={}){
    else{phase='order';chosen=[];onlyHero=cfg.heroFirst===true;if(onlyHero){chosen=[p.find(a=>a.job==='hero')?.id||p[0].id];member=p.findIndex(a=>a.id!==chosen[0]);}}
    return changed();
   }
+  if(reading()){
+   if(k==='b'){
+    if(page>=0)return go(page-1);
+    if(!detailPages.length&&cfg.stepBack!==true)return close();
+    phase='member';return changed();
+   }
+   if(k==='a'){
+    if(page+1<detailPages.length)return go(page+1);
+    if(!detailPages.length)return close();
+    return view();
+   }
+   if(phase==='mastery'&&(k==='up'||k==='down')){
+    masteryRow=Math.max(0,Math.min(noticePage().rows.length-1,masteryRow+(k==='up'?-1:1)));return changed();
+   }
+   if(!detailPages.length&&['up','left','right','down'].includes(k))return close();
+   return view();
+  }
   if(k==='b'&&cfg.stepBack){
-   if(phase==='detail'){phase='member';return changed();}
    if(phase==='summary'||phase==='member'||phase==='order'&&chosen.length<=(onlyHero?1:0)){phase='menu';chosen=[];return changed();}
   }
-  if(phase==='masteryMember'){
-   if(k==='b'){phase='menu';return changed();}
-   if(k==='up'||k==='down'){member=Math.min(n-1,Math.max(0,member+(k==='up'?-1:1)));return changed();}
-   if(k==='a'&&p[member]){masteryRow=0;phase='mastery';return changed();}
-   return view();
-  }
-  if(phase==='fighterSkills'){
-   if(k==='b'||k==='a'){phase='mastery';return changed();}
-   return view();
-  }
-  if(phase==='mastery'){
-   if(k==='a'&&mastery(p)[masteryRow]?.job==='fighter'&&typeof cfg.getFighterSkills==='function'){phase='fighterSkills';return changed();}
-   if(k==='b'||k==='a'){phase='masteryMember';return changed();}
-   if(k==='up'||k==='down'){masteryRow=Math.max(0,Math.min(mastery(p).length-1,masteryRow+(k==='up'?-1:1)));return changed();}
-   return view();
-  }
   if(phase==='summary'){if(k==='a'||k==='b')return close();return view();}
-  if(phase==='detail')return ['up','left','right','down','a','b'].includes(k)?close():view();
   if(!n)return close();
   if(k==='b'){
    if(phase==='order'&&chosen.length>(onlyHero?1:0)){const id=chosen.pop();member=p.findIndex(a=>a.id===id);return changed();}
@@ -109,7 +131,7 @@ function create(cfg={}){
    return changed();
   }
   if(k!=='a')return view();
-  if(phase==='member'){phase='detail';return changed();}
+  if(phase==='member'){prepare(p);return go(-1);}
   if(phase==='order'&&p[member]&&!chosen.includes(p[member].id)){
    chosen.push(p[member].id);
    member=p.findIndex(a=>!chosen.includes(a.id));
@@ -121,35 +143,28 @@ function create(cfg={}){
   const p=get(),n=p.length,a=p[member], w=api.windowBox,t=api.text,c=api.cursor||(()=>{});
   const tile=api.tile||((id,x,y)=>g.DQ3GFX?.drawTile(ctx,id,x,y));
   if(phase==='closed'||!n)return;
-  if(phase!=='detail'&&phase!=='mastery'&&phase!=='fighterSkills'){
+  if(!reading()){
    const [x,y,width]=box.menu;const options=commands();w(x,y,width,16+16*options.length,'つよさ');
    options.forEach((name,i)=>t(name,56,64+i*16));c(48,64+cursor*16);
   }
-  if(phase==='masteryMember'){
-   w(120,64,72,16+n*16);
-   p.forEach((v,i)=>t(v.name,136,80+i*16));c(128,80+member*16);
-  }
-  if(phase==='mastery'&&a){
-   const rows=mastery(p),shown=6,page=Math.floor(masteryRow/shown)*shown,end=Math.min(page+shown,rows.length),active=rows[masteryRow];
-   w(32,40,192,176,a.name);
-   t('しゅくれんど',48,56);
-   if(rows.length>shown)t(fmt(page/shown+1,1)+'／'+fmt(Math.ceil(rows.length/shown),1),176,56);
-   for(let i=page;i<end;i++){
-    const r=rows[i],y=72+(i-page)*16;
-    if(i===masteryRow)c(40,y);t(Array.from(r.label).slice(0,9).join(''),48,y);
-    for(let j=0;j<8;j++)star(ctx,144+j*8,y,j<r.rank);
-   }
-   if(active){
-    t('しょうり：'+fmt(active.wins,5),48,176);
-    t(active.rank>=8?'さいこうランク':active.nextWins==null?'つぎ：－':'つぎまで：'+fmt(active.nextWins,5),48,192);
-    if(active.job==='fighter'&&typeof cfg.getFighterSkills==='function')t('Ａ：ぶとうかの とくぎ',48,200);
-   }else t('まだ　きろくが　ありません。',48,80);
-  }
-  if(phase==='fighterSkills'&&a){
-   const known=fighterSkills(p);
-   w(48,32,160,168,a.name);t('ぶとうかの とくぎ',64,48);
-   if(!known.length)t('おぼえていません。',64,64);
-   else known.slice(0,8).forEach((label,i)=>t(label,64,64+i*16));
+  if(noticePage()&&reading()&&a){
+   const v=noticePage();
+   w(32,32,192,176,a.name);
+   t(v.title,48,48);
+   if(v.total>1){const q=fmt(v.i+1,1)+'／'+fmt(v.total,1);t(q,208-8*Array.from(q).length,48);}
+   if(!v.rows.length)t(phase==='mastery'?'まだ　きろくが　ありません。':'おぼえていません。',48,80);
+   if(phase==='mastery'){
+    v.rows.forEach((r,i)=>{
+     const y=72+i*16;
+     if(i===masteryRow)c(40,y);t(Array.from(r.label).slice(0,9).join(''),48,y);
+     for(let j=0;j<8;j++)star(ctx,144+j*8,y,j<r.rank);
+    });
+    const active=v.rows[masteryRow];
+    if(active){
+     t('しょうり：'+fmt(active.wins,5),48,168);
+     t(active.rank>=8?'さいこうランク':active.nextWins==null?'つぎ：－':'つぎまで：'+fmt(active.nextWins,5),48,184);
+    }
+   }else v.rows.forEach((label,i)=>t(Array.from(label).slice(0,20).join(''),48,64+i*16));
   }
   if(phase==='member'||phase==='order'){
    const sy=phase==='order'?80:64,visible=phase==='order'?p.filter(v=>!chosen.includes(v.id)):p;

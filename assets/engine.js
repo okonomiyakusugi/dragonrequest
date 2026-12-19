@@ -25,7 +25,6 @@
     const masteryLive=()=>preferences.mastery===true&&!comparisonOnly&&!s.checkpoint;
     const masteryRows=id=>jobMastery?.labelsFor(masteryRecord[id],true)??[];
     const fighterBook=actor=>globalThis.DQ3_WAR_RESEARCH?.fighterSkills?.(actor)||[];
-    const getFighterSkills=id=>fighterBook(fieldParty().find(a=>a.id===id)).map(x=>x.label);
     const volume=v=>Number.isInteger(v)?Math.min(10,Math.max(0,v)):10;
     const preferences={bgm:volume(opt.fieldSettings?.bgm),se:volume(opt.fieldSettings?.se),travelers:canSettings&&opt.fieldSettings?.travelers===true,mastery:canSettings&&(opt.masteryEnabled===true||opt.fieldSettings?.mastery===true),textSpeed:canSettings?speed(opt.fieldSettings?.textSpeed):3,battleSpeed:canSettings?speed(opt.fieldSettings?.battleSpeed):3,
       bag:addonBag,equip:opt.equipmentExtras===true,mantan:canSettings?opt.fieldSettings?.mantan!==false:addonBag};
@@ -334,7 +333,22 @@
       Array.isArray(equippedSlots)?equippedSlots.some(i=>items[i]===quest?.BANGLE):equipment.includes(quest?.BANGLE);
     const bangleAgi=(base,row)=>hasBangle(row)?Math.min(255,base*2):base;
     const cursedGear=()=>globalThis.DQ3Church?.cursed||[];
-    const knownSpellLabels=a=>[...new Set([...(globalThis.DQ3FieldSpells?.list(a)||[]),...(globalThis.DQ3BattleSpells?.list(a)||[])].map(x=>x.name))];
+    const knownSpellLabels=a=>{
+      if(!a)return [];
+      const core=globalThis.DQ3BattleSpells;
+      const combat=core&&(globalThis.DQ3SpecialSpells?.wrap(core)||core);
+      return [...new Set([...(globalThis.DQ3FieldSpells?.list(a)||[]),...(combat?.list(a)||[])].map(x=>x.name))];
+    };
+    const getKnownSpells=id=>knownSpellLabels(fieldParty().find(a=>a.id===id));
+    function getKnownSkills(id){
+      const a=fieldParty().find(p=>p.id===id);
+      if(!a)return [];
+      const hd=opt.hdJobs===true&&!comparisonOnly&&!s.checkpoint;
+      const learned=globalThis.DQ3_WAR_RESEARCH?.hdSkills(a,{hd,fighter:masteryLive()})||[];
+      const travel=extraFieldOn()?fieldSkillList(a):[];
+      const cover=opt.skillsEnabled===true&&!comparisonOnly&&!s.checkpoint&&a.job==='warrior'?['かばう']:[];
+      return [...new Set([...cover,...[...learned,...travel].map(s=>s.label)])];
+    }
     function fieldParty(){
       const v=guild?.snapshot(),h=v?.hero,c=heroCap();
       const equipment=(s.equipment||initialEquipment).slice();
@@ -834,7 +848,7 @@
            const amounts=levels.gain(member.job,n-1,n);
            for(const [label,i] of stats)if(amounts[i]>0)growth.push({line:label+'が　'+fullWidth(amounts[i])+'ポイント　あがった！'});
            const next=knownAt(member,n);
-           for(const spell of next)if(!known.has(spell))growth.push({line:'じゅもんを　１つ　おぼえた！'});
+           for(const spell of next)if(!known.has(spell))growth.push({line:spell+'を　おぼえた！',id:r.id,spell});
            known=next;
           }
          }
@@ -1289,6 +1303,7 @@
 
     function setGuild(snapshot){
       guild=globalThis.DQ3Party.create({
+        stepBack:opt.stepBack===true,
         ...(snapshot||{}),
         allowHeroReserve:s.rotoTitle===true,
         onChange(v){
@@ -1361,6 +1376,7 @@
       if(!globalThis.DQ3Registration||!globalThis.DQ3Party)return;
       if(!guild)setGuild();
       registration ||= globalThis.DQ3Registration.create({
+        stepBack:opt.stepBack===true,
         getRoster:()=>guild.snapshot().roster,
         getParty:()=>guild.snapshot().party,
         hdJobs:opt.hdJobs===true&&!comparisonOnly&&!s.checkpoint,
@@ -2026,7 +2042,7 @@
         const rows=roster(),dy=k==='up'?-1:k==='down'?1:0,ss=spells();
         const ds=spellContext().returnDestinations;
         if(k==='b'){
-          if(stage==='owner')closeFieldPanel(false);
+          if(stage==='owner')closeFieldPanel(opt.stepBack===true);
           else if(stage==='spells'){stage='owner';choice=0;}
           else {stage='spells';targ=0;}
         }else if(dy){
@@ -2106,7 +2122,7 @@
     function openSettings(){
       if(!canSettings||s.checkpoint||fieldPanel?.kind!=='status')return false;
       const from=fieldPanel;
-      const api=globalThis.DQ3FieldSettings?.create({getSettings:()=>({...preferences}),setSettings:updateSettings,features:[{key:'bgm',label:'BGMの おんりょう',type:'volume'},{key:'se',label:'こうかおんの おんりょう',type:'volume'},{key:'mastery',label:'しゅくれんど',default:true},{key:'travelers',label:'ルイーダの たびびと',default:false}],onChange:emit,onBack:()=>{fieldPanel=from;openFieldPanel('status');}});
+      const api=globalThis.DQ3FieldSettings?.create({getSettings:()=>({...preferences}),setSettings:updateSettings,features:[{key:'bgm',label:'BGMの おんりょう',type:'volume'},{key:'se',label:'こうかおんの おんりょう',type:'volume'},{key:'mastery',label:'じゅくれんど',default:true},{key:'travelers',label:'ルイーダの たびびと',default:false}],onChange:emit,onBack:()=>{fieldPanel=from;openFieldPanel('status');}});
       if(!api)return false;
       fieldPanel={kind:'settings',api};s.mode='fieldPanel';api.open();return true;
     }
@@ -2114,12 +2130,12 @@
       let api=null;
       if(kind==='status')api=globalThis.DQ3FieldStatus?.create({
         getParty:fieldParty,getGold:()=>s.gold,onReorder:reorderFieldParty,stepBack:opt.stepBack===true,onClose:back=>closeFieldPanel(back===true),onChange:emit,
-        ...(addonBag?{onBagSort:packReserve}:{}),...(preferences.mantan?{onAutoHeal:healPartyFully}:{}),...(canSettings?{onSettings:openSettings}:{}),...(masteryLive()?{getMasteryRows:masteryRows,getFighterSkills}:{})});
+        ...(addonBag?{onBagSort:packReserve}:{}),...(preferences.mantan?{onAutoHeal:healPartyFully}:{}),...(canSettings?{onSettings:openSettings,getKnownSpells,getKnownSkills}:{}),...(masteryLive()?{getMasteryRows:masteryRows}:{})});
       else if(kind==='spell')api=basicSpellMenu();
       else api=globalThis.DQ3FieldInventory?.create({fastText:opt.fastText,equipmentExtras:preferences.equip&&!s.checkpoint,
         getParty:fieldParty,onCommit:applyFieldParty,onUse:doFieldUse,
         ...(addonBag&&kind==='items'?{getReserve:()=>reserve.restore(s.reserveBag),onReserveMove:moveReserve}:{}),
-        stepBack:kind==='items'&&opt.stepBack===true,onClose:back=>closeFieldPanel(back===true),onChange:emit,onMessage:fieldNotice,
+        stepBack:opt.stepBack===true,onClose:back=>closeFieldPanel(back===true),onChange:emit,onMessage:fieldNotice,
         canDiscard:({item})=>![quest.KEY,quest.BALL,quest.MAGIC,quest.LETTER,shipQuest?.PEPPER,globalThis.DQ3OrbQuest?.RED,globalThis.DQ3OrbQuest?.BLUE,globalThis.DQ3LastKey?.VASE,globalThis.DQ3LastKey?.KEY].includes(item)
       });
       if(!api){if(kind==='items'&&quest)openItems();return;}
@@ -2144,6 +2160,7 @@
       if(!vault?.matches(s.room,s.x,s.y,s.dir,luidaInside()))return false;
       if(s.quest.merchantRecord?.id)fillVault(s.quest.merchantRecord.items,true);
       const api=vault.create({
+        stepBack:opt.stepBack===true,
         getParty:fieldParty,getGold:()=>s.gold,getVault:()=>s.vault,
         commit:({party,gold,vault:stored})=>{
           if(!applyFieldParty(party))return false;
@@ -2158,6 +2175,7 @@
       if(!guild||!dama?.matches(s.room,s.x,s.y,s.dir))return false;
       const mastery=masteryLive();
       const api=dama.create({
+        stepBack:opt.stepBack===true,
         getParty:fieldParty,onChange:emit,onClose:()=>closeFieldPanel(false),hdJobs:(opt.hdJobs===true||mastery)&&!comparisonOnly&&!s.checkpoint,
         mastery,masteryWins:row=>row?.masteryWins,
         onCommit:({id,job})=>{
@@ -2187,6 +2205,7 @@
       // Rev0A: sale forges the sword, but the pending local bit clears only on leaving Maira.
       if(forger&&(s.quest.f60b9&32)&&!mayraForgeDelay)spec={...spec,stockIndex:45,stock:fieldShop.stock(45)};
       const tax=fieldShop?.create({
+       stepBack:opt.stepBack===true,
        getParty:fieldParty,getGold:()=>s.gold,fastText:opt.fastText,onSound:sound,
        commit:({party,gold,transaction})=>{
         if(!applyFieldParty(party))return false;

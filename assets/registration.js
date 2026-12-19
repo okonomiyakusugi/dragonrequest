@@ -247,7 +247,14 @@ function create(cfg={}){
      state.page=p;state.lines=state.pages[p];return signal();
    }
    if(k==='a')return state.choose?state.choose(state.choices[state.cursor].id):state.cursor?state.no():state.yes();
-   if(k==='b')return state.choose?state.next():state.no();
+   if(k==='b'){
+     if(cfg.stepBack&&state.mode==='sex'){const i=jobRows.findIndex(r=>r.id===job);nameDone();if(i>=0){state.cursor=i;return signal();}return view();}
+     if(cfg.stepBack&&state.mode==='job'){
+       state=base('name',594,fmt(594)[0],[],-1,windows('dialogue','name','kana'));
+       return signal();
+     }
+     return state.choose?state.next():state.no();
+   }
    const next=state.cursor+(k==='up'?-1:k==='down'?1:0);
    if(next>=0&&next<state.choices.length&&next!==state.cursor){state.cursor=next;return signal();}
    return view();
