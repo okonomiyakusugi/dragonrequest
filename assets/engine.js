@@ -789,7 +789,7 @@
       }else if(s.room==='surface')encounter=encounterSampler.step(spot);
       if(encounter&&s.repelSteps>0&&worldLayer(s.room)){
         const id=encounter.groups.flatMap(gr=>gr.members.map(m=>m.nativeId??gr.nativeId));
-        const strength=globalThis.DQ3_ENEMY_NATIVE_STATS?.maxLevel(id);
+        const strength=encounter.areaLevel??globalThis.DQ3_ENEMY_NATIVE_STATS?.maxLevel(id);
         if(Number.isInteger(strength)&&heroLevel()>=strength+5)return;
       }
       if(encounter&&extraFieldOn()&&s.sneakSteps>0&&stealthRandom()<.5)return;

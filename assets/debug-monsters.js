@@ -45,10 +45,10 @@ function catalog(){
  const art=measuredArt();
  return Array.from({length:COUNT},(_,id)=>rowsToRecord(table,mp,art,id));
 }
-const valid_recipe=recipe=>Array.isArray(recipe)&&recipe.length>=1&&recipe.length<=LIMIT&&
+const valid_recipe=(recipe,field=false)=>Array.isArray(recipe)&&recipe.length>=1&&recipe.length<=(field?8:LIMIT)&&
  Array.from(recipe).every(id=>Number.isInteger(id)&&id>=0&&id<COUNT);
 function build(recipe,field=false){
- if(!valid_recipe(recipe))return null;
+ if(!valid_recipe(recipe,field))return null;
  const facts=catalog();if(facts.length!==COUNT||facts.some(r=>!r))return null;
  const original=measuredArt(), byId=new Map();
  recipe.forEach(id=>byId.set(id,(byId.get(id)||0)+1));
