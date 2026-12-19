@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>アリアハンの朝 | FC版再現 v1.0.75</title>
+<title>アリアハンの朝 | FC版再現 v1.0.76</title>
 <style>
 :root{color-scheme:dark;--bg:#0f1216;--panel:#151a20;--ink:#f4f0e5;--dim:#b7b9b7;--line:#373e45;--accent:#ffc979;font:16px/1.55 system-ui,sans-serif}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink)}
@@ -33,7 +33,7 @@ details{margin:14px 0;color:var(--dim);font-size:.875rem}summary{cursor:pointer;
 </style>
 </head>
 <body><main>
-<header><div><h1>アリアハンの朝</h1><small>FC版 Rev 0A・ブラウザ版 v1.0.75</small></div>
+<header><div><h1>アリアハンの朝</h1><small>FC版 Rev 0A・ブラウザ版 v1.0.76</small></div>
 <div class="tools"><button id="compare" aria-controls="reference" aria-pressed="false">原作と比較</button><button id="audio" aria-pressed="false" disabled>音声オフ</button><button id="restart" type="button" disabled aria-controls="bootScreen">冒険の書</button><button id="resume" type="button" hidden>開発記録から再開</button><small id="activeBookLabel" hidden></small><button id="retryMap" hidden>画像を再読み込み</button></div></header>
 <div id="frame" class="frame">
 <section class="box"><div class="row"><b>プレイ画面</b><small id="location">読み込み中</small></div>
@@ -51,7 +51,7 @@ details{margin:14px 0;color:var(--dim);font-size:.875rem}summary{cursor:pointer;
 <p id="research-banner" hidden>バハラタ照合モード：準備済みの試験用パーティーです。通常の冒険の記録は変更しません。</p>
 <p id="status" role="status">起動準備中。表示が変わらない場合は、Safariでこのリンクを開き直してください。</p><noscript><p>ゲームの実行にはJavaScriptが必要です。</p></noscript>
 <p id="keys">矢印キー：移動　Z / Enter：A　X / Esc：B　スマホは画面のボタン。Aでコマンド、Bで戻ります。</p>
-<p><button type="button" id="addons" aria-pressed="true" disabled>ふくろ・まんたん：オン</button><br><small>「どうぐ」で右を押すとふくろが開きます。「つよさ」から、ふくろの整理とまんたんを使えます。</small></p>
+<p><small>再読み込み前に、王さまに話して「ぼうけんのしょ」に記録してください。</small></p><p><button type="button" id="addons" aria-pressed="true" disabled>ふくろ・まんたん：オン</button><br><small>「どうぐ」で右を押すとふくろが開きます。「つよさ」から、ふくろの整理とまんたんを使えます。</small></p>
 <details><summary>この版の範囲と操作</summary><p>長押しが伝わらない画面では「連続歩き補助」をオンにし、画面の矢印を一度押すと歩き続けます。「止まる」か、同じ矢印をもう一度押すと止まります。</p><p>FC版 Rev 0A の地図・台詞・ドット絵をもとに、アリアハンの出発から、6色のオーブ、ラーミア、バラモス、アレフガルド、ゾーマ戦と終幕まで遊べるブラウザ版です。冒険の書は3枠あり、このブラウザに保存されます。従来の記録は1枠目から続けられます。照合用パーティーが通常の記録を上書きすることはありません。</p><p>原作と完全に同じではありません。ロマリアとメルキドの闘技場では、原作照合済みの18種で、券売・観戦・精算を遊べます。対戦は自動で進み、結果表示はAで閉じます。全モンスターの出場や一部演出、夜間イベント、洞窟・塔での通常遭遇には未再現の部分があります。原作ROMやエミュレーターは含みません。</p><p><a href="?encounters=native">照合済みの原作遭遇を試す（4人生存時・難しめ）</a>。切り替える前に冒険の記録を保存してください。</p></details>
 <p><a href="?compare=baharata" target="_blank" rel="noopener">バハラタから出港・オーブまで試す（照合用）</a> ／ <a href="?compare=zoma" target="_blank" rel="noopener">ゾーマ戦とエンディングを試す（照合用）</a></p>
 <p><a href="./arena-special.html">ゾーマの特別試合を見る</a>（しんりゅう・ダークドレアム・グランドラゴーン／掛け金・セーブなし）</p>
@@ -66,7 +66,7 @@ details{margin:14px 0;color:var(--dim);font-size:.875rem}summary{cursor:pointer;
 <script defer src="./assets/lower-grid.js"></script>
 <script defer src="./assets/world.js"></script>
 <script defer src="./assets/extension.js"></script>
-<script defer src="./assets/battle.js"></script>
+<script defer src="./assets/battle.js?v=1.0.76"></script>
 <script defer src="./assets/encounter-native-stats.js"></script>
 <script defer src="./assets/battle-general.js?v=1.0.75"></script>
 <script defer src="./assets/encounters.js"></script>
@@ -77,7 +77,7 @@ details{margin:14px 0;color:var(--dim);font-size:.875rem}summary{cursor:pointer;
 <script defer src="./assets/battle-status-tactics.js"></script>
 <script defer src="./assets/battle-items.js"></script>
 <script defer src="./assets/battle-status.js"></script>
-<script defer src="./assets/battle-normal-ui.js"></script>
+<script defer src="./assets/battle-normal-ui.js?v=1.0.76"></script>
 <script defer src="./assets/battle-native-rules.js"></script>
 <script defer src="./assets/battle-baharata.js"></script>
 <script defer src="./assets/first-kandata.js"></script>
@@ -99,9 +99,9 @@ details{margin:14px 0;color:var(--dim);font-size:.875rem}summary{cursor:pointer;
 <script defer src="./assets/merchant-quest.js"></script>
 <script defer src="./assets/level-data.js"></script>
 <script defer src="./assets/levels.js"></script>
-<script defer src="./assets/field-status.js?v=1.0.70"></script>
+<script defer src="./assets/field-status.js?v=1.0.76"></script>
 <script defer src="./assets/field-stat-items.js"></script>
-<script defer src="./assets/field-inventory.js"></script>
+<script defer src="./assets/field-inventory.js?v=1.0.76"></script>
 <script defer src="./assets/reserve-bag.js"></script>
 <script defer src="./assets/field-shop.js"></script>
 <script defer src="./assets/field-vault.js"></script>
@@ -145,8 +145,8 @@ details{margin:14px 0;color:var(--dim);font-size:.875rem}summary{cursor:pointer;
 <script defer src="./assets/zoma-mimic.js"></script>
 <script defer src="./assets/dungeon-vampire.js"></script>
 <script defer src="./assets/ordinary-hoimi-slime.js"></script>
-<script defer src="./assets/engine.js?v=1.0.75"></script>
+<script defer src="./assets/engine.js?v=1.0.76"></script>
 <script defer src="./assets/encounters-najimi-observed.js"></script>
 <script defer src="./assets/encounters-ant-observed.js?v=1.0.74"></script>
-<script defer src="./assets/title-menu.js"></script>
-<script defer src="./assets/app.js?v=1.0.75"></script><script src="./assets/watch.js"></script></body></html>
+<script defer src="./assets/title-menu.js?v=1.0.76"></script>
+<script defer src="./assets/app.js?v=1.0.76"></script><script src="./assets/watch.js"></script></body></html>
