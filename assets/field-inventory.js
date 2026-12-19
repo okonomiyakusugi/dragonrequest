@@ -11,7 +11,7 @@ function iteminfo(item){
  const source=table(),key=item.replace('ずく','づく');
  return Object.hasOwn(source,item)?source[item]:Object.hasOwn(source,key)?source[key]:null;
 }
-const neverDiscard=new Set(['とうぞくのカギ','まほうのカギ','さいごのカギ','とうぞくのかぎ','まほうのかぎ','さいごのかぎ','まほうのたま','おうのてがみ','くろこしょう']);
+const neverDiscard=new Set(['とうぞくのカギ','まほうのカギ','さいごのカギ','とうぞくのかぎ','まほうのかぎ','さいごのかぎ','まほうのたま','おうのてがみ','くろこしょう','ドラゴンのさとり','はぐれのさとり']);
 const useTargets=new Set(['やくそう','どくけしそう','せかいじゅのは','まんげつそう']);
 function equipmentBonuses(equipment=[],job){
  job=g.DQ3JobMastery?.gear(job)||job;

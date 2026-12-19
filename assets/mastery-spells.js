@@ -29,12 +29,12 @@ function rows(actor,{includeUnsupported=false,known}={}){
 function book(actor,fc=[],opts){
  if(!actor)return [];
  const keep=Object.hasOwn(SPELLS,actor.job)?actor.retainedSpells||[]:fc;
- return [...new Set([...keep,...rows(actor,opts)])];
+ return [...new Set([...keep,...(actor.careerSpells||[]),...rows(actor,opts)])];
 }
 function newlyLearned(actor,opts){
  if(!actor||!Object.hasOwn(SPELLS,actor.job))return [];
  const before=new Set(rows(actor,opts)),job=actor.job;
- return rows({...actor,masteryWins:{...actor.masteryWins,[job]:(actor.masteryWins?.[job]??0)+1}},opts).filter(name=>!before.has(name)&&!actor.retainedSpells?.includes(name));
+ return rows({...actor,masteryWins:{...actor.masteryWins,[job]:(actor.masteryWins?.[job]??0)+1}},opts).filter(name=>!before.has(name)&&!actor.retainedSpells?.includes(name)&&!actor.careerSpells?.includes(name));
 }
 const api=Object.freeze({tables:SPELLS,rows,book,newlyLearned});
 g.DQ3MasterySpells=api;if(typeof module!=='undefined')module.exports=api;
