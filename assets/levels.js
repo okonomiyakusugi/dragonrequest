@@ -1,3 +1,46 @@
+/* Semantic FC Rev0A slopes and interval rate multipliers in sixteenths. Intervals end inclusively. */
+globalThis.DQ3_GROWTH_COEFFICIENTS=[[{"slope":3,"bands":[[2,8],[34,16],[44,24],[99,8]]},{"slope":1,"bands":[[4,0],[44,16],[49,8],[98,16],[99,32]]},{"slope":2,"bands":[[18,16],[59,8],[98,16],[99,32]]},{"slope":2,"bands":[[37,16],[49,24],[51,32],[99,8]]},{"slope":3,"bands":[[9,16],[44,24],[99,8]]},{"slope":3,"bands":[[6,8],[29,16],[99,8]]},{"slope":4,"bands":[[6,8],[14,16],[49,32],[99,8]]},{"slope":1,"bands":[[4,8],[47,16],[74,32],[99,8]]}],[{"slope":2,"bands":[[2,8],[34,16],[46,24],[99,8]]},{"slope":3,"bands":[[14,8],[30,16],[49,32],[99,8]]},{"slope":2,"bands":[[7,8],[14,16],[29,24],[99,8]]},{"slope":2,"bands":[[27,16],[49,24],[55,32],[99,8]]},{"slope":1,"bands":[[98,16],[99,8]]},{"slope":2,"bands":[[59,16],[99,8]]},{"slope":4,"bands":[[11,16],[24,24],[44,32],[99,8]]},{"slope":2,"bands":[[9,16],[79,8],[89,16],[99,32]]}],[{"slope":4,"bands":[[5,8],[36,16],[44,24],[99,8]]},{"slope":2,"bands":[[3,8],[9,16],[49,24],[54,32],[99,8]]},{"slope":2,"bands":[[1,8],[9,16],[24,24],[44,32],[99,8]]},{"slope":3,"bands":[[46,16],[54,24],[99,8]]},{"slope":4,"bands":[[4,8],[14,16],[28,24],[39,32],[99,8]]},{"slope":3,"bands":[[36,16],[74,8],[98,16],[99,32]]},{"slope":3,"bands":[[2,8],[11,16],[49,24],[99,8]]},{"slope":2,"bands":[[2,8],[5,16],[19,24],[24,32],[99,8]]}],[{"slope":3,"bands":[[10,0],[49,16],[98,8],[99,32]]},{"slope":3,"bands":[[2,8],[11,16],[48,24],[99,8]]},{"slope":3,"bands":[[3,8],[32,16],[46,24],[99,8]]},{"slope":2,"bands":[[39,16],[98,24],[99,8]]},{"slope":1,"bands":[[29,16],[98,8],[99,32]]},{"slope":2,"bands":[[21,8],[49,16],[59,24],[99,8]]},{"slope":3,"bands":[[4,8],[9,16],[39,24],[49,32],[99,8]]},{"slope":10,"bands":[[9,16],[19,8],[24,16],[99,32]]}],[{"slope":2,"bands":[[14,8],[49,16],[99,8]]},{"slope":2,"bands":[[14,16],[69,24],[99,8]]},{"slope":2,"bands":[[14,16],[69,24],[99,8]]},{"slope":2,"bands":[[24,16],[98,24],[99,8]]},{"slope":1,"bands":[[4,0],[34,16],[98,8],[99,32]]},{"slope":1,"bands":[[13,16],[79,32],[99,8]]},{"slope":1,"bands":[[2,8],[69,16],[99,8]]},{"slope":3,"bands":[[5,16],[79,8],[99,32]]}]];
+/* FC Rev0A level growth; uses injectable uniformly distributed random bytes. */
+(function(g){'use strict';
+const tables=g.DQ3_GROWTH_COEFFICIENTS;
+const jobs=['hero','mage','cleric','sage','warrior','merchant','fighter','jester'];
+const nativeOrder=[0,1,2,4,3];
+function curve(job,k,lv){
+ const x=tables[nativeOrder[k]][job];
+ const expected=x.slope*lv, factor=x.bands.find(v=>lv<=v[0])?.[1]??0;
+ // Rev0A overwrites only the low byte of the expected accumulator.
+ const nominal=((((expected&0xffff00)+factor)*x.slope)>>4)&255;
+ return {expected,nominal};
+}
+function roll(name,oldLevel,currentStats,randomByte){
+ const job=jobs.indexOf(name);
+ if(job<0)return null;
+ if(!Number.isInteger(oldLevel)||oldLevel<1||oldLevel>99||!Array.isArray(currentStats)||currentStats.length!==7||typeof randomByte!=='function')throw TypeError('Expected FC job, starting level, seven stats and a byte generator');
+ if(oldLevel===99)return [0,0,0,0,0,0,0];
+ const rng=()=>{const b=randomByte();if(!Number.isInteger(b)||b<0||b>255)throw RangeError('Expected 0–255 growth byte');return b;};
+ const tri=()=>{for(let n=0;n<8192;n++){let d=-120;for(let i=0;i<16;i++)d+=rng()&31;if(d>=0&&d<=255)return d;}throw RangeError('Unable to draw native stat adjustment');};
+ const out=[],uncapped=[];
+ const lv=oldLevel,half=lv>>1;
+ for(const i of nativeOrder){
+   const {expected,nominal}=curve(job,i,lv),cap=(expected+10+half)&255;
+   let n=0;if(currentStats[i]<=cap)n=Math.floor(nominal*tri()/110)&255;
+   uncapped[i]=n; // The fallback +1 jumps past the separate HP/MP gain buffer.
+   if(!n)n=rng()&1;
+   out[i]=Math.max(0,Math.min(n,255-currentStats[i]));
+ }
+ for(let i=5;i<7;i++){
+   const parent=i===5?2:3;
+   if(i===6&&job>=4){out[i]=0;continue;}
+   const cap=curve(job,parent,lv).expected*4+10+half,stat=currentStats[i];
+   if(stat>=cap){out[i]=rng()&1;continue;}
+   const doubled=(2*uncapped[parent])&255;
+   const n=doubled?(doubled-2+Math.floor(5*rng()/256))&255:0;
+   out[i]=n<128?n:0;
+ }
+ return out;
+}
+g.DQ3Rev0AGrowth=Object.freeze({roll,curve,jobs:Object.freeze(jobs)});
+})(globalThis);
 /* Native EXP requirements plus one Rev 0A growth trace per job. */
 (()=>{'use strict';
  const data=globalThis.DQ3_LEVEL_DATA;
@@ -36,7 +79,11 @@
   const level=levelFor(job,experience),t=(optional[job]?.xp||data?.experience[job])?.[level];
   return Number.isFinite(t)?Math.max(0,t-experience):0;
  }
- const api=Object.freeze({levelFor,sample,gain,next,maxExp});
+ function roll(job,oldLevel,stats,randomByte){
+  const base=globalThis.DQ3JobMastery?.base(job)||job;
+  return globalThis.DQ3Rev0AGrowth?.roll(base,oldLevel,stats,randomByte)??gain(base,oldLevel,oldLevel+1);
+ }
+ const api=Object.freeze({levelFor,sample,gain,roll,next,maxExp});
  globalThis.DQ3Levels=api;
  if(typeof module!=='undefined')module.exports=api;
 })();

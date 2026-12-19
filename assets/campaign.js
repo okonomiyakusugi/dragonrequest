@@ -327,7 +327,7 @@
    const inter=globalThis.DQ3Interiors,view=inter?.view(m,r,source?.x,source?.y);
    // Rev0A draws only the player's current display plane in this cave network.
    // The full high-three-bit class includes the facing walls, not just the walkable floor.
-   const plane=['r45','r151','r159'].includes(r)&&Number.isInteger(source?.x)&&Number.isInteger(source?.y)
+   const plane=['r45','r159'].includes(r)&&Number.isInteger(source?.x)&&Number.isInteger(source?.y)
      ?tile(r,source.x,source.y,q)&0xE0:null;
    for(let y=top;y<=top+15;y++)for(let x=left;x<=left+16;x++){
      // Rev0A Aliahan jail: the perimeter is black; tile 31 is not drawn out of bounds.

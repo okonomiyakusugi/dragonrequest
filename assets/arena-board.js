@@ -1465,7 +1465,7 @@ function makeSampler({phases,desc,shape,levels},bounded,nativeBounded){
   const out={total,buckets};plans.set(key,out);return out;
  }
  function entries(raw,phase,garuda=false){
-  if((raw.includes(48)||raw.includes(50))&&(!garuda||phase!==0||raw.join(`,`)!==`48,54,54,50`))return null;
+  if((raw.includes(48)||raw.includes(50))&&(!garuda||raw.join(`,`)!==`48,54,54,50`))return null;
   const {offer,match}=pack(raw,phase);
   if(match.kept.length<2||match.kept.length!==offer.kept.length||match.kept.some((x,i)=>x.id!==offer.kept[i].id)||!qualify(match.kept.map(x=>x.id)))return null;
   return match.kept.map(({id,x})=>{
@@ -1475,7 +1475,7 @@ function makeSampler({phases,desc,shape,levels},bounded,nativeBounded){
   });
  }
  function sample(level,clock,draw,venue){
-  const phase=clock>=120?151:0, garuda=phase===0&&venue==='r154'&&level>=40;
+  const phase=clock>=120?151:0, garuda=venue==='r154'&&level>=40;
   const {buckets,total}=plan(level,garuda);
   for(let k=0;k<96;k++){
    const p=bounded(draw,total);
