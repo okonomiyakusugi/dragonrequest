@@ -296,7 +296,8 @@ function createBattle(cfg={}){
      }
      if(choice?.type==='poison-attack'){combat(actor,pickTarget(living(party),actor),guards,false,null,true);return;}
      if(choice?.type==='guard'){
-       if(choice.absorbs!==false)guards.add(actor.id);add('effect',{actor:actor.id,lines:[actor.name+'は　みをまもっている。']});return;
+       if(choice.absorbs!==false)guards.add(actor.id);
+       add('effect',{actor:actor.id,...(Number.isInteger(choice.frames)?{frames:choice.frames,enemyGuard:true}:{}),lines:[actor.name+'は　みをまもっている。']});return;
      }
      if(choice?.type==='critical'||choice?.type==='critical-roll'){
        const target=pickTarget(living(party),actor);

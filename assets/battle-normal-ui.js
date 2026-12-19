@@ -147,7 +147,7 @@ function create(cfg={}){
      }else if(event.type==='status'||event.type==='effect'){
        if(event.type==='effect'&&event.condition==='poison'&&Object.hasOwn(conditions,event.target))conditions[event.target]='poison';
        const suffix={confused:'は　こんらんしている！',resisted:'には　きかなかった。',recovered:'は　しょうきに　もどった。'}[event.condition];
-       const lines=event.lines??(suffix?[targetName+suffix]:[]);
+       const lines=event.enemyGuard?[actorName+'は　みをまもっている。']:event.lines??(suffix?[targetName+suffix]:[]);
        if(lines.length){
         const paletteWave=e.id==='zoma'&&lines.some(v=>v.includes('いてつくはどう'));
         emit({frames:event.frames??(paletteWave?70:54),lines,paletteWave,noSkipUntil:paletteWave?54:0,...(paletteWave?{timedCue:'battle-freezing-wave',timedCueAt:53}:{})});

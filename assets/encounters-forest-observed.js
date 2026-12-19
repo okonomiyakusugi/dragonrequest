@@ -4,7 +4,7 @@
  const paletteChanged=(old,next)=>Number.isInteger(old)&&Number.isInteger(next)&&!!((old^next)&32);
  function create(basis=g.DQ3NativeEncounters,{rng=Math.random}={}){
   if(typeof basis?.formation!=='function'||!g.DQ3NajimiObserved)return null;
-  const measuredMixed={"2x1+0x1":[[2,[[97,104]]],[0,[[144,120]]]],"2x1+0x3":[[2,[[73,104]]],[0,[[120,120],[144,120],[168,120]]]],"3x2+0x1":[[3,[[76,104],[124,104]]],[0,[[168,120]]]],"3x9+0x6":[[3,[[28,104],[76,104],[124,104],[172,104]]],[0,[[216,120]]]],"3x2+2x1":[[3,[[60,104],[108,104]]],[2,[[153,104]]]],"3x1+0x1":[[3,[[100,104]]],[0,[[144,120]]]],"0x4+3x1":[[0,[[56,120],[80,120],[104,120],[128,120]]],[3,[[156,104]]]],"2x2+3x1":[[2,[[57,104],[105,104]]],[3,[[156,104]]]],"0x2+2x1":[[0,[[80,120],[104,120]]],[2,[[129,104]]]],"2x12+0x8":[[2,[[25,104],[73,104],[121,104],[169,104]]],[0,[[216,120]]]],"2x2+3x3":[[2,[[33,104],[81,104]]],[3,[[132,104],[180,104]]]],"3x5+0x3":[[3,[[28,104],[76,104],[124,104],[172,104]]],[0,[[216,120]]]]};
+  const measuredMixed={"2x1+0x1":[[2,[[97,104]]],[0,[[144,120]]]],"2x1+0x3":[[2,[[73,104]]],[0,[[120,120],[144,120],[168,120]]]],"3x2+0x1":[[3,[[76,104],[124,104]]],[0,[[168,120]]]],"3x9+0x6":[[3,[[28,104],[76,104],[124,104],[172,104]]],[0,[[216,120]]]],"3x2+2x1":[[3,[[60,104],[108,104]]],[2,[[153,104]]]],"3x1+0x1":[[3,[[100,104]]],[0,[[144,120]]]],"0x4+3x1":[[0,[[56,120],[80,120],[104,120],[128,120]]],[3,[[156,104]]]],"2x2+3x1":[[2,[[57,104],[105,104]]],[3,[[156,104]]]],"0x2+2x1":[[0,[[80,120],[104,120]]],[2,[[129,104]]]],"2x12+0x8":[[2,[[25,104],[73,104],[121,104],[169,104]]],[0,[[216,120]]]],"2x2+3x3":[[2,[[33,104],[81,104]]],[3,[[132,104],[180,104]]]],"3x5+0x3":[[3,[[28,104],[76,104],[124,104],[172,104]]],[0,[[216,120]]]],"0x1+5x1":[[0,[[96,120]]],[5,[[124,100]]]],"5x1+0x1":[[5,[[100,100]]],[0,[[144,120]]]],"3x1+5x1":[[3,[[84,104]]],[5,[[132,100]]]],"0x3+5x1":[[0,[[72,120],[96,120],[120,120]]],[5,[[148,100]]]],"0x2+5x4":[[0,[[32,120],[56,120]]],[5,[[84,100],[132,100],[180,100]]]]};
   const next=()=>Math.floor(rng()*256);
   return {step(w){
    if(!scope(w))return {kind:'outside'};
@@ -34,7 +34,7 @@
     const art={},positions={},drawers={};
     const groups=mixed.map(([nativeId,slots],j)=>{
      const id=nativeId+'~'+j,facts=basis.stats[nativeId],maxHp=facts.maxHP;
-     const ref=nativeId===3?g.DQ3NajimiObserved.certify([{id:3,count:1}],profile).encounter:null;
+     const ref=[3,5].includes(nativeId)?g.DQ3NajimiObserved.certify([{id:nativeId,count:1}],profile).encounter:null;
      const refId=ref?.groups[0].id;
      art[id]=ref?ref.enemyArt.art[refId]:basis.art[nativeId];
      drawers[id]=ref?(c,x,y)=>ref.enemyArt.drawEnemy(c,refId,x,y):(c,x,y)=>basis.drawEnemy(c,nativeId,x,y);
@@ -67,7 +67,8 @@
  const rows=Object.freeze({
  0:Object.freeze({level:1,weights:[18,22,26,30,34,38,42,46],actions:[2,2,2,2,7,2,7,2]}),
  2:Object.freeze({level:2,weights:[32,32,32,32,32,32,32,32],actions:[2,7,2,2,2,7,2,2]}),
- 3:Object.freeze({level:3,weights:[18,22,26,30,34,38,42,46],actions:[2,2,2,2,2,2,2,2]})
+ 3:Object.freeze({level:3,weights:[18,22,26,30,34,38,42,46],actions:[2,2,2,2,2,2,2,2]}),
+ 5:Object.freeze({level:3,weights:[2,4,6,8,10,12,14,200],actions:[2,2,1,2,2,2,2,2]})
 });
 for(const r of Object.values(rows)){Object.freeze(r.actions);Object.freeze(r.weights);}
 function slot(id,byte,rejected=0){
@@ -90,7 +91,7 @@ function reserve(id,heroLevel,drawByte){
  for(let i=0;i<8;i++){
   const j=slot(id,drawByte(),mask);if(j===null)break;
   const a=rows[id].actions[j];
-  if(a===2||a===7&&heroLevel>rows[id].level+5)return {type:a===7?'flee':'attack',slot:j,rejected:mask};
+  if(a===1||a===2||a===7&&heroLevel>rows[id].level+5)return {type:a===7?'flee':a===1?'guard':'attack',...(a===1?{absorbs:false,frames:70}:{}),slot:j,rejected:mask};
   mask|=1<<j;
  }
  throw new Error('inconsistent action row');
