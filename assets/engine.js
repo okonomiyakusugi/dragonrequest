@@ -1213,6 +1213,13 @@
       return !!(p&128)&&[11,12,13].includes(p&15);
     }
     const nativeHomeWalk=()=>s.room==='upstairs'&&s.flags.departed&&nativeData()?.properties?.length===32;
+    // One roof component contains the Aliahan church. Its seats/floor share
+    // the town tile properties, not the opening route's observed walk mask.
+    function nativeChurchWalk(x,y){
+      if(s.room!=='town'||!s.flags.departed||nativeData()?.properties?.length!==32)return false;
+      const church=globalThis.DQ3Interiors?.view(maps.town,'town',27,11);
+      return !!church?.zone&&church.zoneAt(x,y)===church.zone;
+    }
     function walkable(x,y){
       const rescue=fieldRescueActor();if(rescue?.x===x&&rescue?.y===y)return false;
       if(closedAliahanCastleDoor(x,y))return false;
@@ -1236,7 +1243,7 @@
       if(luidaInside()&&x===2&&y>=11&&y<=20)return true;
       if(luidaInside()&&x===6&&y===10)return true;
       if(x<0||y<0||x>=(room().w||room().width||16)||y>=(room().h||room().height||15))return false;
-      if(nativeHomeWalk()){
+      if(nativeHomeWalk()||nativeChurchWalk(x,y)){
         const raw=nativeTile(x,y);
         return raw!==null&&(nativeData().properties[raw&31]&0x80)===0;
       }
@@ -1284,7 +1291,7 @@
         // The hand-recorded opening route is only for the opening. On return,
         // classify the whole room using the original tile collision table.
         const useHomeTable=nativeHomeWalk();
-        const edge=useHomeTable?undefined:room().edges?.[s.x+','+s.y]?.[dir];
+        const edge=useHomeTable||nativeChurchWalk(x,y)?undefined:room().edges?.[s.x+','+s.y]?.[dir];
         const returnFloor=!useHomeTable&&s.room==='upstairs'&&s.flags.departed&&(x===8&&y===8||x===9&&y===7);
         const behindMother=s.room==='upstairs'&&!s.flags.stairs&&x===7&&y===8;
         const occupant=elderReserves(x,y)||serviceCounter(x,y)||residents?.block(x,y,residentVisible)||npcs().some(n=>n.solid!==false&&n.x===x&&n.y===y);
