@@ -1212,6 +1212,7 @@
       const raw=nativeTile(x,y),p=nativeData()?.properties?.[raw&31];
       return !!(p&128)&&[11,12,13].includes(p&15);
     }
+    const nativeHomeWalk=()=>s.room==='upstairs'&&s.flags.departed&&nativeData()?.properties?.length===32;
     function walkable(x,y){
       const rescue=fieldRescueActor();if(rescue?.x===x&&rescue?.y===y)return false;
       if(closedAliahanCastleDoor(x,y))return false;
@@ -1235,6 +1236,10 @@
       if(luidaInside()&&x===2&&y>=11&&y<=20)return true;
       if(luidaInside()&&x===6&&y===10)return true;
       if(x<0||y<0||x>=(room().w||room().width||16)||y>=(room().h||room().height||15))return false;
+      if(nativeHomeWalk()){
+        const raw=nativeTile(x,y);
+        return raw!==null&&(nativeData().properties[raw&31]&0x80)===0;
+      }
       const requires=[
         s.room==='upstairs'&&x===7&&(y===9||y===8&&!s.flags.stairs),
         s.room==='town'&&(x===29&&y===29||x===14&&y===37),
@@ -1276,8 +1281,11 @@
         }
         if((['r9','r24','r78'].includes(s.room))&&doQuest('push',{canPushTo:(a,b)=>walkable(a,b)&&!residents?.block(a,b,residentVisible)}))return;
         if(doQuest('blocked',{nx:x,ny:y}))return;
-        const edge=room().edges?.[s.x+','+s.y]?.[dir];
-        const returnFloor=s.room==='upstairs'&&s.flags.departed&&(x===8&&y===8||x===9&&y===7);
+        // The hand-recorded opening route is only for the opening. On return,
+        // classify the whole room using the original tile collision table.
+        const useHomeTable=nativeHomeWalk();
+        const edge=useHomeTable?undefined:room().edges?.[s.x+','+s.y]?.[dir];
+        const returnFloor=!useHomeTable&&s.room==='upstairs'&&s.flags.departed&&(x===8&&y===8||x===9&&y===7);
         const behindMother=s.room==='upstairs'&&!s.flags.stairs&&x===7&&y===8;
         const occupant=elderReserves(x,y)||serviceCounter(x,y)||residents?.block(x,y,residentVisible)||npcs().some(n=>n.solid!==false&&n.x===x&&n.y===y);
         const terrainWall=closedAliahanCastleDoor(x,y)||!returnFloor&&!behindMother&&!openLegacyDoor(x,y)&&(typeof edge==='boolean'?!edge:!walkable(x,y));
