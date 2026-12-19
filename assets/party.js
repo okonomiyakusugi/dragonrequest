@@ -34,7 +34,10 @@ function char(c){
  const equippedSlots=Array.isArray(c.equippedSlots)?c.equippedSlots.filter(i=>Number.isInteger(i)&&i>=0&&i<items.length).slice(0,8):undefined;
  const spells=Array.isArray(c.spells)?[...new Set(c.spells.filter(x=>typeof x==='string'&&x.length<=24))].slice(0,64):undefined;
  const retainedSpells=Array.isArray(c.retainedSpells)?[...new Set(c.retainedSpells.filter(x=>typeof x==='string'&&x.length<=24))].slice(0,64):undefined;
- return {id:c.id,name:c.name,job:c.job,sex:c.sex==='female'?'female':'male',level:number(c.level)||1,stats,equipment,items,condition,equippedSlots,spells,...(c.jobChanged?{jobChanged:true,retainedSpells:retainedSpells||[]}:{} )};
+ const careerGrowthJob=Object.hasOwn(JOBS,c.careerGrowthJob)?c.careerGrowthJob:null;
+ const careerSpells=Array.isArray(c.careerSpells)?[...new Set(c.careerSpells.filter(x=>typeof x==='string'&&x.length<=24))].slice(0,64):[];
+ const vocationLicenses=g.DQ3JobMastery?.cleanLicenses(c.vocationLicenses)||[];
+ return {id:c.id,name:c.name,job:c.job,sex:c.sex==='female'?'female':'male',level:number(c.level)||1,stats,equipment,items,condition,equippedSlots,spells,...(careerGrowthJob?{careerGrowthJob,careerSpells,vocationLicenses}:{}),...(c.jobChanged?{jobChanged:true,retainedSpells:retainedSpells||[]}:{} )};
 }
 const message={
  601:[['＊「ここは　ルイーダのみせ。'],['＊「たびびとたちが','なかまをもとめて　あつまる','であいと　わかれの　さかばよ。']],

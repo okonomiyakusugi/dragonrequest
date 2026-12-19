@@ -23,7 +23,7 @@
     const jobMastery=globalThis.DQ3JobMastery;
     let masteryRecord=Object.create(null),travelerVisit=0,travelerOffer=null;
     const masteryLive=()=>preferences.mastery===true&&!comparisonOnly&&!s.checkpoint;
-    const masteryRows=id=>jobMastery?.labelsFor(masteryRecord[id],true)??[];
+    const masteryRows=id=>jobMastery?.labelsFor(masteryRecord[id],true,fieldParty().find(a=>a.id===id)??{id})??[];
     const masterySkillBook=actor=>globalThis.DQ3_WAR_RESEARCH?.masterySkills?.(actor)||[];
     const volume=v=>Number.isInteger(v)?Math.min(10,Math.max(0,v)):10;
     const preferences={bgm:volume(opt.fieldSettings?.bgm),se:volume(opt.fieldSettings?.se),travelers:canSettings&&opt.fieldSettings?.travelers===true,mastery:canSettings&&(opt.masteryEnabled===true||opt.fieldSettings?.mastery===true),textSpeed:canSettings?speed(opt.fieldSettings?.textSpeed):3,battleSpeed:canSettings?speed(opt.fieldSettings?.battleSpeed):3,
@@ -365,11 +365,23 @@
       const cover=opt.skillsEnabled===true&&!comparisonOnly&&!s.checkpoint&&a.job==='warrior'?['かばう']:[];
       return [...new Set([...cover,...[...learned,...travel].map(s=>s.label)])];
     }
+    function cleanHeroCareer(row){
+      if(!row||row.job==='vocation-hero'||!Object.hasOwn(jobMastery?.config||{},row.job))return null;
+      const spells=list=>Array.isArray(list)?[...new Set(list.filter(x=>typeof x==='string'&&x.length<=24))].slice(0,64):[];
+      return {job:row.job,retainedSpells:spells(row.retainedSpells),careerSpells:spells(row.careerSpells),
+        vocationLicenses:jobMastery.cleanLicenses(row.vocationLicenses)};
+    }
+    function masteryBook(row,fc){
+      const rules=globalThis.DQ3MasterySpells,wins=row.masteryWins;
+      if(!masteryLive()||!rules||!(['mage','cleric'].includes(row.job)||wins?.mage>0||wins?.cleric>0||row.careerSpells?.length))return fc;
+      return rules.book(row,fc??knownSpellLabels(row));
+    }
     function fieldParty(){
       const v=guild?.snapshot(),h=v?.hero,c=heroCap();
       const equipment=(s.equipment||initialEquipment).slice();
       const status={str:c[0],agi:bangleAgi(c[1],{items:s.items,equipment,equippedSlots:s.equippedSlots}),vit:c[2],int:c[3],luck:c[4],hp:s.hp,mp:s.mp,maxHp:Math.max(c[5],s.hp),maxMp:Math.max(c[6],s.mp),exp:s.experience};
-      const calc=globalThis.DQ3FieldInventory?.equipmentBonuses,heroJob=debugActor('hero')?.job||'hero';
+      const career=masteryLive()?s.heroCareer:null;
+      const calc=globalThis.DQ3FieldInventory?.equipmentBonuses,heroJob=debugActor('hero')?.job||career?.job||'hero';
       if(calc){
         const e=calc(equipment,heroJob);status.attack=Math.max(0,c[0]+e.attack+(s.checkpoint&&!s.checkpointKit?32:0));status.defense=Math.floor(status.agi/2)+e.defense+(s.checkpoint&&!s.checkpointKit?34:0);
       }else{status.attack=c[0]+12+(s.checkpoint&&!s.checkpointKit?32:0);status.defense=11+Math.floor((c[1]-6)/2)+(s.checkpoint&&!s.checkpointKit?34:0);}
@@ -377,7 +389,12 @@
       const hero={id:'hero',name:h?.name||'ああああ',job:heroJob,sex:h?.sex||'male',level:heroLevel(),
         stats:status,items:s.items.slice(),equipment,cursed:cursedGear(),equippedSlots:s.equippedSlots?.slice(),spells:debugActor('hero')?.spells??h?.spells,status:s.condition||null,condition:s.condition||null};
       return (assaram?.split?['hero']:(v?.party||['hero'])).map(id=>{
-        if(id==='hero')return {...hero,...status,experience:status.exp,masteryWins:{...masteryRecord[id]}};
+        if(id==='hero'){
+          const row={...hero,...status,experience:status.exp,masteryWins:{...masteryRecord[id]},
+            ...(career?{jobChanged:true,careerGrowthJob:'hero',retainedSpells:career.retainedSpells,careerSpells:career.careerSpells,vocationLicenses:career.vocationLicenses}:{})};
+          const fc=career?[...new Set([...career.retainedSpells,...knownSpellLabels({...row,spells:undefined})])]:row.spells;
+          return {...row,spells:debugActor('hero')?.spells??masteryBook(row,fc)};
+        }
         const a=v.roster.find(x=>x.id===id), stats={...a.stats};
         if(Number.isFinite(stats.agi))stats.agi=bangleAgi(stats.agi,a);
         if(calc&&(!s.checkpoint||s.checkpointKit)){
@@ -385,9 +402,8 @@
           stats.defense=Math.floor((stats.agi||0)/2)+native.defense;
         }
         const spells=a.jobChanged?[...new Set([...(a.retainedSpells||[]),...(a.level>1?knownSpellLabels({...a,...stats,spells:undefined}):[])])]:a.spells;
-        const masteryWins={...masteryRecord[id]},masteryMagic=globalThis.DQ3MasterySpells;
-        const hasMasteryMagic=masteryLive()&&masteryMagic&&(['mage','cleric'].includes(a.job)||masteryWins.mage>0||masteryWins.cleric>0);
-        const masterySpells=hasMasteryMagic?masteryMagic.book({...a,masteryWins},spells??knownSpellLabels({...a,...stats})):spells;
+        const masteryWins={...masteryRecord[id]};
+        const masterySpells=masteryBook({...a,...stats,masteryWins},spells);
         return {...a,masteryWins,spells:debugActor(id)?.spells??masterySpells,stats,...stats,cursed:cursedGear(),maxHp:stats.maxHp??stats.hp??8,hp:stats.hp??stats.maxHp??8,mp:stats.mp??0,
           maxMp:stats.maxMp??stats.mp??0,status:a.condition,experience:stats.exp||0};
       });
@@ -879,17 +895,18 @@
          const knownAt=(v,n)=>new Set(masteryLive()&&globalThis.DQ3MasterySpells&&['mage','cleric'].includes(v.job)?v.spells||[]:v.jobChanged?[...(v.retainedSpells||[]),...(n>1?knownSpellLabels({...v,level:n,spells:undefined}):[])]:knownSpellLabels({...v,level:n,...(masteryLive()&&globalThis.DQ3MasterySpells&&(v.masteryWins?.mage>0||v.masteryWins?.cleric>0)?{spells:team?.roster.find(x=>x.id===v.id)?.spells}:null)}));
          if(levels)for(const r of rows){
           const member=memberById.get(r.id);if(!member||!r.alive)continue;
-          const from=member.level, to=levels.levelFor(member.job,r.experience);
+          const growthJob=member.careerGrowthJob||member.job;
+          const from=member.level, to=levels.levelFor(growthJob,r.experience);
           if(to<=from)continue;
           const saved=team?.roster.find(a=>a.id===r.id)?.stats;
-          const sample=levels.sample(member.job,from);
+          const sample=levels.sample(growthJob,from);
           const current=r.id==='hero'?heroCap().slice():growthFields.map((k,i)=>saved?.[k]??sample[i]);
           const before=current.slice();
           let known=knownAt(member,from);
           for(let n=from+1;n<=to;n++){
            growth.push({line:r.name+'は　レべルが　あがった！',head:true,id:r.id,level:n});
-           const measured=comparisonOnly||s.checkpoint?null:levels.roll?.(member.job,n-1,current.slice(),growthByte);
-           const deltas=validGrowthStats(measured)?measured:levels.gain(member.job,n-1,n);
+           const measured=comparisonOnly||s.checkpoint?null:levels.roll?.(growthJob,n-1,current.slice(),growthByte);
+           const deltas=validGrowthStats(measured)?measured:levels.gain(growthJob,n-1,n);
            const amounts=deltas.map((x,i)=>Math.max(0,Math.min(x,(i<5?255:65535)-current[i])));
            amounts.forEach((x,i)=>{current[i]+=x;});
            for(const [label,i] of stats)if(amounts[i]>0)growth.push({id:r.id,stat:growthFields[i],gain:amounts[i],line:label+'が　'+fullWidth(amounts[i])+'ポイント　あがった！'});
@@ -1411,7 +1428,7 @@
           if(target.state!=='ready'&&target.state!=='empty')return false;
           expectedBookRaw=target.raw??null;
         }
-        const data={version:1,origin,...(Object.keys(masteryRecord).length?{masteryRecord}:{}),...(s.fieldRescue?.length?{fieldRescue:globalThis.DQ3FieldRescue.restore(s.fieldRescue)}:{}),...(s.sneakSteps>0?{sneakSteps:boundedSneak(s.sneakSteps)}:{}),...(s.rotoTitle?{rotoTitle:true}:{}),quest:s.quest,party:snapshot,reserveBag:reserve?.restore(s.reserveBag)||[],vault:globalThis.DQ3FieldVault?.normalize(s.vault),vaultMerchantMigrated:s.vaultMerchantMigrated===true,vaultPending:s.vaultPending?.slice(),hero:{
+        const data={version:1,origin,...(s.heroCareer?{heroCareer:s.heroCareer}:{}),...(Object.keys(masteryRecord).length?{masteryRecord}:{}),...(s.fieldRescue?.length?{fieldRescue:globalThis.DQ3FieldRescue.restore(s.fieldRescue)}:{}),...(s.sneakSteps>0?{sneakSteps:boundedSneak(s.sneakSteps)}:{}),...(s.rotoTitle?{rotoTitle:true}:{}),quest:s.quest,party:snapshot,reserveBag:reserve?.restore(s.reserveBag)||[],vault:globalThis.DQ3FieldVault?.normalize(s.vault),vaultMerchantMigrated:s.vaultMerchantMigrated===true,vaultPending:s.vaultPending?.slice(),hero:{
           gold:s.gold,hp:s.hp,mp:s.mp,experience:s.experience,items:[...s.items],equipment:[...s.equipment],equippedSlots:s.equippedSlots,condition:s.condition,seedMods:globalThis.DQ3FieldStatItems?.restore(s.heroSeedMods),growthStats:validGrowthStats(s.heroGrowthStats)?s.heroGrowthStats.slice():undefined,visited:s.visited?.slice(),crowTrace:s.flags.crowTrace===true
         }};
         if(!bookStore.write(slot,data,expectedBookRaw))return false;
@@ -1533,7 +1550,7 @@
     }
     function loadBook(book,fromTitle=false){
       assaram=null;arenaVisit=null;innWallet=false;
-      const d=book.data;fieldGlow=null;s.sneakSteps=boundedSneak(d.sneakSteps);s.fieldRescue=globalThis.DQ3FieldRescue?.restore(d.fieldRescue)||[];
+      const d=book.data;fieldGlow=null;s.heroCareer=cleanHeroCareer(d.heroCareer);s.sneakSteps=boundedSneak(d.sneakSteps);s.fieldRescue=globalThis.DQ3FieldRescue?.restore(d.fieldRescue)||[];
       expectedBookRaw=book.raw;++bookSession;
       if(d.rotoTitle===true)s.rotoTitle=true;
       else delete s.rotoTitle;
@@ -2259,9 +2276,34 @@
       });
       fieldPanel={kind:'vault',api};s.mode='fieldPanel';api.open();return true;
     }
-    function openDama(){
+    function offerDamaSatori(){
+      if(!masteryLive())return false;
+      const candidates=[
+        {bit:1,name:'ドラゴンのさとり',ready:!!(s.quest.f60cb&128)},
+        {bit:2,name:'はぐれのさとり',ready:s.quest.lowerVisited===true&&!!(s.quest.f60b6&128)}
+      ];
+      const gift=candidates.find(g=>g.ready&&!(s.quest.hiddenSatoriReceived&g.bit));
+      if(!gift)return false;
+      const {name,bit}=gift, questAtOffer=s.quest;
+      function pending(){return masteryLive()&&s.quest===questAtOffer&&!(s.quest.hiddenSatoriReceived&bit);}
+      function mark(){if(!pending())return false;s.quest.hiddenSatoriReceived=(s.quest.hiddenSatoriReceived||0)|bit;return true;}
+      function noRoom(){fieldNotice(['どうぐが　いっぱいのようじゃ。','あきを　つくったら　またおいで。']);}
+      say('dama-satori-offer',yes=>{
+        if(!yes){openDama(true);return;}
+        if(!pending())return;
+        const rows=fieldParty();
+        const row=rows.find(r=>r.items.length<8&&!r.condition)||rows.find(r=>r.items.length<8);
+        if(!row){if(!offerReceiveReserve(name,{onCommit:mark,onDecline:noRoom}))noRoom();return;}
+        row.items=[...row.items,name];
+        if(!applyFieldParty(rows)||!mark())return;
+        fieldNotice([row.name+'は',name+'を　てにいれた！']);
+      },[{lines:['＊「そなたらの　たびを　きいたぞ。',name+'を　さずけよう。','　　うけとるかね？'],choice:true}]);
+      return true;
+    }
+    function openDama(skipGift=false){
       const dama=globalThis.DQ3Dama;
       if(!guild||!dama?.matches(s.room,s.x,s.y,s.dir))return false;
+      if(!skipGift&&offerDamaSatori())return true;
       const mastery=masteryLive();
       const api=dama.create({
         stepBack:opt.stepBack===true,
@@ -2269,13 +2311,20 @@
         mastery,masteryWins:row=>row?.masteryWins,
         onCommit:({id,job})=>{
           const snap=guild.snapshot(),i=snap.roster.findIndex(r=>r.id===id);
-          if(i<0||!snap.party.includes(id))return false;
+          const isHero=id==='hero';
+          if((i<0&&!(isHero&&mastery))||!snap.party.includes(id))return false;
           const visible=fieldParty().find(a=>a.id===id);
-          const saved=snap.roster[i],fcRow=mastery&&globalThis.DQ3MasterySpells?{...visible,spells:saved.spells}:visible;
-          const fcLearned=fcRow?.jobChanged?Array.from(new Set([...(saved.retainedSpells||[]),...(fcRow.level>1?knownSpellLabels(fcRow):[])])):knownSpellLabels(fcRow);
-          const changed=dama.promote(saved,job,fcLearned,(opt.hdJobs===true||mastery)&&!comparisonOnly&&!s.checkpoint,{enabled:mastery,wins:visible?.masteryWins});
+          if(!visible)return false;
+          const saved=isHero?{...visible,spells:undefined,careerGrowthJob:'hero'}:snap.roster[i];
+          const fcRow=mastery&&globalThis.DQ3MasterySpells?{...visible,spells:saved.spells}:visible;
+          const fcLearned=fcRow.jobChanged?Array.from(new Set([...(saved.retainedSpells||[]),...(fcRow.level>1||isHero?knownSpellLabels(fcRow):[])])):knownSpellLabels(fcRow);
+          const learned=mastery?(globalThis.DQ3MasterySpells?.rows(visible)||[]):[];
+          const changed=dama.promote(saved,job,fcLearned,(opt.hdJobs===true||mastery)&&!comparisonOnly&&!s.checkpoint,{enabled:mastery,wins:visible.masteryWins,learned});
           if(!changed.ok)return false;
-          snap.roster[i]=changed.record;setGuild(snap);
+          if(isHero){
+            s.heroCareer=cleanHeroCareer(changed.record);
+            s.items=changed.record.items.slice();s.equippedSlots=changed.record.equippedSlots.slice();s.equipment=changed.record.equipment.slice();
+          }else {snap.roster[i]=changed.record;setGuild(snap);}
           fieldPartyVisual?.reorder?.(s,displayParty());return true;
         }
       });
@@ -3414,7 +3463,7 @@
         const roster=displayParty(),lead=roster[0];
         const hideFallParty=screenCut?.kind==='najimi-fall'&&screenCut.age>=17&&s.room!=='surface';
         const heroLook=s.flags.travelClothes&&gfx.heroTravel?'heroTravel':'hero';
-        const leadKey=s.quest.crownKing?'r74actor5':(lead?.id!=='hero'||globalThis.DQ3PartyField?.down(lead))&&globalThis.DQ3PartyField?.spriteFor(lead)||
+        const leadKey=s.quest.crownKing?'r74actor5':(lead?.id!=='hero'||lead?.job!=='hero'||globalThis.DQ3PartyField?.down(lead))&&globalThis.DQ3PartyField?.spriteFor(lead)||
           heroLook;
         if(!hideFallParty&&!airborne()&&!s.aboard&&roster.length>1&&!s.remuolSteps){
           const tail=fieldPartyVisual?.view?.(s,(walk?.n||0)/16,roster)||[];

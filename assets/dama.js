@@ -18,21 +18,40 @@ const text={
 516:[['＊「よろしい。　では　おぬしに','　　かつをいれて　しんぜよう。'],['＊「かーーーーっ']],515:[['{name}は　さとりをひらいて','けんじゃに　なった。']]
 };
 const matches=(room,x,y,dir)=>(room==='r51'||room===51)&&x===13&&y===14&&dir==='up';
-const reject=row=>!row||row.id==='hero'||row.job==='hero'?579:row.condition==='dead'||row.status==='dead'||(row.hp??row.stats?.hp)===0?666:(row.level||1)<20?580:null;
+const reject=(row,mode={})=>!row?579:mode.enabled!==true&&(row.id==='hero'||row.job==='hero')?579:row.condition==='dead'||row.status==='dead'||(row.hp??row.stats?.hp)===0?666:mode.enabled!==true&&(row.level||1)<20?580:null;
 const extra=['monster-wrangler','thief'];
-const advanced=['battle-master','armamentalist','paladin','ranger'];
+const basic=['warrior','fighter','mage','cleric','dancer','thief','monster-wrangler','merchant','jester'];
+const advanced=['battle-master','sage','armamentalist','paladin','ranger','superstar'];
 const jobLabel=job=>JOBS[job]||g.DQ3JobMastery?.config?.[job]?.label||'';
 const choices=(row,hdJobs=false,mastery={})=>{
- if(reject(row))return [];
+ if(reject(row,mastery))return [];
  const api=g.DQ3JobMastery;
- return [...ordinary,...(hdJobs?extra:[]),...(row.job==='jester'||row.items?.includes(BOOK)?['sage']:[]),
-  ...(mastery?.enabled===true?advanced.filter(job=>api?.config?.[job]&&api?.eligible?.(job,mastery.wins??row.masteryWins??{})):[])];
+ if(mastery.enabled!==true||!api)return [...ordinary,...(hdJobs?extra:[]),...(row.job==='jester'||row.items?.includes(BOOK)?['sage']:[])];
+ const wins=mastery.wins??row.masteryWins??{},licenses=api.cleanLicenses(row.vocationLicenses);
+ return [...basic,...advanced.filter(job=>api.eligible(job,wins)),
+  ...(row.id==='hero'?['hero']:api.eligible('vocation-hero',wins)?['vocation-hero']:[]),
+  ...Object.keys(api.hiddenItems).filter(k=>licenses.includes(k)||row.items?.includes(api.hiddenItems[k]))];
 };
 const half=n=>Math.max(0,Math.floor((Number(n)||0)/2));
 function promote(row,next,known=[],hdJobs=false,mastery={}){
- const blocked=reject(row);if(blocked)return {ok:false,messageId:blocked};
+ const blocked=reject(row,mastery);if(blocked)return {ok:false,messageId:blocked};
  if(next===row.job)return {ok:false,messageId:582};
  if(!choices(row,hdJobs,mastery).includes(next))return {ok:false,messageId:587};
+ if(mastery.enabled===true){
+  const api=g.DQ3JobMastery,inv=g.DQ3FieldInventory,licenses=api.cleanLicenses(row.vocationLicenses);
+  const item=Object.hasOwn(api.hiddenItems,next)&&!licenses.includes(next)?api.hiddenItems[next]:null;
+  const hand=inv.canonicalBag(row);
+  if(item){
+   const idx=hand.items.indexOf(item);if(idx<0)return {ok:false,messageId:587};
+   Object.assign(hand,inv.removeBagSlot(hand,idx));licenses.push(next);
+  }
+  hand.equippedSlots=hand.equippedSlots.filter(i=>inv.canEquip(hand.items[i],next));hand.equipment=hand.equippedSlots.map(i=>hand.items[i]);
+  const uniq=x=>[...new Set(x.filter(k=>typeof k==='string'&&k.length<=24))].slice(0,64);
+  const {spells,...record}=hand;
+  return {ok:true,consume:!!item,record:{...record,job:next,jobChanged:true,vocationLicenses:licenses,
+    careerGrowthJob:row.careerGrowthJob||row.job,retainedSpells:uniq([...(row.retainedSpells||[]),...known]),
+    careerSpells:uniq([...(row.careerSpells||[]),...(mastery.learned||[])])}};
+ }
  const s0=row.stats||row,stats={...s0};
  for(const n of ['str','agi','vit','int','luck','maxHp','maxMp','mp'])stats[n]=half(s0[n]);
  if(extra.includes(next)||advanced.includes(next)){
@@ -60,6 +79,10 @@ function create(cfg){
  function close(){mode='closed';cfg.onClose?.();}
  const farewell=()=>set('notice',586,close);
  const refused=n=>set('notice',n,farewell);
+ function commit(){
+  if(!cfg.onCommit?.({id:target,job:next}))return refused(587);
+  return next==='sage'&&cfg.mastery!==true?set('notice',516,()=>set('notice',515,farewell)):set('notice',585,farewell);
+ }
  function input(k){
   const rows=opts(),shown=mode==='welcome'?page===pages.length-1:true;
   if((k==='up'||k==='down')&&rows.length&&shown){cursor=Math.max(0,Math.min(rows.length-1,cursor+(k==='up'?-1:1)));cfg.onChange?.();return;}
@@ -76,12 +99,10 @@ function create(cfg){
   }
   switch(mode){
    case 'welcome': return cursor?refused(587):set('member',578);
-   case 'member': {target=rows[cursor]?.[0];const n=reject(row());return n?refused(n):set('job',581);}
+   case 'member': {target=rows[cursor]?.[0];const n=reject(row(),mastery());return n?refused(n):set('job',581);}
    case 'job': next=rows[cursor]?.[0];return next===row()?.job?refused(582):set('confirm',583);
-   case 'confirm': return cursor?refused(587):set('reset',584);
-   case 'reset':
-    if(cursor||!cfg.onCommit?.({id:target,job:next}))return refused(587);
-    return next==='sage'?set('notice',516,()=>set('notice',515,farewell)):set('notice',585,farewell);
+   case 'confirm': return cursor?refused(587):cfg.mastery===true?commit():set('reset',584);
+   case 'reset': return cursor?refused(587):commit();
   }
  }
  function draw({box,text,cursor:point},o={}){
@@ -89,7 +110,7 @@ function create(cfg){
   if(o.revealChoices===false||mode==='welcome'&&page+1<pages.length)return;
   const rows=opts();if(!rows.length)return;
   const enhanced=mode==='job'&&(cfg.hdJobs===true||rows.some(([id])=>advanced.includes(id)));
-  const masterList=mode==='job'&&rows.some(([id])=>advanced.includes(id));
+  const masterList=mode==='job'&&cfg.mastery===true;
   const [x,y,w]=masterList?[112,8,128]:mode==='job'?(enhanced?[136,8,104]:[144,16,88]):mode==='member'?[160,48,64]:[160,48,48];
   const pitch=enhanced?14:16;
   const limit=masterList?8:rows.length,start=masterList?Math.min(Math.max(0,rows.length-limit),Math.max(0,cursor-limit+1)):0;

@@ -5,7 +5,7 @@ const D={up:[0,-1],right:[1,0],down:[0,1],left:[-1,0]};
 const p=(s)=>({room:s.room,x:s.x,y:s.y,dir:D[s.dir]?s.dir:'down'});
 const facing=(a,b)=>a.x<b.x?'right':a.x>b.x?'left':a.y<b.y?'down':a.y>b.y?'up':a.dir;
 const down=a=>a&&((Number.isFinite(a.hp)&&a.hp<=0)||a.condition==='dead'||a.status==='dead');
-const spriteFor=a=>down(a)?'coffin':!a||a.job==='hero'?'hero':'party:'+(g.DQ3JobMastery?.sprite(a.job)||a.job)+':'+(a.sex==='female'?'female':'male');
+const spriteFor=a=>down(a)?'coffin':!a||a.job==='hero'||a.job==='vocation-hero'?'hero':'party:'+(g.DQ3JobMastery?.sprite(a.job)||a.job)+':'+(a.sex==='female'?'female':'male');
 // Native coffin recovered after a real KO, battle exit and walking.
 const corpsePose=['AAqoAAAv/gAALV4AAC1eAAC1V4AAtVeAALVXgALVleAC1ZXgAtal4AOXtbAD5dbwA3lbcADercAAN/cAAA/8AA==',['#ffd1c7','#ffffff','#00882c']];
 const order=members=>members.filter(a=>!down(a)).concat(members.filter(down));
