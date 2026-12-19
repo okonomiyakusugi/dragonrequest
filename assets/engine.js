@@ -1213,7 +1213,9 @@
       const raw=nativeTile(x,y),p=nativeData()?.properties?.[raw&31];
       return !!(p&128)&&[11,12,13].includes(p&15);
     }
-    const nativeHomeWalk=()=>s.room==='upstairs'&&s.flags.departed&&nativeData()?.properties?.length===32;
+    const nativeRoomWalk=()=>(
+      s.room==='registration'||s.room==='upstairs'&&s.flags.departed
+    )&&nativeData()?.properties?.length===32;
     // One roof component contains the Aliahan church. Its seats/floor share
     // the town tile properties, not the opening route's observed walk mask.
     function nativeChurchWalk(x,y){
@@ -1244,7 +1246,7 @@
       if(luidaInside()&&x===2&&y>=11&&y<=20)return true;
       if(luidaInside()&&x===6&&y===10)return true;
       if(x<0||y<0||x>=(room().w||room().width||16)||y>=(room().h||room().height||15))return false;
-      if(nativeHomeWalk()||nativeChurchWalk(x,y)){
+      if(nativeRoomWalk()||nativeChurchWalk(x,y)){
         const raw=nativeTile(x,y);
         return raw!==null&&(nativeData().properties[raw&31]&0x80)===0;
       }
@@ -1289,11 +1291,11 @@
         }
         if((['r9','r24','r78'].includes(s.room))&&doQuest('push',{canPushTo:(a,b)=>walkable(a,b)&&!residents?.block(a,b,residentVisible)}))return;
         if(doQuest('blocked',{nx:x,ny:y}))return;
-        // The hand-recorded opening route is only for the opening. On return,
-        // classify the whole room using the original tile collision table.
-        const useHomeTable=nativeHomeWalk();
-        const edge=useHomeTable||nativeChurchWalk(x,y)?undefined:room().edges?.[s.x+','+s.y]?.[dir];
-        const returnFloor=!useHomeTable&&s.room==='upstairs'&&s.flags.departed&&(x===8&&y===8||x===9&&y===7);
+        // Use the native collision table in the registration room and in the
+        // hero’s home after the opening, not the observed walk mask.
+        const useRoomTable=nativeRoomWalk();
+        const edge=useRoomTable||nativeChurchWalk(x,y)?undefined:room().edges?.[s.x+','+s.y]?.[dir];
+        const returnFloor=!useRoomTable&&s.room==='upstairs'&&s.flags.departed&&(x===8&&y===8||x===9&&y===7);
         const behindMother=s.room==='upstairs'&&!s.flags.stairs&&x===7&&y===8;
         const occupant=elderReserves(x,y)||serviceCounter(x,y)||residents?.block(x,y,residentVisible)||npcs().some(n=>n.solid!==false&&n.x===x&&n.y===y);
         const terrainWall=closedAliahanCastleDoor(x,y)||!returnFloor&&!behindMother&&!openLegacyDoor(x,y)&&(typeof edge==='boolean'?!edge:!walkable(x,y));
