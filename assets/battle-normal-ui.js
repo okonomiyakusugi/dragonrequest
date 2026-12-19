@@ -291,8 +291,15 @@ function create(cfg={}){
        if(spellHeader)changePage(k==='right'?1:-1);
        else{
          const base=spellPage(),inPage=spellRow-base;
-         const next=inPage%SPELL_ROWS+(k==='right'?SPELL_ROWS:0)+base;
-         if(next<choiceSpells.length)spellRow=next;
+         const right=k==='right', row=inPage%SPELL_ROWS;
+         const next=row+(right?SPELL_ROWS:0)+base;
+         const onRight=inPage>=SPELL_ROWS;
+         if(hasPages&&(right?(onRight||next>=choiceSpells.length):!onRight)){
+           changePage(right?1:-1);
+           const targetRow=spellRow+row+(right?0:SPELL_ROWS);
+           const end=Math.min(spellRow+SPELL_PAGE,choiceSpells.length)-1;
+           spellRow=Math.min(end,targetRow);
+         }else if(next<choiceSpells.length)spellRow=next;
        }
        noSpellMp=0;
      }
@@ -449,17 +456,20 @@ function create(cfg={}){
    if(phase==='command'||phase==='target'||phase==='runMenu'||itemView()||spellView()||skillView()){
      const title=Array.from(who(v.shownPlayer)).slice(0,4).join('');
      const commandsNow=commands(v);
-     win(32,144,64,16+16*commandsNow.length);
-     uiCtx.fillStyle='#000';uiCtx.fillRect(40,144,8+8*Array.from(title).length,8);gfx.drawTile(uiCtx,120,40,144);f(title,48,144);
-     commandsNow.forEach((cmd,i)=>{f(caption[cmd],48,160+i*16);if(dualAbility(v)&&['spell','skill'].includes(cmd))gfx.drawTile(uiCtx,114,80,160+i*16);});
-     if(phase==='target'||itemView()||spellView()||skillView()||age%32<16)gfx.drawTile(uiCtx,114,40,160+cursor*16);
+     const sublistOverlaps=spellView()||['items','itemAction','itemGroup'].includes(phase);
+     if(!sublistOverlaps){
+       win(32,144,64,16+16*commandsNow.length);
+       uiCtx.fillStyle='#000';uiCtx.fillRect(40,144,8+8*Array.from(title).length,8);gfx.drawTile(uiCtx,120,40,144);f(title,48,144);
+       commandsNow.forEach((cmd,i)=>{f(caption[cmd],48,160+i*16);if(dualAbility(v)&&['spell','skill'].includes(cmd))gfx.drawTile(uiCtx,114,80,160+i*16);});
+       if(phase==='target'||itemView()||skillView()||age%32<16)gfx.drawTile(uiCtx,114,40,160+cursor*16);
+     }
      const groups=visibleGroups(v);
      const drawGroups=(gr,point=false,header=false)=>{
        win(96,144,128,16+16*gr.length);
        gr.forEach((row,i)=>{f(row.name,112,160+i*16);f('ー',176,160+i*16);f(japaneseDigits(row.remaining)+'ひき',192,160+i*16);});
        if(point){uiCtx.fillStyle='#000';uiCtx.fillRect(104,144,16,8);f('→',112,144);if(age%32<16)gfx.drawTile(uiCtx,114,104,header?144:160+target*16);}
      };
-     drawGroups(groups,phase==='target');
+     if(phase==='target')drawGroups(groups,true);
      if(phase==='runMenu'){win(96,144,80,32);f('にげる',112,160);if(age%32<16)gfx.drawTile(uiCtx,114,104,160);return v;}
      if(skillView()){const rows=v.skillOptions??[],first=phase==='hdNoMp'?0:Math.floor(target/4)*4,page=rows.slice(first,first+4);
       win(96,144,128,16+16*page.length);
@@ -469,7 +479,7 @@ function create(cfg={}){
      if(spellView()){
        const first=spellPage(), local=spellRow-first;
        const colX=i=>72+Math.floor(i/SPELL_ROWS)*88,rowY=i=>160+(i%SPELL_ROWS)*16;
-       win(56,144,184,80);
+       win(56,144,184,80,title);
        choiceSpells.slice(first,first+SPELL_PAGE).forEach((row,i)=>f(Array.from(row.label??row.name).slice(0,9).join(''),colX(i),rowY(i)));
        if(!spellHeader&&(age%32<16||phase==='spellTarget'))gfx.drawTile(uiCtx,114,colX(local)-8,rowY(local));
        if(choiceSpells.length>SPELL_PAGE){
@@ -501,9 +511,12 @@ function create(cfg={}){
      }
      if(['items','itemAction','itemGroup'].includes(phase)){
        const first=Math.max(0,itemRow-3);
-       win(64,144,160,80);
-       choiceItems.slice(first,first+4).forEach((row,i)=>f(Array.from(row.label).slice(0,16).join(''),80,160+i*16));
-       if(phase!=='items'||age%32<16)gfx.drawTile(uiCtx,114,72,160+(itemRow-first)*16);
+       if(phase!=='itemGroup'){
+         const x=phase==='itemAction'?96:64,w=224-x;
+         win(x,144,w,80,title);
+         choiceItems.slice(first,first+4).forEach((row,i)=>f(Array.from(row.label).slice(0,(w-24)/8).join(''),x+16,160+i*16));
+         if(phase!=='items'||age%32<16)gfx.drawTile(uiCtx,114,x+8,160+(itemRow-first)*16);
+       }
        if(phase==='itemAction'||phase==='itemGroup'&&!(choiceItems[itemRow].directIfUnequippable&&!choiceItems[itemRow].canEquip)){
          win(32,176,64,choiceItems[itemRow]?.canEquip?48:32);f('つかう',48,192);
          if(choiceItems[itemRow]?.canEquip)f('そうび',48,208);

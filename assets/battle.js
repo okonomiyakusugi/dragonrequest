@@ -13,7 +13,8 @@
     const g0=options.gold??50, x0=options.experience??0;
     if(g0!==50||x0!==0||(options.hp!=null&&options.hp!==15)||(options.mp!=null&&options.mp!==6))
       throw new RangeError('The Rev 0A fixture uses HP 15, MP 6, gold 50, XP 0');
-    const heroName=/^[ぁ-ゖァ-ヺ]{4}$/.test(options.heroName||'')?options.heroName:'あいいい';
+    const candidate=typeof options.heroName==='string'?options.heroName.normalize('NFC').trim():'';
+    const heroName=/^[ぁ-ゖァ-ヺー゛゜]{1,4}$/u.test(candidate)?candidate:'あいいい';
     let phase='appearance', round=1, age=0, cursor=0, status='ready', fired=false, focus=null;
     const phaseSeg=()=>phase==='appearance'?0:phase==='resolving'?round:phase==='reward'||phase==='done'?6:null;
     function sample(seg,t){

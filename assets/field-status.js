@@ -35,7 +35,7 @@ function create(cfg={}){
  function view(){return {phase,mode:phase,cursor,member,party:get(),commands:commands(),order:[...chosen],error,onlyHero};}
  function changed(){cfg.onChange?.(view());return view();}
  function open(){phase='menu';cursor=member=0;chosen=[];error='';onlyHero=false;return changed();}
- function close(){phase='closed';cfg.onClose?.();return changed();}
+ function close(back=false){phase='closed';cfg.onClose?.(back);return changed();}
  function doOrder(p){
   if(chosen.length<p.length)return changed();
   const first=[...chosen];
@@ -47,7 +47,7 @@ function create(cfg={}){
   if(phase==='closed')return view();
   if(phase==='notice'||phase==='orderComplete'){if(k==='a'||k==='b')return close();return view();}
   if(phase==='menu'){
-   if(k==='b')return close();
+   if(k==='b')return close(cfg.stepBack===true);
    if(k==='up'||k==='down'){cursor=Math.max(0,Math.min(commands().length-1,cursor+(k==='up'?-1:1)));return changed();}
    if(k!=='a'||!n)return view();
    member=0;
@@ -61,6 +61,10 @@ function create(cfg={}){
    else if(n===1){error=p[0].name+'には　なかまが　いません。';phase='notice';}
    else{phase='order';chosen=[];onlyHero=cfg.heroFirst===true;if(onlyHero){chosen=[p.find(a=>a.job==='hero')?.id||p[0].id];member=p.findIndex(a=>a.id!==chosen[0]);}}
    return changed();
+  }
+  if(k==='b'&&cfg.stepBack){
+   if(phase==='detail'){phase='member';return changed();}
+   if(phase==='summary'||phase==='member'||phase==='order'&&chosen.length<=(onlyHero?1:0)){phase='menu';chosen=[];return changed();}
   }
   if(phase==='summary'){if(k==='a'||k==='b')return close();return view();}
   if(phase==='detail')return ['up','left','right','down','a','b'].includes(k)?close():view();
