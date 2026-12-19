@@ -180,9 +180,9 @@ function create(cfg={}){
      else if(event.type==='hd-skill'){mp[event.actor]=event.remainingMp;emit({frames:47,lines:[actorName+'は　'+event.skill+'を','つかった！'],...(['fire','parabreath','ice'].includes(event.skillId)?{attackCue:'battle-breath'}:{})});}
      else if(event.type==='hd-skill-mp')emit({frames:47,lines:[actorName+'は　ＭＰがたりない！']});
      else if(event.type==='hd-heal'){hp[event.target]=event.remainingHp;emit({frames:47,lines:[targetName+'の　ＨＰが',' '+japaneseDigits(event.amount)+'かいふく！']});}
-     else if(event.type==='hd-hurt'){hp[event.target]=event.remainingHp;emit({frames:47,attackCue:'enemy-impact',flash:event.target,lines:[targetName+'に　'+japaneseDigits(event.damage)+'のダメージ！']});}
+     else if(event.type==='hd-hurt'){hp[event.target]=event.remainingHp;const partyImpact=before.party.some(q=>q.id===event.target)&&event.damage>0;emit({frames:47,attackCue:partyImpact?'party-impact':'enemy-impact',partyImpact,flash:event.target,lines:[targetName+'に　'+japaneseDigits(event.damage)+'のダメージ！']});}
      else if(event.type==='hd-skill-effect'){
-       const effects={sand:'は　まぼろしに　つつまれた！',flinch:'は　ひるんだ！',biglick:'は　ひるんで　しゅびカがさがった！',blade:'の　こうげきカが　さがった！',sleep:'は　ねむってしまった！',paralysis:'は　まひした！',paraHit:'は　まひした！','fighter-evade':'は　すばやく　みをかわす！'};
+       const effects={sand:'は　まぼろしに　つつまれた！',flinch:'は　ひるんだ！',biglick:'は　ひるんで　しゅびカがさがった！',blade:'の　こうげきカが　さがった！',sleep:'は　ねむってしまった！',paralysis:'は　まひした！',paraHit:'は　まひした！','fighter-evade':'は　すばやく　みをかわす！','warrior-focus':'は　きあいを　ためた！'};
        emit({frames:47,lines:[targetName+(event.ok?effects[event.kind]||'に　きいた！':event.kind==='miss'?'には　あたらなかった！':'には　きかなかった。')]});
      }
      else if(event.type==='hd-flinch')emit({frames:47,lines:[actorName+'は　うごけない！']});

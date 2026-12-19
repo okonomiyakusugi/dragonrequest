@@ -8,6 +8,8 @@ const entries=[
  ['zaraki','ザラキ',7,'enemyGroup','deathGroup',0,0,c(29),'death'],
  ['bomios','ボミオス',3,'enemyGroup','slow',100,100,m(13),'agilityDown'],
  ['rariho','ラリホー',3,'enemyGroup','sleep',0,0,{hero:18,...c(10)},'sleep'],
+ // Optional DQ6 mastery spell; no FC level grants it.
+ ['rarihoma','ラリホーマ',5,'enemyGroup','sleep',0,0,{},'sleep'],
  ['medapani','メダパニ',5,'enemyGroup','confuse',0,0,m(27),'confuse'],
  ['manusa','マヌーサ',4,'enemyGroup','blind',0,0,c(7),'blind'],
  ['mahotone','マホトーン',3,'enemyGroup','seal',0,0,{hero:20,...c(14)},'seal'],
@@ -47,7 +49,7 @@ function apply({s,caster,u,rng,notify=()=>{},emit=()=>{}}){
   }
   case 'sleep':
    if(Number.isInteger(u.battleSleep))return false;
-   u.battleSleep=3;notify('spell-status',u,{condition:'sleep',status:'sleep'});return true;
+   u.battleSleep=s.id==='rarihoma'?4:3;notify('spell-status',u,{condition:'sleep',status:'sleep'});return true;
   case 'confuse':
    if(u.battleConfused)return false;
    u.battleConfused=true;notify('spell-status',u,{condition:'confused',status:'confused'});return true;

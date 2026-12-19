@@ -1,0 +1,41 @@
+/* Optional GameWith DQ6 reference progression. No FC list or saved spell edits. */
+((g)=>{'use strict';
+const freeze=rows=>Object.freeze(rows.map(Object.freeze));
+const SPELLS=Object.freeze({
+ mage:freeze([
+  ['メラミ','ラリホー'],['ギラ','マヌーサ'],['ベギラマ','ルーラ'],['メダパニ','ルカナン'],
+  ['イオラ','リレミト'],['ヒャダルコ','マホトラ'],['ラリホーマ'],['ベギラゴン','マホカンタ']
+ ]),
+ cleric:freeze([
+  ['ニフラム','ホイミ'],['バギ','キアリー'],['マホトーン','スカラ'],['ベホイミ','キアリク'],
+  ['ザキ','スクルト'],['バギマ'],['ザラキ','ベホマ'],['ザオラル']
+ ])
+});
+function rank(job,wins){return g.DQ3JobMastery?.info(job,wins)?.rank??1;}
+function rows(actor,{includeUnsupported=false,known}={}){
+ if(!actor)return [];
+ const core=g.DQ3BattleSpells, special=g.DQ3SpecialSpells, field=g.DQ3FieldSpells;
+ const defined=known??(name=>Object.values(core?.catalog||{}).some(s=>s.name===name)||special?.entries?.some(s=>s[1]===name)||Object.values(field?.catalog||{}).some(s=>s[0]===name||s.name===name));
+ const names=[];
+ for(const job of ['mage','cleric']){
+  const wins=actor.masteryWins?.[job]??0;
+  if(actor.job!==job&&!(wins>0))continue;
+  for(const name of SPELLS[job].slice(0,rank(job,wins)).flat()){
+   if(includeUnsupported||defined(name))names.push(name);
+  }
+ }
+ return [...new Set(names)];
+}
+function book(actor,fc=[],opts){
+ if(!actor)return [];
+ const keep=Object.hasOwn(SPELLS,actor.job)?actor.retainedSpells||[]:fc;
+ return [...new Set([...keep,...rows(actor,opts)])];
+}
+function newlyLearned(actor,opts){
+ if(!actor||!Object.hasOwn(SPELLS,actor.job))return [];
+ const before=new Set(rows(actor,opts)),job=actor.job;
+ return rows({...actor,masteryWins:{...actor.masteryWins,[job]:(actor.masteryWins?.[job]??0)+1}},opts).filter(name=>!before.has(name)&&!actor.retainedSpells?.includes(name));
+}
+const api=Object.freeze({tables:SPELLS,rows,book,newlyLearned});
+g.DQ3MasterySpells=api;if(typeof module!=='undefined')module.exports=api;
+})(globalThis);
