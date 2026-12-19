@@ -25,11 +25,13 @@ function action(q,e){
   if(spare===own){items.push(name);return result(null,{got:name,itemId:id});}
   return result(null,{got:name,itemId:id,bagUpdates:{[spare]:[...e.partyBags[spare],name]}});
  };
- const shrine=here('r32',6,6,'up'),prisoner=here('r21',16,3,'up')&&night(flags,e);
+ const shrine=[[6,6,'up'],[5,5,'right'],[7,5,'left'],[6,4,'down']].some(([x,y,dir])=>here('r32',x,y,dir));
+ const prisonerSide=[[16,3,'up'],[15,2,'right'],[17,2,'left']].some(([x,y,dir])=>here('r21',x,y,dir));
+ const prisoner=prisonerSide&&night(flags,e);
  if(e.kind==='talk'){
   if(shrine)return flags.f60ce&1?result(1601):phase([1600,1601,1602],SILVER,'awardSilverOrb');
   if(prisoner)return flags.f60ce&32?result(1745):phase(1568,GREEN,'awardGreenOrb');
-  if(here('r21',16,3,'up')&&!night(flags,e))return result([866,1567]);
+  if(prisonerSide&&!night(flags,e))return result([866,1567]);
   if(here('r29',3,16,'up'))return result(951);
   if(here('r29',9,4,'up')||e.room==='r29'&&e.actor==='r29actor0')return result(950);
   if(here('r33',13,11,'up')||e.room==='r33'&&e.actor==='r33actor1')return result(952);
