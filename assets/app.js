@@ -23,13 +23,16 @@ pick.addEventListener('change',()=>{setRef();canvas.focus({preventScroll:true});
 get('compare').addEventListener('click',e=>{const on=e.currentTarget.getAttribute('aria-pressed')!=='true';e.currentTarget.setAttribute('aria-pressed',on);get('reference').hidden=!on;get('frame').classList.toggle('compare',on);if(on){const s=game?.state();const ii=refs.findIndex(r=>r.room&&r.room===s?.room);const i=ii>=0?ii:s?.complete?6:s?.event==='king'?5:s?.event==='wake'&&s.page===0?7:s?.event==='wake'?0:s?.event==='story'?8:({upstairs:1,town:2,castle:3,king:4})[s?.room];if(i!==undefined)pick.value=String(i);setRef();}canvas.focus({preventScroll:true});});
 let game, audio, soundOn=false, scene=null;
 const options=new URLSearchParams(window.location.search), addonKey='aliahan-options-v1:bag';
-const readAddon=()=>{try{return window.localStorage.getItem(addonKey)==='1';}catch{return false;}};
-const bagRequested=options.has('bag')?options.get('bag')==='1':!comparisonRun&&readAddon();
-const setAddonLabel=s=>{const b=get('addons');b.textContent='ふくろ・赤い危険表示：'+(s?'オン':'オフ');b.setAttribute('aria-pressed',String(s));};
+const readAddon=()=>{try{return window.localStorage.getItem(addonKey);}catch{return null;}};
+const standardPlay=!comparisonRun&&!compareEncounter&&!compareDungeon;
+const bagRequested=options.has('bag')?options.get('bag')==='1':standardPlay&&readAddon()!=='0';
+const equipRequested=standardPlay&&options.get('equip')!=='0';
+const setAddonLabel=s=>{const b=get('addons');b.textContent='ふくろ・まんたん：'+(s?'オン':'オフ');b.setAttribute('aria-pressed',String(s));};
 setAddonLabel(bagRequested);
 get('addons').addEventListener('click',()=>{
  if(!game)return;
- const on=game.setAddons(!game.state().addons.bag);
+ const {bag,dangerRed}=game.state().addons;
+ const on=game.setAddons(!bag,{dangerRed});
  if(!comparisonRun)try{window.localStorage.setItem(addonKey,on?'1':'0');}catch{}
  setAddonLabel(on);
 });
@@ -304,7 +307,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)releasePad(
      (compareEncounter||compareDungeon)?Promise.resolve(true):loadEncounterScript('encounters-noaniels-observed','DQ3NoanielsDungeonObserved')
     ]).then(flags=>{if(!flags.every(Boolean))lowerLoad=null;});
   }
-  game=await window.DQ3.create(canvas,{reserveBag:bagRequested,hdJobs:!comparisonRun&&!compareEncounter&&!compareDungeon&&options.get('jobs')==='1',registrationSeeds:!comparisonRun&&!compareEncounter&&!compareDungeon&&options.get('seeds')==='1',equipmentExtras:!comparisonRun&&!compareEncounter&&!compareDungeon&&options.get('equip')==='1',skillsEnabled:!comparisonRun&&!compareEncounter&&!compareDungeon&&options.get('skills')==='1',dangerRed:bagRequested||options.get('red')==='1',nativeEncounters:compareEncounter&&nativeReady,upperDungeonEncounters:dungeonReady,nativeLowerField:!comparisonRun,najimiLive:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeHoimiSlime:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeHunterFly:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeBaharataAnt:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeNoanielsEntrances:!comparisonRun&&!compareEncounter&&!compareDungeon,measuredBattle:!(compareEncounter&&nativeReady),requireBookSelection:!comparisonRun,startPaused:!comparisonRun,comparisonOnly:comparisonRun,onChange:show,onStairLanding:stopAssist,onAssetState:k=>{
+  game=await window.DQ3.create(canvas,{reserveBag:bagRequested,hdJobs:!comparisonRun&&!compareEncounter&&!compareDungeon&&options.get('jobs')==='1',registrationSeeds:!comparisonRun&&!compareEncounter&&!compareDungeon&&options.get('seeds')==='1',equipmentExtras:equipRequested,skillsEnabled:!comparisonRun&&!compareEncounter&&!compareDungeon&&options.get('skills')==='1',dangerRed:options.get('red')==='1',nativeEncounters:compareEncounter&&nativeReady,upperDungeonEncounters:dungeonReady,nativeLowerField:!comparisonRun,najimiLive:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeHoimiSlime:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeHunterFly:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeBaharataAnt:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeNoanielsEntrances:!comparisonRun&&!compareEncounter&&!compareDungeon,measuredBattle:!(compareEncounter&&nativeReady),requireBookSelection:!comparisonRun,startPaused:!comparisonRun,comparisonOnly:comparisonRun,onChange:show,onStairLanding:stopAssist,onAssetState:k=>{
     get('retryMap').hidden=k!=='failed';
     if(k==='loading')status.textContent='場面の画像を読み込んでいます…';
     else if(k==='failed')status.textContent='場面の画像を読み込めませんでした。進行はそのままで再試行できます。';

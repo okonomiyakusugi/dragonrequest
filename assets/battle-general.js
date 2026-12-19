@@ -94,6 +94,13 @@ function createBattle(cfg={}){
  const ids=[...party,...groups.flatMap(gr=>gr.members)].map(x=>x.id);
  if(new Set(ids).size!==ids.length||new Set(groups.map(x=>x.id)).size!==groups.length)throw new TypeError('Duplicate combat ids');
  const foes=groups.flatMap(gr=>gr.members), living=list=>list.filter(x=>x.hp>0);
+ // Resolve at execution, not when a player enters the commands. Keep the
+ // selected group while any member is still in play; otherwise use list order.
+ const groupWithTargets=id=>{
+   const group=groups.find(v=>v.id===id);
+   if(!group)return null;
+   return group.members.some(x=>x.hp>0)?group:groups.find(v=>v.members.some(x=>x.hp>0))??null;
+ };
  const snapshot=x=>spellRules||itemRules?Object.fromEntries(Object.entries(x).map(([k,v])=>[k,Array.isArray(v)?v.slice():v&&typeof v==='object'?{...v}:v])):{...x};
  const clone=l=>l.map(snapshot);
  const pickTarget=(list,attacker)=>{
@@ -217,7 +224,7 @@ function createBattle(cfg={}){
    const actors=living(party), usable=living(foes);
    if(!actors.length||!usable.length)throw new Error('Both sides need a conscious fighter');
    if(!Array.isArray(commands)||commands.length!==actors.length)throw new TypeError('Provide each living party member one command');
-   const by=new Map(commands.map(c=>[c?.actor,c]));
+   const by=new Map(commands.map(c=>[c?.actor,c])), enemySpells=new Set();
    for(const actor of actors){
      const c=by.get(actor.id);
      if(c?.type==='skill'){
@@ -231,7 +238,9 @@ function createBattle(cfg={}){
      }
      if(c?.type==='dragon'&&special?.dragon(actor,turn))continue;
      if(c?.type==='spell'&&spellRules){
-       if(!spellRules.validate(spellInput(actor,c))?.ok)throw new TypeError('Invalid spell or target for '+actor.id);
+       const validation=spellRules.validate(spellInput(actor,c));
+       if(!validation?.ok)throw new TypeError('Invalid spell or target for '+actor.id);
+       if(c.group&&['enemyGroup','group','enemy'].includes(validation.spell?.target))enemySpells.add(actor.id);
      }else if(c?.type==='item'&&itemRules){
        if(!itemRules.validate(itemInput(actor,c))?.ok)throw new TypeError('Invalid item or target for '+actor.id);
      }else if(!c||!listTypes.includes(c.type)||c.type==='attack'&&!groups.some(gr=>gr.id===c.group&&living(gr.members).length))
@@ -275,7 +284,9 @@ function createBattle(cfg={}){
            }
            continue;
          }
-         const targets=h.target==='group'?living(groups.find(v=>v.id===op.target).members):h.target==='all'?living(foes):living(foes).filter(v=>v.id===op.target);
+         const selected=h.target==='enemy'?foes.find(v=>v.id===op.target):null;
+         const targets=h.target==='all'?living(foes):h.target==='group'?living(groupWithTargets(op.target)?.members??[]):
+           selected?.hp>0?[selected]:living(groupWithTargets(selected?.group)?.members??[]).slice(0,1);
          const announce=(t,kind,ok)=>add('hd-skill-effect',{actor:c.id,target:t.id,kind,ok});
          const hurt=(t,n)=>{
            // Do not let the optional moves bypass metal immunity or deal more than legal HP.
@@ -318,14 +329,19 @@ function createBattle(cfg={}){
        }
        if(op.type==='defend'){add('defend',{actor:c.id});continue;}
        if(op.type==='spell'){
-        const out=spellRules.cast(spellInput(c,op));
+        let spellOp=op;
+        if(enemySpells.has(c.id)){
+         const group=groupWithTargets(op.group);
+         if(group&&group.id!==op.group)spellOp={...op,group:group.id,target:op.target?living(group.members)[0]?.id:undefined};
+        }
+        const out=spellRules.cast(spellInput(c,spellOp));
         if(out?.departure==='rura'){departure='rura';phase='escaped';return state();}
         if(out?.interruptRound)break;
         continue;
        }
        if(op.type==='item'){const played=itemRules.use(itemInput(c,op));if(!played?.equipped)continue;}
-       const group=groups.find(gr=>gr.id===op.group);
-       const candidates=living(group.members);
+       const group=groupWithTargets(op.group);
+       const candidates=living(group?.members??[]);
        const chosen=candidates.length&&rules.playerTarget?.(snapshot(c),clone(candidates),rnd);
        const target=chosen?candidates.find(t=>t.id===chosen.id):pickTarget(candidates,c);
        if(!target){add('no-target',{actor:c.id,group:op.group});continue;}
