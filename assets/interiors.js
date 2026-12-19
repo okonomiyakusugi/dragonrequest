@@ -1,9 +1,11 @@
 /* Rev0A roof planes. Resolve both draw and interaction against the same map plane. */
 (()=>{'use strict';
  const cache=new WeakMap();
+ // Native outside roof swatches plus inside black-surround probes.
+ const verifiedShrineRoofs=new Set(['r33','r36','r89','r116','r117','r148','r151']);
  const roofs=map=>!!map&&(map.outer===true||map.id==='town'||map.id==='castle');
  function eligible(map,room){
-   return !!map&&(room==='town'||room==='castle'||roofs(map));
+   return !!map&&(room==='town'||room==='castle'||verifiedShrineRoofs.has(room)||roofs(map));
  }
  function topology(map){
    let t=cache.get(map);if(t)return t;
