@@ -116,7 +116,7 @@ const guardStatus=u=>Number.isInteger(u.battleSleep)||u.battleConfused||['sleep'
 function prepare(encounter,base){
  if(!encounter?.nativeDungeon||encounter.groups?.length!==1||!base?.validate||!base?.cast)return null;
  const g=encounter.groups[0],species=g.nativeId;
- if(!([4,5].includes(species)&&g.members.length===4)&&!(species===6&&[4,5].includes(g.members.length))&&!(species===5&&encounter.nativeForestFrogs===true&&[2,3].includes(g.members.length)))return null;
+ if(!([4,5].includes(species)&&g.members.length===4)&&!(species===6&&[4,5].includes(g.members.length))&&!(species===5&&encounter.nativeForestFrogs===true&&[2,3].includes(g.members.length))&&!(species===4&&encounter.nativeForestButterfly===true&&g.members.length===3))return null;
  if(!g.members.every(u=>u.nativeId===species))return null;
  const prepared=species===4?{...encounter,groups:[{...g,members:g.members.map(m=>({...m,spells:['manusa']}))}]}:encounter;
  const reservations=new Map();
