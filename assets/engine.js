@@ -3346,8 +3346,8 @@
     return {
       press,release,tap,state,reset:strictBook?()=>false:()=>{expectedBookRaw=undefined;reset();return true;},retryAssets,resume,startResearchCheckpoint,
       books,selectBook,prepareBookCopy,activeBook:()=>slot,
-      setAddons(on){
-        addonBag=!!on&&!!reserve;addonDanger=!!on;
+      setAddons(on,{dangerRed=on}={}){
+        addonBag=!!on&&!!reserve;addonDanger=!!dangerRed;
         if(['items','status'].includes(fieldPanel?.kind))closeFieldPanel(false);
         if(menu>=fieldMenuRows().length)menu=0;
         emit();draw();return addonBag;
