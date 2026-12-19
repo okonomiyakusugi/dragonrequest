@@ -24,6 +24,8 @@
     let masteryRecord=Object.create(null),travelerVisit=0,travelerOffer=null;
     const masteryLive=()=>preferences.mastery===true&&!comparisonOnly&&!s.checkpoint;
     const masteryRows=id=>jobMastery?.labelsFor(masteryRecord[id],true)??[];
+    const fighterBook=actor=>globalThis.DQ3_WAR_RESEARCH?.fighterSkills?.(actor)||[];
+    const getFighterSkills=id=>fighterBook(fieldParty().find(a=>a.id===id)).map(x=>x.label);
     const volume=v=>Number.isInteger(v)?Math.min(10,Math.max(0,v)):10;
     const preferences={bgm:volume(opt.fieldSettings?.bgm),se:volume(opt.fieldSettings?.se),travelers:canSettings&&opt.fieldSettings?.travelers===true,mastery:canSettings&&(opt.masteryEnabled===true||opt.fieldSettings?.mastery===true),textSpeed:canSettings?speed(opt.fieldSettings?.textSpeed):3,battleSpeed:canSettings?speed(opt.fieldSettings?.battleSpeed):3,
       bag:addonBag,equip:opt.equipmentExtras===true,mantan:canSettings?opt.fieldSettings?.mantan!==false:addonBag};
@@ -789,7 +791,7 @@
       const memberById=new Map(currentParty.map(a=>[a.id,a]));
       const share=(party,reward)=>{const n=party.filter(a=>a.hp>0).length;return n?Math.floor(reward.experience/n):0;};
       const formation=currentParty.map(a=>({id:a.id,name:a.name,hp:a.hp,maxHp:Math.max(a.hp,a.maxHp||1),mp:a.mp||0,
-        side:'party',job:a.job,level:a.level,spells:a.spells,debugSkills:debugActor(a.id)?.skills,items:a.items?.slice()||[],equippedSlots:(a.equippedSlots??((a.items?.includes('おうじゃのけん')||a.items?.includes('いかづちのつえ'))?globalThis.DQ3FieldInventory?.canonicalBag(a)?.equippedSlots:undefined))?.slice(),condition:a.condition??a.status??null,maxMp:a.maxMp,attack:a.attack??a.stats?.attack??5,defense:a.defense??a.stats?.defense??5,agility:a.agi??a.stats?.agi??4,native07c:a.int??a.stats?.int??0,nativeLuck:a.luck??a.stats?.luck??0}));
+        side:'party',job:a.job,level:a.level,spells:a.spells,masteryWins:a.masteryWins,debugSkills:debugActor(a.id)?.skills,items:a.items?.slice()||[],equippedSlots:(a.equippedSlots??((a.items?.includes('おうじゃのけん')||a.items?.includes('いかづちのつえ'))?globalThis.DQ3FieldInventory?.canonicalBag(a)?.equippedSlots:undefined))?.slice(),condition:a.condition??a.status??null,maxMp:a.maxMp,attack:a.attack??a.stats?.attack??5,defense:a.defense??a.stats?.defense??5,agility:a.agi??a.stats?.agi??4,native07c:a.int??a.stats?.int??0,nativeLuck:a.luck??a.stats?.luck??0}));
       if(!formation.some(p=>p.hp)){if(story)doQuest('battleFinish',{battleId:story,outcome:'defeated'});return false;}
       const controller=story?storyControllers().find(a=>a?.spawn?.(story)):globalThis.DQ3_NORMAL_BATTLE;
       const canCast=!story||controller?.supportsSpells===true;
@@ -813,7 +815,7 @@
       const usesNativePhysical=encounter?.nativeDungeon===true||
         !!mid&&encounter?.enemyArt===mid||!!nativeEncounterRules&&encounter?.enemyArt===nativeEncounterRules;
       battle=controller.create({
-        id:story,encounter,party:formation,onSound:sound,allowDebugSkills:!!debugSession,hdJobs:!!debugSession||opt.hdJobs===true&&!story&&!comparisonOnly&&!s.checkpoint&&!zomaMimic,skillsEnabled:opt.skillsEnabled===true&&!story&&!comparisonOnly&&!s.checkpoint&&!zomaMimic,nativeVictoryAudio:!story,rng:opt.battleRandom,
+        id:story,encounter,party:formation,onSound:sound,allowDebugSkills:!!debugSession,fighterSkills:!!debugSession||masteryLive()&&((!story&&!zomaMimic)||controller===globalThis.DQ3EndgameBattle),hdJobs:!!debugSession||opt.hdJobs===true&&!story&&!comparisonOnly&&!s.checkpoint&&!zomaMimic,skillsEnabled:opt.skillsEnabled===true&&!story&&!comparisonOnly&&!s.checkpoint&&!zomaMimic,nativeVictoryAudio:!story,rng:opt.battleRandom,
         nativeCrowCadence:!story&&!comparisonOnly&&!s.checkpoint&&s.room==='surface'&&encounter.id==='crows-788'&&
           formation.length===1&&formation[0].id==='hero'&&formation[0].level===1,
         ...(!story?{rewardLedger:(party,reward)=>{
@@ -834,6 +836,15 @@
            const next=knownAt(member,n);
            for(const spell of next)if(!known.has(spell))growth.push({line:'じゅもんを　１つ　おぼえた！'});
            known=next;
+          }
+         }
+         if(masteryLive())for(const row of party){
+          const member=memberById.get(row.id);
+          if(!member||member.job!=='fighter'||row.hp<=0||row.condition==='dead')continue;
+          const before=new Set(fighterBook(member).map(x=>x.id));
+          const fighter=(member.masteryWins?.fighter||0)+1;
+          for(const skill of fighterBook({...member,masteryWins:{...member.masteryWins,fighter}})){
+           if(!before.has(skill.id))growth.push({line:member.name+'は　'+skill.label+'をおぼえた！'});
           }
          }
          return {gold:s.gold+reward.gold,perMember,gainGold:reward.gold,rows,growth};
@@ -2095,7 +2106,7 @@
     function openSettings(){
       if(!canSettings||s.checkpoint||fieldPanel?.kind!=='status')return false;
       const from=fieldPanel;
-      const api=globalThis.DQ3FieldSettings?.create({getSettings:()=>({...preferences}),setSettings:updateSettings,features:[{key:'bgm',label:'BGMの おんりょう',type:'volume'},{key:'se',label:'こうかおんの おんりょう',type:'volume'},{key:'mastery',label:'しゅくれんど',default:false},{key:'travelers',label:'ルイーダの たびびと',default:false}],onChange:emit,onBack:()=>{fieldPanel=from;openFieldPanel('status');}});
+      const api=globalThis.DQ3FieldSettings?.create({getSettings:()=>({...preferences}),setSettings:updateSettings,features:[{key:'bgm',label:'BGMの おんりょう',type:'volume'},{key:'se',label:'こうかおんの おんりょう',type:'volume'},{key:'mastery',label:'しゅくれんど',default:true},{key:'travelers',label:'ルイーダの たびびと',default:false}],onChange:emit,onBack:()=>{fieldPanel=from;openFieldPanel('status');}});
       if(!api)return false;
       fieldPanel={kind:'settings',api};s.mode='fieldPanel';api.open();return true;
     }
@@ -2103,7 +2114,7 @@
       let api=null;
       if(kind==='status')api=globalThis.DQ3FieldStatus?.create({
         getParty:fieldParty,getGold:()=>s.gold,onReorder:reorderFieldParty,stepBack:opt.stepBack===true,onClose:back=>closeFieldPanel(back===true),onChange:emit,
-        ...(addonBag?{onBagSort:packReserve}:{}),...(preferences.mantan?{onAutoHeal:healPartyFully}:{}),...(canSettings?{onSettings:openSettings}:{}),...(masteryLive()?{getMasteryRows:masteryRows}:{})});
+        ...(addonBag?{onBagSort:packReserve}:{}),...(preferences.mantan?{onAutoHeal:healPartyFully}:{}),...(canSettings?{onSettings:openSettings}:{}),...(masteryLive()?{getMasteryRows:masteryRows,getFighterSkills}:{})});
       else if(kind==='spell')api=basicSpellMenu();
       else api=globalThis.DQ3FieldInventory?.create({fastText:opt.fastText,equipmentExtras:preferences.equip&&!s.checkpoint,
         getParty:fieldParty,onCommit:applyFieldParty,onUse:doFieldUse,

@@ -39,9 +39,10 @@ function create(cfg={}){
    job:x.job,label:x.label||JOBS[x.job]||x.job,rank:Math.max(0,Math.min(8,Math.trunc(Number(x.rank)||0))),
    wins:Math.max(0,Math.trunc(Number(x.wins)||0)),nextWins:Number.isFinite(x.nextWins)?Math.max(0,Math.trunc(x.nextWins)):null
  })): [];
+ const fighterSkills=(p=get())=>p[member]?(cfg.getFighterSkills?.(p[member].id)||[]):[];
  const commands=()=>[...labels,...(cfg.onBagSort?[g.DQ3ReserveBag?.sortLabel||'ふくろせいり']:[]),...(cfg.onAutoHeal?['まんたん']:[]),...(masteryEnabled?['しゅくれんど']:[])];
  function get(){return members(cfg.getParty?.()||[]);}
- function view(){return {phase,mode:phase,cursor,member,party:get(),commands:commands(),...(masteryEnabled?{masteryEnabled:true,masteryRow,masteryRows:phase==='mastery'?mastery():[]}:{}),order:[...chosen],error,onlyHero};}
+ function view(){return {phase,mode:phase,cursor,member,party:get(),commands:commands(),...(masteryEnabled?{masteryEnabled:true,masteryRow,masteryRows:phase==='mastery'?mastery():[]}:{}),...(phase==='fighterSkills'?{fighterSkills:fighterSkills()}:{}),order:[...chosen],error,onlyHero};}
  function changed(){cfg.onChange?.(view());return view();}
  function open(){phase='menu';cursor=member=0;chosen=[];error='';onlyHero=false;return changed();}
  function close(back=false){phase='closed';cfg.onClose?.(back);return changed();}
@@ -83,7 +84,12 @@ function create(cfg={}){
    if(k==='a'&&p[member]){masteryRow=0;phase='mastery';return changed();}
    return view();
   }
+  if(phase==='fighterSkills'){
+   if(k==='b'||k==='a'){phase='mastery';return changed();}
+   return view();
+  }
   if(phase==='mastery'){
+   if(k==='a'&&mastery(p)[masteryRow]?.job==='fighter'&&typeof cfg.getFighterSkills==='function'){phase='fighterSkills';return changed();}
    if(k==='b'||k==='a'){phase='masteryMember';return changed();}
    if(k==='up'||k==='down'){masteryRow=Math.max(0,Math.min(mastery(p).length-1,masteryRow+(k==='up'?-1:1)));return changed();}
    return view();
@@ -115,7 +121,7 @@ function create(cfg={}){
   const p=get(),n=p.length,a=p[member], w=api.windowBox,t=api.text,c=api.cursor||(()=>{});
   const tile=api.tile||((id,x,y)=>g.DQ3GFX?.drawTile(ctx,id,x,y));
   if(phase==='closed'||!n)return;
-  if(phase!=='detail'&&phase!=='mastery'){
+  if(phase!=='detail'&&phase!=='mastery'&&phase!=='fighterSkills'){
    const [x,y,width]=box.menu;const options=commands();w(x,y,width,16+16*options.length,'つよさ');
    options.forEach((name,i)=>t(name,56,64+i*16));c(48,64+cursor*16);
   }
@@ -136,7 +142,14 @@ function create(cfg={}){
    if(active){
     t('しょうり：'+fmt(active.wins,5),48,176);
     t(active.rank>=8?'さいこうランク':active.nextWins==null?'つぎ：－':'つぎまで：'+fmt(active.nextWins,5),48,192);
+    if(active.job==='fighter'&&typeof cfg.getFighterSkills==='function')t('Ａ：ぶとうかの とくぎ',48,200);
    }else t('まだ　きろくが　ありません。',48,80);
+  }
+  if(phase==='fighterSkills'&&a){
+   const known=fighterSkills(p);
+   w(48,32,160,168,a.name);t('ぶとうかの とくぎ',64,48);
+   if(!known.length)t('おぼえていません。',64,64);
+   else known.slice(0,8).forEach((label,i)=>t(label,64,64+i*16));
   }
   if(phase==='member'||phase==='order'){
    const sy=phase==='order'?80:64,visible=phase==='order'?p.filter(v=>!chosen.includes(v.id)):p;
