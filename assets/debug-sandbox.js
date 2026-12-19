@@ -40,7 +40,7 @@ function party(overrides,ids){
  for(const r of overrides){
   if(!plain(r)||!ids.includes(r.id)||seen.has(r.id)||!sets.jobs.has(r.job)||!Number.isInteger(r.level)||r.level<1||r.level>99||r.id!=='hero'&&r.job==='hero')return null;
   const x={id:r.id,job:r.job,level:r.level};seen.add(r.id);
-  for(const [key,max] of [['equipment',4],['spells',80],['skills',20]]){
+  for(const [key,max] of [['equipment',4],['spells',80],['skills',defs.skills.length]]){
    if(!Array.isArray(r[key])||r[key].length>max||new Set(r[key]).size!==r[key].length||r[key].some(y=>!sets[key].has(y)))return null;x[key]=r[key].slice();
   }
   const items=x.equipment.map(i=>g.DQ3FieldInventory?.iteminfo(i)?.[0]);

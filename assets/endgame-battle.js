@@ -31,7 +31,7 @@ function zomaGearDamage(target,tag,raw){
 }
 function createModel(cfg){
  const rule={...rulesDefault,...cfg.rules},rng=cfg.rng||Math.random;
- const debugSkills=cfg.debugSkillsEnabled===true?g.DQ3_WAR_RESEARCH:null,flinch=new Set(),hdSand=new Set();
+ const debugEnabled=cfg.debugSkillsEnabled===true,fighterEnabled=cfg.fighterSkills===true,skillAPI=(debugEnabled||fighterEnabled)?g.DQ3_WAR_RESEARCH:null,flinch=new Set(),hdSand=new Set(),fighterDodge=new Map();
  const party=cfg.party.map(clone),gr=cfg.groups[0],enemy={...catalog[gr.id],...gr.members[0]};
  const spellRules=typeof rule.spells?.list==='function'&&typeof rule.spells?.validate==='function'&&typeof rule.spells?.cast==='function'?rule.spells:null;
  const special=spellRules?.special;
@@ -53,14 +53,14 @@ function createModel(cfg){
    add(tag,{actor:a.id,target:b.id,damage:d,remainingHp:b.hp});
    if(!b.hp){if(b!==enemy)b.condition='dead';add('knockout',{actor:b.id});}
  }
- const attack=(a,b,guards)=>{if(spellRules?.blindMiss?.(a,rng)||hdSand.has(a.id)&&rng()<.625){add('attack-miss',{actor:a.id,target:b.id});return;}suffer(a,b,rule.damage(a,b,rng()),guards);};
+ const attack=(a,b,guards)=>{if(a===enemy&&(fighterDodge.get(b.id)??0)>=turn&&rng()<.5){add('dodge',{actor:a.id,target:b.id});return;}if(spellRules?.blindMiss?.(a,rng)||hdSand.has(a.id)&&rng()<.625){add('attack-miss',{actor:a.id,target:b.id});return;}suffer(a,b,rule.damage(a,b,rng()),guards);};
  const range=(minimum,maximum)=>minimum+Math.floor(rng()*(maximum-minimum+1));
  const pick=a=>a[Math.floor(rng()*a.length)];
  const spells={flame:['breath','ほのお',30,40],strongFlame:['breath','はげしいほのお',70,90],
    blast:['spell','イオナズン',60,80],ice:['spell','マヒャド',40,60],
    chill:['breath','ふぶき',40,60],freeze:['breath','こごえるふぶき',100,140]};
  function takeTurn(guards){
-   if(debugSkills&&(enemy.condition==='paralyzed'||flinch.delete(enemy.id))){add('hd-flinch',{actor:enemy.id});return;}
+   if(skillAPI&&(enemy.condition==='paralyzed'||flinch.delete(enemy.id))){add('hd-flinch',{actor:enemy.id});return;}
    const type=gr.id;
    const count=type==='baramos-zombie'?1:type==='baramos-bros'?range(1,2):2;
    for(let n=0;n<count&&living().length;n++){
@@ -134,8 +134,8 @@ function createModel(cfg){
    if(cmd.length!==p.length||p.some(x=>!moves.has(x.id)))throw Error('Each conscious member needs a command');
    for(const a of p){
     const v=moves.get(a.id);
-    if(v.type==='skill'){const h=debugSkills?.hdSkills(a).find(x=>x.id===v.skill);
-     if(!h||a.mp<h.mp||!(h.target==='all'||h.target==='party'||h.target==='ally'&&p.some(x=>x.id===v.target)||h.target==='group'&&v.target===gr.id||h.target==='enemy'&&v.target===enemy.id))throw TypeError('Invalid debug skill');}
+    if(v.type==='skill'){const h=skillAPI?.hdSkills(a,{hd:debugEnabled,fighter:fighterEnabled||debugEnabled}).find(x=>x.id===v.skill);
+     if(!h||a.mp<h.mp||!(h.target==='all'||h.target==='party'||h.target==='self'||h.target==='ally'&&p.some(x=>x.id===v.target)||h.target==='group'&&v.target===gr.id||h.target==='enemy'&&v.target===enemy.id))throw TypeError('Invalid battle skill');}
     if(v.type==='spell'&&!validateSpell(a,v)?.ok)
       throw TypeError('Invalid spell command for '+a.id);
    }
@@ -157,7 +157,7 @@ function createModel(cfg){
        if(v.type==='attack'&&v.group===gr.id)attack(a,enemy,guard);
        if(v.type==='defend')add('defend',{actor:a.id});
        if(v.type==='item')use(a,v.item);
-       if(v.type==='skill'&&debugSkills)debugSkills.executeSkill(a,v,{party,foes:[enemy],groupWithTargets:id=>id===gr.id?liveGroups[0]:null,living:list=>list.filter(x=>x.hp>0),rnd:rng,add,rules:rule,snapshot:clone,flinch,hdSand,special,turn});
+       if(v.type==='skill'&&skillAPI)skillAPI.executeSkill(a,v,{party,foes:[enemy],groupWithTargets:id=>id===gr.id?liveGroups[0]:null,living:list=>list.filter(x=>x.hp>0),rnd:rng,add,rules:rule,snapshot:clone,flinch,hdSand,fighterDodge,special,turn});
        if(v.type==='dragon')special?.dragonBreath(a,[enemy],turn,{rng,emit:add,scheduled:true,hit:(b,n)=>suffer(a,b,n,guard,'effectDamage')});
        if(v.type==='spell'){if(isZomaHeal(v))healingZoma(a,v);else spellRules.cast(castArgs(a,v));}
      }
@@ -212,7 +212,7 @@ function create(cfg){
    allowSpellEnemyTarget:spell=>cfg.id==='zoma'&&Object.hasOwn(zomaHealing,spell?.id),
    ...(cfg.id==='zoma'?{victoryLines:()=>['ゾーマを　やっつけた！']}:{}),
    spellCommand:cfg.spellCommand??(typeof cfg.rules?.spells?.command==='function'?cfg.rules.spells.command:undefined),
-   createModel:opts=>(model=createModel(opts)),
+   allowFighterSkills:true,createModel:opts=>(model=createModel(opts)),
    itemCommand:({actor})=>actor.items.flatMap(x=>['ひかりのたま','けんじゃのいし',114].includes(x)?[{id:x,label:x===114?'ひかりのたま':x}]:[])
  });
 }

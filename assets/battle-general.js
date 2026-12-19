@@ -20,10 +20,27 @@ const hdCatalog=Object.freeze(Object.fromEntries([
  ['para','しびれアタック','thief',12,5,'enemy','paraHit'],
  ['assassin','アサシンアタック','thief',16,4,'enemy','assassin']
 ].map(([id,label,job,lv,mp,target,kind,min,max])=>[id,Object.freeze({id,label,job,lv,mp,target,kind,min,max})])));
-const hdSkills=a=>a?Object.values(hdCatalog).filter(s=>Array.isArray(a.debugSkills)?a.debugSkills.includes(s.id):s.job===a.job&&(a.level??1)>=s.lv):[];
-const skillDefinitions=()=>Object.values(hdCatalog).map(s=>({id:s.id,label:s.label}));
-function executeSkill(c,op,{party,foes,groupWithTargets,living,rnd,add,rules,snapshot,flinch,hdSand,special,turn}){
-  const h=hdCatalog[op.skill], amount=(lo,hi)=>lo+Math.floor(rnd()*(hi-lo+1));
+const fighterCatalog=Object.freeze(Object.fromEntries([
+ ['fighter-sweep','あしばらい',0,'enemy'],
+ ['fighter-roundhouse','まわしげり',16,'group'],
+ ['fighter-gale','かまいたち',32,'enemy'],
+ ['fighter-evade','みかわしきゃく',60,'self'],
+ ['fighter-straight','せいけんづき',90,'enemy'],
+ ['fighter-vital','きゅうしょづき',125,'enemy'],
+ ['fighter-throw','ともえなげ',158,'enemy'],
+ ['fighter-flurry','ばくれつけん',200,'all']
+].map(([id,label,wins,target])=>[id,Object.freeze({id,label,wins,target,job:'fighter',mp:0,kind:id})])));
+const catalog=Object.freeze({...hdCatalog,...fighterCatalog});
+const hdSkills=(a,{hd=true,fighter=hd}={})=>a?Object.values(catalog).filter(s=>{
+ const fm=s.job==='fighter';
+ if(fm?!fighter:!hd)return false;
+ if(Array.isArray(a.debugSkills))return a.debugSkills.includes(s.id);
+ return s.job===a.job&&(fm?(a.masteryWins?.fighter??0)>=s.wins:(a.level??1)>=s.lv);
+}):[];
+const fighterSkills=a=>hdSkills(a,{hd:false,fighter:true});
+const skillDefinitions=()=>Object.values(catalog).map(s=>({id:s.id,label:s.label,job:s.job,...(s.wins!=null?{wins:s.wins}:{})}));
+function executeSkill(c,op,{party,foes,groupWithTargets,living,rnd,add,rules,snapshot,flinch,hdSand,fighterDodge,special,turn}){
+  const h=catalog[op.skill], amount=(lo,hi)=>lo+Math.floor(rnd()*(hi-lo+1));
   if(!h)return;
   if(c.mp<h.mp){add('hd-skill-mp',{actor:c.id});return;}
   c.mp-=h.mp;add('hd-skill',{actor:c.id,skill:h.label,skillId:h.id,remainingMp:c.mp});
@@ -44,6 +61,40 @@ function executeSkill(c,op,{party,foes,groupWithTargets,living,rnd,add,rules,sna
     t.hp=Math.max(0,t.hp-n);add('hd-hurt',{actor:c.id,target:t.id,damage:n,remainingHp:t.hp});
     if(!t.hp)add('knockout',{actor:t.id});
   };
+  if(h.job==='fighter'){
+    // DQ6-inspired optional mechanics, balanced for the FC encounter data.
+    // Protected enemies/metal enemies cannot be ejected or instant-killed.
+    const metal=t=>/メタル|はぐれメタル/.test(t.name);
+    const boss=t=>t.battleNoRingout||t.nativeId>=128||/ゾーマ|バラモス|やまたのおろち|ボストロール|カンダタ|キングヒドラ/.test(t.name);
+    const immune=t=>special?.immune(t,turn)===true;
+    const hit=(t,scale=1)=>{const n=Math.max(0,Math.floor(rules.damage(snapshot(c),snapshot(t),rnd())*scale));hurt(t,n);};
+    if(h.id==='fighter-evade'){
+      if(fighterDodge){fighterDodge.set(c.id,turn+2);announce(c,'fighter-evade',true);}
+      else announce(c,'fighter-evade',false);
+      return;
+    }
+    if(h.id==='fighter-flurry'){
+      for(let i=0;i<4;i++){const pool=living(foes);if(!pool.length)break;const t=pool[Math.floor(rnd()*pool.length)];if(immune(t))announce(t,'miss',false);else hit(t,.5);}
+      return;
+    }
+    for(let index=0;index<targets.length;index++){
+      const t=targets[index];
+      if(immune(t)){announce(t,'miss',false);continue;}
+      if(h.id==='fighter-sweep'){
+        const ok=!boss(t)&&!metal(t)&&rnd()<.55;if(ok)flinch.add(t.id);announce(t,'flinch',ok);
+      }else if(h.id==='fighter-roundhouse'){hit(t,Math.pow(.8,index));}
+      else if(h.id==='fighter-gale'){
+        const mid=Math.max(1,Math.floor((c.level??1)*1.5+6));hurt(t,amount(Math.floor(mid*.8),Math.ceil(mid*1.2)));
+      }else if(h.id==='fighter-straight'){if(rnd()<.75)hit(t,2);else announce(t,'miss',false);}
+      else if(h.id==='fighter-vital'){
+        if(!boss(t)&&!metal(t)&&rnd()<.20)hurt(t,t.hp);else announce(t,'fighter-vital',false);
+      }else if(h.id==='fighter-throw'){
+        if(!boss(t)&&!metal(t)&&rnd()<.50){t.hp=0;t.fled=true;add('fighter-ring-out',{actor:c.id,target:t.id});}
+        else announce(t,'fighter-throw',false);
+      }
+    }
+    return;
+  }
   for(const t of targets){
     if(special?.immune(t,turn)){announce(t,h.kind,false);continue;}
     if(h.kind==='sand'){
@@ -101,6 +152,7 @@ function fighter(v,side,base,abilities,items){
      if(Array.isArray(v.debugSkills))o.debugSkills=v.debugSkills.filter(i=>Object.hasOwn(hdCatalog,i));
      if(typeof v.job==='string')o.job=v.job;
      if(INT(v.level,1,99))o.level=v.level;
+     if(INT(v.masteryWins?.fighter,0,Number.MAX_SAFE_INTEGER))o.masteryWins={fighter:v.masteryWins.fighter};
      if(INT(v.native07c,0,255))o.native07c=v.native07c;
      if(INT(v.nativeLuck,0,255))o.nativeLuck=v.nativeLuck;
    }
@@ -133,8 +185,8 @@ function createBattle(cfg={}){
  const spellRules=typeof rules.spells?.list==='function'&&typeof rules.spells?.validate==='function'&&typeof rules.spells?.cast==='function'?rules.spells:null;
  const special=spellRules?.special;
  const itemRules=['list','targets','validate','use'].every(k=>typeof rules.items?.[k]==='function')?rules.items:null;
- const skills=cfg.skillsEnabled===true,hd=cfg.hdJobs===true,covers=new Map(),flinch=new Set(),hdSand=new Set();
- const party=cfg.party.map(v=>fighter(v,'party',undefined,spellRules||skills||hd,itemRules));
+ const skills=cfg.skillsEnabled===true,hd=cfg.hdJobs===true,fighterEnabled=typeof cfg.fighterSkills==='boolean'?cfg.fighterSkills:hd,covers=new Map(),flinch=new Set(),hdSand=new Set(),fighterDodge=new Map();
+ const party=cfg.party.map(v=>fighter(v,'party',undefined,spellRules||skills||hd||fighterEnabled,itemRules));
  const groups=cfg.groups.map(group=>{
    if(!text(group.id)||!text(group.name)||!Array.isArray(group.members)||!group.members.length||group.members.length>9)
      throw new TypeError('Invalid enemy group');
@@ -196,6 +248,7 @@ function createBattle(cfg={}){
      }
    }
    if(spellRules?.special?.immune(actor,turn)){add('spell-special',{actor:attacker.id,target:actor.id,kind:'iron-hit'});return;}
+   if(attacker.side==='enemy'&&actor.side==='party'&&(fighterDodge.get(actor.id)??0)>=turn&&rnd()<.5){add('dodge',{actor:attacker.id,target:actor.id});return;}
    if(attacker.battleCritical||special&&typeof rules.criticalDamage==='function'){landCritical(attacker,actor,guards);return;}
    if(attacker.side==='party'&&typeof rules.playerHitGate==='function'){
      const miss=rules.playerHitGate(snapshot(attacker),snapshot(actor),rnd);
@@ -279,8 +332,8 @@ function createBattle(cfg={}){
    for(const actor of actors){
      const c=by.get(actor.id);
      if(c?.type==='skill'){
-       const h=hd&&hdSkills(actor).find(v=>v.id===c.skill);
-       if(!h||actor.mp<h.mp||!(['party','all'].includes(h.target)||h.target==='ally'&&actors.some(v=>v.id===c.target)||h.target==='enemy'&&usable.some(v=>v.id===c.target)||h.target==='group'&&groups.some(v=>v.id===c.target&&living(v.members).length)))throw new TypeError('Invalid skill or target for '+actor.id);
+       const h=(hd||fighterEnabled)&&hdSkills(actor,{hd,fighter:fighterEnabled}).find(v=>v.id===c.skill);
+       if(!h||actor.mp<h.mp||!(['party','all','self'].includes(h.target)||h.target==='ally'&&actors.some(v=>v.id===c.target)||h.target==='enemy'&&usable.some(v=>v.id===c.target)||h.target==='group'&&groups.some(v=>v.id===c.target&&living(v.members).length)))throw new TypeError('Invalid skill or target for '+actor.id);
        continue;
      }
      if(c?.type==='cover'){
@@ -325,7 +378,7 @@ function createBattle(cfg={}){
        }}))continue;
        const op=by.get(c.id);
        if(op.type==='skill'){
-         executeSkill(c,op,{party,foes,groupWithTargets,living,rnd,add,rules,snapshot,flinch,hdSand,special,turn});
+         executeSkill(c,op,{party,foes,groupWithTargets,living,rnd,add,rules,snapshot,flinch,hdSand,fighterDodge,special,turn});
          continue;
        }
        if(op.type==='cover'){
@@ -406,7 +459,7 @@ const observations=Object.freeze({
  slimeCrowSample:Object.freeze({fieldX:170,fieldY:224,slimeHp:Object.freeze([8,6]),crowHp:Object.freeze([8]),goldTotal:6,experienceTotal:13,heroFinalHp:3}),
  notes:'Early replay confirms candidate species and one group sample. No original zone table, encounter rate, escape odds, multi-party reward division, AI or damage formula implied.',
 });
-const api=Object.freeze({hdSkills,skillDefinitions,executeSkill,createBattle,createEncounterSampler,provisionalRules:APPROX,observations});
+const api=Object.freeze({hdSkills,fighterSkills,skillDefinitions,executeSkill,createBattle,createEncounterSampler,provisionalRules:APPROX,observations});
 g.DQ3_WAR_RESEARCH=api;
 if(typeof module!=='undefined')module.exports=api;
 })(globalThis);

@@ -8,8 +8,8 @@ function create(cfg={}){
  const HUD=g.DQ3_BATTLE_STATUS??(typeof module!=='undefined'?require('./battle-status.js'):null);
  const enemyArt=cfg.enemyArt??g.DQ3_ENCOUNTERS;
  if(!g.DQ3_WAR_RESEARCH||!enemyArt)throw new Error('Load battle-general.js and enemy art first');
- const e=cfg.encounter, p=cfg.party,skills=cfg.skillsEnabled===true&&!cfg.createModel,hd=cfg.hdJobs===true&&(!cfg.createModel||cfg.allowDebugSkills===true);
- const model=(cfg.createModel??g.DQ3_WAR_RESEARCH.createBattle)({party:p,groups:e?.groups,encounterId:e.id,rng:cfg.rng,rules:cfg.rules,skillsEnabled:skills,hdJobs:hd,debugSkillsEnabled:cfg.allowDebugSkills===true,
+ const e=cfg.encounter, p=cfg.party,skills=cfg.skillsEnabled===true&&!cfg.createModel,hd=cfg.hdJobs===true&&(!cfg.createModel||cfg.allowDebugSkills===true),fighterEnabled=(typeof cfg.fighterSkills==='boolean'?cfg.fighterSkills:hd)&&(!cfg.createModel||cfg.allowDebugSkills===true||cfg.allowFighterSkills===true);
+ const model=(cfg.createModel??g.DQ3_WAR_RESEARCH.createBattle)({party:p,groups:e?.groups,encounterId:e.id,rng:cfg.rng,rules:cfg.rules,skillsEnabled:skills,hdJobs:hd,fighterSkills:fighterEnabled,debugSkillsEnabled:cfg.allowDebugSkills===true,
    canEscape:cfg.canEscape,allowBattleReturn:cfg.allowBattleReturn,onFinish:out=>cfg.onFinish?.({...out,encounter:e.id})});
  const spellModule=!cfg.createModel&&typeof cfg.rules?.spells?.list==='function'&&typeof cfg.rules.spells.validate==='function'&&typeof cfg.rules.spells.cast==='function'?cfg.rules.spells:null;
  const spellCommand=cfg.createModel?cfg.spellCommand:spellModule&&(cfg.spellCommand??(({actor})=>spellModule.list(actor)));
@@ -28,7 +28,7 @@ function create(cfg={}){
   ?['attack','spell',actor===0?'escape':'defend','item']:actor===0?baseCommands:['attack','defend','item'];
  const coverTargets=(s=model.state())=>s.party.filter(u=>u.hp>0&&u.id!==active(s)[actor]?.id);
  const canCover=s=>active(s)[actor]?.job==='warrior'&&coverTargets(s).length>0;
- const hdBook=(s=model.state())=>hd?g.DQ3_WAR_RESEARCH.hdSkills(active(s)[actor]):[];
+ const hdBook=(s=model.state())=>(hd||fighterEnabled)?g.DQ3_WAR_RESEARCH.hdSkills(active(s)[actor],{hd,fighter:fighterEnabled}):[];
  const skillRows=(s=model.state())=>[...(skills&&canCover(s)?[{id:'cover',label:'かばう'}]:[]),...hdBook(s)];
  let chosenSkill=null,skillRow=0;
  const hdTargets=(s=model.state())=>chosenSkill?.target==='ally'?s.party.filter(v=>v.hp>0):chosenSkill?.target==='group'?visibleGroups(s):visibleGroups(s).flatMap(gr=>gr.members.filter(v=>v.hp>0)).map(v=>({...v,name:who(v.id)}));
@@ -72,7 +72,7 @@ function create(cfg={}){
      ...(phase==='itemTarget'?{itemTargets:itemTargets(s).map(v=>({id:v.id,label:v.name}))}:{}),
      ...((skills||hd)&&phase==='runMenu'?{runOptions:['にげる']}:{}),
      ...(skillView()?{skillOptions:phase==='skills'?skillRows(s).map(v=>v.label):phase==='hdTarget'?hdTargets(s).map(v=>v.name):phase==='hdNoMp'?['ＭＰがたりない']:coverTargets(s).map(v=>v.name)}:{}),
-     ...(spellCommand||skills||hd?{commandOptions:commands(s).map(v=>caption[v]),...((skills||hd)?{commandLabels:commands(s).map(v=>abilityLabel(s,v)),canRun:canRun()}: {}),...(spellView()?{spellChoices:choiceSpells.map(v=>({...v})),spellRow,spellHeader,spellPage:Math.floor(spellRow/SPELL_PAGE),noSpellMp:!!noSpellMp}:{}),...(phase==='spellTarget'?{spellTargets:spellTargets(s).map(a=>({id:a.id,label:a.name})),...(hasSpellTargetSides()?{spellTargetHeader,spellEnemyTarget}:{})}:{} )}:{}),
+     ...(spellCommand||skills||hd||fighterEnabled?{commandOptions:commands(s).map(v=>caption[v]),...((skills||hd||fighterEnabled)?{commandLabels:commands(s).map(v=>abilityLabel(s,v)),canRun:canRun()}: {}),...(spellView()?{spellChoices:choiceSpells.map(v=>({...v})),spellRow,spellHeader,spellPage:Math.floor(spellRow/SPELL_PAGE),noSpellMp:!!noSpellMp}:{}),...(phase==='spellTarget'?{spellTargets:spellTargets(s).map(a=>({id:a.id,label:a.name})),...(hasSpellTargetSides()?{spellTargetHeader,spellEnemyTarget}:{})}:{} )}:{}),
      encounter:e.id,evidence:e.evidence,step:e.step??null,
      ...(ledger?{rewardLedger:ledger}:{}),...(phase==='levelUp'?{levelUp:growthLog.at(-1),levelUpLines:growthLog.slice(-3),levelUpIndex:growthIndex}:{}),
      ...(cfg.nativeVictoryAudio&&box?.victoryMusic?{victoryAudio:'victory'}:
@@ -174,7 +174,7 @@ function create(cfg={}){
      else if(event.type==='hd-heal'){hp[event.target]=event.remainingHp;emit({frames:47,lines:[targetName+'の　ＨＰが',' '+japaneseDigits(event.amount)+'かいふく！']});}
      else if(event.type==='hd-hurt'){hp[event.target]=event.remainingHp;emit({frames:47,attackCue:'enemy-impact',flash:event.target,lines:[targetName+'に　'+japaneseDigits(event.damage)+'のダメージ！']});}
      else if(event.type==='hd-skill-effect'){
-       const effects={sand:'は　まぼろしに　つつまれた！',flinch:'は　ひるんだ！',biglick:'は　ひるんで　しゅびカがさがった！',blade:'の　こうげきカが　さがった！',sleep:'は　ねむってしまった！',paralysis:'は　まひした！',paraHit:'は　まひした！'};
+       const effects={sand:'は　まぼろしに　つつまれた！',flinch:'は　ひるんだ！',biglick:'は　ひるんで　しゅびカがさがった！',blade:'の　こうげきカが　さがった！',sleep:'は　ねむってしまった！',paralysis:'は　まひした！',paraHit:'は　まひした！','fighter-evade':'は　すばやく　みをかわす！'};
        emit({frames:47,lines:[targetName+(event.ok?effects[event.kind]||'に　きいた！':event.kind==='miss'?'には　あたらなかった！':'には　きかなかった。')]});
      }
      else if(event.type==='hd-flinch')emit({frames:47,lines:[actorName+'は　うごけない！']});
@@ -182,6 +182,7 @@ function create(cfg={}){
      else if(event.type==='cover-hit')emit({frames:47,lines:[actorName+'が　'+targetName+'を　かばった！']});
      else if(event.type==='defend')emit({frames:47,lines:[actorName+'は　みをまもっている。']});
      else if(event.type==='sleep-turn')emit({frames:52,lines:[actorName+(event.woke?'は　めを　さました！':'は　ねむっている！')]});
+     else if(event.type==='fighter-ring-out'){hp[event.target]=0;emit({frames:54,lines:[targetName+'を　なげとばした！']});}
      else if(event.type==='enemy-flee'){hp[event.actor]=0;emit({frames:54,lines:[actorName+'は　にげだした！']});}
      else if(event.type==='escape-attempt')emit({frames:54,lines:[actorName+'は　にげだした！']});
      else if(event.type==='escape-blocked')emit({frames:65,lines:['しかし','まわりこまれてしまった！']});
@@ -259,7 +260,7 @@ function create(cfg={}){
        chosenSkill=rows[target];skillRow=target;
        if(chosenSkill.id==='cover'){phase='coverTarget';target=age=0;}
        else if(active()[actor].mp<chosenSkill.mp){phase='hdNoMp';age=0;}
-       else if(['party','all'].includes(chosenSkill.target))record('skill',undefined,chosenSkill.id);
+       else if(['party','all','self'].includes(chosenSkill.target))record('skill',undefined,chosenSkill.id);
        else{phase='hdTarget';target=age=0;}
      }
    }else if(phase==='hdNoMp'){
