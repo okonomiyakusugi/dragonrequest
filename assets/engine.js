@@ -146,17 +146,30 @@
       lastAssetNotice=state;opt.onAssetState?.(state);
     }
     const roofView=()=>globalThis.DQ3Interiors?.view(maps[s.room],s.room,s.x,s.y)||null;
-    const visibleSource=()=>{
-      if(luidaInside())return phasedBackground(luidaImage);
-      if(!campaign?.rooms[s.room]&&roofView()?.zone&&nativeData()?.image)return phasedBackground(nativeData().image);
-      return phasedBackground(indoor()?(maps.town?.interiorImage||source(s.room)):source(s.room));
+    const visibleBase=()=>{
+      if(luidaInside())return luidaImage;
+      if(!campaign?.rooms[s.room]&&roofView()?.zone&&nativeData()?.image)return nativeData().image;
+      return indoor()?(maps.town?.interiorImage||source(s.room)):source(s.room);
     };
+    // A variant uses the same map/atlas coordinates; never substitute between
+    // rooms or different layers (e.g. town exterior and interiors).
+    const readyPalette=new Map();
+    function paletteBitmap(base){
+      const current=bitmap(phasedBackground(base));
+      if(!current)return {current,usable:current};
+      const key=s.room+'\0'+base;
+      if(current.state==='ready'){
+        readyPalette.set(key,current);
+        return {current,usable:current};
+      }
+      const original=readyPalette.get(key);
+      return {current,usable:original?.state==='ready'?original:current};
+    }
     function visibleAssetsReady(){
       if(!introVisual().world){notice('ready');return true;}
-      const r=bitmap(visibleSource());
-      const state=r?.state||'ready';
-      notice(state);
-      return state==='ready';
+      const {current,usable}=paletteBitmap(visibleBase());
+      notice(current?.state||'ready');
+      return !usable||usable.state==='ready';
     }
     function retryAssets(){
       for(const [url,rec] of bitmaps)if(rec.state==='failed'){
@@ -399,7 +412,7 @@
     };
     const airborne=()=>s.room==='surface'&&s.quest.ramia?.aboard===true;
     const state=()=>({...s,addons: {bag:addonBag,dangerRed:addonDanger},lastLevelUps:(s.lastLevelUps||[]).map(a=>({...a})),reserveBag:reserve?.restore(s.reserveBag)||[],airborne:airborne(),oliviaPush:!!olivia,roomName:room().name,level:heroLevel(),quest:{...s.quest,boat:s.quest.boat?{...s.quest.boat}:null},flags:{...s.flags},items:[...s.items],menu:s.mode==='menu'||fieldPanel?{cursor:menu,party:fieldParty(),panel:fieldPanel?.api?.view?.()||null,commands:fieldMenuRows().slice()}:null,
-      presentationTransition:screenCut?.kind||null,innGold:innWallet?s.gold:null,innMusic:!!innCut&&innCut.age>=77&&innCut.age<229,mapMusic:screenCut?.music&&screenCut.age>=screenCut.music[0]?screenCut.music[1]:null,battleTransitionMusic:screenCut?.kind==='battle'&&screenCut.age>=transitionFx.battleMusicAt(reducedMotion),battleMusicCue:battle?priorBattleCue:null,encounter:battle?.state()||null, residents:npcs().map(n=>({id:n.id||n.sprite,x:n.x,y:n.y,cellX:n.cellX??n.x,cellY:n.cellY??n.y,dir:n.dir})), shop:shop?.state()||null, registration:registration?.view()||null, party:assaram?.split?['hero']:guild?.snapshot().party||['hero']});
+      presentationTransition:screenCut?.kind||null,innGold:innWallet?s.gold:null,innMusic:(!!innCut&&innCut.age>=77&&innCut.age<229)||!!restCut?.night&&restCut.age>=62&&restCut.age<236,mapMusic:screenCut?.music&&screenCut.age>=screenCut.music[0]?screenCut.music[1]:null,battleTransitionMusic:screenCut?.kind==='battle'&&screenCut.age>=transitionFx.battleMusicAt(reducedMotion),battleMusicCue:battle?priorBattleCue:null,encounter:battle?.state()||null, residents:npcs().map(n=>({id:n.id||n.sprite,x:n.x,y:n.y,cellX:n.cellX??n.x,cellY:n.cellY??n.y,dir:n.dir})), shop:shop?.state()||null, registration:registration?.view()||null, party:assaram?.split?['hero']:guild?.snapshot().party||['hero']});
     let questionPanel=null;
     function questionFromPanel(view){
       const menu=fieldPanel?.kind||s.mode, v=view||null;
@@ -586,6 +599,7 @@
         s.referenceFrame=dlg.pages[s.page].frame??null;
         emit();return;
       }
+      if(s.event==='npc:1466'&&s.room==='town'&&aliahanNight())sound('dialogue-confirm');
       const done=dlg.after;dlg=null;
       s.mode='walk';s.event=null;s.page=-1;s.referenceFrame=null;
       done?.(answer);if(!dlg)mainReveal?.clear();emit();
@@ -1422,6 +1436,11 @@
       emit();draw();return true;
     }
     const special=(key,fallback,more={})=>({...((globalThis.DQ3_NPC_DATA?.special||{})[key]||{lines:fallback}),...more});
+    function motherMorning(){
+      say('motherMorning',()=>{s.goal='さあ　いってらっしゃい';},[
+        special('motherMorning',['＊「おはよう！','あさですよ　ああああや。','さあ　いってらっしゃい。'],{wait:true,blink:true})
+      ]);
+    }
     function motherVisit(){
       if(!s.flags.audience){say('reminder');return;}
       say('motherWelcome',()=>{
@@ -2626,6 +2645,14 @@
       if(s.room==='registration'&&n?.sprite==='registrationTavernGuest'){
         say('npc:1024',null,[['＊「けんじゃは　えらばれしもの。','　　しゅぎょうを　つんだものだけが','　　なれるそうな。']]);return;
       }
+      if(n?.id==='town-night-watch'&&aliahanNight()){
+        residents?.face(n.id,s.dir);
+        bitmap(source('upstairs'));
+        say('npc:1466',()=>{
+          restCut={age:0,night:true};s.mode='rest';s.goal='じたくで　ひとやすみ';clearInputs();emit();
+        },aliahanNightText[1466].map(lines=>({lines,blink:true})));
+        return;
+      }
       if(n?.id==='motherHome'){residents?.face(n.id,s.dir);motherVisit();return;}
       if(n?.id){
         residents?.face(n.id,s.dir);
@@ -2730,7 +2757,7 @@
     };
     const crownCommandNotice=()=>s.quest.crownKing&&s.event?.startsWith('crownCommand:');
     function input(btn){
-      if(screenCut||innCut)return;
+      if(screenCut||innCut||restCut)return;
       syncPanel();
       if(['guild','registration','shop'].includes(s.mode)&&!panelDone())return;
       if(battle){const view=battle.input(btn);if(battle){const cue=battleMusicCue(view);if(cue!==priorBattleCue){priorBattleCue=cue;emit();}}return;}
@@ -2864,15 +2891,29 @@
       }
       if(restCut){
         const q=restCut;const at=++q.age;
+        if(q.night){
+          // Rev 0A, frames after the last dialogue confirmation.
+          if(at===62||at===236)emit();
+          if(at===74){
+            setScene('upstairs',[4,4],'down');s.mode='rest';emit();
+          }
+          if(at===198){
+            s.quest.fieldClock=0;s.quest.overworldNight=false;
+            const rows=fieldParty();
+            for(const a of rows)if(a.hp>0&&a.condition!=='dead'){a.hp=a.maxHp;a.mp=a.maxMp;}
+            applyFieldParty(rows);
+            resetResidents();residents?.face('motherHome','down');emit();
+          }
+          if(at===258){restCut=null;clearInputs();motherMorning();}
+          return;
+        }
         if(at===32){
           s.hp=heroCap()[5];s.mp=heroCap()[6];setScene('upstairs',[4,4],'down');s.mode='rest';s.goal='じたくで　ひとやすみ';
           residents?.face('motherHome','down');emit();
         }
         if(at===92){
           restCut=null;inputs.length=0;
-          say('motherMorning',()=>{s.goal='さあ　いってらっしゃい';},[
-            special('motherMorning',['＊「おはよう！','あさですよ　ああああや。','さあ　いってらっしゃい。'],{wait:true,blink:true})
-          ]);
+          motherMorning();
         }
         return;
       }
@@ -3191,13 +3232,13 @@
       c.fillStyle='#000';c.fillRect(0,0,256,240);
       const sceneLook=introVisual();
       if(sceneLook.world){
-        const terrain=bitmap(visibleSource());
+        const terrain=paletteBitmap(visibleBase()).usable;
         if(terrain&&terrain.state!=='ready'){if(!effect)notice(terrain.state);return;}
         const elapsedWalk=walk?.arena?walk.n-16:(walk?.n||0);
         const dx=walk?(walk.dx??walk.x-s.x)*elapsedWalk:0,dy=walk?(walk.dy??walk.y-s.y)*elapsedWalk:0;
         const px=s.x*16+dx,py=s.y*16+dy;
         const camx=px-128,camy=py-112;
-        const interior=s.room==='town'?bitmap(phasedBackground(maps.town?.interiorImage))?.image:null;
+        const interior=s.room==='town'?paletteBitmap(maps.town?.interiorImage).usable?.image:null;
         const bg=terrain?.image;
         const bx=-camx-(room().pad||0),by=-camy-(room().pad||0);
         if(s.room==='town'&&interior&&sequence?.tag==='mother'&&sequence.index===4&&sequence.hold>16){
@@ -3214,7 +3255,7 @@
         if(!campaign?.rooms[s.room]){
          const changes=globalThis.DQ3FieldKeys?.edits(s.room,s.quest)||[];
          if(changes.length){
-          const atlas=bitmap(phasedBackground(nativeData()?.image))?.image;
+          const atlas=paletteBitmap(nativeData()?.image).usable?.image;
           if(atlas)for(const [x,y,raw] of changes)c.drawImage(atlas,0,(raw&31)*16,16,16,x*16-camx,y*16-camy,16,16);
          }
         }
@@ -3276,7 +3317,9 @@
         c.fillStyle='rgba(0,0,0,'+k+')';c.fillRect(0,0,256,240);
       }
       if(restCut){
-        const a=restCut.age,opacity=a<10?a/10:a>80?(92-a)/12:1;
+        const a=restCut.age,opacity=restCut.night
+          ?(a<64?0:a<67?.25:a<70?.64:a<242?1:a<245?.91:a<248?.64:a<251?.25:0)
+          :(a<10?a/10:a>80?(92-a)/12:1);
         c.fillStyle=`rgba(0,0,0,${opacity})`;c.fillRect(0,0,256,240);
       }
       if(stairsCut){
