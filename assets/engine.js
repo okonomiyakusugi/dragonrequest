@@ -297,16 +297,16 @@
       const status={str:c[0],agi:bangleAgi(c[1],{items:s.items,equipment,equippedSlots:s.equippedSlots}),vit:c[2],int:c[3],luck:c[4],hp:s.hp,mp:s.mp,maxHp:Math.max(c[5],s.hp),maxMp:Math.max(c[6],s.mp),exp:s.experience};
       const calc=globalThis.DQ3FieldInventory?.equipmentBonuses;
       if(calc){
-        const e=calc(equipment,'hero');status.attack=Math.max(0,c[0]+e.attack+(s.checkpoint?32:0));status.defense=Math.floor(status.agi/2)+e.defense+(s.checkpoint?34:0);
-      }else{status.attack=c[0]+12+(s.checkpoint?32:0);status.defense=11+Math.floor((c[1]-6)/2)+(s.checkpoint?34:0);}
-      if(s.checkpointId==='zoma'){status.attack=258;status.defense=190;status.agi=180;status.maxHp=Math.max(s.hp,720);status.maxMp=Math.max(s.mp,144);}
+        const e=calc(equipment,'hero');status.attack=Math.max(0,c[0]+e.attack+(s.checkpoint&&!s.checkpointKit?32:0));status.defense=Math.floor(status.agi/2)+e.defense+(s.checkpoint&&!s.checkpointKit?34:0);
+      }else{status.attack=c[0]+12+(s.checkpoint&&!s.checkpointKit?32:0);status.defense=11+Math.floor((c[1]-6)/2)+(s.checkpoint&&!s.checkpointKit?34:0);}
+      if(s.checkpointId==='zoma'){if(!s.checkpointKit){status.attack=258;status.defense=190;}status.agi=180;status.maxHp=Math.max(s.hp,720);status.maxMp=Math.max(s.mp,144);}
       const hero={id:'hero',name:h?.name||'ああああ',job:'hero',sex:h?.sex||'male',level:heroLevel(),
         stats:status,items:s.items.slice(),equipment,cursed:cursedGear(),equippedSlots:s.equippedSlots?.slice(),spells:h?.spells,status:s.condition||null,condition:s.condition||null};
       return (assaram?.split?['hero']:(v?.party||['hero'])).map(id=>{
         if(id==='hero')return {...hero,...status, experience:status.exp};
         const a=v.roster.find(x=>x.id===id), stats={...a.stats};
         if(Number.isFinite(stats.agi))stats.agi=bangleAgi(stats.agi,a);
-        if(calc&&!s.checkpoint){
+        if(calc&&(!s.checkpoint||s.checkpointKit)){
           const native=calc(a.equipment||[],a.job);stats.attack=Math.max(0,(stats.str??stats.attack??0)+native.attack);
           stats.defense=Math.floor((stats.agi||0)/2)+native.defense;
         }
@@ -623,7 +623,7 @@
       if(!canStartMeasuredBattle())return;
       s.mode='battle';priorBattleCue=null;
       s.goal='原作で計測した単独戦闘です。こうげきで進めます。';
-      battle=globalThis.DQ3_BATTLE.create({fixture:'opening-crows',onSound:sound,heroName:'ああああ',gold:s.gold,experience:s.experience,hp:s.hp,mp:s.mp,
+      battle=globalThis.DQ3_BATTLE.create({fixture:'opening-crows',onSound:sound,heroName:fieldParty().find(a=>a.id==='hero')?.name??'ああああ',gold:s.gold,experience:s.experience,hp:s.hp,mp:s.mp,
         onUnsupported:()=>{s.goal='この戦闘見本では「こうげき」のみ検証済みです。';emit();},
         onFinish:r=>{battle=null;Object.assign(s,{gold:s.gold+r.gold,experience:s.experience+r.experience,hp:r.hp,mp:r.mp,mode:'walk',goal:'戦闘見本を終えた（15経験値・6G）'});s.flags.crowTrace=true;emit();}
       });
@@ -1268,7 +1268,7 @@
       if(!globalThis.DQ3_WEAPON_SHOP)return;
       if(guild&&guild.snapshot().party.join(',')!=='hero'){say('shopUnverified',null,[['この開発版の買い物は','勇者ひとりのときだけ試せます。']]);return;}
       shop=globalThis.DQ3_WEAPON_SHOP.create({
-        gold:s.gold,items:s.items,heroName:'ああああ',partySize:1,
+        gold:s.gold,items:s.items,heroName:fieldParty().find(a=>a.id==='hero')?.name??'ああああ',partySize:1,
         onPurchase:r=>{s.gold=r.gold;s.items=r.items;emit();},
         onClose:()=>{shop=null;s.mode='walk';s.goal='アリアハンの　まち';emit();}
       });
@@ -1984,13 +1984,13 @@
     function openFieldPanel(kind){
       let api=null;
       if(kind==='status')api=globalThis.DQ3FieldStatus?.create({
-        getParty:fieldParty,getGold:()=>s.gold,onReorder:reorderFieldParty,onClose:()=>closeFieldPanel(false),onChange:emit,
+        getParty:fieldParty,getGold:()=>s.gold,onReorder:reorderFieldParty,stepBack:opt.stepBack===true,onClose:back=>closeFieldPanel(back===true),onChange:emit,
         ...(addonBag?{onBagSort:packReserve,onAutoHeal:healPartyFully}:{})});
       else if(kind==='spell')api=basicSpellMenu();
       else api=globalThis.DQ3FieldInventory?.create({fastText:opt.fastText,equipmentExtras:opt.equipmentExtras===true&&!s.checkpoint,
         getParty:fieldParty,onCommit:applyFieldParty,onUse:doFieldUse,
         ...(addonBag&&kind==='items'?{getReserve:()=>reserve.restore(s.reserveBag),onReserveMove:moveReserve}:{}),
-        onClose:()=>closeFieldPanel(false),onChange:emit,onMessage:fieldNotice,
+        stepBack:kind==='items'&&opt.stepBack===true,onClose:back=>closeFieldPanel(back===true),onChange:emit,onMessage:fieldNotice,
         canDiscard:({item})=>![quest.KEY,quest.BALL,quest.MAGIC,quest.LETTER,shipQuest?.PEPPER,globalThis.DQ3OrbQuest?.RED,globalThis.DQ3OrbQuest?.BLUE,globalThis.DQ3LastKey?.VASE,globalThis.DQ3LastKey?.KEY].includes(item)
       });
       if(!api){if(kind==='items'&&quest)openItems();return;}
@@ -3250,6 +3250,13 @@
       giaga:{room:'r166',at:[21,14],dir:'left',gold:600,items:['まほうのかぎ'],q:{f60cb:128},goal:'左に一歩で　大穴に　おりる'},
       baramos:{room:'r88',at:[8,4],gold:1200,team:true,items:['さいごのかぎ','やくそう','やくそう'],q:{f60b6:34,f60b7:24},goal:'バラモスに　はなす'}
     });
+    const comparisonKits={"baharata":{"hero":["はがねのつるぎ","てつのよろい","てつのたて","てつかぶと"],"warrior":["はがねのつるぎ","てつのよろい","てつのたて","てつかぶと"],"mage":["まどうしのつえ","みかわしのふく","かわのぼうし"],"cleric":["てつのやり","くさりかたびら","せいどうのたて","てつかぶと"]},"baramos":{"hero":["ゾンビキラー","まほうのよろい","みかがみのたて","てっかめん"],"warrior":["ゾンビキラー","まほうのよろい","みかがみのたて","てっかめん"],"mage":["いかづちのつえ","みずのはごろも","ふしぎなぼうし"],"cleric":["ゾンビキラー","まほうのよろい","みかがみのたて","てつかぶと"]},"zoma":{"hero":["おうじゃのけん","ひかりのよろい","ゆうしゃのたて","てっかめん"],"warrior":["らいじんのけん","まほうのよろい","みかがみのたて","てっかめん"],"mage":["いかづちのつえ","みずのはごろも","ふしぎなぼうし"],"cleric":["ゾンビキラー","まほうのよろい","みかがみのたて","ふしぎなぼうし"]}};
+    function stockComparisonKit(id){
+      const plan=comparisonKits[id];if(!plan)return;
+      const fill=(row,items,kit)=>{const equipment=kit.slice();row.items=[...items.filter(i=>!equipment.includes(i)),...equipment].slice(0,8);row.equipment=equipment;row.equippedSlots=equipment.map(i=>row.items.indexOf(i));};
+      fill(s,s.items,plan.hero);
+      const team=guild.snapshot();for(const a of team.roster)fill(a,a.items||[],plan[a.job]);setGuild(team);s.checkpointKit=true;
+    }
     function startResearchCheckpoint(id='baharata'){
       if(!comparisonOnly)return false;
       if(Object.hasOwn(researchScenes,id)){
@@ -3270,7 +3277,7 @@
         setGuild(team);
         Object.assign(s,{complete:true,checkpoint:true,checkpointId:id,experience,gold:r.gold,layer:'upper',items:r.items.slice(),equipment:[],quest:quest.restore(r.q||{}),
           flags:{wake:true,stairs:true,departed:true,escorted:true,audience:true,reward:true,travelClothes:true},goal:r.goal});
-        s.hp=r.hp??heroCap()[5];s.mp=heroCap()[6];
+        stockComparisonKit(id);s.hp=r.hp??heroCap()[5];s.mp=heroCap()[6];
         setScene(r.room,r.at,r.dir||'up');emit();draw();return true;
       }
       if(id!=='baharata'&&id!=='zoma')return false;
@@ -3289,7 +3296,7 @@
           items:['ひかりのたま','けんじゃのいし'],equipment:[],quest:quest.restore({f60cb:144,f60b6:128,lowerVisited:true}),
           flags:{wake:true,stairs:true,departed:true,escorted:true,audience:true,reward:true,travelClothes:true},
           goal:'終盤の照合：上に1マスで四連戦が始まります。呪文と、道具の ひかりのたま・けんじゃのいし が使えます。'});
-        setScene('r204',[7,21],'up');emit();draw();return true;
+        stockComparisonKit(id);setScene('r204',[7,21],'up');emit();draw();return true;
       }
       if(!levels||!shipQuest||!maps.r14)return false;
       reset();
@@ -3303,11 +3310,11 @@
       }
       template.party.push(...template.roster.map(a=>a.id));setGuild(template);
       Object.assign(s,{complete:true,checkpoint:true,checkpointId:'baharata',experience:56711,gold:400,visited:['aliahan','reeve','romaria','portoga','baharata'],
-        items:[quest.KEY,quest.MAGIC,quest.LETTER,...initialEquipment],equipment:initialEquipment.slice(),
+        items:[quest.KEY,quest.MAGIC,quest.LETTER],equipment:[],
         quest:quest.restore({f60b6:34,f60bf:66,f60b7:24,pyramidChests:1}),
         flags:{wake:true,stairs:true,departed:true,escorted:true,audience:true,reward:true,travelClothes:true},
         goal:'照合用の仮パーティー・通常の記録には保存しません。'});
-      s.hp=heroCap()[5];s.mp=heroCap()[6];
+      stockComparisonKit(id);s.hp=heroCap()[5];s.mp=heroCap()[6];
       setScene('r14',[0,12],'right');emit();draw();return true;
     }
     const press=(b,source='api:'+b,edge=true)=>{

@@ -4,7 +4,7 @@ const eventChecks=Object.freeze({'portoga-truth':'老人に「はなす」と、
 const jumpId=new URLSearchParams(window.location.search).get('compare');
 const comparisonId=Object.hasOwn(eventChecks,jumpId)?jumpId:null,comparisonRun=comparisonId!==null;
 const bootCanvas=get('bootScreen'),bootContext=bootCanvas.getContext('2d');
-let launchPhase=comparisonRun?'play':'title',bookScreen=null,titleEpoch=0;
+let launchPhase=comparisonRun?'play':'title',bookScreen=null,titleEpoch=0,mapAssetState='ready';
 bootCanvas.hidden=comparisonRun;
 const compareEncounter=!comparisonRun&&/(?:[?&])encounters=native(?:[&]|$)/.test(window.location?.search||'');
 const compareDungeon=!comparisonRun&&/(?:[?&])encounters=dungeons(?:[&]|$)/.test(window.location?.search||'');
@@ -58,10 +58,18 @@ get('walkAssist').addEventListener('click',e=>{
 get('stopWalk').addEventListener('click',stopAssist);
 window.addEventListener('blur',stopAssist);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopAssist()});
-const hint=s=>s.room==='upstairs'&&s.mode==='walk'&&s.x===4&&s.y===6?'移動できます。ベッド脇からは上に進めます。':s.room==='upstairs'&&s.mode==='sequence'?'お母さんが歩いている間はその場で待ちます。':s.hint||s.goal||'';
+const hint=s=>s.room==='king'&&s.mode==='walk'&&s.flags?.audience&&s.flags?.kingFarewell?'王さまとの話は済みました。階段から城を出られます。':s.room==='upstairs'&&s.mode==='walk'&&s.x===4&&s.y===6?'移動できます。ベッド脇からは上に進めます。':s.room==='upstairs'&&s.mode==='sequence'?'お母さんが歩いている間はその場で待ちます。':s.hint||s.goal||'';
 const names={upstairs:'自宅（2階）',downstairs:'自宅（1階）',home:'自宅',home2:'自宅',home_up:'自宅',home_down:'自宅',town:'アリアハンの町',castle:'アリアハン城',castle1:'アリアハン城',castle2:'玉座の間',throne:'玉座の間',king:'玉座の間',surface:'フィールド',registration:'ルイーダの酒場（2階）'};
-function show(s){if(!s)return;if(s.mode!=='walk')stopAssist();const place=String(s.room||s.scene||'');location.textContent=s.roomName||names[place]||'アリアハン';
-status.textContent=launchPhase==='play'?hint(s):launchPhase==='books'?'十字キーで選ぶ　Aで決定　Bで戻る':'タイトル';
+function launchLabels(){
+ get('retryMap').hidden=launchPhase!=='play'||mapAssetState!=='failed';
+ if(launchPhase==='play')return false;
+ location.textContent=launchPhase==='books'?'ぼうけんのしょ':'タイトル';
+ if(launchPhase==='books')describeBooks();
+ else status.textContent='タイトル';
+ return true;
+}
+function show(s){if(launchLabels()||!s)return;if(s.mode!=='walk')stopAssist();const place=String(s.room||s.scene||'');location.textContent=s.roomName||names[place]||'アリアハン';
+status.textContent=mapAssetState==='loading'?'場面の画像を読み込んでいます…':mapAssetState==='failed'?'場面の画像を読み込めませんでした。進行はそのままで再試行できます。':hint(s);
 const arena=s.menu?.panel;
 const watching=arena?.kind==='arena'&&(
  (arena.phase==='transition'&&arena.frame>=138)||
@@ -82,7 +90,7 @@ const imageFor=f=>{
  return titleImages.get(f);
 };
 const defaultPhase=()=>launchPhase!=='play';
-function showLaunch(phase){launchPhase=phase;bootCanvas.dataset.phase=phase;bootCanvas.hidden=phase==='play';get('restart').hidden=phase!=='play';if(phase!=='play')status.textContent=phase==='books'?'十字キーで選ぶ　Aで決定　Bで戻る':'タイトル';}
+function showLaunch(phase){launchPhase=phase;bootCanvas.dataset.phase=phase;bootCanvas.hidden=phase==='play';get('restart').hidden=phase!=='play';launchLabels();}
 function title(){
  const epoch=++titleEpoch;showLaunch('title');game?.pause(true);
  const started=performance.now();titleFrames.forEach(([,frame])=>imageFor(frame));
@@ -105,7 +113,8 @@ function chooseBook(slot,kind,name){
 }
 function describeBooks(){
  const state=bookScreen?.getState?.();
- if(!state||launchPhase!=='books')return;
+ if(launchPhase!=='books')return;
+ if(!state){status.textContent='十字キーで選ぶ　Aで決定　Bで戻る';return;}
  const page=state.phase==='name'||state.mode==='name'?'なまえを　いれてください':Number.isInteger(state.slot)?'ぼうけんのしょ '+state.slot:'ぼうけんのしょ';
  const msg=page+(state.phase==='name'?'。十字キーで選ぶ、Aで決定。「もどる」で下線を戻す。':'。十字キーで選ぶ、Aで決定、Bで戻る。');
  if(status.textContent!==msg)status.textContent=msg;
@@ -152,11 +161,21 @@ function paintSound(phase){
  soundButton.setAttribute('aria-pressed',phase==='on'?'true':'false');
  soundButton.textContent=phase==='on'?'音声オン':phase==='starting'?'音声を開始中':phase==='retry'?'音声を再開':'音声オフ';
 }
+let changedAudioSession=null;
+function gameMediaSession(on){
+ try{
+  const s=window.navigator?.audioSession;
+  if(!s)return;
+  if(on&&s.type!=='playback'){const prior=s.type;s.type='playback';changedAudioSession={session:s,prior};}
+  else if(!on&&changedAudioSession){const {session,prior}=changedAudioSession;if(session.type==='playback')session.type=prior;changedAudioSession=null;}
+ }catch{}
+}
 function resumeSound(force=false){
  if(!soundOn||!audio)return;
  const now=performance.now();
  if(!force&&(audio.state?.()==='running'||now-lastSoundTry<180))return;
  lastSoundTry=now;
+ gameMediaSession(true);
  const attempt=++soundAttempt;
  // Invoke resume in the direct trusted gesture, not after an await or timer.
  paintSound('starting');
@@ -175,7 +194,7 @@ function resumeSound(force=false){
 soundButton.addEventListener('click',()=>{
  if(soundOn&&soundStatus==='on'){
   soundOn=false;bookConfirmPending=null;++soundAttempt;paintSound('off');game?.setEndingMuted?.(true);
-  useSound(()=>audio?.mute(true));
+  useSound(()=>audio?.mute(true));gameMediaSession(false);
  }else{
   soundOn=true;game?.setEndingMuted?.(false);resumeSound(true);
  }
@@ -307,11 +326,9 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)releasePad(
      (compareEncounter||compareDungeon)?Promise.resolve(true):loadEncounterScript('encounters-noaniels-observed','DQ3NoanielsDungeonObserved')
     ]).then(flags=>{if(!flags.every(Boolean))lowerLoad=null;});
   }
-  game=await window.DQ3.create(canvas,{reserveBag:bagRequested,hdJobs:!comparisonRun&&!compareEncounter&&!compareDungeon&&options.get('jobs')==='1',registrationSeeds:!comparisonRun&&!compareEncounter&&!compareDungeon&&options.get('seeds')==='1',equipmentExtras:equipRequested,skillsEnabled:!comparisonRun&&!compareEncounter&&!compareDungeon&&options.get('skills')==='1',dangerRed:options.get('red')==='1',nativeEncounters:compareEncounter&&nativeReady,upperDungeonEncounters:dungeonReady,nativeLowerField:!comparisonRun,najimiLive:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeHoimiSlime:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeHunterFly:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeBaharataAnt:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeNoanielsEntrances:!comparisonRun&&!compareEncounter&&!compareDungeon,measuredBattle:!(compareEncounter&&nativeReady),requireBookSelection:!comparisonRun,startPaused:!comparisonRun,comparisonOnly:comparisonRun,onChange:show,onStairLanding:stopAssist,onAssetState:k=>{
-    get('retryMap').hidden=k!=='failed';
-    if(k==='loading')status.textContent='場面の画像を読み込んでいます…';
-    else if(k==='failed')status.textContent='場面の画像を読み込めませんでした。進行はそのままで再試行できます。';
-    else if(game)show(game.state());
+  game=await window.DQ3.create(canvas,{reserveBag:bagRequested,hdJobs:!comparisonRun&&!compareEncounter&&!compareDungeon&&options.get('jobs')==='1',registrationSeeds:!comparisonRun&&!compareEncounter&&!compareDungeon&&options.get('seeds')==='1',equipmentExtras:equipRequested,stepBack:standardPlay&&options.get('back')!=='0',skillsEnabled:!comparisonRun&&!compareEncounter&&!compareDungeon&&options.get('skills')==='1',dangerRed:options.get('red')==='1',nativeEncounters:compareEncounter&&nativeReady,upperDungeonEncounters:dungeonReady,nativeLowerField:!comparisonRun,najimiLive:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeHoimiSlime:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeHunterFly:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeBaharataAnt:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeNoanielsEntrances:!comparisonRun&&!compareEncounter&&!compareDungeon,measuredBattle:!(compareEncounter&&nativeReady),requireBookSelection:!comparisonRun,startPaused:!comparisonRun,comparisonOnly:comparisonRun,onChange:show,onStairLanding:stopAssist,onAssetState:k=>{
+    mapAssetState=k;
+    if(game)show(game.state());
   },onBlocked:()=>stopAssist(),onSound:k=>{if(soundOn)useSound(()=>audio?.play(k));},onScene:k=>{if(['lower','r46','r163','r60','r214','r215'].includes(k))prepareLowerField();scene=({upstairs:'home',downstairs:'home',home_up:'home',home_down:'home',king:'castle',throne:'castle',registration:'town'})[k]||k;},onFinish:show});
   get('addons').disabled=false;
   get('restart').disabled=false;

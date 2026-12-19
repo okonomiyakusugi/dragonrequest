@@ -88,8 +88,8 @@
     function draw(){
       if(phase==='closed')return false;
       clear();
-      topScreen();
-      if(['slots','name','confirm','copyTo'].includes(phase))slotScreen();
+      if(phase!=='name')topScreen();
+      if(['slots','confirm','copyTo'].includes(phase))slotScreen();
       if(phase==='copyTo')copyScreen();
       if(phase==='name')nameScreen();
       if(phase==='confirm')askScreen();

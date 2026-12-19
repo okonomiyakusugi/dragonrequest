@@ -119,8 +119,8 @@ function create(cfg={}){
   fresh();operation=which==='equip'?'equip':'items';ownerIndex=row=act=recipient=category=bagRow=0;bagBack='owner';
   proposed=null;notice=null;typed=null;externalNotice=false;mode='owner';return view();
  }
- function close(){
-  mode='closed';proposed=null;notice=null;typed=null;externalNotice=false;cfg.onClose?.();return view();
+ function close(back=false){
+  mode='closed';proposed=null;notice=null;typed=null;externalNotice=false;cfg.onClose?.(back);return view();
  }
  function inform(lines,go=close){
   notice=lines;resumeNotice=go;noticeMode=mode;mode='notice';externalNotice=typeof cfg.onMessage==='function';
@@ -223,6 +223,13 @@ function create(cfg={}){
   if(k==='left'&&mode==='equipConfirm'){mode='equipParts';return view();}
   if((k==='b'||k==='right')&&mode==='equipParts'){mode='equipConfirm';act=1;return view();}
   if(k==='b'){
+   if(cfg.stepBack&&operation==='items'){
+    if(mode==='bag'){mode=bagBack;return view();}
+    if(mode==='item'){mode='owner';return view();}
+    if(mode==='action'){mode='item';return view();}
+    if(mode==='recipient'||mode==='target'){mode='action';return view();}
+    if(mode==='owner')return close(true);
+   }
    // Native inventory cancels the whole field menu; equipment can
    // step back through already confirmed categories without undoing them.
    if(mode==='equipConfirm')return cancelProposal();
