@@ -23,5 +23,16 @@ function restore(v){
 function caps(base,v){
  const d=restore(v);return base.map((n,i)=>fields[i]&&d[fields[i]]?value(fields[i],n,d[fields[i]]):n);
 }
-const api=Object.freeze({lookup,roll,value,restore,caps});g.DQ3FieldStatItems=api;if(typeof module!=='undefined')module.exports=api;
+// Optional registration preview uses the existing FC initial profiles.
+function registrationProfile(base,mods){
+ const bonus=Object.fromEntries(fields.slice(0,5).map(k=>[k,Math.max(0,Math.min(18,Math.floor(Number(mods[k])||0)))]));
+ const s={...base.stats};
+ for(const k of fields.slice(0,5))s[k]=Math.min(255,s[k]+bonus[k]);
+ s.attack+=s.str-base.stats.str;
+ s.defense+=Math.floor(s.agi/2)-Math.floor(base.stats.agi/2);
+ s.hp=s.maxHp+=2*(s.vit-base.stats.vit);
+ if(base.stats.maxMp>0)s.mp=s.maxMp+=2*(s.int-base.stats.int);
+ return {...base,stats:s};
+}
+const api=Object.freeze({lookup,roll,value,restore,caps,registrationProfile});g.DQ3FieldStatItems=api;if(typeof module!=='undefined')module.exports=api;
 })(globalThis);

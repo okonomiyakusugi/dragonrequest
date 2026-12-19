@@ -27,6 +27,9 @@ function allowed(row,job){
  if(!row)return false;
  if(row[2]==null)return true;
  const jobs=['hero','mage','cleric','sage','warrior','merchant','fighter','jester'];
+ if(job==='monster-wrangler'||job==='thief'){
+  return !!(row[2]&(1<<jobs.indexOf('merchant')));
+ }
  const idx=jobs.indexOf(job);return idx<0||!!(row[2]&(1<<idx));
 }
 function clean(p){

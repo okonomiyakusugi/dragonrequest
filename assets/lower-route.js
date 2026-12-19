@@ -95,7 +95,7 @@ function transition(s,getTile){
  const {room:r,x,y,dir}=s,layer=layerOf(s),q=restore(s.quest||s.flags||{});
  if(r===S){
   if(same(x,y,queen.field))return land(S,35,...queen.arrival,'up');
-  if(same(x,y,giaga.field))return land(S,(q.f60cb&giaga.flag)?giaga.opened:giaga.sealed,...giaga.arrival,'up');
+  if(same(x,y,giaga.field))return land(S,(q.f60cb&giaga.flag)?giaga.opened:giaga.sealed,...giaga.arrival,'up',{silentMapEntry:true});
   return null;
  }
  if(r===L){

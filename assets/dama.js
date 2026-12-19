@@ -1,7 +1,7 @@
 /* FC Rev0A Dama shrine. Host owns roster writes and save policy. */
 ((g)=>{'use strict';
 const BOOK='さとりのしょ';
-const JOBS={hero:'ゆうしゃ',warrior:'せんし',cleric:'そうりょ',mage:'まほうつかい',fighter:'ぶとうか',merchant:'しょうにん',jester:'あそびにん',sage:'けんじゃ'};
+const JOBS={hero:'ゆうしゃ',warrior:'せんし',cleric:'そうりょ',mage:'まほうつかい',fighter:'ぶとうか',merchant:'しょうにん',jester:'あそびにん',sage:'けんじゃ','monster-wrangler':'まものつかい',thief:'とうぞく'};
 const ordinary=['warrior','cleric','mage','fighter','merchant'];
 const text={
 577:[['＊「ここは　てんしょくの　しんでん。','　　しょくぎょうを　かえたいものが','　　くるところじゃ。'],['＊「てんしょくを　ごきぼうかな？']],
@@ -19,14 +19,19 @@ const text={
 };
 const matches=(room,x,y,dir)=>(room==='r51'||room===51)&&x===13&&y===14&&dir==='up';
 const reject=row=>!row||row.id==='hero'||row.job==='hero'?579:row.condition==='dead'||row.status==='dead'||(row.hp??row.stats?.hp)===0?666:(row.level||1)<20?580:null;
-const choices=row=>reject(row)?[]:row.job!=='jester'&&!row.items?.includes(BOOK)?ordinary.slice():[...ordinary,'sage'];
+const extra=['monster-wrangler','thief'];
+const choices=(row,hdJobs=false)=>reject(row)?[]:[...ordinary,...(hdJobs?extra:[]),...(row.job==='jester'||row.items?.includes(BOOK)?['sage']:[])];
 const half=n=>Math.max(0,Math.floor((Number(n)||0)/2));
-function promote(row,next,known=[]){
+function promote(row,next,known=[],hdJobs=false){
  const blocked=reject(row);if(blocked)return {ok:false,messageId:blocked};
  if(next===row.job)return {ok:false,messageId:582};
- if(!choices(row).includes(next))return {ok:false,messageId:587};
+ if(!choices(row,hdJobs).includes(next))return {ok:false,messageId:587};
  const s0=row.stats||row,stats={...s0};
  for(const n of ['str','agi','vit','int','luck','maxHp','maxMp','mp'])stats[n]=half(s0[n]);
+ if(extra.includes(next)){
+  const starter=g.DQ3Levels?.sample(next,1)?.[6]||0;
+  stats.maxMp=Math.max(stats.maxMp,starter);stats.mp=Math.min(stats.maxMp,Math.max(stats.mp,starter));
+ }
  stats.hp=stats.maxHp;stats.exp=0;stats.attack=stats.str;stats.defense=half(stats.agi);
  const items=[...(row.items||[])],consume=next==='sage'&&row.job!=='jester';
  if(consume)items.splice(items.indexOf(BOOK),1);
@@ -37,7 +42,7 @@ function promote(row,next,known=[]){
 function create(cfg){
  let mode='closed',cursor=0,page=0,id=null,target=null,next=null,pages=[],after;
  const row=()=>cfg.getParty().find(a=>a.id===target);
- const opts=()=>mode==='member'?cfg.getParty().map(a=>[a.id,a.name]):mode==='job'?choices(row()).map(a=>[a,JOBS[a]]):['welcome','confirm','reset'].includes(mode)?[['yes','はい'],['no','いいえ']]:[];
+ const opts=()=>mode==='member'?cfg.getParty().map(a=>[a.id,a.name]):mode==='job'?choices(row(),cfg.hdJobs===true).map(a=>[a,JOBS[a]]):['welcome','confirm','reset'].includes(mode)?[['yes','はい'],['no','いいえ']]:[];
  const view=()=>({mode,cursor,page,messageId:id,lines:pages[page]||[],choices:opts().map(([id,label])=>({id,label})),target,next});
  function set(m,t,fn){
   mode=m;id=t;page=cursor=0;after=fn;
@@ -67,8 +72,9 @@ function create(cfg){
   box(32,144,176,80);(o.lines||view().lines).forEach((s,i)=>text(s,40,160+i*16));
   if(o.revealChoices===false||mode==='welcome'&&page+1<pages.length)return;
   const rows=opts();if(!rows.length)return;
-  const [x,y,w]=mode==='job'?[144,16,88]:mode==='member'?[160,48,64]:[160,48,48];
-  box(x,y,w,16+rows.length*16);rows.forEach(([,s],i)=>text(s,x+16,y+16+i*16));point(x+8,y+16+cursor*16);
+  const [x,y,w]=mode==='job'?(cfg.hdJobs===true?[136,8,104]:[144,16,88]):mode==='member'?[160,48,64]:[160,48,48];
+  const pitch=mode==='job'&&cfg.hdJobs===true?14:16;
+  box(x,y,w,16+rows.length*pitch);rows.forEach(([,s],i)=>text(s,x+16,y+16+i*pitch));point(x+8,y+16+cursor*pitch);
  }
  return {open(){target=next=null;set('welcome',577);},input,view,draw};
 }

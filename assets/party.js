@@ -2,12 +2,21 @@
  * For evidence, supported scope and adapter interface see PARTY_NOTES.md. */
 (function(g){
 'use strict';
-const JOBS={hero:'ゆうしゃ',warrior:'せんし',fighter:'ぶとうか',mage:'まほうつかい',cleric:'そうりょ',merchant:'しょうにん',jester:'あそびにん',sage:'けんじゃ'};
+const JOBS={hero:'ゆうしゃ',warrior:'せんし',fighter:'ぶとうか',mage:'まほうつかい',cleric:'そうりょ',merchant:'しょうにん',jester:'あそびにん',sage:'けんじゃ','monster-wrangler':'まものつかい',thief:'とうぞく'};
 const SEED=[
  {id:'staron',name:'スタロン',job:'warrior',sex:'male',level:1,stats:{str:10,agi:2,vit:8,int:1,luck:2,hp:17,mp:0,maxHp:17,maxMp:0,attack:10,defense:5,exp:0},equipment:['ぬののふく']},
  {id:'marin',name:'マーリン',job:'mage',sex:'male',level:1,stats:{str:2,agi:5,vit:2,int:10,luck:2,hp:8,mp:10,maxHp:8,maxMp:10,attack:2,defense:6,exp:0},equipment:['ぬののふく']},
  {id:'aran',name:'アラン',job:'cleric',sex:'male',level:1,stats:{str:3,agi:4,vit:3,int:9,luck:3,hp:9,mp:9,maxHp:9,maxMp:9,attack:3,defense:6,exp:0},equipment:['ぬののふく']},
 ];
+// FC Rev 0A: three independent, four-entry pools in the original job order.
+const STARTER_NAMES=[
+ ['ライアス','ベンハ','スタロン','ハンソロ'],
+ ['マーリン','キッド','イリア','ロミオ'],
+ ['エルシト','スミス','アラン','ニコライ'],
+];
+function starterRoster(random=Math.random){
+ return SEED.map((c,i)=>({...c,name:STARTER_NAMES[i][Math.floor(random()*256)&3]}));
+}
 const WINDOWS={
  dialogue:{x:48,y:144,w:160,h:80},menu:{x:144,y:48,w:96,h:64},yesNo:{x:160,y:48,w:48,h:48},
  roster:{x:32,y:32,w:192,h:112},party:{x:160,y:48,w:64,h:48},detail:{x:32,y:32,w:192,h:192},
@@ -71,7 +80,7 @@ function create(cfg={}){
    state={...stateBase('dialogue',id,name),pages:fmt(id,name),page:0,after,context,window:WINDOWS.dialogue};return signal();
  }
  function choices(mode,id,items,layout,onA,onB,context=null,name='',first=0){
-   state={...stateBase(mode,id,name),choices:items,cursor:items.length?first:-1,onA,onB,context,window:WINDOWS[layout]};return signal();
+   state={...stateBase(mode,id,name),choices:items,cursor:items.length?first:-1,onA,onB,context,window:mode==='leave'?{...WINDOWS[layout],h:16+16*items.length}:WINDOWS[layout]};return signal();
  }
  function ask(mode,id,onYes,onNo,context=null,subject=''){
    return choices(mode,id,yesNo,'yesNo',i=>i==='yes'?onYes():onNo(),onNo,context,subject);
@@ -155,5 +164,5 @@ function create(cfg={}){
  state={...stateBase('closed'),window:null};
  return {open,close,input,view,snapshot};
 }
-g.DQ3Party=Object.freeze({create,WINDOWS:copy(WINDOWS),JOBS:{...JOBS}});
+g.DQ3Party=Object.freeze({create,starterRoster,WINDOWS:copy(WINDOWS),JOBS:{...JOBS}});
 })(globalThis);
