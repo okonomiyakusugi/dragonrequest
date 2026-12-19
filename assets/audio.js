@@ -17,8 +17,9 @@
     'enemy-impact':0.19,'party-impact':0.19,'party-dodge':0.25,'party-miss':0.25});
   const volumes={bgm:1,se:1};
   let ctx, output, bgmBus, seBus, selection = 'silent', music, enabled = false, muted = false, epoch = 0;
+  let levelCue=null, queuedLevels=0;
   function init() {
-    if(ctx?.state==='closed'){ctx=output=bgmBus=seBus=music=undefined;enabled=false;voiceNode=null;epoch++;}
+    if(ctx?.state==='closed'){ctx=output=bgmBus=seBus=music=undefined;enabled=false;voiceNode=null;levelCue=null;epoch++;}
     if (ctx) return true;
     const AC = g.AudioContext || g.webkitAudioContext;
     if (!AC) return false;
@@ -63,9 +64,21 @@
     }
   }
   async function update() {
-    const token = ++epoch, name = selection;
+    if(!enabled||levelCue)return;
+    // Settings can accelerate the battle windows, not this recorded fanfare.
+    // Hold until actual Web Audio completion (including decode time), queue
+    // distinct level-up requests, then resume the latest area or battle track.
+    const name=queuedLevels?'level-up':selection;
+    if(name==='level-up'&&!queuedLevels)return;
+    const token=++epoch;
     stop();
-    if (!enabled || (!Object.hasOwn(source,name)&&!Object.hasOwn(separate,name)) || name==='confirm' || name==='stairs') return;
+    if ((!Object.hasOwn(source,name)&&!Object.hasOwn(separate,name)) || name==='confirm' || name==='stairs') return;
+    const oneShot=name==='level-up'?{}:null;
+    if(oneShot){queuedLevels--;levelCue=oneShot;}
+    const finish=()=>{
+      if(!oneShot||levelCue!==oneShot)return;
+      levelCue=null;update();
+    };
     try {
       const pcm = await buffer(name);
       if (token!==epoch) return;
@@ -73,8 +86,12 @@
       src.buffer=pcm; src.loop=name!=='victory'&&name!=='level-up'&&name!=='inn-rest'; if(name==='village')src.loopEnd=Math.min(pcm.duration,46.00815625);else if(name==='pyramid')src.loopEnd=Math.min(pcm.duration,31.2489375);else if(name==='sea')src.loopEnd=Math.min(pcm.duration,67.57290625);else if(name==='ramia')src.loopEnd=Math.min(pcm.duration,41.265875);else if(name==='zoma'){src.loopStart=Math.min(pcm.duration,12.77925);src.loopEnd=Math.min(pcm.duration,54.478125);}
       src.connect(gain); gain.connect(bgmBus);
       gain.gain.setValueAtTime(0,t); gain.gain.linearRampToValueAtTime(mixMusic[name]??0.82,t+0.012);
+      if(oneShot)src.onended=()=>{
+        if(music?.src===src)music=undefined;
+        finish();
+      };
       src.start(t); music={src,gain};
-    } catch (error) { console.warn('DQ3Audio: audio track could not be decoded',error); }
+    } catch (error) { console.warn('DQ3Audio: audio track could not be decoded',error);finish(); }
   }
   async function enable() {
     try {
@@ -95,6 +112,7 @@
     const key=String(id||'');const next=rooms[key]||(/castle|king|throne/i.test(key)?'castle':/home|upstairs|downstairs|town/i.test(key)?'town':'silent');
     if (next===selection) return;
     selection=next;
+    if(next==='level-up')queuedLevels=Math.min(16,queuedLevels+1);
     update();
   }
   async function play(id) {
