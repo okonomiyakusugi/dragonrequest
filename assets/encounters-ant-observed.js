@@ -34,6 +34,15 @@ function create({basis=g.DQ3NativeEncounters,assets=g.DQ3MidEncounters,rng=Math.
    });
    return {kind:'battle',raw,encounter:{...base,groups,source:{...base.source,xy:[q.x,q.y],nativeProfile:18}}};
   }
+  if(profile===19&&q.x===114&&raw.length===2&&raw[0].id===42&&raw[1].id===37&&raw.every(v=>v.count===1)){
+   const base=assets.spawn('baharata-approach-mage');
+   const groups=base.groups.map((group,i)=>{
+    const nativeId=i?37:42,maxHp=i?40:50,mp=i?10:0;
+    next();const hp=maxHp-(((1+(maxHp>>2))*next())>>8);
+    return {...group,nativeId,experience:i?92:110,gold:i?20:25,members:[{...group.members[0],nativeId,hp,maxHp,mp,maxMp:mp}]};
+   });
+   return {kind:'battle',raw,encounter:{...base,groups,source:{...base.source,xy:[q.x,q.y],nativeProfile:19}}};
+  }
   if(raw.length!==1||raw[0].id!==42||!(profile===18?[3]:[3,5]).includes(raw[0].count))return {kind:'unhandled',raw};
   const x=raw[0].count===3?positions3:positions4, positions={};
   const members=x.map((n,i)=>{
@@ -60,4 +69,46 @@ function prepare(e){
  },enemyAction({actor}){return actor.nativeId===42?upcoming.get(actor.id)??{type:'attack'}:null;}};
 }
 g.DQ3BaharataAntCandidate=Object.freeze({create,scope,prepare});
+})(globalThis);
+/* FC Rev0A profile 19: measured solo encounter. Other situations use ordinary battle rules. */
+;((g)=>{'use strict';
+const w=[2,4,6,8,10,12,14,200], codes=[7,2,2,2,22,22,49,49], byte=r=>Math.floor(r()*256);
+function slot(d,m){
+ let n=7,b=0,end=0;
+ for(let i=0;i<8;i++)if(m&(1<<i))b+=Math.floor(w[i]/n--);
+ for(let i=0;i<8;i++)if(!(m&(1<<i))){end+=w[i]+b;if(d<end||((255^m)>>(i+1))===0)return i;}
+ return -1;
+}
+const bad=a=>a.condition&&a.condition!=='normal'||a.battleDarkness||a.battleSeal||a.spellSilenced||a.battleSleep!=null||a.battleConfused||a.battleIron;
+const damage=(r,g)=>(16+(r>>5))>>(g?1:0),heal=(hp,r)=>Math.min(40,hp+30+((10*r)>>8));
+function create(e,base){
+ if(e?.id!=='baharata-approach-mage'||e.source?.nativeProfile!==19||e.source?.xy?.join()!=='114,148'||e.groups?.map(a=>a.nativeId+'x'+a.members.length).join()!=='42x1,37x1'||!base?.validate||!base?.cast)return null;
+ const plans=new Map(),failed=new Set(),ticket={};
+ const own=c=>c.caster?.nativeId===37&&c.caster.side==='enemy'&&c.enemyPower===ticket&&['hyado','hoimi'].includes(c.spellId);
+ const spell=id=>({id,name:id==='hyado'?'ヒャド':'ホイミ',mp:3});
+ return {reserveBeforeInitiative:true,reserveEnemy({foes,party,rng,commands}){
+  plans.clear();if(party.length!==1||party[0].id!=='hero'||!party[0].hp||bad(party[0])||commands?.length!==1||!['attack','defend'].includes(commands[0].type)||foes.some(a=>a.hp>0&&bad(a)))return;
+  for(const a of foes){if(!a.hp)continue;
+   if(a.nativeId===42){plans.set(a.id,{type:byte(rng)>>5===1?'flee':'attack'});continue;}
+   let mask=0;
+   for(let i=0;i<8;i++){const j=slot(byte(rng),mask),act=codes[j];mask|=1<<j;
+    if(act===2||act===7&&party[0].level>19){plans.set(a.id,{type:act===7?'flee':'attack'});break;}
+    if((act===22||act===49&&a.hp*2<a.maxHp)&&(a.mp>=3||!failed.has(a.id))){plans.set(a.id,{type:'spell',id:act===22?'hyado':'hoimi',power:ticket});break;}
+   }
+  }
+ },enemyAction({actor}){const o=plans.get(actor.id);plans.delete(actor.id);return o??null;},
+ spells:{...base,validate(c){return own(c)?{ok:true,spell:spell(c.spellId)}:base.validate(c);},cast(c){
+  if(!own(c))return base.cast(c);
+  const a=c.caster,hy=c.spellId==='hyado',sp=spell(c.spellId),mp=a.mp>=3?3:0;
+  a.mp-=mp;const meta={actor:a.id,spell:sp.id,name:sp.name,spellName:sp.name,cost:mp,mp,remainingMp:a.mp};c.emit('spell-cast',meta);
+  if(!mp){failed.add(a.id);c.emit('spell-fail',{...meta,reason:'mp'});return {ok:false,spent:0,reason:'mp'};}
+  const t=hy?c.groups.find(x=>x.id==='party')?.members.find(x=>x.hp>0):a;
+  if(!t)return {ok:true,spent:mp,affected:[]};
+  c.rng();c.rng();
+  if(hy){const n=damage(byte(c.rng),c.guardedTargets?.has(t.id));t.hp=Math.max(0,t.hp-n);c.emit('spell-damage',{...meta,target:t.id,damage:n,amount:n,remainingHp:t.hp});if(!t.hp){t.condition='dead';c.emit('knockout',{actor:t.id,spell:sp.id});}}
+  else{c.rng();c.rng();c.rng();const h=heal(t.hp,byte(c.rng)),n=h-t.hp;t.hp=h;c.emit('spell-heal',{...meta,target:t.id,amount:n,healed:n,remainingHp:t.hp});}
+  return {ok:true,spent:mp,affected:[t.id]};
+ }}};
+}
+g.DQ3P19Mage=Object.freeze({chooseSlot:slot,damage,heal,create});
 })(globalThis);

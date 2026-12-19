@@ -823,6 +823,7 @@
       if(observedHunterFly)encounter=observedHunterFly.encounter;
       const observedAnt=!story&&!comparisonOnly&&!s.checkpoint&&opt.nativeBaharataAnt===true?
         globalThis.DQ3BaharataAntCandidate?.prepare(encounter):null;
+      const mage=!story&&!comparisonOnly&&!s.checkpoint&&opt.nativeBaharataAnt===true?globalThis.DQ3P19Mage?.create(encounter,spells):null;
       const zomaMimic=!story?globalThis.DQ3ZomaMimic?.prepare(encounter,spells):null;
       // Scope is the original measured formation, not every fight with ID25.
       const observedVampire=!story&&!s.checkpoint&&!comparisonOnly&&opt.nativeNoanielsEntrances===true&&
@@ -867,7 +868,7 @@
          }
          return {gold:s.gold+reward.gold,perMember,gainGold:reward.gold,rows,growth};
         }}:{}),enemyArt:encounter?.enemyArt,dangerRed:()=>addonDanger,reducedMotion,
-        rules:{...(usesNativePhysical?globalThis.DQ3_NATIVE_RULES?.create()||{}:{}),...(spells?{spells}:{}),...(useHerbs?{items:globalThis.DQ3BattleItems}:{}),...observedHunterFly?.rules,...observedNajimi?.rules,...observedAnt,
+        rules:{...(usesNativePhysical?globalThis.DQ3_NATIVE_RULES?.create()||{}:{}),...(spells?{spells}:{}),...(useHerbs?{items:globalThis.DQ3BattleItems}:{}),...observedHunterFly?.rules,...observedNajimi?.rules,...observedAnt,...mage,
          ...(observedHunterFly&&observedAnt?{enemyAction:q=>observedAnt.enemyAction(q)??observedHunterFly.rules.enemyAction(q)}:{}),...zomaMimic?.rules,...observedVampire,...observedHoimiSlime,...(story?opt.storyBattleRules:{})},
         canEscape:!story,allowBattleReturn:!story&&s.room==='surface'&&!s.aboard,onFinish:r=>{
           battle=null;

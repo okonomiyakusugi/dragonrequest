@@ -564,6 +564,40 @@ const {propose}=require('./action-dispatch-private.cjs');
 const {resolve}=require('./manusa-match-private.cjs');
 const reinforcement=require('./reinforcement-slot-observed.cjs');
 const {zombieHeal}=require('./regen-observed.cjs');
+const Gslots=require('./action-slots-observed.cjs'), Gtarget=require('./target-observed.cjs').selectSlot;
+const Gres=require('./manusa-observed.cjs').resistance,Ghit=require('./physical-observed.cjs').applyHit;
+const isGarudaCard=e=>Array.isArray(e)&&e.map(z=>z?.species).join(',')==='48,54,54';
+const garudaRaw=[130,2,130,2,24,2,24,2],garudaProfile=Gslots.profile(garudaRaw);
+function reserveGaruda(q,draw,latch){
+ const i=q.turn.actor,u=q.units[i];
+ const selected=Gslots.pickAccepted(garudaProfile,()=>draw('action-slot',q),row=>{
+  if(row.action===2)return true;
+  if(row.action!==24||u.status&32)return false;
+  if(u.mp<6){if(latch.has(i))return false;latch.add(i);}
+  return Gtarget(q.turn.mask,draw('begirama-reservation-target',q))!==null;
+ });
+ return !selected?{kind:'unverified'}:selected.action===24?{kind:'garuda-begirama',selected}:{kind:'ordinary',monsterPath:true,selected,normalize:false};
+}
+function resolveGaruda(proposed,q,draw){
+ if(proposed.kind!=='garuda-begirama')return resolve(proposed,q,draw);
+ const {actor,mask}=q.turn,caster=q.units[actor];
+ if(caster.species!==48||caster.status&32)return null;
+ const target=Gtarget(mask,draw('begirama-target',q));
+ if(target===null||q.units[target].species!==54)return null;
+ const ret={verified:true,hpAfter:q.units.map(u=>u.hp),status:q.units.map(u=>({mp:u.mp,q21:u.q21,status:u.status,blind:u.blind})),frames:[{id:2,actor,target,spell:'ベギラマ',canPause:true,effectFollows:true}]};
+ if(caster.mp<6){ret.frames.push({id:32,actor,target:actor,spell:'ベギラマ',canPause:true});return ret;}
+ ret.status[actor].mp-=6;
+ const n={...q,target};
+ const damage=30+((12*draw('begirama-damage',n))>>8);
+ if(!Gres(2,draw('begirama-resistance',n)).applied){
+  ret.frames.push({id:18,actor,target,spell:'ベギラマ',canPause:true});return ret;
+ }
+ const hit=Ghit(q.units[target].hp,damage);ret.hpAfter[target]=hit.hp;
+ ret.frames.push({id:12,actor,target,spell:'ベギラマ',damage,canPause:true,...(hit.defeated?{defeated:true}:{})});
+ if(hit.defeated)ret.frames.push({id:13,actor,target,hide:target,canPause:true,...(ret.hpAfter.filter(x=>x>0).length===1?{lastOpponent:true}:{})});
+ return ret;
+}
+
 // Validated first examples only. No public full-roster claiming.
 const roster={
  0:[1,4,9,5,8,0,48,[130,2,130,2,7,2,7,2]],
@@ -600,6 +634,7 @@ const roster={
  77:[32,58,120,55,115,0,180,[130,3,8,2,2,2,3,2]],
  64:[18,35,55,50,40,0,120,[136,2,6,2,8,6,2,6]],
  73:[18,30,62,10,40,0,112,[6,2,6,2,2,6,2,6]],
+ 48:[19,30,60,60,60,12,128,garudaRaw],
  54:[25,67,200,55,120,0,180,[3,16,2,2,2,2,2,16]],
  72:[23,24,75,55,75,0,116,[2,2,16,2,2,16,16,2]],
  85:[29,25,89,200,68,0,184,[130,2,2,16,16,2,16,2]],
@@ -616,17 +651,20 @@ function prepare(entries,heroLevel,byte){
  return preparePacked(entries,heroLevel,byte);
 }
 function preparePacked(entries,heroLevel,byte,{geometry}={}){
+ const garuda=isGarudaCard(entries),garudaLatch=new Set();
+ if(entries?.some(v=>v?.species===48)&&!garuda)return null;
  const rotations=new Uint8Array(entries.length);
  if(!Array.isArray(entries)||entries.length<2||entries.length>4||
     entries.some(e=>!Number.isInteger(e?.species)||!Object.hasOwn(roster,e.species)))return null;
  const active8=entries.some(e=>[8,17,30,47,64,77].includes(e.species));
  if(active8&&(!Array.isArray(geometry)||geometry.length!==entries.length||geometry.some(q=>!q)))return null;
  return create({
-  entries,byte,other:resolve,nativeLowDamage:entries.some(e=>[17,62,67,85,102].includes(e.species))||(entries.some(e=>e.species===112)&&entries.some(e=>e.species===104)),precacheFor:id=>[8,13,16,17,21,30,32,51,54,56,62,64,67,72,73,77,85,88,92,96,102,115,116,117].includes(id),actionCount:(x,draw)=>[96,117].includes(x.species)?1+(draw('second-action',{slot:x.slot,round:x.round})&1):x.species===21||x.species===56?2:1,
+  entries,byte,other:garuda?resolveGaruda:resolve,nativeLowDamage:entries.some(e=>[17,62,67,85,102].includes(e.species))||(entries.some(e=>e.species===112)&&entries.some(e=>e.species===104)),precacheFor:id=>garuda&&id===48||[8,13,16,17,21,30,32,51,54,56,62,64,67,72,73,77,85,88,92,96,102,115,116,117].includes(id),actionCount:(x,draw)=>[96,117].includes(x.species)?1+(draw('second-action',{slot:x.slot,round:x.round})&1):x.species===21||x.species===56?2:1,
   betweenRounds:entries.some(e=>[102,131].includes(e.species))?(q,draw)=>q.units.map((u,slot)=>u.hp>0&&[102,131].includes(u.species)?zombieHeal(u.hp,roster[u.species][4],draw('regeneration',{round:q.round,slot})):u.hp):null,
   lookup(id){const [level,agi,attack,defense,maxHP,mp,q21]=roster[id];return {level,agi,attack,defense,maxHP,mp,q21};},
   action(q,draw){
    const u=q.units[q.turn.actor],raw=roster[u.species],actor=q.turn.actor;
+   if(garuda&&u.species===48)return reserveGaruda(q,draw,garudaLatch);
    return propose(raw[7],()=>draw('action-slot',q),{species:u.species,speciesLevel:raw[0],heroLevel,mp:u.mp,status:u.status,auxiliary:k=>draw(k,q),
     rotate:(values,accept)=>{for(let i=0;i<8;i++){const slot=rotations[actor];rotations[actor]=(slot+1)&7;const item={slot,action:values[slot]};if(accept(item))return item;}return null;},
     reinforcements:[8,17,30,47,64,77].includes(u.species)&&active8?()=>reinforcement.probe(geometry[q.turn.actor],geometry.filter((_,i)=>(u.species===47?q.units:q.roundEntry)?.[i]?.hp>0)).accepted:null});
@@ -1371,6 +1409,7 @@ const magic=new Set([0,1,2,3,4,5,6,7,8,10]);
 const sleep=new Set([0,3,5,11]);
 function qualify(ids){
  if(!Array.isArray(ids)||ids.length<2||ids.length>4)return false;
+ if(ids.includes(48))return ids.join(",")==="48,54,54";
  if(ids.includes(14))return seal.supported(ids.map(species=>({species})));
  // Native traces cover own-kind cards; mixed traits still require confirmation.
  if(ids.includes(16)||ids.includes(13))return ids.every(x=>x===0||x===13||x===16);
@@ -1406,8 +1445,9 @@ const {qualify}=require('./roster-gate.cjs');
 function makeSampler({phases,desc,shape,levels},bounded,nativeBounded){
  const pack=createPack(desc,phases);
  const plans=new Map(), supported=new Set(Object.keys(shape).map(Number));
- function plan(level){
-  if(plans.has(level))return plans.get(level);
+ function plan(level,garuda=false){
+  const key=level*2+Number(garuda);
+  if(plans.has(key))return plans.get(key);
   let prefix=levels.findIndex(n=>n>level);
   if(prefix<0)prefix=levels.length;
   const starts=new Map();
@@ -1418,13 +1458,14 @@ function makeSampler({phases,desc,shape,levels},bounded,nativeBounded){
   let total=0;const buckets=[];
   for(const [start,ways] of starts){
    const tokens=[];
-   for(let i=start;i<start+10;i++){const id=i===9||i===25?0:i;if(supported.has(id))tokens.push(id);}
+   for(let i=start;i<start+10;i++){const id=i===9||i===25?0:i;if(id===48||id===50 ? garuda : supported.has(id))tokens.push(id);}
    if(tokens.length)buckets.push({start,ways,tokens,until:total+=ways*tokens.length**4});
   }
   if(!total)throw Error('no verified contenders for this arena');
-  const out={total,buckets};plans.set(level,out);return out;
+  const out={total,buckets};plans.set(key,out);return out;
  }
- function entries(raw,phase){
+ function entries(raw,phase,garuda=false){
+  if((raw.includes(48)||raw.includes(50))&&(!garuda||phase!==0||raw.join(`,`)!==`48,54,54,50`))return null;
   const {offer,match}=pack(raw,phase);
   if(match.kept.length<2||match.kept.length!==offer.kept.length||match.kept.some((x,i)=>x.id!==offer.kept[i].id)||!qualify(match.kept.map(x=>x.id)))return null;
   return match.kept.map(({id,x})=>{
@@ -1433,13 +1474,14 @@ function makeSampler({phases,desc,shape,levels},bounded,nativeBounded){
    return {species:id,level:levels[id],bounds};
   });
  }
- function sample(level,clock,draw){
-  const {buckets,total}=plan(level), phase=clock>=120?151:0;
+ function sample(level,clock,draw,venue){
+  const phase=clock>=120?151:0, garuda=phase===0&&venue==='r154'&&level>=40;
+  const {buckets,total}=plan(level,garuda);
   for(let k=0;k<96;k++){
    const p=bounded(draw,total);
    const {tokens}=buckets.find(x=>p<x.until);
    const raw=Array(4);for(let i=3;i>=0;i--)raw[i]=tokens[nativeBounded(draw,tokens.length)];
-   const e=entries(raw,phase);if(!e)continue;
+   const e=entries(raw,phase,garuda);if(!e)continue;
    const board=complete(e,n=>nativeBounded(draw,n));
    board.entries=board.entries.map((x,i)=>({...x,bounds:e[i].bounds}));
    return board;
@@ -1452,7 +1494,7 @@ module.exports={makeSampler};
 
 },
 "lineups-data":(module,exports,require)=>{
-module.exports={"desc":{"61":{"width":5,"palettes":{"0":[19,39,22],"12":[48,15,15]},"chr":[2,26],"origins":[97,100],"oam":2},"63":{"width":3,"palettes":{"0":[48,28,0],"12":[12,15,15]},"chr":[1,7],"origins":[127],"oam":1},"115":{"width":7,"palettes":{"0":[38,23,19],"12":[48,21,15]},"chr":[2,32],"origins":[111,111],"oam":2},"116":{"width":8,"palettes":{"0":[48,28,16],"12":[55,21,15]},"chr":[2,40],"origins":[95,103],"oam":2},"54":{"width":4,"palettes":{"0":[48,28,23],"12":[1,21,38]},"chr":[9,17],"origins":[105,105,105,97,97,113,121,113,121],"oam":9},"72":{"width":6,"palettes":{"0":[59,42,55],"12":[26,53,34]},"chr":[3,24],"origins":[127,127,98,106],"oam":4},"85":{"width":6,"palettes":{"0":[54,12,16],"12":[48,21,23]},"chr":[6,24],"origins":[91,91,99,99,111,103,100,93],"oam":8},"64":{"width":2,"palettes":{"0":[48,44,16]},"chr":[0,6],"origins":[],"oam":0},"73":{"width":4,"palettes":{"0":[19,36,38],"12":[48,28,15]},"chr":[2,12],"origins":[103,103,111,111],"oam":4},"51":{"width":8,"palettes":{"0":[26,24,28],"12":[48,7,17]},"chr":[6,37],"origins":[95,119,94,102,110,110],"oam":6},"77":{"width":8,"palettes":{"0":[21,18,42],"12":[55,16,19]},"chr":[6,37],"origins":[95,119,94,102,110,110],"oam":6},"62":{"width":5,"palettes":{"0":[16,55,0],"12":[34,15,15]},"chr":[3,22],"origins":[119,94,94],"oam":3},"67":{"width":6,"palettes":{"0":[49,0,18],"12":[15,15,27]},"chr":[1,24],"origins":[111,111],"oam":2},"102":{"width":8,"palettes":{"0":[16,0,55],"12":[21,0,16]},"chr":[3,49],"origins":[71,71,95],"oam":3},"117":{"width":8,"palettes":{"0":[43,27,36],"12":[17,27,43]},"chr":[3,49],"origins":[71,71,95],"oam":3},"88":{"width":8,"palettes":{"0":[48,0,39],"12":[55,21,15]},"chr":[2,40],"origins":[95,103],"oam":2},"92":{"width":9,"palettes":{"0":[16,23,7],"12":[55,38,48]},"chr":[9,51],"origins":[135,135,113,111,103,94,103,93,101,109],"oam":10},"17":{"width":6,"palettes":{"0":[48,38,22],"12":[15,15,19]},"chr":[1,24],"origins":[111,111],"oam":2},"47":{"width":7,"palettes":{"0":[35,19,54],"12":[48,21,15]},"chr":[3,38],"origins":[102,110,110],"oam":3},"0":{"width":2,"palettes":{"0":[48,21,28]},"chr":[0,4],"origins":[],"oam":0},"1":{"width":4,"palettes":{"0":[48,39,18],"12":[15,16,15]},"chr":[3,16],"origins":[135,135,127],"oam":3},"2":{"width":5,"palettes":{"0":[54,38,48],"12":[15,21,15]},"chr":[1,20],"origins":[119],"oam":1},"3":{"width":5,"palettes":{"0":[23,6,40],"12":[48,49,15]},"chr":[2,17],"origins":[111,119],"oam":2},"4":{"width":4,"palettes":{"0":[21,43,18],"12":[48,17,15]},"chr":[2,12],"origins":[103,103,111,111],"oam":4},"5":{"width":5,"palettes":{"0":[48,41,38],"12":[21,15,15]},"chr":[3,20],"origins":[99,107,107],"oam":3},"6":{"width":3,"palettes":{"0":[48,41,26]},"chr":[0,6],"origins":[],"oam":0},"7":{"width":6,"palettes":{"0":[38,0,54],"12":[54,15,15]},"chr":[1,28],"origins":[127,127],"oam":2},"8":{"width":4,"palettes":{"0":[48,22,28],"12":[15,37,19]},"chr":[1,16],"origins":[92,92],"oam":2},"10":{"width":5,"palettes":{"0":[16,0,17],"12":[37,42,15]},"chr":[2,17],"origins":[111,119],"oam":2},"11":{"width":5,"palettes":{"0":[48,55,19],"12":[15,21,15]},"chr":[1,20],"origins":[119],"oam":1},"12":{"width":5,"palettes":{"0":[55,44,40],"12":[19,15,15]},"chr":[3,20],"origins":[99,107,107],"oam":3},"13":{"width":5,"palettes":{"0":[19,42,36],"12":[54,39,22]},"chr":[5,17],"origins":[115,123,112,116,124],"oam":5},"14":{"width":6,"palettes":{"0":[7,58,28],"12":[48,12,15]},"chr":[3,28],"origins":[120,120,103,111],"oam":4},"16":{"width":4,"palettes":{"0":[48,43,25],"12":[15,16,21]},"chr":[1,16],"origins":[92,92],"oam":2},"19":{"width":4,"palettes":{"0":[56,24,22],"12":[15,54,15]},"chr":[1,18],"origins":[111],"oam":1},"21":{"width":4,"palettes":{"0":[60,16,27],"12":[15,28,15]},"chr":[3,16],"origins":[135,135,127],"oam":3},"30":{"width":7,"palettes":{"0":[23,7,16],"12":[48,21,15]},"chr":[3,38],"origins":[102,110,110],"oam":3},"32":{"width":5,"palettes":{"0":[48,16,28],"12":[15,21,38]},"chr":[1,26],"origins":[95],"oam":1},"42":{"width":5,"palettes":{"0":[34,17,36],"12":[48,40,15]},"chr":[2,17],"origins":[111,119],"oam":2},"56":{"width":5,"palettes":{"0":[23,38,0],"12":[54,15,15]},"chr":[2,26],"origins":[97,100],"oam":2},"66":{"width":7,"palettes":{"0":[48,16,44],"12":[56,37,15]},"chr":[2,32],"origins":[111,111],"oam":2},"70":{"width":8,"palettes":{"0":[55,24,28],"12":[48,21,15]},"chr":[2,40],"origins":[95,103],"oam":2},"96":{"width":7,"palettes":{"0":[44,28,26],"12":[48,18,15]},"chr":[2,32],"origins":[111,111],"oam":2},"104":{"width":2,"palettes":{"0":[48,14,22]},"chr":[0,4],"origins":[],"oam":0},"112":{"width":7,"palettes":{"0":[48,55,39],"12":[35,15,15]},"chr":[1,27],"origins":[111],"oam":1},"131":{"width":8,"palettes":{"0":[20,12,48]},"chr":[0,51],"origins":[],"oam":0}},"shape":{"61":[4,88,36,56],"63":[2,117,21,19],"115":[0,88,52,47],"116":[0,80,64,56],"54":[2,90,31,36],"72":[2,91,44,44],"85":[1,92,46,42],"64":[0,104,16,23],"73":[0,96,32,24],"51":[0,93,63,43],"77":[0,93,63,43],"62":[0,95,40,41],"67":[0,104,48,32],"102":[0,72,58,72],"117":[0,72,58,72],"88":[0,80,64,56],"92":[8,85,64,59],"17":[0,104,48,32],"47":[0,80,53,56],"0":[0,120,15,16],"1":[0,104,28,39],"2":[1,104,37,31],"3":[4,104,36,31],"4":[0,96,32,24],"5":[4,100,36,41],"6":[0,120,24,16],"7":[0,96,48,40],"8":[0,88,32,37],"10":[4,104,36,31],"11":[1,104,37,31],"12":[4,100,36,41],"13":[1,105,40,31],"14":[0,88,48,41],"16":[0,88,32,37],"19":[0,99,31,37],"21":[0,104,28,39],"30":[0,80,53,56],"32":[0,89,40,45],"42":[4,104,36,31],"56":[4,88,36,56],"66":[0,88,52,47],"70":[0,80,64,56],"96":[0,88,52,47],"104":[0,120,15,16],"112":[0,90,56,38],"131":[0,82,64,60]},"levels":[1,1,2,3,3,3,4,4,4,4,4,4,5,6,6,7,6,8,8,9,9,9,10,10,10,10,10,11,11,11,11,11,12,12,13,13,13,14,14,14,16,15,15,14,17,16,30,18,19,23,21,17,19,22,25,24,18,19,25,20,21,20,21,18,18,20,22,21,21,23,23,16,23,18,23,23,25,32,24,22,12,30,24,38,25,29,32,26,27,29,36,25,33,33,16,28,35,31,34,34,34,63,37,42,63,35,38,38,24,36,35,38,40,39,36,38,39,43,42,43,30,41,41,41,42,43,44,44,45,46,63,63,63,63],"phases":{"0":{"chr":[1,144],"palettes":{"0":{"count":1,"registered":[48,48,48,38,55,21,16,0,21,41,26,39],"special":[48,48,48],"wall":48},"12":{"count":0,"registered":[54,48,17,54,21,3,54,48,27,54,26,6],"special":[48,48,48],"wall":48}}},"151":{"chr":[1,144],"palettes":{"0":{"count":1,"registered":[33,33,33,23,39,6,0,15,6,25,10,23],"special":[33,33,33],"wall":33},"12":{"count":0,"registered":[54,48,17,54,21,3,54,48,27,54,26,6],"special":[33,33,33],"wall":33}}}}};
+module.exports={"desc":{"0":{"width":2,"palettes":{"0":[48,21,28]},"chr":[0,4],"origins":[],"oam":0},"1":{"width":4,"palettes":{"0":[48,39,18],"12":[15,16,15]},"chr":[3,16],"origins":[135,135,127],"oam":3},"2":{"width":5,"palettes":{"0":[54,38,48],"12":[15,21,15]},"chr":[1,20],"origins":[119],"oam":1},"3":{"width":5,"palettes":{"0":[23,6,40],"12":[48,49,15]},"chr":[2,17],"origins":[111,119],"oam":2},"4":{"width":4,"palettes":{"0":[21,43,18],"12":[48,17,15]},"chr":[2,12],"origins":[103,103,111,111],"oam":4},"5":{"width":5,"palettes":{"0":[48,41,38],"12":[21,15,15]},"chr":[3,20],"origins":[99,107,107],"oam":3},"6":{"width":3,"palettes":{"0":[48,41,26]},"chr":[0,6],"origins":[],"oam":0},"7":{"width":6,"palettes":{"0":[38,0,54],"12":[54,15,15]},"chr":[1,28],"origins":[127,127],"oam":2},"8":{"width":4,"palettes":{"0":[48,22,28],"12":[15,37,19]},"chr":[1,16],"origins":[92,92],"oam":2},"10":{"width":5,"palettes":{"0":[16,0,17],"12":[37,42,15]},"chr":[2,17],"origins":[111,119],"oam":2},"11":{"width":5,"palettes":{"0":[48,55,19],"12":[15,21,15]},"chr":[1,20],"origins":[119],"oam":1},"12":{"width":5,"palettes":{"0":[55,44,40],"12":[19,15,15]},"chr":[3,20],"origins":[99,107,107],"oam":3},"13":{"width":5,"palettes":{"0":[19,42,36],"12":[54,39,22]},"chr":[5,17],"origins":[115,123,112,116,124],"oam":5},"14":{"width":6,"palettes":{"0":[7,58,28],"12":[48,12,15]},"chr":[3,28],"origins":[120,120,103,111],"oam":4},"16":{"width":4,"palettes":{"0":[48,43,25],"12":[15,16,21]},"chr":[1,16],"origins":[92,92],"oam":2},"17":{"width":6,"palettes":{"0":[48,38,22],"12":[15,15,19]},"chr":[1,24],"origins":[111,111],"oam":2},"19":{"width":4,"palettes":{"0":[56,24,22],"12":[15,54,15]},"chr":[1,18],"origins":[111],"oam":1},"21":{"width":4,"palettes":{"0":[60,16,27],"12":[15,28,15]},"chr":[3,16],"origins":[135,135,127],"oam":3},"30":{"width":7,"palettes":{"0":[23,7,16],"12":[48,21,15]},"chr":[3,38],"origins":[102,110,110],"oam":3},"32":{"width":5,"palettes":{"0":[48,16,28],"12":[15,21,38]},"chr":[1,26],"origins":[95],"oam":1},"42":{"width":5,"palettes":{"0":[34,17,36],"12":[48,40,15]},"chr":[2,17],"origins":[111,119],"oam":2},"47":{"width":7,"palettes":{"0":[35,19,54],"12":[48,21,15]},"chr":[3,38],"origins":[102,110,110],"oam":3},"48":{"width":6,"palettes":{"0":[54,24,23],"12":[39,21,55]},"chr":[6,28],"origins":[103,111,109,119,119,127,127,125,125],"oam":9},"50":{"width":6,"palettes":{"0":[48,33,38],"12":[17,55,7]},"chr":[3,24],"origins":[127,127,98,106],"oam":4},"51":{"width":8,"palettes":{"0":[26,24,28],"12":[48,7,17]},"chr":[6,37],"origins":[95,119,94,102,110,110],"oam":6},"54":{"width":4,"palettes":{"0":[48,28,23],"12":[1,21,38]},"chr":[9,17],"origins":[105,105,105,97,97,113,121,113,121],"oam":9},"56":{"width":5,"palettes":{"0":[23,38,0],"12":[54,15,15]},"chr":[2,26],"origins":[97,100],"oam":2},"61":{"width":5,"palettes":{"0":[19,39,22],"12":[48,15,15]},"chr":[2,26],"origins":[97,100],"oam":2},"62":{"width":5,"palettes":{"0":[16,55,0],"12":[34,15,15]},"chr":[3,22],"origins":[119,94,94],"oam":3},"63":{"width":3,"palettes":{"0":[48,28,0],"12":[12,15,15]},"chr":[1,7],"origins":[127],"oam":1},"64":{"width":2,"palettes":{"0":[48,44,16]},"chr":[0,6],"origins":[],"oam":0},"66":{"width":7,"palettes":{"0":[48,16,44],"12":[56,37,15]},"chr":[2,32],"origins":[111,111],"oam":2},"67":{"width":6,"palettes":{"0":[49,0,18],"12":[15,15,27]},"chr":[1,24],"origins":[111,111],"oam":2},"70":{"width":8,"palettes":{"0":[55,24,28],"12":[48,21,15]},"chr":[2,40],"origins":[95,103],"oam":2},"72":{"width":6,"palettes":{"0":[59,42,55],"12":[26,53,34]},"chr":[3,24],"origins":[127,127,98,106],"oam":4},"73":{"width":4,"palettes":{"0":[19,36,38],"12":[48,28,15]},"chr":[2,12],"origins":[103,103,111,111],"oam":4},"77":{"width":8,"palettes":{"0":[21,18,42],"12":[55,16,19]},"chr":[6,37],"origins":[95,119,94,102,110,110],"oam":6},"85":{"width":6,"palettes":{"0":[54,12,16],"12":[48,21,23]},"chr":[6,24],"origins":[91,91,99,99,111,103,100,93],"oam":8},"88":{"width":8,"palettes":{"0":[48,0,39],"12":[55,21,15]},"chr":[2,40],"origins":[95,103],"oam":2},"92":{"width":9,"palettes":{"0":[16,23,7],"12":[55,38,48]},"chr":[9,51],"origins":[135,135,113,111,103,94,103,93,101,109],"oam":10},"96":{"width":7,"palettes":{"0":[44,28,26],"12":[48,18,15]},"chr":[2,32],"origins":[111,111],"oam":2},"102":{"width":8,"palettes":{"0":[16,0,55],"12":[21,0,16]},"chr":[3,49],"origins":[71,71,95],"oam":3},"104":{"width":2,"palettes":{"0":[48,14,22]},"chr":[0,4],"origins":[],"oam":0},"112":{"width":7,"palettes":{"0":[48,55,39],"12":[35,15,15]},"chr":[1,27],"origins":[111],"oam":1},"115":{"width":7,"palettes":{"0":[38,23,19],"12":[48,21,15]},"chr":[2,32],"origins":[111,111],"oam":2},"116":{"width":8,"palettes":{"0":[48,28,16],"12":[55,21,15]},"chr":[2,40],"origins":[95,103],"oam":2},"117":{"width":8,"palettes":{"0":[43,27,36],"12":[17,27,43]},"chr":[3,49],"origins":[71,71,95],"oam":3},"131":{"width":8,"palettes":{"0":[20,12,48]},"chr":[0,51],"origins":[],"oam":0}},"shape":{"0":[0,120,15,16],"1":[0,104,28,39],"2":[1,104,37,31],"3":[4,104,36,31],"4":[0,96,32,24],"5":[4,100,36,41],"6":[0,120,24,16],"7":[0,96,48,40],"8":[0,88,32,37],"10":[4,104,36,31],"11":[1,104,37,31],"12":[4,100,36,41],"13":[1,105,40,31],"14":[0,88,48,41],"16":[0,88,32,37],"17":[0,104,48,32],"19":[0,99,31,37],"21":[0,104,28,39],"30":[0,80,53,56],"32":[0,89,40,45],"42":[4,104,36,31],"47":[0,80,53,56],"48":[0,82,48,52],"51":[0,93,63,43],"54":[2,90,31,36],"56":[4,88,36,56],"61":[4,88,36,56],"62":[0,95,40,41],"63":[2,117,21,19],"64":[0,104,16,23],"66":[0,88,52,47],"67":[0,104,48,32],"70":[0,80,64,56],"72":[2,91,44,44],"73":[0,96,32,24],"77":[0,93,63,43],"85":[1,92,46,42],"88":[0,80,64,56],"92":[8,85,64,59],"96":[0,88,52,47],"102":[0,72,58,72],"104":[0,120,15,16],"112":[0,90,56,38],"115":[0,88,52,47],"116":[0,80,64,56],"117":[0,72,58,72],"131":[0,82,64,60]},"levels":[1,1,2,3,3,3,4,4,4,4,4,4,5,6,6,7,6,8,8,9,9,9,10,10,10,10,10,11,11,11,11,11,12,12,13,13,13,14,14,14,16,15,15,14,17,16,30,18,19,23,21,17,19,22,25,24,18,19,25,20,21,20,21,18,18,20,22,21,21,23,23,16,23,18,23,23,25,32,24,22,12,30,24,38,25,29,32,26,27,29,36,25,33,33,16,28,35,31,34,34,34,63,37,42,63,35,38,38,24,36,35,38,40,39,36,38,39,43,42,43,30,41,41,41,42,43,44,44,45,46,63,63,63,63],"phases":{"0":{"chr":[1,144],"palettes":{"0":{"count":1,"registered":[48,48,48,38,55,21,16,0,21,41,26,39],"special":[48,48,48],"wall":48},"12":{"count":0,"registered":[54,48,17,54,21,3,54,48,27,54,26,6],"special":[48,48,48],"wall":48}}},"151":{"chr":[1,144],"palettes":{"0":{"count":1,"registered":[33,33,33,23,39,6,0,15,6,25,10,23],"special":[33,33,33],"wall":33},"12":{"count":0,"registered":[54,48,17,54,21,3,54,48,27,54,26,6],"special":[33,33,33],"wall":33}}}}};
 },
 "timed-flow":(module,exports,require)=>{
 'use strict';
@@ -1613,7 +1655,7 @@ function create({venue,readGold,commitGold,exposedLevel,rngByte,clock,textInstan
  if(!['r72','r154','r135','r153'].includes(venue)||[readGold,commitGold,exposedLevel,rngByte,clock].some(f=>typeof f!=='function'))return null;
  const level=()=>Math.max(1,Math.min(99,Number(exposedLevel())||1))|0;
  const flow=makeFlow({readGold,commitGold,exposedLevel:level,maxGold:9999999,
-  loadCard:()=>lineup(level(),Number(clock())||0,rngByte),
+  loadCard:()=>lineup(level(),Number(clock())||0,rngByte,venue),
   winningGold:(old,nominal)=>old<=99999?addNative(old,nominal):Math.min(9999999,old+nominal),
   allocateMatch:entries=>{
    if(entries.some(e=>e.species===14))return seal.prepare(entries,level(),rngByte);
