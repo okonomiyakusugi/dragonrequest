@@ -148,6 +148,8 @@ function create(cfg={}){
        const measuredCast=cast&&['mera','merami','merazoma','mahyado','メラ','メラミ','メラゾーマ','マヒャド'].some(v=>[event.spell,event.name,event.spellName].includes(v));
        const breath=event.type==='breath', freezingBreath=breath&&event.name==='こごえるふぶき';
        emit({frames:cast?74:freezingBreath?60:50,spellFx:cast?'cast':null,paletteFlash:measuredCast,lines,...(breath?{attackCue:'battle-breath',noSkipUntil:freezingBreath?60:0}:{})});
+     }else if(event.type==='physical-deflect'){
+       emit({frames:44,lines:[actorName+'は　こうげきを','うけながした！']});
      }else if(event.type==='breath-reflect'){
        emit({frames:45,lines:[actorName+'は　いきを','はねかえした！']});
      }else if(event.type==='item-thunder'){
@@ -210,7 +212,7 @@ function create(cfg={}){
      else if(event.type==='hd-heal'){hp[event.target]=event.remainingHp;emit({frames:47,lines:[targetName+'の　ＨＰが',' '+japaneseDigits(event.amount)+'かいふく！']});}
      else if(event.type==='hd-hurt'){hp[event.target]=event.remainingHp;const partyImpact=before.party.some(q=>q.id===event.target)&&event.damage>0;emit({frames:47,attackCue:partyImpact?'party-impact':'enemy-impact',partyImpact,flash:event.target,lines:[targetName+'に　'+japaneseDigits(event.damage)+'のダメージ！']});}
      else if(event.type==='hd-skill-effect'){
-       const effects={sand:'は　まぼろしに　つつまれた！',flinch:'は　ひるんだ！',biglick:'は　ひるんで　しゅびカがさがった！',blade:'の　こうげきカが　さがった！',sleep:'は　ねむってしまった！',paralysis:'は　まひした！',paraHit:'は　まひした！','fighter-evade':'は　すばやく　みをかわす！','warrior-focus':'は　きあいを　ためた！','expanded-cleanse':'は　しょうきに　もどった！','expanded-confuse':'は　こんらんした！','magic-focus':'の　まりょくが　たかまった！',dispel:'の　ほじょこうかが　きえた！','stand-in':'は　なかまのまえに　たちはだかった！','tailwind':'の　まわりに　かぜが　ふきはじめた！','great-guard':'は　かたく　みをまもった！','mp-focus':'は　せいしんを　とういつした！','black-fog':'の　くろいきりが　ひろがった！','magic-frailty':'は　じゅもんに　よわくなった！'};
+       const effects={sand:'は　まぼろしに　つつまれた！',flinch:'は　ひるんだ！',biglick:'は　ひるんで　しゅびカがさがった！',blade:'の　こうげきカが　さがった！',sleep:'は　ねむってしまった！',paralysis:'は　まひした！',paraHit:'は　まひした！','fighter-evade':'は　すばやく　みをかわす！','warrior-focus':'は　きあいを　ためた！','expanded-cleanse':'は　しょうきに　もどった！','expanded-confuse':'は　こんらんした！','magic-focus':'の　まりょくが　たかまった！',dispel:'の　ほじょこうかが　きえた！','deflect':'は　うけながす　かまえをとった！','beast-mode':'は　やせいのちからを　ときはなった！','stand-in':'は　なかまのまえに　たちはだかった！','tailwind':'の　まわりに　かぜが　ふきはじめた！','great-guard':'は　かたく　みをまもった！','mp-focus':'は　せいしんを　とういつした！','black-fog':'の　くろいきりが　ひろがった！','magic-frailty':'は　じゅもんに　よわくなった！'};
        emit({frames:47,lines:[targetName+(event.ok?effects[event.kind]||'に　きいた！':event.kind==='miss'?'には　あたらなかった！':'には　きかなかった。')]});
      }
      else if(event.type==='hd-flinch')emit({frames:47,lines:[actorName+'は　うごけない！']});

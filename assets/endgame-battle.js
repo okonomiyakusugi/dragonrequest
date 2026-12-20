@@ -49,6 +49,7 @@ function createModel(cfg){
  const shield=(actor,target)=>skillAPI?.coverTarget(actor,target,party,turn,special,add)??target;
  function suffer(a,b,raw,guards,tag='attack'){
    if(special?.immune(b,turn)){add('spell-special',{actor:a.id,target:b.id,kind:'iron-hit'});return;}
+   if(tag==='attack')b=skillAPI?.deflectTarget(a,b,party,[enemy],turn,special,rng,add)??b;
    const base=Math.max(0,Math.trunc(guards.has(b.id)?rule.defend(raw):raw));
    const d=skillAPI?.stanceDamage(b,base,turn)??base;
    b.hp=Math.max(0,b.hp-d);
@@ -158,7 +159,7 @@ function createModel(cfg){
      attempts++;add('escape-attempt',{actor:escape.id});add('escape-blocked');
      takeTurn(new Set());
    }else{
-     const order=[...p,enemy].map(x=>[x,rule.initiative(x,rng()),(special?.prioritizes(moves.get(x.id))||0)+(skillAPI?.skillPriority(moves.get(x.id)?.skill)||0)]).sort((a,b)=>b[2]-a[2]||b[1]-a[1]);
+     const order=[...p,enemy].map(x=>[x,rule.initiative(skillAPI?.initiativeActor(x,turn)??x,rng()),(special?.prioritizes(moves.get(x.id))||0)+(skillAPI?.skillPriority(moves.get(x.id)?.skill)||0)]).sort((a,b)=>b[2]-a[2]||b[1]-a[1]);
      for(const [a] of order){
        if(!a.hp||!enemy.hp||!living().length||special?.immune(a,turn))continue;
        if(spellRules?.losesTurn?.(a,{rng,emit:add}))continue;
@@ -166,12 +167,19 @@ function createModel(cfg){
        if(scrambled!==undefined){if(scrambled)attack(a,scrambled,guard);continue;}
        if(a===enemy){takeTurn(guard);continue;}
        const v=moves.get(a.id);
+       const repeats=skillAPI?.beastActionCount(a,v,turn)??1;
+       for(let n=0;n<repeats;n++){
+       if(n&&(!enemy.hp||!skillAPI.aliveToRepeat(a)||special?.immune(a,turn)))break;
        if(v.type==='attack'&&v.group===gr.id)attack(a,enemy,guard);
        if(v.type==='defend')add('defend',{actor:a.id});
        if(v.type==='item')use(a,v.item);
        if(v.type==='skill'&&skillAPI)skillAPI.executeSkill(a,v,{party,foes:[enemy],groupWithTargets:id=>id===gr.id?liveGroups[0]:null,living:list=>list.filter(x=>x.hp>0),rnd:rng,add,rules:rule,snapshot:clone,flinch,hdSand,fighterDodge,special,turn,warriorCharge});
        if(v.type==='dragon')special?.dragonBreath(a,[enemy],turn,{rng,emit:add,scheduled:true,hit:(b,n)=>suffer(a,b,n,guard,'effectDamage')});
-       if(v.type==='spell'){if(isZomaHeal(v))healingZoma(a,v);else spellRules.cast(castArgs(a,v));}
+       if(v.type==='spell'){
+        if(n&&!validateSpell(a,v)?.ok)break;
+        if(isZomaHeal(v))healingZoma(a,v);else spellRules.cast(castArgs(a,v));
+       }
+       }
      }
    }
    if(!living().length){phase='defeated';add('defeated');}
