@@ -277,7 +277,9 @@
    const verifiedStair=townStairs[room+':'+x+','+y];
    if(verifiedStair)return dir&&verifiedStair[0].includes(dir[0])?enter(verifiedStair[1],verifiedStair[2],verifiedStair[3],true):null;
    if(newTownRooms.has(room))return null;
-   const shrineGate={'r39:18,9':[38,2,6],'r38:2,6':[39,18,9],
+   // FC Rev0A entries 204/200 pair the locked Romaria gate with the western shrine gate.
+   const shrineGate={'r148:9,8':[39,2,9],'r39:2,9':[148,9,8],
+     'r39:18,9':[38,2,6],'r38:2,6':[39,18,9],
      'r33:20,19':[38,12,6],'r38:12,6':[33,20,19],
      'r39:10,2':[33,20,21],'r33:20,21':[39,10,2]}[room+':'+x+','+y];
    if(shrineGate)return {room:'r'+shrineGate[0],pos:shrineGate.slice(1),dir:'down',stair:true,frames:744};
