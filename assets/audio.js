@@ -14,7 +14,7 @@
   let onStateChange=null;
   // Nominal mix trims only; decoded native waveforms/timings stay unchanged.
   const mixMusic=Object.freeze({endorCasino:0.72,victory:1.35,'level-up':0.53});
-  const mixEffect=Object.freeze({'fc-spell-cast':.66,'fc-spell-impact':.72,'travel-door':.68,'rura-cast':.23,'rura-warp':.20,'battle-breath':0.72,'battle-freezing-wave':0.46,confirm:1.45,'enemy-attack':0.25,'party-attack':0.25,
+  const mixEffect=Object.freeze({'slot-jackpot':.56,'fc-spell-cast':.66,'fc-spell-impact':.72,'travel-door':.68,'rura-cast':.23,'rura-warp':.20,'battle-breath':0.72,'battle-freezing-wave':0.46,confirm:1.45,'enemy-attack':0.25,'party-attack':0.25,
     'enemy-impact':0.19,'party-impact':0.19,'party-dodge':0.25,'party-miss':0.25});
   const volumes={bgm:1,se:1};
   let ctx, output, bgmBus, seBus, selection = 'silent', music, enabled = false, muted = false, epoch = 0;
@@ -129,7 +129,7 @@
     update();
   }
   async function play(id) {
-    if (!enabled || muted || (id!=='confirm'&&id!=='dialogue-confirm'&&id!=='stairs'&&!Object.hasOwn(stepEffects,id)&&!Object.hasOwn(externalEffects,id))) return;
+    if (!enabled || muted || (id!=='confirm'&&id!=='dialogue-confirm'&&id!=='stairs'&&id!=='slot-jackpot'&&!Object.hasOwn(stepEffects,id)&&!Object.hasOwn(externalEffects,id))) return;
     // A/B page advance and A answer use the same native pulse as menu confirmation.
     // A separate output lets the next letters or question cue start without cancelling it.
     if(id==='dialogue-confirm'){
@@ -143,7 +143,7 @@
     else if(id==='confirm')voiceHoldUntil=0;
     const voice=['dialogue-voice','question','chest-open','wall-bump','confirm'].includes(id), request=voice?++voiceEpoch:0;
     try {
-      const pcm=await buffer(id==='dialogue-confirm'?'confirm':id);
+      const pcm=await buffer(id==='dialogue-confirm'?'confirm':id==='slot-jackpot'?'victory':id);
       if(muted||voice&&request!==voiceEpoch)return;
       if(voice&&voiceNode)try{voiceNode.stop(ctx.currentTime);}catch(_){}
       const node=ctx.createBufferSource(), gain=ctx.createGain();

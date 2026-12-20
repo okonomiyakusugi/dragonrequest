@@ -45,12 +45,31 @@
   if(d==='right'&&py===8&&(px===26||px===27))return 'exchange';
   return null;
  };
- const actors=room=>room===casino?[
-  {id:'endor-poker-dealer',sprite:'endor-poker-dealer',x:19,y:11,dir:'down',solid:true},
-  {id:'endor-coin-seller',sprite:'endor-coin-seller',x:24,y:2,dir:'down',solid:true},
-  {id:'endor-prize-clerk',sprite:'endor-prize-clerk',x:28,y:8,dir:'left',solid:true}
- ]:[];
- const talkAt=()=>null;
+ // Earliest coherent room snapshot in JP FC Chapter 5. Patrol direction
+ // along the same open floor is approximated where only samples exist.
+ const roster=[
+  [6,16,3,'up'],[7,4,12,'down',[3,11,5,13]],[8,8,10,'down'],
+  [9,12,3,'down',[11,2,14,5]],[10,19,11,'down'],[11,18,13,'up'],
+  [12,23,13,'down'],[13,15,7,'down',[14,6,17,8]],[14,28,8,'left'],
+  [15,24,2,'down'],[16,21,6,'down',[20,5,23,7]],[17,19,3,'up',[18,3,21,4]]
+ ];
+ const actors=room=>room===casino?roster.map(([id,x,y,dir,bounds],i)=>({
+  id:'endor-actor-'+id,sprite:'endor-actor-'+id,endorSprite:id-6,x,y,dir,solid:true,
+  ...(bounds?{wander:true,bounds,interval:128,delay:36+i*7}:{}),zone:'chapter'
+ })): [];
+ const messages={"1152":[["＊「ここん　とうざいの　モンスターたちが","わざを　きそいあう　てにあせにぎる","かくとうじょうは　こちら！"],["どのモンスターが　かつか？","ズバりあてて　ガッポりもうけましょう！"]],"1286":[["＊「どうだ？　もうかってるか？"]],"1287":[["＊「よーし　それなら　つよきで　いくんだ。","かってるときは　つよき　だぜ！"]],"1288":[["＊「つきは　そのうち　やってくるさ。","ここは　たえて　がんばれよ！"]],"1597":[["＊「ようこそ　カジノへ。"],["ここでは　コインしか　つかえません。","つきあたりの　キャッシャーで","コインを　かってくださいね"]],"1598":[["＊「やったー！","ダブルアップで　８まいが　１６まい！","もう　やみつきだぜ！"]],"1599":[["＊「きょうは　どうも","ついてないわねえ"]],"1600":[["＊「コインが　たまったら","みぎの　こうかんじょで　しなものに","かえることができます。"]],"1601":[["＊「いくら　かったところで","コインは　おかねには　もどらない。"],["むりをせず","あまった　おかねで　たのしむのが","りこうな　やりかた　だろう"]],"1602":[["＊「おお！　きょうの　かせぎが","ぜんぶパーです。とほほ……。"]],"2323":[["マーニャ「はなしかけないで！","きが　ちるでしょ！"],["マーニャ「まけたぶんを　とりもどして","いもうとのミネアを","びっくりさせてやるんだから！"]]};
+ const layoutPages=pages=>pages.flatMap(lines=>{
+  const sliced=lines.flatMap(line=>Array.from(line).reduce((out,ch,i)=>{if(i%19===0)out.push('');out[out.length-1]+=ch;return out;},[]));
+  return Array.from({length:Math.ceil(sliced.length/4)},(_,i)=>sliced.slice(i*4,i*4+4));
+ });
+ const linesFor={6:2323,7:1286,8:1152,9:1602,11:1598,12:1597,13:1600,16:1601,17:1599};
+ function talkAt(room,x,y,d,tx,ty,live){
+  if(room!==casino)return null;
+  const here=(live||[]).find(n=>(n.cellX??n.x)===tx&&(n.cellY??n.y)===ty);
+  const key=x===8&&y===12&&d==='up'?8:here?.endorSprite===undefined?null:here.endorSprite+6;
+  const id=linesFor[key];if(!id)return null;
+  return {id,pages:layoutPages(messages[id]),actor:here?.id,responses:key===7?{yes:layoutPages(messages[1287]),no:layoutPages(messages[1288])}:null};
+ }
  const stairAt=room=>room===romaria?stair:null;
  root.DQ3EndorCasino=Object.freeze({rooms,transition,passable,slotAt,pokerAt,counterAt,talkAt,actors,stairAt});
 })(globalThis);
