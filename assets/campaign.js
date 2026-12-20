@@ -71,7 +71,7 @@
    const m=data.rooms[room];if(!m)return null;
    if(x<0||y<0||x>=m.w||y>=m.h)return m.outside;
    const changed=[...(globalThis.DQ3FirstKandata?.edits(room,q)||[]),...(globalThis.DQ3Treasure?.edits(room,q)||[]),...(globalThis.DQ3GoldenClawRoute?.edits(room,q)||[]),...(globalThis.DQ3SamanaoQuest?.edits(room,q)||[]),...(globalThis.DQ3PurpleOrb?.edits(room,q)||[]),...(globalThis.DQ3GreenSilver?.edits(room,q)||[]),...(globalThis.DQ3Endgame?.edits?.(room,q)||[]),...(globalThis.DQ3LowerRoute?.edits(room,q)||[]),...(globalThis.DQ3Quest?.edits(room,q)||[]),...(globalThis.DQ3OrbQuest?.edits(room,q)||[]),...(globalThis.DQ3LastKey?.edits(room,q)||[]),...(globalThis.DQ3FieldKeys?.edits(room,q)||[])].find(p=>p[0]===x&&p[1]===y);
-   return changed?.[2]??globalThis.DQ3OpenPerimeter?.claimed(room,x,y)??getGrid(m)[y*m.w+x];
+   return changed?.[2]??getGrid(m)[y*m.w+x];
  }
  // Only measured field boundaries and stairs are actionable for these maps.
  // Other decoded indoor links are not evidence of a traversable transition.
@@ -179,8 +179,8 @@
   if(room==='r132'&&y===30&&(x===10||x===14))return field(30,24);
   const town=townEdge(room,x,y);if(town)return town;
   if(room==='r61'&&(x===52&&(y===16||y===17)||y===-1&&x>=6&&x<=17))return field(128,112);
-  if(room==='r85'&&x===18&&y===55)return enter(80,[15,20],'left',true);
-  if(room==='r80'&&x===-1&&y===36)return enter(150,[7,9],'left');
+  if(room==='r85'&&x===18&&y===55)return {...enter(80,[15,20],'left'),mapEntry:true};
+  if(room==='r80'&&x===-1&&y===36)return {...enter(150,[7,9],'left'),mapEntry:true};
   if(room==='r150'&&x===8&&y===15)return field(36,138);
   if(room==='r51'&&y===40&&x>=0&&x<34)return field(122,129);
   if(room==='r38'&&x===7&&y===13)return field(244,152);
@@ -275,10 +275,10 @@
     if(x===18&&y===43)return enter(2,[13,42],'up');
     if(x===162&&y===58&&(s.quest?.f60b6&4))return enter(4,[9,22],'up');
    }
-   // The authoring table names the left half of each two-tile Isis gate.
-   // The right half is walkable too and leads through the same doorway.
-   if(room==='r150'&&x===8&&y===9)return enter(80,[0,36],'right');
-   if(room==='r80'&&x===16&&y===20)return enter(85,[18,54],'up');
+   // Both halves of the Isis gates use the same entry cue. These doors
+   // join two local maps, so the generic world/settlement cue does not fire.
+   if(room==='r150'&&(x===7||x===8)&&y===9)return {...enter(80,[0,36],'right'),mapEntry:true};
+   if(room==='r80'&&(x===15||x===16)&&y===20)return {...enter(85,[18,54],'up'),mapEntry:true};
    const side=sideStairs[room+':'+x+','+y];if(side)return {room:side[0],pos:side[1],dir:side[2]||dir,stair:true};
    const edge=out(room,x,y,dir);if(edge){
      if(room==='r1'&&edge.room==='surface'&&s.quest?.crownKing)return null;
