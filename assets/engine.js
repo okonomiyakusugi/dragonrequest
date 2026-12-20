@@ -982,7 +982,7 @@
           }
           records.set(r.id,{from,to,before,current});
          }
-         if(!story&&masteryLive())for(const row of party){
+         if(masteryLive())for(const row of party){
           const member=memberById.get(row.id);
           if(!member||row.hp<=0||row.condition==='dead')continue;
           const known=knownAt(member,records.get(row.id)?.to??member.level);
@@ -1009,7 +1009,7 @@
       const rules={...(usesNativePhysical?globalThis.DQ3_NATIVE_RULES?.create()||{}:{}),...(spells?{spells}:{}),...(useHerbs?{items:globalThis.DQ3BattleItems}:{}),...observedHunterFly?.rules,...observedNajimi?.rules,...observedForest,...observedAnt,...mage,
         ...(observedHunterFly&&observedAnt?{enemyAction:q=>observedAnt.enemyAction(q)??observedHunterFly.rules.enemyAction(q)}:{}),...zomaMimic?.rules,...observedVampire,...observedHoimiSlime,...(story?opt.storyBattleRules:{})};
       battle=controller.create({
-        treasury,id:story,encounter,party:formation,onSound:sound,allowDebugSkills:!!debugSession,fighterSkills:!!debugSession||masteryLive()&&((!story&&!zomaMimic)||controller===globalThis.DQ3EndgameBattle||controller===globalThis.DQ3_OROCHI_BATTLE||controller===globalThis.DQ3Baramos),hdJobs:!!debugSession||opt.hdJobs===true&&!story&&!comparisonOnly&&!s.checkpoint&&!zomaMimic,skillsEnabled:opt.skillsEnabled===true&&!story&&!comparisonOnly&&!s.checkpoint&&!zomaMimic,nativeVictoryAudio:!story,nativeAllFled:!story,nativeDrops:!story&&!debugSession&&!zomaMimic&&!comparisonOnly&&!s.checkpoint,dropRng:opt.dropRandom,nativeDefeatAudio:!story&&!comparisonOnly&&!s.checkpoint,rng:opt.battleRandom,
+        treasury,id:story,encounter,party:formation,onSound:sound,allowDebugSkills:!!debugSession,fighterSkills:!!debugSession||masteryLive()&&!zomaMimic,hdJobs:!!debugSession||opt.hdJobs===true&&!comparisonOnly&&!s.checkpoint&&!zomaMimic,skillsEnabled:opt.skillsEnabled===true&&!comparisonOnly&&!s.checkpoint&&!zomaMimic,nativeVictoryAudio:!story,nativeAllFled:!story,nativeDrops:!story&&!debugSession&&!zomaMimic&&!comparisonOnly&&!s.checkpoint,dropRng:opt.dropRandom,nativeDefeatAudio:!story&&!comparisonOnly&&!s.checkpoint,rng:opt.battleRandom,
         nativeCrowCadence:!story&&!comparisonOnly&&!s.checkpoint&&s.room==='surface'&&encounter.id==='crows-788'&&
           formation.length===1&&formation[0].id==='hero'&&formation[0].level===1,
         ...(!story||!comparisonOnly&&!s.checkpoint?{rewardLedger:rewardPlan}:{}),enemyArt:encounter?.enemyArt,dangerRed:()=>addonDanger,reducedMotion,
@@ -1341,6 +1341,8 @@
        const src=(actorRows.r15||[]).find(r=>r.slot===0);
        return src?[mk(src.sprite,a[0]+t*((b?.[0]??a[0])-a[0]),a[1]+t*((b?.[1]??a[1])-a[1]),{id:'trial-priest',dir:q.dir,phase:t>0&&t<.5?1:0})]:[];
       }
+      if(chapterCut?.actor==='kandata'&&chapterCut.scene.room===s.room)
+        return globalThis.DQ3FirstKandata.sceneActors(chapterCut.scene,chapterCut.age,chapterCut.base);
       if(s.room==='r178'&&rescuePose){
         return rescueActors().map(v=>mk(v.sprite,v.x,v.y,v));
       }
@@ -1364,7 +1366,7 @@
       return (room().npcs||[]).filter(n=>!n.flag||s.flags[n.flag]);
     }
     function npcs(){
-      const known=residents?.view(residentVisible)||[];
+      const known=(chapterCut?.actor==='kandata'&&chapterCut.scene.room===s.room)?[]:residents?.view(residentVisible)||[];
       const fixed=[...legacyNpcs(),...assaramActors()];
       const replaced=globalThis.DQ3_NPC_DATA?.replaces?.[s.room]||[];
       return [...fixed.filter(n=>!replaced.includes(n.sprite)),...known].filter(n=>!globalThis.DQ3Interiors||globalThis.DQ3Interiors.visible(roofView(),n));
@@ -1735,7 +1737,7 @@
       }));
       say('npc:1725',levelsPage,pages(1725));
     }
-    function kingLater(origin='king',continueJourney=null,skipGreeting=false){
+    function kingLater(origin='king',continueJourney=null,skipGreeting=false,afterRecord=null){
       const goodbye=yes=>{
        if(yes&&continueJourney){continueJourney();return;}
        say(yes?'npc:1712':'npc:1713',null,[
@@ -1743,7 +1745,7 @@
           {carry:true,blink:yes,wait:yes,autoFrames:80})
        ]);
       };
-      const go=recorded=>say('npc:1711',goodbye,[
+      const go=recorded=>afterRecord?afterRecord():say('npc:1711',goodbye,[
         special(recorded?'kingTravelAfterSave':'kingTravelAfterNoSave',['＊「どうじゃ？　また　すぐに','たびだつ　つもりか？'],{choice:true,carry:true})
       ]);
       const save=()=>say('npc:1710',yes=>{
@@ -1813,8 +1815,20 @@
       chapterCut={...config,age:-(config.delay||0),i:0,actor:config.actor||'nord',dir:track==='nordLead'?'up':'down'};
       s.mode='sequence';s.goal=config.actor==='priest'?'しんかんを　まつ':'ノルドを　まつ';clearInputs();emit();return true;
     }
+    function startKandataCut(key){
+      const tower=globalThis.DQ3FirstKandata,scene=tower?.scene(key);
+      if(!scene||scene.room!==s.room)return;
+      chapterCut={actor:'kandata',scene,age:0,base:tower.actors(s.room,s.quest,actorRows[s.room]||[])};
+      s.mode='sequence';clearInputs();emit();
+    }
     function tickChapterCut(){
       const q=chapterCut;
+      if(q.actor==='kandata'){
+        inputs.length=0;q.age++;
+        for(const t of q.scene.tracks)if(q.age===t.at)sound(t.cue);
+        if(q.age<q.scene.end)return;
+        chapterCut=null;s.mode='walk';doQuest(q.scene.after);emit();return;
+      }
       if(q.actor==='rescue'){
         inputs.length=0;if(++q.age<q.end)return;
         chapterCut=null;s.mode='walk';rescuePose=q.after?'middle':null;
@@ -1868,7 +1882,7 @@
       const talking=kind==='talk';
       const storyItem=talking&&s.room==='r113'&&s.x===9&&s.y===7&&s.dir==='up'?shipQuest?.PEPPER:
         talking&&s.room==='r141'&&({'4,4':'right','6,4':'left','5,3':'down','5,5':'up'})[s.x+','+s.y]===s.dir?globalThis.DQ3SamanaoQuest?.STAFF:
-        talking&&s.room==='r74'&&s.x===18&&s.y===4&&s.dir==='up'?'きんのかんむり':
+        talking&&s.room==='r74'&&(extra.actorId==='r74actor1'||s.x===18&&s.y===4&&s.dir==='up')?'きんのかんむり':
         (talking||kind==='elfExchange')&&s.room==='r132'&&s.x===24&&s.y===7&&s.dir==='up'?'ゆめみるルビー':null;
       const reserveTradeNames=talking&&s.room==='r42'?reserveQuestItems().map(r=>r.item).filter(item=>['せいなるまもり','たいようのいし','あまぐものつえ'].includes(item)):[];
       const storyOwner=storyItem?(fieldParty().find(a=>a.items?.includes(storyItem))?.id||(inReserve(storyItem)?'reserve':null)):null;
@@ -1974,13 +1988,19 @@
         if(r.reserveAwarded){showReserveReceipt(r.reserveAwarded,()=>{if(r.after)doQuest(r.after,{...r.afterExtra,...ownerExtra});});return;}
         if(r.answer)doQuest('answer',{question:r.answer,yes,...ownerExtra,...r.afterExtra});
         else if(r.after)doQuest(r.after,{...r.afterExtra,...ownerExtra});
-        else if(r.nativeRecordOrigin==='romaria')kingLater('romaria');
+        else if(r.nativeRecordOrigin==='romaria')kingLater('romaria',null,false,r.afterRecord?()=>doQuest(r.afterRecord,{owner}):null);
         else if(r.cut==='shoalRises'){doQuest('shoalRises',{owner});s.goal='ほこらが　あらわれた';emit();}
         else if(r.cut&&startLateCut(r.cut,r)){}
         else if(r.cut){if(!startChapterCut(r.cut)){if(r.cut==='portoga-ship-granted')s.goal='ふねを　てにいれた';emit();}}
+        else if(r.kandataScene)startKandataCut(r.kandataScene);
         else if(r.jump){
           if(r.jump.layer)s.layer=r.jump.layer;
           if(r.arrival){setScene(r.jump.room,r.jump.pos,r.jump.dir);doQuest(r.arrival,{owner});}
+          else if(r.jump.cut==='giagaDrop'){
+            bitmap(phasedBackground(source(r.jump.room),r.jump.room));
+            if(!fxEnabled)sound('giaga-drop');
+            beginScreenCut('giagaDrop',()=>setScene(r.jump.room,r.jump.pos,r.jump.dir));
+          }
           else stairScene(r.jump.room,r.jump.pos,r.jump.dir,r.jump.frames||80,false);
         }
         else if(r.arpTrap){const encounter=globalThis.DQ3ArpTrap?.encounter();if(encounter)beginScreenCut('battle',()=>startBattle(encounter,null));}
@@ -2133,11 +2153,11 @@
     }
     const spellDestinations=[
       ['aliahan','アリアハン','town',172,219,168,220],['reeve','レーベ','r9',159,193,159,187],['romaria','ロマリア','r1',52,89,50,87],
-      ['portoga','ポルトガ','r10',26,98,24,98],['baharata','バハラタ','r14',113,154,118,158]
-    ].map(([id,name,town,x,y,dockX,dockY])=>({id,name,town,room:'surface',pos:[x,y],dir:'down',dock:[dockX,dockY]}));
+      ['kazave','カザーブ','r20',65,39],['portoga','ポルトガ','r10',26,98,24,98],['baharata','バハラタ','r14',113,154,118,158]
+    ].map(([id,name,town,x,y,dockX,dockY])=>({id,name,town,room:'surface',pos:[x,y],dir:'down',dock:Number.isInteger(dockX)&&Number.isInteger(dockY)?[dockX,dockY]:null}));
     function spellContext(){
       const openSky=worldLayer(s.room)||(s.room==='town'&&!luidaInside()&&!indoor())||
-        (['r1','r9','r10','r14'].includes(s.room)&&!roofAt(s.x,s.y));
+        (['r1','r9','r10','r14','r20'].includes(s.room)&&!roofAt(s.x,s.y));
       const dungeon=['r45','r62','r228','r229','r230','r231','r46','r163','r164','r165','r47','r48','r52','r59','r60','r151','r152','r159','r160','r161','r162','r178','r207','r208','r209','r210','r211','r212','r213','r214','r215','r216','r237','r8','r57','r167','r64','r239','r240','r241','r242','r200','r201','r202','r203'].includes(s.room);
       const sealing=['r197','r195','r56'].includes(s.room);
       const escapeBlocked=sealing||['r204','r7','r146','r147','r83'].includes(s.room)||worldLayer(s.room)&&!s.aboard;
@@ -2152,7 +2172,7 @@
       if(type==='return'&&s.quest.shipGranted&&(s.quest.f60b8&192)===128&&Array.isArray(d.dock)){
         s.quest.boat={room:'surface',x:d.dock[0],y:d.dock[1],dir:'down'};s.aboard=false;
       }
-      if(withRuraSound)sound('rura-warp');
+      if(withRuraSound)sound(typeof withRuraSound==='string'?withRuraSound:'rura-warp');
       s.goal=d.name||'もどってきた';stairScene(d.room,d.pos,d.dir||'down',90,false);
     }
     function openChimeraWing(owner,slot){
@@ -2180,8 +2200,8 @@
         if(!applyFieldParty(rows)){
           fieldPanel=origin;fieldNotice(['しかし　なにも　おこらなかった。']);return;
         }
-        closeFieldPanel(false);sound('rura-cast');
-        fieldNotice([a.name+'は　キメラのつばさを','つかった！'],()=>applyFieldWarp(d,'return',true));
+        closeFieldPanel(false);
+        fieldNotice([a.name+'は　キメラのつばさを','つかった！'],()=>applyFieldWarp(d,'return','chimera-wing'));
       },draw(canvas,h){
         origin?.api?.draw?.(canvas,h);
         const ds=view().destinations,first=Math.max(0,cursor-5),shown=ds.slice(first,first+6);
@@ -3157,6 +3177,12 @@
       const n=npcs().find(n=>(n.cellX??n.x)===x&&(n.cellY??n.y)===y)
         ||npcs().find(n=>n.walk?.x===x&&n.walk?.y===y&&Math.abs(n.x-x)+Math.abs(n.y-y)<=0.55)
         ||(counter||prisonBars?npcs().find(n=>(n.cellX??n.x)===x+dx&&(n.cellY??n.y)===y+dy&&(!prisonBars||n.slot===0||n.slot===2)):null);
+      if(n?.id==='r74actor1'&&!royalSleeping&&doQuest('talk',{actorId:n.id}))return;
+      const royalLine=globalThis.DQ3FirstKandata?.residentSpeech?.(s.room,n,s.quest,regionalNight());
+      if(Number.isInteger(royalLine)&&dialogue(royalLine))return;
+      if(Array.isArray(royalLine)){
+        residents?.face(n.id,s.dir);say('romariaRoyal:'+n.id,null,[royalLine]);return;
+      }
       // Rev0A: traced venue rosters share the arena service slot numbers.
       if(['r72','r154','r135','r153'].includes(s.room)&&n&&[s.room+'actor'+n.slot,...(['r135','r153'].includes(s.room)?[s.room+'actor'+n.slot+'night']:[])].includes(n.id)&&(n.slot===6||n.slot===7)){
         const approach=n.slot===7?(s.x===3&&s.y===12&&s.dir==='left')||(s.room==='r72'&&s.x===1&&s.y===13&&s.dir==='up'):
