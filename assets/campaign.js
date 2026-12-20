@@ -179,6 +179,9 @@
   if(room==='r132'&&y===30&&(x===10||x===14))return field(30,24);
   const town=townEdge(room,x,y);if(town)return town;
   if(room==='r61'&&(x===52&&(y===16||y===17)||y===-1&&x>=6&&x<=17))return field(128,112);
+  // FC Rev0A west window: from (0,10), a west step returns to the field
+  // one tile west of the original Isis entry (36,138). No other wall is open.
+  if(room==='r86'&&x===-1&&y===10&&dir==='left')return {...field(35,138),dir:'left',cut:'giagaDrop'};
   if(room==='r85'&&x===18&&y===55)return {...enter(80,[15,20],'left'),mapEntry:true};
   if(room==='r80'&&x===-1&&y===36)return {...enter(150,[7,9],'left'),mapEntry:true};
   if(room==='r150'&&x===8&&y===15)return field(36,138);

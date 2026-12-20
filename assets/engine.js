@@ -588,7 +588,7 @@
       if(id!==s.room)baharataNorthRetry=id==='r178'&&s.quest.baharataStage===3&&!s.quest.shipBattle;
       if(id==='upstairs'&&s.flags.departed){elderX=112;elderY=80;elderAge=0;elderStep=0;elderTarget=null;elderDir='left';}
       if(id==='town')s.flags.kingFarewell=false;
-      const reached=[...spellDestinations,...lowerWingDestinations].find(d=>d.town===id)?.id;
+      const reached=returnCatalog.find(d=>d.maps.includes(id))?.id;
       if(reached&&Array.isArray(s.visited)&&!s.visited.includes(reached))s.visited.push(reached);
       if(!['r12','r122'].includes(id)||!s.quest.overworldNight)assaram=null;
       if(assaram?.split&&s.room==='r122'&&id==='r12'&&assaram.stage==='inside')assaram.backtrack=true;
@@ -690,7 +690,7 @@
     }
     function advance(answer,manual=false){
       const p=dlg.pages[s.page];
-      if(!readyDialogue()||p.cueAt>dlg.age)return;
+      if(p.warpAt?dlg.age<p.warpAt:!readyDialogue()||p.cueAt>dlg.age)return;
       if(s.event==='king'&&s.page===7&&!s.flags.reward){
         s.gold+=50;s.items.push('たびびとのふく','こんぼう','こんぼう','ひのきのぼう');s.flags.reward=true;
       }
@@ -1101,14 +1101,14 @@
       });
       clearInputs();credits.delete('battle');priorBattleCue=null;s.mode='battle';s.goal=story?'たたかい':s.room==='lower'?'アレフガルドで　せんとう':'たたかい';emit();return true;
     }
-    function stairScene(id,at,dir,frames,cue=frames!==744){
+    function stairScene(id,at,dir,frames,cue=frames!==744,warpAnchor=null){
       if(cue)sound('stairs');
       bitmap(phasedBackground(source(id),id));
       if(id==='town'&&at[0]===6&&at[1]===10)bitmap(phasedBackground(luidaImage,id));
-      if(opt.fastTransitions){setScene(id,at,dir,true);return;}
+      if(opt.fastTransitions){setScene(id,at,dir,true);if(warpAnchor)s.escapeAnchor=warpAnchor;return;}
       for(const [k,b] of held)if(D[b])stairSources.add(k);
       opt.onStairLanding?.();
-      stairsCut={id,at,dir,age:0,frames};
+      stairsCut={id,at,dir,age:0,frames,warpAnchor};
       s.mode='stair';inputs.length=0;emit();
     }
     function waterAt(id,x,y){
@@ -1696,7 +1696,7 @@
       for(const wins of Object.values(masteryRecord))noteJobs(Object.keys(wins));
       const {gold,hp,mp,experience,items,crowTrace}=d.hero;
       Object.assign(s,{gold,casinoCoins:counters?.normalize(d.casinoCoins)??0,hp,mp,experience,items,heroGrowthStats:validGrowthStats(d.hero.growthStats)?d.hero.growthStats.slice():undefined,heroSeedMods:globalThis.DQ3FieldStatItems?.restore(d.hero.seedMods),reserveBag:reserve?.restore(d.reserveBag)||[],vault:globalThis.DQ3FieldVault?.normalize(d.vault),vaultMerchantMigrated:d.vaultMerchantMigrated===true,vaultPending:cleanVaultPending(d.vaultPending),equipment:Array.isArray(d.hero.equipment)?d.hero.equipment.filter(i=>typeof i==='string'&&items.includes(i)).slice(0,8):initialEquipment.filter(i=>items.includes(i)),condition:d.hero.condition??null,equippedSlots:Array.isArray(d.hero.equippedSlots)?d.hero.equippedSlots.filter(i=>Number.isInteger(i)&&i>=0&&i<items.length):undefined,quest:quest?.restore(d.quest)||{},complete:true,
-        aboard:false,checkpoint:false,escapeAnchor:null,visited:['aliahan',...new Set((Array.isArray(d.hero.visited)?d.hero.visited:[]).filter(id=>id!=='aliahan'&&[...spellDestinations,...lowerWingDestinations].some(k=>k.id===id)))],flags:{audience:true,reward:true,wake:true,stairs:true,departed:true,escorted:true,travelClothes:true,crowTrace},
+        aboard:false,checkpoint:false,escapeAnchor:null,visited:restoreReturnVisits(d.hero.visited,d.origin),flags:{audience:true,reward:true,wake:true,stairs:true,departed:true,escorted:true,travelClothes:true,crowTrace},
         goal:'開発版の記録から再開'});
       if(s.quest.shipBattle)s.quest.shipBattle=null;
       s.quest.fieldDoors=[];
@@ -2083,9 +2083,10 @@
       if(!dlg)s.mode=returnToMenu?'menu':'walk';
       emit();
     }
-    function fieldNotice(lines,after,cue,cueAt=18){
+    function fieldNotice(lines,after,cue,cueAt=18,warpAt=0){
       const pages=Array.isArray(lines[0])?lines.map(p=>({lines:p,blink:true})):[{lines,blink:true}];
       if(cue)pages[0]={...pages[0],cue,cueAt};
+      if(warpAt)pages[pages.length-1]={...pages.at(-1),warpAt,blink:false,wait:false};
       say('fieldNotice',()=>{
        after?.();if(fieldPanel&&!dlg){s.mode='fieldPanel';emit();}
       },pages);
@@ -2196,33 +2197,84 @@
       }
       return false;
     }
-    const spellDestinations=[
-      ['aliahan','アリアハン','town',172,219,168,220],['reeve','レーベ','r9',159,193,159,187],['romaria','ロマリア','r1',52,89,50,87],
-      ['kazave','カザーブ','r20',65,39],['assaram','アッサラーム','r12',86,111],['portoga','ポルトガ','r10',26,98,24,98],['baharata','バハラタ','r14',113,154,118,158]
-    ].map(([id,name,town,x,y,dockX,dockY])=>({id,name,town,room:'surface',pos:[x,y],dir:'down',dock:Number.isInteger(dockX)&&Number.isInteger(dockY)?[dockX,dockY]:null}));
-    const lowerWingDestinations=[
-      ['ladatorm','ラダトーム','r7',62,53],['domdora','ドムドーラ','r18',44,99],
-      ['maira','マイラ','r26',123,20],['melkido','メルキド','r16',92,112],
-      ['rimuldar','リムルダール','r17',121,82]
-    ].map(([id,name,town,x,y])=>({id,name,town,room:'lower',pos:[x,y],dir:'down'}));
-    const wingSquares=new Set(['town','castle','r6','r7','r12','r16','r17','r18','r35','r80',
+    // Shared per-book travel registry: add landmarks only on actual arrival.
+    // Existing outdoor landings are preserved; new routes use the same entry
+    // resolver as walking, so a map state change cannot misroute the spell.
+    const travelRows=[
+      ['aliahan','アリアハン','town',172,219,168,220],['reeve','レーベ','r9',159,193,159,187],
+      ['meadow-shrine','そうげんのほこら','r27',188,215],['cape-cave','みさきのどうくつ','r45',159,223],
+      ['najimi','ナジミのとう','r60',165,218],['forest-shrine','もりのほこら','r151',163,200],
+      ['ijinaicave','いざないのどうくつ','r152',190,209],['romaria','ロマリア','r1',52,89,50,87],
+      ['road-shrine','かいどうのほこら',roadShrine?.id],
+      ['romaria-gate','ロマリアのかんしょ','r43 r44',38,73],
+      ['kazave','カザーブ','r20',65,39],['shampane','シャンパーニのとう','r63',30,60],
+      ['noaniels','ノアニール','r11',56,20],['elf-village','エルフのかくれざと','r132',30,24],
+      ['underground-lake','ちていのみずうみ','r46',32,28],['assaram','アッサラーム','r12',86,111],
+      ['nord-cave','ノルドのどうくつ','r47 r48',93,104],['desert-shrine','さばくのほこら','r30',56,147],
+      ['isis','イシス','r150 r80 r85 r86 r87',36,139],['pyramid','ピラミッド','r59',34,117],
+      ['olivia','オリビアのみさき','r33',88,75],['baharata','バハラタ','r14',113,154,118,158],
+      ['kandata-hideout','ひとさらいのアジト','r52',120,146],['dharma','ダーマ','r51',122,129],
+      ['garuna','ガルナのとう','r61',128,112],['muor','ムオル','r22',158,99],
+      ['portoga','ポルトガ','r10',26,98,24,98],['edinbear','エジンベア','r2',18,43],
+      ['traveler-shrine','たびびとのほこら','r36',151,142],['tedanki','テドン','r21',42,189],
+      ['jipang','ジパング','r23',157,147],['orochi-cave','おろちのどうくつ','r53',158,146],
+      ['shoal','あさせのほこら','r4',162,58],['samanao','サマンオサ','r6',215,154],
+      ['ra-cave','ラーのどうくつ','r55',228,168],['pirate-house','かいぞくのいえ','r24',223,203],
+      ['luzami','ルザミ','r19',209,243],['sue','スー','r25',214,76],['merchant-town','しょうにんのまち','r114 r115 r116 r117',237,75],
+      ['arp','アープのとう','r62',203,101],['greenlad','グリンラッド','r141',194,25],
+      ['prison-shrine','ほこらのろうごく','r29',78,71],['lancel','ランシール','r15',108,214],
+      ['liamland','レイアムランド','r37',53,245],['necro-cave','ネクロゴンドのどうくつ','r50 r49',52,180],
+      ['necro-shrine','ネクロゴンドのほこら','r32',57,171],['giaga','ギアガのおおあな','r166 r198',62,169],
+      ['baramos','バラモスのしろ','r3',51,171],['dragon-queen','りゅうのじょおうのしろ','r35',103,49]
+    ];
+    const lowerRows=[
+      ['ladatorm','ラダトーム','r7 r105 r107',62,53],['maou-cave','まおうのつめあと','r56',47,21],
+      ['mountain-cave','いわやまのどうくつ','r57',48,66],['domdora','ドムドーラ','r18',44,99],
+      ['melkido','メルキド','r16',92,112],['spirit-shrine','せいれいのほこら','r41',99,122],
+      ['holy-shrine','せいなるほこら','r40',24,13],['rimuldar','リムルダール','r17',121,82],
+      ['swamp-cave','ぬまちのどうくつ','r58',123,53],['maira','マイラ','r26',123,20],
+      ['rubiss','ルビスのとう','r64',100,10],['zoma','ゾーマのしろ','r8',67,58]
+    ];
+    const fieldLandings=new Set(['aliahan','reeve','romaria','kazave','assaram','isis','portoga','baharata',
+      'ladatorm','domdora','melkido','rimuldar','maira']);
+    const buildReturnRows=(rows,room)=>rows.filter(row=>row[2]).map(([id,name,rooms,x,y,dockX,dockY])=>{
+      const local=rooms.split(' '),road=id==='road-shrine';
+      const marker=road?roadShrine?.at??null:[x,y];
+      return {id,name,maps:local,marker,room,pos:[x,y],dir:'down',dock:Number.isInteger(dockX)&&Number.isInteger(dockY)?[dockX,dockY]:null};
+    });
+    const returnCatalog=[...buildReturnRows(travelRows,'surface'),...buildReturnRows(lowerRows,'lower')]
+      .filter(d=>Array.isArray(d.marker));
+    const restoreReturnVisits=(values,origin)=>[...new Set([
+      'aliahan',...(origin==='romaria'?['romaria']:origin==='isis'?['isis']:origin==='ladatorm'?['ladatorm']:[]),
+      ...(Array.isArray(values)?values.filter(id=>returnCatalog.some(d=>d.id===id)):[])
+    ])];
+    function knownReturnDestinations(){
+      const region=s.layer==='lower'?'lower':'surface';
+      return returnCatalog.filter(d=>d.room===region&&s.visited.includes(d.id)).flatMap(d=>{
+        if(fieldLandings.has(d.id))return [d];
+        const [x,y]=d.marker;
+        // Only resolve portals on this world, and only to the intended place.
+        for(const dir of ['up','left','right','down']){
+          const a=chapterTransition({...s,room:region,x,y,dir,aboard:false,airborne:false,complete:true});
+          if(!a?.aboard&&a?.pos&&d.maps.includes(a.room))return [{...d,room:a.room,pos:a.pos,dir:a.dir,anchor:{id:'entrance',name:'そとへ　でた',room:region,pos:[x,y],dir:'down'}}];
+        }
+        return [];
+      });
+    }
+    const townOpenSky=new Set(['town','castle','r1','r6','r7','r9','r10','r11','r12','r14','r15','r16','r17','r18','r19','r20','r21','r22','r23','r24','r25','r26','r35','r51','r80','r85','r150',
       ...(globalThis.DQ3MerchantQuest?.phases?.map(p=>p.room)||[])]);
+    const travelSky=()=>worldLayer(s.room)||((townOpenSky.has(s.room)||room().outer===true)&&
+      !roofAt(s.x,s.y)&&!luidaInside()&&!indoor());
     function wingContext(){
-      const outside=worldLayer(s.room)||
-        ((wingSquares.has(s.room)||room().outer===true)&&
-         !roofAt(s.x,s.y)&&!luidaInside()&&!indoor());
-      const visits=s.layer==='lower'?lowerWingDestinations:spellDestinations;
-      return {canReturn:outside&&!s.aboard&&!airborne()&&!s.quest.crownKing,
-        returnDestinations:visits.filter(d=>s.visited.includes(d.id))};
+      return {canReturn:travelSky()&&!s.aboard&&!airborne()&&!s.quest.crownKing,returnDestinations:knownReturnDestinations()};
     }
     function spellContext(){
-      const openSky=worldLayer(s.room)||(s.room==='town'&&!luidaInside()&&!indoor())||
-        (['r1','r9','r10','r12','r14','r20'].includes(s.room)&&!roofAt(s.x,s.y));
+      const openSky=travelSky()&&!airborne()&&!s.quest.crownKing;
       const dungeon=['r45','r62','r228','r229','r230','r231','r46','r163','r164','r165','r47','r48','r52','r59','r60','r151','r152','r159','r160','r161','r162','r178','r207','r208','r209','r210','r211','r212','r213','r214','r215','r216','r237','r8','r57','r167','r64','r239','r240','r241','r242','r200','r201','r202','r203'].includes(s.room);
       const sealing=['r197','r195','r56'].includes(s.room);
       const escapeBlocked=sealing||['r204','r7','r146','r147','r83'].includes(s.room)||worldLayer(s.room)&&!s.aboard;
       return {room:s.room,x:s.x,y:s.y,surface:s.room==='surface',outdoors:openSky,
-        aboard:s.aboard,canReturn:openSky&&!s.aboard,returnDestinations:spellDestinations.filter(d=>s.visited.includes(d.id)),
+        aboard:s.aboard,canReturn:openSky&&!s.aboard,returnDestinations:knownReturnDestinations(),
         escapeDestination:dungeon&&!escapeBlocked?s.escapeAnchor:null,blockedReturnSpends:dungeon||escapeBlocked&&!worldLayer(s.room),
         canEscape:escapeBlocked?false:undefined,escapeBlockedText:sealing?'しかし　じゅもんは　かきけされた！':undefined,
         effects:{repel:true,door:true,curse:true,time:true,chest:true,hazard:true,invisible:true}};
@@ -2233,7 +2285,7 @@
         s.quest.boat={room:'surface',x:d.dock[0],y:d.dock[1],dir:'down'};s.aboard=false;
       }
       if(withFlightSound)sound(withFlightSound==='spell'?'rura-spell-flight':'rura-flight');
-      s.goal=d.name||'もどってきた';stairScene(d.room,d.pos,d.dir||'down',90,false);
+      s.goal=d.name||'もどってきた';stairScene(d.room,d.pos,d.dir||'down',withFlightSound?(withFlightSound==='spell'?80:81):90,false,d.anchor);
     }
     function openChimeraWing(owner,slot){
       const item='キメラのつばさ',inventory=globalThis.DQ3FieldInventory;
@@ -2247,7 +2299,7 @@
         fieldNotice(['しかし　なにも　おこらなかった。']);return 'submenu';
       }
       let cursor=0;
-      const view=()=>({stage:'destination',cursor,destinations:wingContext().returnDestinations.map(d=>d.name)});
+      const view=()=>({stage:'destination',cursor,destinations:ctx.returnDestinations.map(d=>d.name)});
       fieldPanel={kind:'wing',api:{view,input(k){
         if(k==='b'){fieldPanel=origin;sound('cancel');emit();return;}
         const c=wingContext(),ds=c.returnDestinations;
@@ -2271,11 +2323,11 @@
           fieldPanel=origin;fieldNotice(['しかし　なにも　おこらなかった。']);return;
         }
         closeFieldPanel(false);
-        fieldNotice([a.name+'は　キメラのつばさを','つかった！'],()=>applyFieldWarp(d,'return',true));
+        fieldNotice([a.name+'は　キメラのつばさを','つかった！'],()=>applyFieldWarp(d,'return',true),null,0,69);
       },draw(canvas,h){
         origin?.api?.draw?.(canvas,h);
         const ds=view().destinations,first=Math.max(0,cursor-5),shown=ds.slice(first,first+6);
-        h.windowBox(64,128,80,16+Math.max(1,shown.length)*16,'どこへ');
+        h.windowBox(64,128,Math.max(80,24+8*Math.max(0,...shown.map(n=>[...n].length))),16+Math.max(1,shown.length)*16,'どこへ');
         shown.forEach((n,i)=>h.text(n,80,144+i*16));
         if(shown.length)h.cursor(72,144+(cursor-first)*16);
       }}};
@@ -2331,7 +2383,7 @@
         fieldNotice(lines?.length?lines:['しかし　なにも　おこらなかった！']);
        }
        if(r.ok&&r.transition)applyFieldWarp(r.transition.to,r.transition.type,successfulRura?'spell':false);
-      },castCue,successfulRura?0:18);
+      },castCue,successfulRura?25:18,successfulRura?56:0);
       return true;
     }
     const whistle=Object.freeze({id:'whistle',label:'くちぶえ',mp:0});
@@ -2434,7 +2486,7 @@
       emit();return true;
     }
     function basicSpellMenu(){
-      let owner=0,choice=0,targ=0,stage='owner',book='spells';
+      let owner=0,choice=0,targ=0,stage='owner',book='spells',ds=[];
       const clamp=(n,len)=>Math.min(Math.max(0,n),Math.max(0,len-1));
       const roster=()=>fieldParty();
       const spells=actor=>globalThis.DQ3FieldSpells?.list(actor)||[];
@@ -2446,7 +2498,6 @@
         if((k==='left'||k==='right')&&stage==='list'&&(book==='skills'||skills(member).length)){
           book=book==='skills'?'spells':'skills';choice=0;sound('cursor');emit();return;
         }
-        const ds=spellContext().returnDestinations;
         if(k==='b'){
           if(stage==='owner')closeFieldPanel(true);
           else if(stage==='list'){stage='owner';choice=0;book='spells';}
@@ -2466,7 +2517,7 @@
           }else if(stage==='list'&&ss[choice]){
             if(book==='skills'){sound('confirm');castJobFieldSkill(ss[choice].id,member.id);return;}
             if(member.mp<ss[choice].mp){fieldNotice(['ＭＰが　たりない！']);return;}
-            if(ss[choice].target==='destination'&&(spellContext().canReturn||spellContext().blockedReturnSpends)){stage='destination';targ=0;}
+            if(ss[choice].target==='destination'&&(spellContext().canReturn||spellContext().blockedReturnSpends)){ds=knownReturnDestinations();stage='destination';targ=0;}
             else if(['ally','member','single','living','dead','single-ally'].includes(ss[choice].target)){stage='target';targ=0;}
             else castFieldSpell(rows[owner].id,ss[choice].id);
           }else if(stage==='target')castFieldSpell(rows[owner].id,ss[choice].id,rows[targ].id);
@@ -2492,9 +2543,12 @@
           }else pane(160,16,80,'じゅもん',ss.slice(first,first+9).map(r=>r.name),choice-first);
         }
         if(stage==='target')pane(32,48,64,'だれに',rows.map(r=>r.name),targ);
-        if(stage==='destination'){const first=Math.max(0,targ-5);pane(64,128,80,'どこへ',spellContext().returnDestinations.slice(first,first+6).map(r=>r.name),targ-first);}
+        if(stage==='destination'){
+          const first=Math.max(0,targ-5),shown=ds.slice(first,first+6).map(r=>r.name);
+          pane(64,128,Math.max(80,24+8*Math.max(0,...shown.map(n=>[...n].length))),'どこへ',shown,targ-first);
+        }
       }
-      return {input,draw,view:()=>({stage,owner,choice,targ,book})};
+      return {input,draw,view:()=>({stage,owner,choice,targ,book,destinations:stage==='destination'?ds.map(d=>d.name):undefined})};
     }
     function showReserveReceipt(item,done){
       say('reserveReceived',done,[{lines:[item+'を','ふくろに　いれた。'],blink:true}]);
@@ -3587,6 +3641,7 @@
         if(++q.age>=q.frames){
           stairsCut=null;
           setScene(q.id,q.at,q.dir,true);
+          if(q.warpAnchor)s.escapeAnchor=q.warpAnchor;
           if(maps[q.id]?.name)s.goal=maps[q.id].name;
           if(q.id==='town'&&q.at[0]===6&&q.at[1]===10)s.flags.luidaInterior=true;
           if(q.id==='town'&&q.at[0]===6&&q.at[1]===39)s.flags.homeInterior=true;
@@ -3661,7 +3716,7 @@
         if(dlg.readyAge===null&&readyDialogue()){dlg.readyAge=dlg.age;dlg.holdAtReady=heldConfirm();}
         const p=dlg.pages[s.page];
         const scripted=openingAuto(s.event,s.page);
-        if(scripted?dlg.age>=scripted:autoDialogue(p)&&dlg.age>maxChars(p)*1.35+(p.autoFrames||45))advance();
+        if(p.warpAt?dlg.age>=p.warpAt:scripted?dlg.age>=scripted:autoDialogue(p)&&dlg.age>maxChars(p)*1.35+(p.autoFrames||45))advance();
       }
       if(walk&&(!walk.olivia||s.mode==='walk')){
         const dash=dashSources.size>0&&canDash()&&!walk.forced&&!walk.arena&&!walk.olivia&&!walk.flight&&!rockMove;
