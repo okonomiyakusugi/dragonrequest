@@ -1902,12 +1902,17 @@
         (talking||kind==='elfExchange')&&s.room==='r132'&&s.x===24&&s.y===7&&s.dir==='up'?'ゆめみるルビー':null;
       const reserveTradeNames=talking&&s.room==='r42'?reserveQuestItems().map(r=>r.item).filter(item=>['せいなるまもり','たいようのいし','あまぐものつえ'].includes(item)):[];
       const storyOwner=storyItem?(fieldParty().find(a=>a.items?.includes(storyItem))?.id||(inReserve(storyItem)?'reserve':null)):null;
-      const owner=extra.owner||storyOwner||(guild&&!guild.snapshot().party.includes('hero')?guild.snapshot().party[0]:'hero');
+      const active=fieldParty();
+      // Search rewards may stay in dialogue for several pages. Pick the
+      // first available carrier now, and let the existing callback keep it.
+      // Explicit item owners (keys, trades, reserve) still take priority.
+      const searchOwner=kind==='search'?active.find(a=>a.items?.length<8)?.id:null;
+      const owner=extra.owner||storyOwner||searchOwner||(guild&&!guild.snapshot().party.includes('hero')?guild.snapshot().party[0]:'hero');
       const bagItem=extra.item||extra.reserveStoryItem||storyItem;
-      const bag=owner==='reserve'?(inReserve(bagItem)?[bagItem]:[]):owner==='hero'?s.items:fieldParty().find(a=>a.id===owner)?.items||[];
+      const bag=owner==='reserve'?(inReserve(bagItem)?[bagItem]:[]):owner==='hero'?s.items:active.find(a=>a.id===owner)?.items||[];
       const m=nativeData(),input={kind,owner,goldenClawsResearch:s.goldenClawsResearch,room:s.room,world:s.layer,oliviaPush:!!olivia,night:s.quest.overworldNight===true,airborne:airborne(),
-        partyBags:Object.fromEntries(fieldParty().map(p=>[p.id,p.items])),
-        partyRows:fieldParty().map(p=>({...p,slot:p.id==='hero'?-1:guild?.snapshot().roster.findIndex(a=>a.id===p.id)})),
+        partyBags:Object.fromEntries(active.map(p=>[p.id,p.items])),
+        partyRows:active.map(p=>({...p,slot:p.id==='hero'?-1:guild?.snapshot().roster.findIndex(a=>a.id===p.id)})),
         roomId:m?.id,roomType:m?.type,width:m?.w,height:m?.h,
         properties:m?.properties,outsideTile:m?.outside,rawTile:(x,y)=>nativeTile(x,y),
         x:s.x,y:s.y,dir:s.dir,items:bag,reserveTradeNames,party:guild?.snapshot().party||['hero'],aboard:s.aboard,...extra,reserveAward:reserveDecision?.item};
