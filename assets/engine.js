@@ -113,7 +113,8 @@
     const nativeSampler=opt.encounters!==false&&opt.nativeEncounters===true?nativeEncounterRules?.create({rng:opt.encounterRandom??opt.battleRandom}):null;
     const quest=globalThis.DQ3Quest,ramia=globalThis.DQ3Ramia,ghost=globalThis.DQ3GhostField;
     const lowerWorld=globalThis.DQ3World?.lower;
-    const maps={...(lowerWorld?{lower:{name:"アレフガルド",w:lowerWorld.w,h:lowerWorld.h,pad:0,image:"./assets/surface-atlas.png"}}:{}),...(raw.rooms||raw),...(campaign?.rooms||{}),...(ext?{surface:ext.surfaceMap}:{})};
+    const endor=globalThis.DQ3EndorCasino;
+    const maps={...(lowerWorld?{lower:{name:"アレフガルド",w:lowerWorld.w,h:lowerWorld.h,pad:0,image:"./assets/surface-atlas.png"}}:{}),...(raw.rooms||raw),...(campaign?.rooms||{}),...(endor?.rooms||{}),...(ext?{surface:ext.surfaceMap}:{})};
     const gfx=opt.gfx||globalThis.DQ3GFX||globalThis.DQ3_GFX||{};
     const text=opt.text||globalThis.DQ3_TEXT||{};
     // The black opening doesn't need an image. Don't make startup depend on
@@ -1345,6 +1346,7 @@
     }
     function npcs(){
       const known=residents?.view(residentVisible)||[];
+      if(endor?.rooms[s.room])return endor.actors(s.room);
       const fixed=[...legacyNpcs(),...assaramActors()];
       const replaced=globalThis.DQ3_NPC_DATA?.replaces?.[s.room]||[];
       return [...fixed.filter(n=>!replaced.includes(n.sprite)),...known].filter(n=>!globalThis.DQ3Interiors||globalThis.DQ3Interiors.visible(roofView(),n));
@@ -1383,6 +1385,7 @@
     }
     function walkable(x,y){
       if(romariaSlotAt(x,y))return false;
+      if(endor?.rooms[s.room])return endor.passable(s.room,x,y);
       const rescue=fieldRescueActor();if(rescue?.x===x&&rescue?.y===y)return false;
       if(closedAliahanCastleDoor(x,y))return false;
       if(najimiFallAt(x,y))return true;
@@ -1423,6 +1426,7 @@
       return ['.','1',1,true,'S'].includes(row[x]);
     }
     function chapterTransition(next){
+      const casino=endor?.transition(next);if(casino)return casino;
       if(next.room==='r8'&&next.x===25&&next.y===5&&!next.quest?.zomaStair)return null;
       const merchant=globalThis.DQ3MerchantQuest;
       if(next.room==='surface'&&next.complete&&merchant&&next.x===merchant.marker[0]&&next.y===merchant.marker[1]){
@@ -2791,13 +2795,16 @@
     }
     function romariaSlotAt(px,py){
       const slot=globalThis.DQ3RomariaSlot;
-      return slot&&s.room===slot.room&&px===slot.x&&py===slot.y;
+      if(slot&&s.room===slot.room&&px===slot.x&&py===slot.y)return {machine:0};
+      return endor?.slotAt(s.room,px,py)||null;
     }
     function openRomariaSlot(){
       const slot=globalThis.DQ3RomariaSlot;
       const [dx,dy]=D[s.dir];
-      if(s.quest.crownKing||!romariaSlotAt(s.x+dx,s.y+dy))return false;
+      const cabinet=romariaSlotAt(s.x+dx,s.y+dy)||endor?.slotUnder?.(s.room,s.x,s.y);
+      if(s.quest.crownKing||!cabinet)return false;
       const flow=slot.create({
+        machine:cabinet.machine,
         getGold:()=>s.gold,setGold:gold=>{s.gold=gold;},cue:sound,
         random:opt.slotRandom??Math.random,short:reducedMotion,
         leave:()=>{s.event=null;s.page=-1;clearInputs();closeFieldPanel();}
@@ -2809,6 +2816,24 @@
         draw:()=>slot.draw(c,{...fieldPaint(),art:art?.state==='ready'?art.image:null},flow.view())
       }};
       emit();return true;
+    }
+    function tryEndorPoker(x,y){
+      const ui=globalThis.DQ3EndorPokerUI;
+      if(!ui||!endor?.pokerAt(s.room,s.x,s.y,s.dir,x,y))return false;
+      const table=bitmap('./assets/dq4-fc-poker-table.png'),cards=bitmap('./assets/dq4-fc-poker-cards.png');
+      say('endor-poker-offer',yes=>{
+        if(!yes)return;
+        const flow=ui.create({gold:s.gold,update:g=>{s.gold=g;},sound,rng:opt.pokerRandom,
+         leave:()=>{s.event=null;s.page=-1;clearInputs();closeFieldPanel();}
+        });
+        flow.input('a');
+        clearInputs();s.mode='fieldPanel';s.event='endor-poker';s.page=0;
+        fieldPanel={kind:'endor-poker',api:{view:flow.state,input:flow.input,
+         draw:()=>ui.draw(c,{...fieldPaint(),table:table?.state==='ready'?table.image:null,cards:cards?.state==='ready'?cards.image:null},flow.state())
+        }};
+        emit();
+      },[{lines:['＊「ここは　ポーカーのテーブルです。','　おたのしみに　なりますか？'],choice:true}]);
+      return true;
     }
     function openArena(kind){
       const board=globalThis.DQ3ArenaBoard,ui=globalThis.DQ3ArenaUI,venue=s.room;
@@ -2935,6 +2960,9 @@
       const [dx,dy]=D[s.dir],x=s.x+dx,y=s.y+dy;
       if(tryFieldRescue(x,y))return;
       if(openRomariaSlot())return;
+      if(tryEndorPoker(x,y))return;
+      const casinoLines=endor?.talkAt(s.room,s.x,s.y,s.dir,x,y);
+      if(casinoLines?.length){say('endor-resident',null,casinoLines);return;}
       if(elderReserves(x,y)){
        const d={up:'down',down:'up',left:'right',right:'left'}[s.dir];
        if(elderX%16===0)elderDir=d;
@@ -3214,7 +3242,7 @@
       }
       if(btn==='a'&&toggleFlight())return;
       if(airborne())return;
-      if(btn==='a'){if(!s.quest.crownKing&&tryDoorShortcut())return;menu=0;s.mode='menu';sound('confirm');emit();}
+      if(btn==='a'){if(endor?.rooms[s.room]&&openRomariaSlot())return;if(!s.quest.crownKing&&tryDoorShortcut())return;menu=0;s.mode='menu';sound('confirm');emit();}
       else if(D[btn])requestStep(btn);
     }
     function startCredits(){
@@ -3582,7 +3610,7 @@
       }
     }
     function drawMenus(){
-      if(['arena','romaria-slot'].includes(fieldPanel?.kind)){fieldPanel.api.draw();return;}
+      if(['arena','romaria-slot','endor-poker'].includes(fieldPanel?.kind)){fieldPanel.api.draw();return;}
       if(fieldPanel?.kind==='settings'){fieldPanel.api.draw(fieldPaint());return;}
       if(s.mode!=='menu'&&!fieldPanel&&!s.event?.startsWith('isisPrayer:')&&!crownCommandNotice())return;
       if(['nativeShop','church','dama','vault'].includes(fieldPanel?.kind)){
@@ -3667,6 +3695,11 @@
         }
         const slot=globalThis.DQ3RomariaSlot;
         if(slot?.room===s.room)slot.cabinet(c,slot.x*16-camx,slot.y*16-camy);
+        if(endor?.stairAt(s.room)){
+          const [ex,ey]=endor.stairAt(s.room);
+          const stairs=bitmap('./assets/endor-dq3-stair.png');
+          if(stairs?.state==='ready')c.drawImage(stairs.image,ex*16-camx,ey*16-camy);
+        }
         paintFloorFlash();
         if(fieldGlow?.room===s.room&&frame<fieldGlow.until&&Math.floor(frame/12)%2===0){
           const visible=globalThis.DQ3ThiefField?.markers(s.room,s.quest)||[];
@@ -3702,7 +3735,8 @@
           if(n.hidden||!n.key||!Number.isFinite(n.x)||!Number.isFinite(n.y))continue;
           let x=n.x*16-camx,y=n.y*16-camy-4;
           if(x>=-16&&x<256&&y>=-16&&y<240){
-            if(n.key==='field-rescue-slime')globalThis.DQ3FieldRescue.draw(c,x,y);
+            if(n.key==='endor-poker-dealer'){const a=bitmap('./assets/dq4-endor-dealer.png');if(a?.state==='ready')c.drawImage(a.image,x,y);}
+            else if(n.key==='field-rescue-slime')globalThis.DQ3FieldRescue.draw(c,x,y);
             else if(n.key.startsWith('ramia:'))globalThis.DQ3RamiaArt?.draw(c,n.key.slice(6),n.dir||'down',n.phase??phase,x,y);
             else if(n.key==='ghostShip')globalThis.DQ3Boat?.draw(c,'down',phase,x,y,['','#d8dcfa','#f6f6ff','#6a5293']);
             else sprite(n.key,n.dir||'down',n.phase??phase,x,y);
