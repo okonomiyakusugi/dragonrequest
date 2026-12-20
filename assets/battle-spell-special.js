@@ -154,6 +154,7 @@ function resolve({s,caster,party,target,spellIds,groups,round,rng=Math.random,em
    emit('spell-fail',{...meta,lines:['しかし　まえと　おんなじだった。']});return {affected:[]};
   }
   g.DQ3BattleSpells?.clearHeroDance(caster);
+  g.DQ3BattleSpells?.clearPolkaDefense(caster);
   rememberForm(caster);
   for(const k of formStats){
    delete caster['battleBase'+capital(k)];
@@ -165,6 +166,7 @@ function resolve({s,caster,party,target,spellIds,groups,round,rng=Math.random,em
  }
  if(s.effect==='dragon'){
   g.DQ3BattleSpells?.clearHeroDance(caster);
+  g.DQ3BattleSpells?.clearPolkaDefense(caster);
   rememberForm(caster);
   for(const k of formStats)delete caster['battleBase'+capital(k)];
   Object.assign(caster,{attack:300,defense:200,agility:100,battleDragonFrom:round+1});
@@ -178,7 +180,16 @@ function resolve({s,caster,party,target,spellIds,groups,round,rng=Math.random,em
 }
 function finishRound(actors,round,emit=()=>{}){
  let done=false;
- for(const a of actors)if(a.battleHeroDance?.until<=round&&g.DQ3BattleSpells?.clearHeroDance(a)&&a.hp>0)emit('hero-dance-end',{actor:a.id});
+ for(const a of actors){
+  if(a.battlePolka>=round&&a.hp>0&&a.condition!=='dead'&&!immune(a,round)){
+   const hp=Math.max(0,Math.min((a.maxHp??a.hp)-a.hp,Math.max(1,Math.floor((a.maxHp??a.hp)*.08))));
+   const mp=Math.max(0,Math.min((a.maxMp??a.mp)-a.mp,Math.max(1,Math.floor((a.maxMp??a.mp)*.08))));
+   if(hp||mp){a.hp+=hp;a.mp+=mp;emit('polka-recover',{actor:a.id,hp,mp,remainingHp:a.hp,remainingMp:a.mp});}
+  }
+  if(a.battlePolka<=round)delete a.battlePolka;
+  if(a.battlePolkaDefense?.until<=round)g.DQ3BattleSpells?.clearPolkaDefense(a);
+  if(a.battleHeroDance?.until<=round&&g.DQ3BattleSpells?.clearHeroDance(a)&&a.hp>0)emit('hero-dance-end',{actor:a.id});
+ }
  for(const a of actors)if(Number.isInteger(a.battleIronUntil)&&round>=a.battleIronUntil){delete a.battleIronUntil;done=true;}
  if(done)emit('spell-special',{spell:'astron',kind:'iron-end'});
  return done;
@@ -204,7 +215,7 @@ function clearForm(a){
   delete a.battleFormBase;
  }
 }
-function clear(a){for(const k of ['battleMirror','battleTailwindUntil','battleStandIn','battleDeflect','battleLinkUsed','battleRoulette','battleLinkDampen','battleBeastFrom','battleBeastUntil','battleIronUntil','battleTimeUntil','battleTimeFrom','battleSurprisedAt','battleCritical','battleDarkness','battleSeal','battleSleep','battleConfused','blinded'])delete a[k];clearForm(a);}
+function clear(a){g.DQ3BattleSpells?.clearHeroDance(a);g.DQ3BattleSpells?.clearPolkaDefense(a);delete a.battlePolka;for(const k of ['battleMirror','battleTailwindUntil','battleStandIn','battleDeflect','battleLinkUsed','battleRoulette','battleLinkDampen','battleBeastFrom','battleBeastUntil','battleIronUntil','battleTimeUntil','battleTimeFrom','battleSurprisedAt','battleCritical','battleDarkness','battleSeal','battleSleep','battleConfused','blinded'])delete a[k];clearForm(a);}
 const rows=Object.freeze(entries.map(([id,name,mp,target,effect,_a,_b,level])=>Object.freeze({id,name,label:name,mp,target,effect,level})));
 function wrap(base){
  const byId=Object.fromEntries(rows.map(v=>[v.id,v]));

@@ -222,11 +222,20 @@ function cast(input={}){
   }
   let stat=null;
   if(eff==='defenseUp'){
-   stat='defense';const base=baseOf(u,stat),now=Number(u[stat])||0;
-   delta=changeStat(u,stat,args.nativeSupport?Math.min(999,now+Math.floor(base*s.min/100)):Math.min(base*3,now+base*s.min/100));
+   stat='defense';const base=baseOf(u,stat),now=Number(u[stat])||0,polka=u.battlePolkaDefense;
+   const before=now-(polka?.gain??0);
+   const raised=cap(args.nativeSupport?Math.min(999,before+Math.floor(base*s.min/100)):Math.min(base*3,before+base*s.min/100));
+   if(polka)polka.gain=Math.max(0,now-raised);
+   delta=changeStat(u,stat,polka?Math.max(now,raised):raised);
   }else if(eff.startsWith('defenseDown')){
    stat='defense';const base=baseOf(u,stat),now=Number(u[stat])||0;
-   delta=changeStat(u,stat,now-Math.floor((s.id==='rukanan'?now:base)*s.min/100));
+   const changed=cap(now-Math.floor((s.id==='rukanan'?now:base)*s.min/100)),polka=u.battlePolkaDefense;
+   if(polka){
+    const baseline=now-polka.gain;
+    const without=cap(baseline-Math.floor((s.id==='rukanan'?baseline:base)*s.min/100));
+    polka.gain=Math.max(0,changed-without);
+   }
+   delta=changeStat(u,stat,changed);
   }else if(eff==='agilityUp'||eff==='attackUp'){
    stat=eff==='agilityUp'?'agility':'attack';const base=baseOf(u,stat);
    if(stat==='attack')delete u.battleHeroDance; // Baikiruto replaces the dance.
@@ -278,16 +287,20 @@ function clearHeroDance(target){
  delete target.battleHeroDance;
  return true;
 }
+function clearPolkaDefense(target){
+ const mark=target.battlePolkaDefense;if(!mark)return false;
+ target.defense=Math.max(0,target.defense-mark.gain);delete target.battlePolkaDefense;return true;
+}
 function removeBuffs(target){
- delete target.battleHeroDance;
- let done=false;
+ let done=target.battlePolka!=null||target.battlePolkaDefense!=null;
+ delete target.battleHeroDance;delete target.battlePolka;delete target.battlePolkaDefense;
  if(target.battleBeastUntil!=null){delete target.battleBeastFrom;delete target.battleBeastUntil;done=true;}
  for(const [k,t] of [['battleBaseDefense','defense'],['battleBaseAttack','attack'],['battleBaseAgility','agility']])if(Number.isFinite(target[k])){target[t]=target[k];delete target[k];done=true;}
  if(target.battleBreathWard){delete target.battleBreathWard;done=true;}
  if(target.battleMagicWardUntil!=null){delete target.battleMagicWardUntil;delete target.battleMagicWardStages;done=true;}
  return done;
 }
-const api=Object.freeze({catalog,list,sortBook,command,validate,validateSpell:validate,cast,useSpell:cast,mitigateBreath,mitigateMagic,removeBuffs,clearHeroDance,losesTurn,confusedTarget,blindMiss,
+const api=Object.freeze({catalog,list,sortBook,command,validate,validateSpell:validate,cast,useSpell:cast,mitigateBreath,mitigateMagic,removeBuffs,clearHeroDance,clearPolkaDefense,losesTurn,confusedTarget,blindMiss,
  provenance:'FC版の対象・MP・基本範囲。習得はレベル目安、個別耐性・乱数・バフ上限・復活成功率は仮。'});
 globalThis.DQ3BattleSpells=api;if(typeof module!=='undefined')module.exports=api;
 })();
