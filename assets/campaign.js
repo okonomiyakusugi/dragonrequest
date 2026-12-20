@@ -218,7 +218,7 @@
   if(room==='r24'&&y===42&&(x===25||x===26))return field(223,203);
   if(room==='r14'&&x===-1&&y===12)return field(113,153);
   if(room==='r10'&&x===41&&y>=16&&y<=18)return field(25,97);
-  if(room==='r113'&&y===30&&x>=11&&x<=18)return enter(10,[3,6],'left');
+  if(room==='r113'&&y===30&&x>=11&&x<=18)return {...enter(10,[3,6],'left'),mapEntry:true};
   if((room==='r43'||room==='r44')&&y>=12&&y<=14){
    if(x===25)return field(38,73);
    if(x===-1)return field(35,73);
@@ -243,6 +243,9 @@
  }
  function transition(s){
    const {room,x,y,dir}=s;
+   // Portoga's castle gate is drawn as a two-tile opening.
+   if(room==='r10'&&y===6&&(x===3||x===4))
+     return {...enter(113,[x+11,29],'up'),mapEntry:true};
    const pyramid=pyramidDrop(room,x,y,dir,s.quest);if(pyramid)return pyramid;
    const tower=globalThis.DQ3FirstKandata?.boundary(room,x,y,dir,s.quest);
    if(tower)return tower;
@@ -356,7 +359,7 @@
    return globalThis.DQ3OpenPerimeter?.transition(s,tile)||null;
  }
  // Multi-level indoor Rev0A maps hide every other high-three-bit class.
- const mixedDisplayPlanes=new Set(['r29','r95','r52','r54','r161']);
+ const mixedDisplayPlanes=new Set(['r29','r95','r52','r54','r161','r47','r48']);
  function actorOnDisplayPlane(r,actor,q,source){
    if(!mixedDisplayPlanes.has(r)||!Number.isInteger(source?.x)||!Number.isInteger(source?.y))return true;
    const x=actor.cellX??Math.round(actor.x),y=actor.cellY??Math.round(actor.y);
@@ -370,8 +373,8 @@
    const plane=(['r45','r159'].includes(r)||mixedDisplayPlanes.has(r))&&Number.isInteger(source?.x)&&Number.isInteger(source?.y)
      ?tile(r,source.x,source.y,q)&0xE0:null;
    for(let y=top;y<=top+15;y++)for(let x=left;x<=left+16;x++){
-     // Rev0A Aliahan jail: the perimeter is black; tile 31 is not drawn out of bounds.
-     if(r==='r69'&&(x<0||y<0||x>=m.w||y>=m.h))continue;
+     // These maps use tile 31 for a chest, not for the out-of-bounds fill.
+     if((r==='r69'||r==='r47'||r==='r48')&&(x<0||y<0||x>=m.w||y>=m.h))continue;
      const raw=tile(r,x,y,q);
      if(plane!==null&&(raw&0xE0)!==plane)continue;
      const i=inter?inter.tile(view,raw,x,y):(m.outer&&raw&32?32:raw&31);

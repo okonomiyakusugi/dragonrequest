@@ -148,7 +148,7 @@ function action(q,e){
    if(n>=0&&!(flags.bahDoor2&(1<<n)))return make(339,{substitute:e.item,after:'bahDoor',afterExtra:{doorIndex:n}});
   }
   if(e.item===LETTER){
-   if(e.room==='r47'&&e.x>=38&&e.x<=40&&e.y>=5&&e.y<=6&&!flags.nordLead&&!(flags.f60b6&32))return make([344,417],{answer:'nordAsk'});
+   if(e.room==='r47'&&e.nordFacing===true&&!flags.nordLead&&!(flags.f60b6&32))return make([344,417],{answer:'nordAsk'});
    return make([344,262]);
   }
   if(opensMagic&&(e.room==='r43'||e.room==='r44')&&e.y===13){
