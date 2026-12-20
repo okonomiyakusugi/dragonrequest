@@ -61,7 +61,7 @@ const skillHints=Object.freeze({
  'gospel-sword':'きってHPとMPをすう','cross-burst':'ぜんたい',
  'lullaby-link':'ぜんたいをふかくねむらす','swift-link':'ふたりで４かいきる',
  'hero-dance':'ぜんいんこうげきアップ','super-roulette':'けいけんちとGが２ばい',
- 'fairy-polka':'ぜんいんきょうかかいふく','shadow-link':'ひきつけてふいうち'
+ 'fairy-polka':'ぜんいんきょうかかいふく','shadow-link':'ひきつけてふいうち','mera-hurricane':'ほのおとかぜで１くみ'
 });
 function create(cfg={}){
  const HUD=g.DQ3_BATTLE_STATUS??(typeof module!=='undefined'?require('./battle-status.js'):null);
@@ -304,7 +304,7 @@ function create(cfg={}){
      else if(event.type==='hd-flinch')emit({frames:47,lines:[actorName+'は　うごけない！']});
      else if(event.type==='link-begin'){
        for(const id of event.emptiedMp??[])mp[id]=0;
-       emit({frames:60,...(event.skill==='wave-link'?{attackCue:'battle-freezing-wave'}:['medroa-link','cross-burst'].includes(event.skill)?{spellFx:'cast'}:{}),lines:event.partner2?['３にんの　れんけい！',event.name+'！']:[actorName+'と　'+who(event.partner)+'の　れんけい！',event.name+'！']});
+       emit({frames:60,...(event.skill==='wave-link'?{attackCue:'battle-freezing-wave'}:['medroa-link','cross-burst','mera-hurricane'].includes(event.skill)?{spellFx:'cast'}:{}),lines:event.partner2?['３にんの　れんけい！',event.name+'！']:[actorName+'と　'+who(event.partner)+'の　れんけい！',event.name+'！']});
      }
      else if(event.type==='shadow-lure')emit({frames:38,lines:[actorName+'が　てきを','ひきつけた！']});
      else if(event.type==='polka-ready')emit({frames:48,lines:['こうげきりょくと　しゅびりょくが','あがった！']});
