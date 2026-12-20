@@ -9,6 +9,8 @@ const entries=[
  ['behoim','ベホイム',7,'member','heal',164,184,{}],
  ['dein','デイン',6,'enemyGroup','singleDamage',40,50,{},'lightning'],
  // DQ11S spells with a DQ3-scale damage range.
+ // Optional Madante: all current MP at execution, twice the MP spent.
+ ['madante','マダンテ',1,'allEnemies','allMpDamage',0,0,{}],
  ['dolma','ドルマ',6,'enemyGroup','singleDamage',28,40,{},'dark'],
  ['dolcuma','ドルクマ',12,'enemyGroup','singleDamage',65,85,{},'dark'],
  ['dolmoa','ドルモーア',18,'enemyGroup','singleDamage',135,165,{},'dark'],
@@ -68,13 +70,14 @@ const hp=u=>Number(u?.hp)||0,ceil=u=>Math.max(1,Number(u?.maxHp)||hp(u)||1);
 const dead=u=>hp(u)<=0||u?.condition==='dead';
 const unable=u=>dead(u)||u?.battleSeal===true||['paralyzed','sleep','asleep','confused','silenced'].includes(u?.condition)||u?.spellSilenced===true;
 const living=rows=>rows.filter(u=>!dead(u));
+const spellCost=(s,caster)=>s.effect==='allMpDamage'?Math.max(1,Math.floor(Number(caster.mp)||0)):s.mp;
 function list(actor){
  if(!actor)return [];
  const job=globalThis.DQ3JobMastery?.spellBase(actor.job)||actor.job;
  const planned=Array.isArray(actor.spells)?new Set(actor.spells.map(lookup).filter(Boolean).map(v=>v.id)):null;
  return Object.values(catalog).filter(s=>planned?planned.has(s.id):(s.level[job]??Infinity)<=Math.max(1,Number(actor.level)||1))
  .sort((a,b)=>rank(actor.battleSpellJob??actor.job,a.name)-rank(actor.battleSpellJob??actor.job,b.name)||(a.level[job]??999)-(b.level[job]??999))
- .map(s=>({...s,enabled:!unable(actor)&&(Number(actor.mp)||0)>=s.mp}));
+ .map(s=>{const mp=spellCost(s,actor);return {...s,mp,enabled:!unable(actor)&&(Number(actor.mp)||0)>=mp};});
 }
 const sortBook=(rows,actor)=>rows.sort((a,b)=>rank(actor?.battleSpellJob??actor?.job,a.name)-rank(actor?.battleSpellJob??actor?.job,b.name));
 function command({party=[],actor}){return list(typeof actor==='string'?party.find(x=>x.id===actor):actor);}
@@ -177,8 +180,8 @@ function cast(input={}){
   if(eff.includes('Damage')){
    const span=args.enemyPower;
    const power=caster.side==='enemy'&&Array.isArray(span)&&span.length===2&&span.every(Number.isInteger)&&span[0]>=0&&span[1]>=span[0]&&span[1]<=999?{min:span[0],max:span[1]}:s;
-   const rolled=amount(power,rng);
-   const powered=(caster.battleMagicBoostUntil??0)>=(args.round??1)?rolled*2:rolled;
+   const rolled=eff==='allMpDamage'?s.mp*2:amount(power,rng);
+   const powered=eff!=='allMpDamage'&&(caster.battleMagicBoostUntil??0)>=(args.round??1)?rolled*2:rolled;
    const d=mitigateMagic(u,powered,args.round);u.hp=Math.max(0,hp(u)-d);
    notify('spell-damage',u,{damage:d,amount:d,remainingHp:u.hp});
    if(!u.hp){u.condition='dead';emit('knockout',{actor:u.id,spell:s.id});}

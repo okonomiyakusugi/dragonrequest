@@ -14,10 +14,11 @@ const SPELLS=Object.freeze({
 const SUPPLEMENT=Object.freeze({
  hero:freeze([[],['ザオ'],['デイン','ライデイン'],['ギガデイン']]),
  'vocation-hero':freeze([['アストロン'],['ザオ'],['デイン','ライデイン'],['ギガデイン']]),
- mage:freeze([[],[],[],['マホリー'],[],[],[],['メラガイアー','マヒャデドス']]),
+ mage:freeze([[],[],[],['マホリー'],[],[],[],['メラガイアー','マヒャデドス','マダンテ']]),
  cleric:freeze([[],[],['ザオ'],[],['ベホイム','マジックバリア'],[],[],['バギムーチョ']]),
  sage:freeze([[],['ドルマ'],['ザオ'],['マホリー','ドルクマ'],['ベホイム'],['ドルモーア'],['マジックバリア'],['ドルマドン','イオグランデ']]),
- paladin:freeze([[],[],[],[],['マジックバリア']])
+ paladin:freeze([[],[],[],[],['マジックバリア']]),
+ 'liquid-metal':freeze([[],[],[],[],[],[],[],['マダンテ']])
 });
 function rank(job,wins){return g.DQ3JobMastery?.info(job,wins)?.rank??1;}
 function rows(actor,{includeUnsupported=false,known}={}){
