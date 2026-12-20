@@ -129,7 +129,7 @@ function createModel({party,groups,rng=Math.random,rules={},onFinish,fighterSkil
    }
    if(living().length)skills?.finishFireLink([foes],turn,add,special);
    if(!living().length){phase='defeated';reward={gold:0,experience:0};add('defeated');}
-   else if(!foes.hp){phase='victory';reward={gold:gr.gold,experience:gr.experience};add('victory',reward);}
+   else if(!foes.hp){phase='victory';const base={gold:gr.gold,experience:gr.experience};reward=skills?.rewardWithLinks(base,heroes)??base;add('victory',reward);}
    else {special?.finishRound([...heroes,foes],turn,add);turn++;}
    return state();
  }
