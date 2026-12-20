@@ -195,7 +195,8 @@ function cast(input={}){
   }
   if(eff==='heal'||eff==='fullHeal'){
    if(dead(u))continue;
-   const old=hp(u),next=Math.max(old,Math.min(ceil(u),old+(eff==='fullHeal'?ceil(u):amount(s,rng))));
+   const boost=(caster.battleHolyPrayerUntil??0)>=(args.round??1)?1.5:1;
+   const old=hp(u),next=Math.max(old,Math.min(ceil(u),old+(eff==='fullHeal'?ceil(u):Math.floor(amount(s,rng)*boost))));
    u.hp=next;
    notify('spell-heal',u,{amount:next-old,healed:next-old,remainingHp:next});
    affected.push(u.id);continue;
@@ -292,7 +293,8 @@ function clearPolkaDefense(target){
  target.defense=Math.max(0,target.defense-mark.gain);delete target.battlePolkaDefense;return true;
 }
 function removeBuffs(target){
- let done=target.battlePolka!=null||target.battlePolkaDefense!=null;
+ let done=target.battlePolka!=null||target.battlePolkaDefense!=null||target.battleHolyPrayerUntil!=null;
+ delete target.battleHolyPrayerUntil;
  delete target.battleHeroDance;delete target.battlePolka;delete target.battlePolkaDefense;
  if(target.battleBeastUntil!=null){delete target.battleBeastFrom;delete target.battleBeastUntil;done=true;}
  for(const [k,t] of [['battleBaseDefense','defense'],['battleBaseAttack','attack'],['battleBaseAgility','agility']])if(Number.isFinite(target[k])){target[t]=target[k];delete target[k];done=true;}
