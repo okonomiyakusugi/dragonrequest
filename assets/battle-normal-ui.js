@@ -26,6 +26,43 @@ const spellHints=Object.freeze({
  megante:'いのちとひきかえ',astron:'なかまをてつにする',mahocanta:'じゅもんをはねかえす',
  moshas:'なかまにへんしん',doragoramu:'りゅうにへんしん',parupunte:'なにかがおこる',madante:'まりょくをはなつ'
 });
+const skillHints=Object.freeze({
+ cover:'なかまをかばう',lick:'てきをひるませる',song:'ぜんいんかいふく',groom:'なかまをかいふく',
+ blade:'こうげきりょくをさげる',yell:'てきをひるませる',biglick:'しゅびをさげてひるます',
+ fire:'てきぜんたいにほのお',rock:'ぜんたいにいわをおとす',parabreath:'てきをまひさせる',ice:'てきぜんたいにこおり',
+ sand:'てきにまぼろし',sleep:'きるとねむることがある',wind:'かぜでついげき',para:'きるとまひすることがある',assassin:'いちげきでたおすことも',
+ 'fighter-sweep':'てきをひるませる','fighter-roundhouse':'てきのくみをける','fighter-gale':'かぜでてき１たいをきる',
+ 'fighter-evade':'こうげきをかわしやすい','fighter-straight':'あたればおおダメージ',
+ 'fighter-vital':'いちげきでたおすことも','fighter-throw':'てきをなげとばす','fighter-flurry':'てきに４かいこうげき',
+ 'warrior-focus':'つぎのこうげきがつよい','warrior-recoil':'じぶんもダメージ',
+ 'warrior-gust':'はやくこうげき','warrior-frenzy':'てきみかたのだれかをきる',
+ 'warrior-double':'てき１たいを２かいきる','warrior-critical':'かいしんかミス',
+ 'ember-cut':'ほのおをまとってきる','lightning-cut':'いなずまできる','vacuum-cut':'かぜをまとってきる',
+ gigaslash:'ぜんたいにひかりのけん',meditate:'じぶんをかいふく',
+ 'sword-dance':'てきに４かいこうげき','metal-cut':'メタルにダメージ',
+ 'sweeping-sword':'てきぜんたいをきる','heavy-cut':'つよくきりつける','flying-knee':'てきにとびひざげり',
+ 'sure-fist':'てきにひっちゅう','sure-critical':'かいしんのいちげき',
+ 'stone-shot':'ぜんたいにいしをなげる','spin-cut':'てきのくみをなぎはらう',
+ 'lunar-sault':'てきぜんたいをける',hustle:'ぜんいんかいふく',
+ 'twisted-lash':'ムチでこんらんさせる',hypnos:'ねむりとこんらんにきく','wake-up':'まひやねむりをなおす',
+ 'store-strength':'じぶんのちからをためる','cheer-on':'なかまのちからをためる',
+ 'clear-ripple':'てきのほじょをけす','clear-wave':'てきのほじょをけす',
+ 'sacrifice-dance':'いのちでそせい','howl-pack':'ぜんたいに４かい',
+ 'summon-pack':'まものが４かいこうげき','magic-focus':'じゅもんのいりょくアップ',
+ 'falcon-four':'てき１たいを４かいきる','mp-focus':'あとからMPをかいふく',
+ 'black-fog':'じゅもんをふうじる','eerie-light':'じゅもんによわくする',
+ 'reckless-strike':'たがいにダメージアップ','great-guard':'ダメージをおおきくへらす',
+ 'stand-in':'なかまぜんいんをかばう',tailwind:'いきをはねかえす',deflect:'こうげきをうけながす',
+ 'beast-mode':'すばやく２かいこうどう','hire-army':'ゴールドでぐんたいをよぶ',
+ 'love-whip':'かいじんにきくムチ','rekko-link':'ふたりでつよくきる',
+ 'gospel-link':'HPとじょうたいかいふく','fire-link':'じんでてきをやきつづける',
+ 'metal-link':'ふたりでメタルをねらう','wave-link':'てきのほじょをふうじる',
+ 'medroa-link':'ふたりのぜんたいじゅもん','sleep-link':'ふたりできりねむらせる',
+ 'gospel-sword':'きってHPとMPをすう','cross-burst':'ぜんたい',
+ 'lullaby-link':'ぜんたいをふかくねむらす','swift-link':'ふたりで４かいきる',
+ 'hero-dance':'ぜんいんこうげきアップ','super-roulette':'けいけんちとGが２ばい',
+ 'fairy-polka':'ぜんいんきょうかかいふく'
+});
 function create(cfg={}){
  const HUD=g.DQ3_BATTLE_STATUS??(typeof module!=='undefined'?require('./battle-status.js'):null);
  const enemyArt=cfg.enemyArt??g.DQ3_ENCOUNTERS;
@@ -135,13 +172,14 @@ function create(cfg={}){
    if(row?.id==='cross-burst'){
      const first=active(s)[actor]?.mp;
      const second=phase==='linkPartner'?currentLinkPartners(s)[target]?.mp:undefined;
-     return {mp:[first,second].filter(Number.isInteger),all:true,linked:true};
+     return {mp:[first,second].filter(Number.isInteger),all:true,linked:true,hint:skillHints[row.id]};
    }
-   if(row?.id==='cover')return {mp:[0],all:false};
+   if(row?.id==='cover')return {mp:[0],all:false,hint:skillHints.cover};
    if(!Number.isInteger(row?.mp)||row.mp<0)return null;
    const all=row.id==='madante'||row.id==='sacrifice-dance';
    const current=active(s)[actor]?.mp;
-   return {mp:[all&&Number.isInteger(current)?current:row.mp],all,...(spell&&spellHints[row.id]?{hint:spellHints[row.id]}:{})};
+   const hint=(spell?spellHints:skillHints)[row.id];
+   return {mp:[all&&Number.isInteger(current)?current:row.mp],all,...(hint?{hint}:{})};
  };
  function state(){
    const s=model.state(),ledger=ledgerFor(s),abilityCost=mpCostView(s);return {...s,party:showGrowth(HUD?.enrich(s.party,p)??s.party),modelPhase:s.phase,phase,age,cursor,target,actor,
