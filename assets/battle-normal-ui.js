@@ -689,10 +689,11 @@ function create(cfg={}){
        if(phase==='hdTarget'||phase==='coverTarget'||phase==='linkPartner'){
          const rows=phase==='coverTarget'?coverTargets():phase==='linkPartner'?currentLinkPartners():hdTargets();
          const start=Math.floor(target/4)*4,page=rows.slice(start,start+4);
-         win(96,144,128,16+16*page.length);
-         if(phase==='linkPartner')f('れんけいする なかま',104,144);
-         page.forEach((row,i)=>f(Array.from(row.name).slice(0,13).join(''),112,160+i*16));
-         if(age%32<16)gfx.drawTile(uiCtx,114,104,160+(target-start)*16);
+         const isLink=phase==='linkPartner', firstY=isLink?168:160;
+         win(96,144,128,16+16*page.length+(isLink?8:0));
+         if(isLink)f('れんけいする なかま',104,152);
+         page.forEach((row,i)=>f(Array.from(row.name).slice(0,13).join(''),112,firstY+i*16));
+         if(age%32<16)gfx.drawTile(uiCtx,114,104,firstY+(target-start)*16);
        }
        return v;
      }
