@@ -8,6 +8,15 @@ const entries=[
  ['hoimi','ホイミ',3,'member','heal',30,39,{[H]:4,...c(1,2)}],
  ['behoim','ベホイム',7,'member','heal',164,184,{}],
  ['dein','デイン',6,'enemyGroup','singleDamage',40,50,{},'lightning'],
+ // DQ11S spells with a DQ3-scale damage range.
+ ['dolma','ドルマ',6,'enemyGroup','singleDamage',28,40,{},'dark'],
+ ['dolcuma','ドルクマ',12,'enemyGroup','singleDamage',65,85,{},'dark'],
+ ['dolmoa','ドルモーア',18,'enemyGroup','singleDamage',135,165,{},'dark'],
+ ['dolmadon','ドルマドン',42,'enemyGroup','singleDamage',245,295,{},'dark'],
+ ['meragaia','メラガイアー',52,'enemyGroup','singleDamage',265,325,{},'fire'],
+ ['iogrande','イオグランデ',60,'allEnemies','groupDamage',205,255,{},'fire'],
+ ['mahyadedos','マヒャデドス',60,'allEnemies','groupDamage',190,235,{},'ice'],
+ ['bagimucho','バギムーチョ',50,'enemyGroup','groupDamage',155,200,{},'wind'],
  ['behoimi','ベホイミ',5,'member','heal',75,94,{[H]:29,...c(14)}],
  ['behoma','ベホマ',7,'member','fullHeal',0,0,{[H]:33,...c(30)}],
  ['behomalar','ベホマラー',18,'party','heal',75,94,c(34)],
@@ -141,7 +150,7 @@ function cast(input={}){
  caster.mp=(Number(caster.mp)||0)-s.mp;
  const meta={actor:caster.id,spell:s.id,name:s.name,spellName:s.name,mp:s.mp,cost:s.mp,remainingMp:caster.mp,group:groupId};
  emit('spell-cast',meta);
- if(caster.battleDarkness){emit('spell-fail',{...meta,reason:'darkness',lines:['しかし　じゅもんは　かきけされた！']});return {ok:true,spell:s,spent:s.mp,affected:[]};}
+ if(caster.battleDarkness||(caster.battleBlackFogUntil??0)>=(args.round??1)){emit('spell-fail',{...meta,reason:'darkness',lines:['しかし　じゅもんは　かきけされた！']});return {ok:true,spell:s,spent:s.mp,affected:[]};}
  if(eff==='battleReturn'){
   if(!args.allowBattleReturn)emit('spell-fail',{...meta,reason:'cannot-return',lines:['しかし　なにも　おこらなかった！']});
   return {ok:true,spell:s,spent:s.mp,affected:[],departure:args.allowBattleReturn?'rura':null};
@@ -226,7 +235,9 @@ function cast(input={}){
  return {ok:true,spell:s,spent:s.mp,affected};
 }
 function mitigateMagic(u,damage,turn=1){
- return (u?.battleMagicWardUntil??0)>=turn?Math.max(0,Math.floor(damage/(u.battleMagicWardStages===2?4:2))):damage;
+ const vulnerable=(u?.battleSpellFrailtyUntil??0)>=turn?1+.25*(u.battleSpellFrailtyStages||1):1;
+ const ward=(u?.battleMagicWardUntil??0)>=turn?(u.battleMagicWardStages===2?4:2):1;
+ return Math.max(0,Math.floor(damage*vulnerable/ward));
 }
 function losesTurn(actor,{rng=Math.random,emit=()=>{},sleepRecovery}={}){
  if(actor.condition==='paralyzed'){emit('inactive-turn',{actor:actor.id,condition:'paralyzed'});return true;}

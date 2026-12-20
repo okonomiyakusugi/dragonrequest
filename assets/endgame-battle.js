@@ -73,7 +73,7 @@ function createModel(cfg){
      add('effect',{lines:['ゾーマは　いてつくはどうを　はなった！','からだをおおっていた　まほうが','かきけされた！']});continue;
     }
     const [tag,name,lo,hi]=spells[action];
-    if(tag==='spell'&&enemy.battleSeal){add('spell-fail',{actor:enemy.id,reason:'sealed'});continue;}
+    if(tag==='spell'&&(enemy.battleSeal||(enemy.battleBlackFogUntil??0)>=turn)){add('spell-fail',{actor:enemy.id,reason:'sealed'});continue;}
     add(tag,{actor:ekey,name,...(tag==='breath'?{lines:[' '+enemy.name+'は　'+name+'を　はいた！'].map(v=>v.trimStart())}:{})});
     for(const member of living()){
      const ward=special?.ward({id:action==='ice'?'mahyado':'ionazun',caster:enemy,target:member,kind:tag,round:turn});
@@ -117,6 +117,7 @@ function createModel(cfg){
    a.mp-=s.mp;
    const meta={actor:a.id,target:enemy.id,spell:s.id,name:s.name,spellName:s.name,mp:s.mp,cost:s.mp,remainingMp:a.mp,group:gr.id};
    add('spell-cast',meta);
+   if(a.battleDarkness||(a.battleBlackFogUntil??0)>=turn){add('spell-fail',{...meta,reason:'darkness'});return;}
    if(lightRemoved){
      const damage=zomaHealDamage(s.id,Math.floor(rng()*256));
      enemy.hp=Math.max(0,enemy.hp-damage);
@@ -169,7 +170,7 @@ function createModel(cfg){
      const amount=Math.min(enemy.regen,enemy.maxHp-enemy.hp);
      if(amount>0){enemy.hp+=amount;add('regenerate',{actor:ekey,amount,remainingHp:enemy.hp});}
      for(const [id,end] of warriorCharge)if(end<=turn||!party.some(a=>a.id===id&&a.hp>0))warriorCharge.delete(id);
-     special?.finishRound([...party,enemy],turn,add);turn++;
+     skillAPI?.finishSkills?.(party,turn,add);special?.finishRound([...party,enemy],turn,add);turn++;
    }
    return state();
  }
