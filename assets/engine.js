@@ -152,7 +152,8 @@
       const n=s.quest.fieldClock??(s.quest.overworldNight?151:0);
       return n===0&&surfaceDawnPending?'predawn':n<=60?'normal':n<=120?'bright':n<=150?'night':n<=180?'midnight':'predawn';
     };
-    const nativeColorNight=(id=s.room)=>aliahanNight(id)||regionalNight(id)||((id==='r150'||id==='r86')&&s.quest.overworldNight===true)||
+    const gateOutdoor=id=>id==='r43'||id==='r44';
+    const nativeColorNight=(id=s.room)=>aliahanNight(id)||regionalNight(id)||((id==='r150'||id==='r86'||gateOutdoor(id))&&s.quest.overworldNight===true)||
       (id==='surface'&&['night','midnight','predawn'].includes(surfacePhase()));
     const nightBackgroundNames=new Set(['town-image','town-interiorImage','luida-town','castle-image','king-image','legacy-town-atlas','legacy-castle-atlas','legacy-king-atlas','r86-atlas']);
     for(const id of regionalNightRooms)nightBackgroundNames.add(id+'-atlas');
@@ -164,6 +165,9 @@
       }
       // The oasis and Isis town use byte-identical daytime tiles, so the
       // established Isis night atlas aligns with every oasis tile as well.
+      // Both aboveground halves of the Romaria checkpoint share one atlas.
+      if(gateOutdoor(id)&&nativeColorNight(id)&&/\/r4[34]-atlas\.png$/.test(url))
+        return url.replace(/r4[34]-atlas\.png$/,'r43-atlas-night.png?v=1.0.189');
       if(id==='r150'&&nativeColorNight(id)&&url.endsWith('/r150-atlas.png'))
         return url.replace(/r150-atlas\.png$/,'r80-atlas-night.png');
       return nativeColorNight(id)?url.replace(/([^/]+)\.png$/, (full,name)=>nightBackgroundNames.has(name)?name+'-night.png':full):url;
@@ -2082,7 +2086,28 @@
         drawTile(114,56,112+p.action*16);
       }
     }
-    const fieldPaint=()=>({windowBox,text:nativeText,tile:drawTile,cursor:(x,y)=>drawTile(114,x,y)});
+    function fieldPageCounter(right,top,page,count){
+      if(count<2)return;
+      const label=fullWidth(page+1)+'／'+fullWidth(count),w=label.length*8,x=right-w;
+      c.fillStyle='#000';c.fillRect(x-4,top,w+8,8);
+      nativeText(label,x,top);
+    }
+    const fieldPaint=()=>({windowBox,text:nativeText,tile:drawTile,cursor:(x,y)=>drawTile(114,x,y),pageCounter:fieldPageCounter});
+    const TRAVEL_PAGE=6, travelFirst=row=>Math.floor(row/TRAVEL_PAGE)*TRAVEL_PAGE;
+    const travelPageCount=count=>Math.max(1,Math.ceil(count/TRAVEL_PAGE));
+    function travelNav(key,row,count){
+      const first=travelFirst(row),pages=travelPageCount(count);
+      if(key==='left'||key==='right')return pages<2?row:((first/TRAVEL_PAGE+(key==='right'?1:-1)+pages)%pages)*TRAVEL_PAGE;
+      const last=Math.min(count-1,first+TRAVEL_PAGE-1);
+      return Math.max(first,Math.min(last,row+(key==='down'?1:-1)));
+    }
+    function drawDestinations(rows,row,h){
+      const first=travelFirst(row),shown=rows.slice(first,first+TRAVEL_PAGE);
+      h.windowBox(64,112,160,112,'どこへ');
+      h.pageCounter(208,112,first/TRAVEL_PAGE,travelPageCount(rows.length));
+      shown.forEach((n,i)=>h.text(n,80,128+i*16));
+      if(shown.length)h.cursor(72,128+(row-first)*16);
+    }
     function closeFieldPanel(returnToMenu=false){
       fieldPanel=null;
       if(!dlg)s.mode=returnToMenu?'menu':'walk';
@@ -2211,7 +2236,7 @@
       ['najimi','ナジミのとう','r60',165,218],['forest-shrine','もりのほこら','r151',163,200],
       ['ijinaicave','いざないのどうくつ','r152',190,209],['romaria','ロマリア','r1',52,89,50,87],
       ['road-shrine','かいどうのほこら',roadShrine?.id],
-      ['romaria-gate','ロマリアのかんしょ','r43 r44',38,73],
+      ['romaria-gate','ロマリアのせきしょ','r43 r44',38,73],
       ['kazave','カザーブ','r20',65,39],['shampane','シャンパーニのとう','r63',30,60],
       ['noaniels','ノアニール','r11',56,20],['elf-village','エルフのかくれざと','r132',30,24],
       ['underground-lake','ちていのみずうみ','r46',32,28],['assaram','アッサラーム','r12',86,111],
@@ -2344,8 +2369,10 @@
       fieldPanel={kind:'wing',api:{view,input(k){
         if(k==='b'){fieldPanel=origin;sound('cancel');emit();return;}
         const c=wingContext(),ds=c.returnDestinations;
-        if(k==='up'||k==='down'){
-          cursor=Math.max(0,Math.min(ds.length-1,cursor+(k==='down'?1:-1)));emit();return;
+        if(['up','down','left','right'].includes(k)){
+          const next=travelNav(k,cursor,ds.length);
+          if(next!==cursor){cursor=next;sound('cursor');}
+          emit();return;
         }
         if(k!=='a')return;
         const d=ds[cursor],rows=fieldParty(),a=caster(rows),i=rows.indexOf(a);
@@ -2367,10 +2394,7 @@
         fieldNotice([a.name+'は　キメラのつばさを','つかった！'],()=>applyFieldWarp(d,'return',true),null,0,69);
       },draw(canvas,h){
         origin?.api?.draw?.(canvas,h);
-        const ds=view().destinations,first=Math.max(0,cursor-5),shown=ds.slice(first,first+6);
-        h.windowBox(64,128,Math.max(80,24+8*Math.max(0,...shown.map(n=>[...n].length))),16+Math.max(1,shown.length)*16,'どこへ');
-        shown.forEach((n,i)=>h.text(n,80,144+i*16));
-        if(shown.length)h.cursor(72,144+(cursor-first)*16);
+        drawDestinations(view().destinations,cursor,h);
       }}};
       return 'submenu';
     }
@@ -2539,6 +2563,11 @@
         if((k==='left'||k==='right')&&stage==='list'&&(book==='skills'||skills(member).length)){
           book=book==='skills'?'spells':'skills';choice=0;sound('cursor');emit();return;
         }
+        if(stage==='destination'&&['up','down','left','right'].includes(k)){
+          const next=travelNav(k,targ,ds.length);
+          if(next!==targ){targ=next;sound('cursor');}
+          emit();return;
+        }
         if(k==='b'){
           if(stage==='owner')closeFieldPanel(true);
           else if(stage==='list'){stage='owner';choice=0;book='spells';}
@@ -2590,10 +2619,7 @@
           }else pane(160,16,80,'じゅもん',ss.slice(first,first+9).map(r=>r.name),choice-first);
         }
         if(stage==='target')pane(32,48,64,'だれに',rows.map(r=>r.name),targ);
-        if(stage==='destination'){
-          const first=Math.max(0,targ-5),shown=ds.slice(first,first+6).map(r=>r.name);
-          pane(64,128,Math.max(80,24+8*Math.max(0,...shown.map(n=>[...n].length))),'どこへ',shown,targ-first);
-        }
+        if(stage==='destination')drawDestinations(ds.map(r=>r.name),targ,h);
       }
       return {input,draw,view:()=>({stage,owner,choice,targ,book,destinations:stage==='destination'?ds.map(d=>d.name):undefined})};
     }
@@ -3010,6 +3036,7 @@
       a.x=target[0];a.y=target[1];m.t=0;m.i++;
       if(m.i===m.path.length){e.motion=null;e.locked=false;if(m.role==='guide')a.solid=true;m.done?.();emit();}
     }
+    const assaramWaitingSpots=[[7,19],[7,20],[6,20]];
     function assaramActors(){
       if(!assaram)return [];
       const e=assaram,out=[];
@@ -3020,6 +3047,12 @@
           dir:a.dir,solid:a.solid!==false,phase:m?Math.floor(m.t/8)%2:0});
       }
       if(s.room==='r12'&&e.guide&&!['inside','shown','done'].includes(e.stage))actor(e.guide,'assaram-guide','r12actor7night','guide');
+      if(s.room==='r12'&&e.split){
+        for(const [i,a] of (e.waitingParty||[]).entries()){
+          const [x,y]=assaramWaitingSpots[i];
+          actor({x,y,dir:i===2?'right':'up',solid:false},'assaram-wait-'+a.id,globalThis.DQ3PartyField?.spriteFor(a));
+        }
+      }
       if(s.room==='r122'&&['inside','shown'].includes(e.stage)){
         actor({x:7,y:e.stage==='shown'?2:3,dir:e.hostDir||'down'},'assaram-host','r122actor5night');
         actor(e.father,'assaram-father','r122actor4night','father');
@@ -3036,6 +3069,7 @@
       assaramSay(1689,yes=>{
         if(!yes){e.stage='refused';assaramSay(1690,null,{leading:'　　いい？',carry:true});return;}
         e.ally=fieldParty()[1];
+        e.waitingParty=displayParty().slice(1,4);
         e.split=true;e.backtrack=false;assaramGoInside(true);
         fieldPartyVisual?.reset?.(s,displayParty());emit();
       },{choice:true});
@@ -3059,8 +3093,10 @@
         }
         if(e.stage==='shown'&&e.split){
           e.split=false;e.stage='done';
-          fieldPartyVisual?.reset?.({...s,y:19,dir:'up'},displayParty());
-          fieldPartyVisual?.step?.(s,displayParty());
+          const reunited=displayParty();
+          fieldPartyVisual?.reset?.({...s,dir:'up'},reunited);
+          fieldPartyVisual?.stageRecruit?.({...s,dir:'up'},reunited,(x,y)=>assaramWaitingSpots.some(([a,b])=>a===x&&b===y));
+          e.waitingParty=null;
           assaramSay(1701,null,{auto:24});return true;
         }
       }

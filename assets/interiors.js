@@ -27,6 +27,16 @@
    t=Object.freeze({zoneAt});cache.set(map,t);return t;
  }
  const view=(map,room,x,y)=>{
+   if(room==='r122'&&map?.tileIDs?.length){
+     // Assaram's theatre has two indoor display planes. Unmarked border
+     // tiles to the east belong to the east room, not the west room.
+     const zoneAt=(x,y)=>{
+       if(!Number.isInteger(x)||!Number.isInteger(y)||x<0||y<0||x>=map.w||y>=map.h)return 0;
+       const raw=parseInt(map.tileIDs[y].slice(x*2,x*2+2),16);
+       return raw&32?1:2;
+     };
+     return {room,zone:zoneAt(x,y),zoneAt};
+   }
    if(!eligible(map,room)||!map.tileIDs?.length)return null;
    const {zoneAt}=topology(map);
    return {room,zone:zoneAt(x,y),zoneAt};
