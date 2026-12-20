@@ -329,7 +329,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)releasePad(
   ]);
   if(debug.enabled||standardPlay)await Promise.all([
     loadEncounterScript('debug-monster-facts','DQ3DebugMonsterFacts'),
-    loadEncounterScript('debug-monsters?v=1.0.170','DQ3DebugMonsters')
+    loadEncounterScript('debug-monsters?v=1.0.176','DQ3DebugMonsters')
   ]);
   const dungeonReady=compareDungeon&&nativeReady&&clawReady&&localDungeonReady&&noanielsReady&&typeof window.DQ3NativeEncounters.gate==='function';
   if(compareEncounter&&!nativeReady||compareDungeon&&!dungeonReady)get('research-banner').textContent='原作遭遇の比較データを読み込めなかったため、従来の遭遇で起動しました。';
