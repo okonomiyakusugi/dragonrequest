@@ -187,7 +187,7 @@ function createModel(cfg){
    }
    if(living().length)skillAPI?.finishFireLink([enemy],turn,add,special);
    if(!living().length){phase='defeated';add('defeated');}
-   else if(!enemy.hp){phase='victory';reward={...resultAward};add('victory',reward);}
+   else if(!enemy.hp){phase='victory';reward=skillAPI?.rewardWithLinks({...resultAward},party)??{...resultAward};add('victory',reward);}
    else{
      const amount=Math.min(enemy.regen,enemy.maxHp-enemy.hp);
      if(amount>0){enemy.hp+=amount;add('regenerate',{actor:ekey,amount,remainingHp:enemy.hp});}
