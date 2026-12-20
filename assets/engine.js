@@ -3865,7 +3865,7 @@
           heroLook;
         if(!hideFallParty&&!airborne()&&!s.aboard&&roster.length>1&&!s.remuolSteps){
           const tail=fieldPartyVisual?.view?.(s,(walk?.n||0)/16,roster)||[];
-          people.push(...tail.filter(v=>!globalThis.DQ3Interiors||globalThis.DQ3Interiors.visible(roofView(),v)).map(v=>({...v,key:v.id==='hero'&&v.sprite==='hero'?heroLook:v.sprite,phase:!walk&&s.mode==='walk'?Math.floor(frame/16)&1:v.phase})));
+          people.push(...tail.filter(v=>(!globalThis.DQ3Interiors||globalThis.DQ3Interiors.visible(roofView(),v))&&(s.room!=='r161'||campaign?.actorOnDisplayPlane?.(s.room,v,s.quest,s)!==false)).map(v=>({...v,key:v.id==='hero'&&v.sprite==='hero'?heroLook:v.sprite,phase:!walk&&s.mode==='walk'?Math.floor(frame/16)&1:v.phase})));
         }
         if(!hideFallParty&&(!s.remuolSteps||airborne()||s.aboard))people.push({key:airborne()?'ramia:flight':s.aboard?'ship':leadKey,x:px/16,y:py/16,dir:s.dir});
         people.sort((a,b)=>a.y-b.y);

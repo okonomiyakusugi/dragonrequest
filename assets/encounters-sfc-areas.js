@@ -23,6 +23,7 @@
  const fiendCave=area(57,[122,103,121,123,119],123);
  const fieldZones=Object.freeze({
    'romaria':area(7,[12,11,7,13,15,27],14),
+   'kazave':area(11,[4,16,13,17,15,27],14),
    'upper-sea':area(23,[63,65,64,69,66],66),
    'upper-sea-dama-sue-tedon':area(21,[40,67,64,65],73),
    'upper-sea-volcano':area(29,[85,65,67,73,69,68],85),
@@ -70,6 +71,9 @@
    if(Object.hasOwn(zones,loc.room))return loc.room;
    if(loc.room!=='surface'||!Number.isInteger(loc.x)||!Number.isInteger(loc.y)||![1,2,3,4,5,6,7].includes(loc.terrain))return null;
    const {x,y}=loc;
+   // The recovered FC field profile 9 contains Kazave and the same regional
+   // core roster. The additional armor and night bat follow the SFC list.
+   if(g.DQ3NativeEncounters?.profile({world:'upper',x,y,terrain:loc.terrain})===9)return 'kazave';
    // Same settlement envelope as the existing local FC comparison.
    // Species follow the SFC list; it is not a measured SFC encounter grid.
    if((x>=49&&x<=55&&y>=87&&y<=94)||(x===48&&y>=91&&y<=94))return 'romaria';
