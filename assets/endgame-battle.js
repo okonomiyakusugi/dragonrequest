@@ -48,7 +48,8 @@ function createModel(cfg){
  const add=(type,value={})=>events.push({sequence:sequence++,turn,type,...value});
  function suffer(a,b,raw,guards,tag='attack'){
    if(special?.immune(b,turn)){add('spell-special',{actor:a.id,target:b.id,kind:'iron-hit'});return;}
-   const d=Math.max(0,Math.trunc(guards.has(b.id)?rule.defend(raw):raw));
+   const base=Math.max(0,Math.trunc(guards.has(b.id)?rule.defend(raw):raw));
+   const d=skillAPI?.stanceDamage(b,base,turn)??base;
    b.hp=Math.max(0,b.hp-d);
    add(tag,{actor:a.id,target:b.id,damage:d,remainingHp:b.hp});
    if(!b.hp){if(b!==enemy)b.condition='dead';add('knockout',{actor:b.id});}
@@ -148,7 +149,7 @@ function createModel(cfg){
      attempts++;add('escape-attempt',{actor:escape.id});add('escape-blocked');
      takeTurn(new Set());
    }else{
-     const order=[...p,enemy].map(x=>[x,rule.initiative(x,rng()),(special?.prioritizes(moves.get(x.id))||0)+(moves.get(x.id)?.skill==='warrior-gust'?.5:0)]).sort((a,b)=>b[2]-a[2]||b[1]-a[1]);
+     const order=[...p,enemy].map(x=>[x,rule.initiative(x,rng()),(special?.prioritizes(moves.get(x.id))||0)+(skillAPI?.skillPriority(moves.get(x.id)?.skill)||0)]).sort((a,b)=>b[2]-a[2]||b[1]-a[1]);
      for(const [a] of order){
        if(!a.hp||!enemy.hp||!living().length||special?.immune(a,turn))continue;
        if(spellRules?.losesTurn?.(a,{rng,emit:add}))continue;
