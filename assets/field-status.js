@@ -56,7 +56,7 @@ function create(cfg={}){
  function go(index){page=index;masteryRow=0;phase=detailPages[page]?.type||'detail';return changed();}
  const masteryEnabled=typeof cfg.getMasteryRows==='function'&&cfg.masteryEnabled!==false;
  const mastery=(p=get())=>masteryEnabled&&p[member]?(cfg.getMasteryRows(p[member].id)||[]).filter(x=>x&&typeof x.job==='string').map(x=>({
-   job:x.job,label:x.label||JOBS[x.job]||x.job,rank:Math.max(0,Math.min(8,Math.trunc(Number(x.rank)||0))),
+   job:x.job,label:x.label||JOBS[x.job]||x.job,unknown:x.unknown===true,rank:Math.max(0,Math.min(8,Math.trunc(Number(x.rank)||0))),
    wins:Math.max(0,Math.trunc(Number(x.wins)||0)),nextWins:Number.isFinite(x.nextWins)?Math.max(0,Math.trunc(x.nextWins)):null
  })): [];
  const commands=()=>[...labels,...(cfg.onBagSort?[g.DQ3ReserveBag?.sortLabel||'ふくろせいり']:[]),...(cfg.onAutoHeal?['まんたん']:[])];
@@ -166,7 +166,7 @@ function create(cfg={}){
      for(let j=0;j<8;j++)star(ctx,144+j*8,y,j<r.rank);
     });
     const active=v.rows[masteryRow];
-    if(active){
+    if(active&&!active.unknown){
      t('しょうり：'+fmt(active.wins,5),48,168);
      t(active.rank>=8?'さいこうランク':active.nextWins==null?'つぎ：－':'つぎまで：'+fmt(active.nextWins,5),48,184);
     }
