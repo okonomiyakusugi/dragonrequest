@@ -983,6 +983,7 @@ function fighter(v,side,base,abilities,items){
    for(const k of ['resistances','status','buffs'])if(v[k]&&typeof v[k]==='object')o[k]={...v[k]};
  }
  if(items&&side==='party'){
+   if(INT(v.maxMp))o.maxMp=v.maxMp;
    o.items=Array.isArray(v.items)?v.items.slice():[];
    if(Array.isArray(v.equippedSlots))o.equippedSlots=v.equippedSlots.slice();
    if(typeof v.condition==='string')o.condition=v.condition;

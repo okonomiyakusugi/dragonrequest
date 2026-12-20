@@ -50,9 +50,9 @@ const gearJob=job=>{
  const native=g.DQ3JobMastery?.gear(job)||job;
  return native==='thief'||native==='monster-wrangler'?'merchant':native;
 };
-const useTargets=new Set(['やくそう','どくけしそう','せかいじゅのは','まんげつそう']);
+const useTargets=new Set(['やくそう','どくけしそう','せかいじゅのは','まんげつそう','いのりのゆびわ']);
 const bagTargets=item=>useTargets.has(item)||!!g.DQ3FieldStatItems?.lookup(item);
-const gearEffects=Object.freeze({'ほしふるうでわ':'すばやさが　２ばい','いかづちのつえ':'せんとうで　ベギラマ','おうじゃのけん':'せんとうで　バギクロス', 'おうごんのつめ':'ピラミッドで　てきがふえる','ひかりのよろい':'じゅもんと　いきに　つよい','ゆうしゃのたて':'いきに　つよい','はかいのつるぎ':'のろいあり','もろはのつるぎ':'のろいあり','じごくのよろい':'のろいあり','なげきのたて':'のろいあり','ふこうのかぶと':'のろいあり','はんにゃのめん':'のろいあり'});
+const gearEffects=Object.freeze({'ふっかつのつえ':'せんとうで　ザオラル','しんぴのビキニ':'あるくと　HPかいふく','ほしふるうでわ':'すばやさが　２ばい','いかづちのつえ':'せんとうで　ベギラマ','おうじゃのけん':'せんとうで　バギクロス', 'おうごんのつめ':'ピラミッドで　てきがふえる','ひかりのよろい':'じゅもんと　いきに　つよい','ゆうしゃのたて':'いきに　つよい','はかいのつるぎ':'のろいあり','もろはのつるぎ':'のろいあり','じごくのよろい':'のろいあり','なげきのたて':'のろいあり','ふこうのかぶと':'のろいあり','はんにゃのめん':'のろいあり'});
 function equipmentBonuses(equipment=[],job){
  job=gearJob(job);
  let attack=0,defense=0,agility=0,intelligence=0;

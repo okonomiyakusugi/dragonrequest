@@ -3,6 +3,12 @@
 const STAFF='いかづちのつえ',fireClasses="0000000002000000100010110011110301130110131100210310212103312121110011001100213121011210112000310121232200123022001110122121210013102230111",
  SWORD='おうじゃのけん',windClasses="0000000001000000000000000000000300102000000100100300111003000001100000000001111101100210022001300111101001113010311012001121122020101233000",midSpecies=Object.freeze({"dream-slime":0,"dream-crow":1,"horn-rabbit":2,"poison-toad":12,"caterpillar":13,"death-flutter":21,"varied-dog":22,"matango":23,"armor":27,"frog":29,"mage-matango":37,"hunter-fly":38,"ant":42,"bear":70,"kong":84,"snow-dragon":91});
 const tool=name=>name===SWORD||name===STAFF;
+const RING='いのりのゆびわ',REVIVAL='ふっかつのつえ';
+const prayer=(mp,maxMp,rng=Math.random)=>{
+ const capacity=(maxMp??mp)-mp;
+ if(capacity<=0)return {amount:0,broken:false};
+ return {amount:Math.min(capacity,20+Math.floor(rng()*11)),broken:rng()<1/8};
+};
 const HERB='やくそう',dead=row=>!row||!Number.isInteger(row.hp)||row.hp<=0||row.condition==='dead';
 const unable=row=>dead(row)||['sleep','asleep','paralyzed','confused'].includes(row.condition);
 const amount=byte=>{
@@ -36,9 +42,13 @@ function canEquipTool(actor,name){
 }
 function list(actor,{groups=[],encounterId=null}={}){
  if(unable(actor)||!Array.isArray(actor.items))return [];
- return actor.items.flatMap((name,slot)=>name===HERB?[{id:slot,slot,item:HERB,label:HERB,target:'member'}]:tool(name)&&toolGroups(groups,encounterId).length?[{id:slot,slot,item:name,label:name,target:'enemyGroup',canEquip:canEquipTool(actor,name),directIfUnequippable:name===STAFF}]:[]);
+ return actor.items.flatMap((name,slot)=>[HERB,RING,REVIVAL].includes(name)?[{id:slot,slot,item:name,label:name,target:'member'}]:tool(name)&&toolGroups(groups,encounterId).length?[{id:slot,slot,item:name,label:name,target:'enemyGroup',canEquip:canEquipTool(actor,name),directIfUnequippable:name===STAFF}]:[]);
 }
-function targets(party){return Array.isArray(party)?party.filter(row=>!dead(row)&&Number.isInteger(row.maxHp)&&row.maxHp>=row.hp):[];}
+function targets(party,item){return Array.isArray(party)?party.filter(row=>item===REVIVAL?dead(row):!dead(row)&&Number.isInteger(row.maxHp)&&row.maxHp>=row.hp):[];}
+function consume(actor,slot){
+ actor.items=actor.items.filter((_,i)=>i!==slot);
+ if(Array.isArray(actor.equippedSlots))actor.equippedSlots=actor.equippedSlots.filter(i=>i!==slot).map(i=>i>slot?i-1:i);
+}
 function validate({actor,party,slot,itemSlot,targetId,groups,groupId,encounterId,equip=false}={}){
  const pick=itemSlot??slot;
  if(unable(actor))return {ok:false,reason:'actor'};
@@ -49,9 +59,9 @@ function validate({actor,party,slot,itemSlot,targetId,groups,groupId,encounterId
    const group=(equip?groups?.filter(a=>a.members.some(v=>!dead(v))):toolGroups(groups,encounterId))?.find(a=>a.id===groupId);
    return group?{ok:true,slot:pick,item:name,group,equip}:{ok:false,reason:'target'};
  }
- if(equip||actor.items?.[pick]!==HERB)return {ok:false,reason:'item'};
- const target=targets(party).find(r=>r.id===targetId);
- return target?{ok:true,slot:pick,target}:{ok:false,reason:'target'};
+ if(equip||![HERB,RING,REVIVAL].includes(name))return {ok:false,reason:'item'};
+ const target=targets(party,name).find(r=>r.id===targetId);
+ return target?{ok:true,slot:pick,target,item:name}:{ok:false,reason:'target'};
 }
 function use(input={}){
  const check=validate(input),{actor,emit=()=>{}}=input;
@@ -87,18 +97,33 @@ function use(input={}){
    }
    return {ok:true,item:name};
  }
+ const {slot,target,item}=check;
+ if(item===RING||item===REVIVAL){
+   emit('item',{actor:actor.id,target:target.id,name:item});
+   if(item===RING){
+     const {amount,broken}=prayer(target.mp,target.maxMp,rng);
+     if(!amount){emit('effect',{actor:actor.id,lines:['しかし　こうかが　なかった！']});return {ok:true,item,amount};}
+     target.mp+=amount;
+     emit('item-recover-mp',{actor:actor.id,target:target.id,amount,remainingMp:target.mp});
+     if(broken){consume(actor,slot);emit('effect',{actor:actor.id,lines:['いのりのゆびわは　こわれた！']});}
+     return {ok:true,item,amount,broken};
+   }
+   if(rng()<.5){
+     target.condition='normal';target.hp=Math.max(1,Math.floor(target.maxHp/2));
+     emit('spell-status',{actor:actor.id,target:target.id,spell:'zaoral',condition:'revived',remainingHp:target.hp});
+   }else emit('spell-fail',{actor:actor.id,target:target.id,spell:'zaoral',reason:'no-effect'});
+   return {ok:true,item};
+ }
  const n=rng();
  if(!Number.isFinite(n)||n<0||n>=1)throw new RangeError('Battle RNG must be [0,1)');
- const {slot,target}=check;
  // One physical bag slot: duplicates remain and equipment indices shift.
- actor.items=[...actor.items.slice(0,slot),...actor.items.slice(slot+1)];
- if(Array.isArray(actor.equippedSlots))actor.equippedSlots=actor.equippedSlots.filter(i=>i!==slot).map(i=>i>slot?i-1:i);
+ consume(actor,slot);
  const old=target.hp;target.hp=Math.min(target.maxHp,target.hp+amount(Math.floor(n*256)));
  const out={ok:true,actor:actor.id,target:target.id,item:HERB,slot,amount:target.hp-old,remainingHp:target.hp};
  emit('item',{actor:actor.id,target:target.id,name:HERB});
  emit('effectHeal',{actor:actor.id,target:target.id,amount:out.amount,remainingHp:target.hp,lines:[(target.name||target.id)+'の　きずが　かいふくした！']});
  return out;
 }
-const api=Object.freeze({HERB,amount,list,targets,toolGroups,validate,use});
+const api=Object.freeze({HERB,RING,REVIVAL,prayer,amount,list,targets,toolGroups,validate,use});
 g.DQ3BattleItems=api;if(typeof module!=='undefined')module.exports=api;
 })(globalThis);
