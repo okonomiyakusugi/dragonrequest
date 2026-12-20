@@ -85,7 +85,10 @@ const expanded=Object.freeze(Object.fromEntries([
  ['gospel-link','ゴスペルソング','hero',7,0,'party','gospelLink',0,{'vocation-hero':7}],
  ['fire-link','かえんじん','thief',6,0,'all','fireLink',0],
  ['metal-link','メタルキラー','thief',7,0,'enemy','metalLink',0],
- ['wave-link','はどうれんけい','sage',7,0,'all','waveLink',0]
+ ['wave-link','はどうれんけい','sage',7,0,'all','waveLink',0],
+ ['medroa-link','メドローア','mage',8,0,'all','medroaLink',0],
+ ['sleep-link','スリープアタック','thief',6,0,'enemy','sleepLink',0],
+ ['gospel-sword','ゴスペルソード','hero',7,0,'enemy','gospelSword',0,{'vocation-hero':7}]
 ].map(([id,label,job,rank,mp,target,mode,n,other={}])=>[id,Object.freeze({id,label,job,rank,mp,target,kind:'expanded',mode,n,ranks:Object.freeze({[job]:rank,...other})})])));
 const catalog=Object.freeze({...hdCatalog,...fighterCatalog,...warriorCatalog,...expanded});
 const rankFor=(s,job)=>s.ranks?.[job]??(s.id==='warrior-double'&&['hero','vocation-hero'].includes(job)?6:s.job===job?s.rank??hdRanks[s.id]:null);
@@ -113,8 +116,8 @@ const fighterSkills=a=>masterySkills(a).filter(s=>s.job==='fighter');
 const skillDefinitions=()=>Object.values(catalog).map(s=>({id:s.id,label:s.label,job:s.job,...(s.rank!=null?{rank:s.rank,wins:requiredWins(s)}:{})}));
 // Stances expire when the round ends and do not alter save stats.
 const skillPriority=id=>id==='great-guard'||id==='stand-in'||id==='deflect'?1.5:id==='reckless-strike'?1:id==='warrior-gust'?.5:0;
-const protectionSkills=Object.freeze(['stand-in','tailwind','great-guard','deflect','beast-mode','hire-army','love-whip','rekko-link','gospel-link','fire-link','metal-link','wave-link']);
-const partners=Object.freeze({'rekko-link':{sage:6,fighter:8},'gospel-link':{cleric:6,sage:6},'fire-link':{hero:4,'vocation-hero':4},'metal-link':{hero:7,'vocation-hero':7},'wave-link':{hero:6,'vocation-hero':6}});
+const protectionSkills=Object.freeze(['stand-in','tailwind','great-guard','deflect','beast-mode','hire-army','love-whip','rekko-link','gospel-link','fire-link','metal-link','wave-link','medroa-link','sleep-link','gospel-sword']);
+const partners=Object.freeze({'rekko-link':{sage:6,fighter:8},'gospel-link':{cleric:6,sage:6},'fire-link':{hero:4,'vocation-hero':4},'metal-link':{hero:7,'vocation-hero':7},'wave-link':{hero:6,'vocation-hero':6},'medroa-link':{sage:8,hero:8,'vocation-hero':8},'sleep-link':{hero:6,'vocation-hero':6,warrior:8},'gospel-sword':{mage:6,sage:6}});
 const isLinkSkill=id=>Object.hasOwn(partners,id);
 const metalLinkFoe=t=>[49,108].includes(t.monsterRecordId)||/^(メタルスライム|はぐれメタル)([A-ZＡ-Ｚ])?$/.test(t.name);
 const linkBuffKeys=['battleMirror','battleMagicBoostUntil','battleCritical','battleTailwindUntil','battleBreathWard','battleMagicWardUntil','battleMagicWardStages','battleBeastFrom','battleBeastUntil','battleMpFocusStart','battleMpFocusEnd'];
@@ -129,6 +132,7 @@ function canLinkPartner(a,id='rekko-link'){
  return !!a&&isLinkSkill(id)&&aliveToRepeat(a)&&!a.battleLinkUsed&&(Array.isArray(a.debugSkills)?a.debugSkills.includes(id):
   (a.masteryWins?.[a.job]??0)>=(jobWins(a.job,partners[id][a.job])??Infinity));
 }
+const linkCastAvailable=(a,turn)=>!a.battleSeal&&!a.spellSilenced&&a.condition!=='silenced'&&!a.battleDarkness&&(a.battleBlackFogUntil??0)<turn;
 function validateLinks(commands,actors,turn,special){
  const by=new Map(commands.map(v=>[v?.actor,v]));
  const used=new Set();
@@ -174,8 +178,49 @@ function executeSkill(c,op,{party,foes,groupWithTargets,living,rnd,add,rules,sna
     const partner=party.find(p=>p.id===op.partner),chosen=foes.find(t=>t.id===op.target);
     const target=chosen?.hp>0?chosen:living(groupWithTargets(chosen?.group)?.members??[])[0];
     if(h.target==='enemy'&&!target||!canLinkPartner(partner,h.id)||special?.immune(partner,turn)||special?.dragon(partner,turn)||special&&!special.canAct(partner,[...party,...foes],turn)){add('link-fail',{actor:c.id,partner:op.partner});return;}
+    if(h.mode==='medroaLink'&&(!linkCastAvailable(c,turn)||!linkCastAvailable(partner,turn))){add('link-fail',{actor:c.id,partner:partner.id});return;}
     c.battleLinkUsed=partner.battleLinkUsed=true;
     add('link-begin',{actor:c.id,partner:partner.id,target:target?.id,name:h.label,skill:h.id});
+    const linkedDamage=(a,t,raw,type='hd-hurt')=>{
+     if(!t.hp)return 0;
+     const damage=Math.min(t.hp,Math.max(0,Math.floor(raw)));t.hp-=damage;
+     add(type,{actor:a.id,target:t.id,damage,remainingHp:t.hp});
+     if(!t.hp){t.condition='dead';add('knockout',{actor:t.id});}
+     return damage;
+    };
+    if(h.mode==='medroaLink'){
+     const base=Math.min(340,140+Math.floor(((c.level??1)+(partner.level??1))*1.2));
+     for(const original of living(foes)){
+      if(!c.hp)break;
+      const ward=special?.ward({id:h.id,caster:c,target:original,round:turn});
+      if(ward?.reflected)add('spell-special',{actor:c.id,target:original.id,kind:'reflected'});
+      if(ward?.blocked){add('spell-special',{actor:c.id,target:ward.target?.id??original.id,kind:'iron-hit'});continue;}
+      const t=ward?.target??original;
+      if(metalLinkFoe(t)){add('spell-fail',{actor:c.id,target:t.id,reason:'resisted'});continue;}
+      const raw=amount(base-20,base+20);
+      const amountAfterWard=g.DQ3BattleSpells?.mitigateMagic(t,raw,turn)??raw;
+      linkedDamage(c,t,stanceDamage(t,amountAfterWard,turn),'spell-damage');
+     }return;
+    }
+    if(h.mode==='sleepLink'||h.mode==='gospelSword'){
+     if(special?.immune(target,turn)){add('spell-special',{actor:c.id,target:target.id,kind:'iron-hit'});return;}
+     const metal=metalLinkFoe(target);
+     const hit=(a,mult)=>linkedDamage(a,target,metal?1:rules.damage(snapshot(a),snapshot(target),rnd())*mult);
+     if(h.mode==='sleepLink'){
+      hit(partner,2);
+      if(target.hp>0&&hit(c,1.2)>0&&target.hp>0){
+       const boss=/^(zoma|baramos|king-hydra|orochi|boss-troll)(:|-|$)/.test(target.id);
+       const r=Math.min(3,Math.max(0,target.resistances?.sleep??0));
+       if(!metal&&!boss&&rnd()<[.8,.55,.27,0][r]){target.battleSleep=3;add('spell-status',{actor:c.id,target:target.id,condition:'sleep',status:'sleep'});}
+       else add('spell-fail',{actor:c.id,target:target.id,reason:'resisted'});
+      }return;
+     }
+     const drain=Math.floor(hit(c,1)/2);
+     const hp=Math.max(0,Math.min(c.maxHp-c.hp,drain)),mp=Math.max(0,Math.min((c.maxMp??c.mp)-c.mp,drain));
+     if(hp){c.hp+=hp;add('hd-heal',{actor:c.id,target:c.id,amount:hp,remainingHp:c.hp});}
+     if(mp){c.mp+=mp;add('hd-mp-restored',{actor:c.id,amount:mp,remainingMp:c.mp});}
+     return;
+    }
     if(h.mode==='metalLink'){
      const deal=(a,t,lo,hi,ratio)=>{
       if(special?.immune(t,turn)){add('spell-special',{actor:a.id,target:t.id,kind:'iron-hit'});return;}
