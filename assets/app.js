@@ -321,7 +321,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)releasePad(
   });
   const sfcEncounterAreas=standardPlay&&options.get('encounters')!=='fc';
   const [nativeReady,clawReady,localDungeonReady,noanielsReady]=await Promise.all([
-    (sfcEncounterAreas||compareEncounter||compareDungeon||debug.enabled)&&loadEncounterScript('encounters-native-candidate','DQ3NativeEncounters'),
+    (sfcEncounterAreas||compareEncounter||compareDungeon||debug.enabled)&&loadEncounterScript('encounters-native-candidate?v=1.0.165','DQ3NativeEncounters'),
     compareDungeon&&loadEncounterScript('encounter-golden-claws','DQ3GoldenClawEncounter'),
     (sfcEncounterAreas||compareDungeon||debug.enabled)&&loadEncounterScript('encounters-upper-dungeons-observed','DQ3UpperDungeonObserved'),
     (sfcEncounterAreas||compareDungeon||debug.enabled)&&loadEncounterScript('encounters-noaniels-observed','DQ3NoanielsDungeonObserved')
@@ -338,7 +338,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)releasePad(
   function prepareLowerField(){
     if(comparisonRun)return;
     lowerLoad??=Promise.all([
-     loadEncounterScript('encounters-native-candidate','DQ3NativeEncounters'),
+     loadEncounterScript('encounters-native-candidate?v=1.0.165','DQ3NativeEncounters'),
      loadEncounterScript('encounter-golden-claws','DQ3GoldenClawEncounter'),
      loadEncounterScript('encounters-upper-dungeons-observed','DQ3UpperDungeonObserved'),
      (compareEncounter||compareDungeon)?Promise.resolve(true):loadEncounterScript('encounters-noaniels-observed','DQ3NoanielsDungeonObserved')
