@@ -113,8 +113,8 @@
     const nativeSampler=opt.encounters!==false&&opt.nativeEncounters===true?nativeEncounterRules?.create({rng:opt.encounterRandom??opt.battleRandom}):null;
     const quest=globalThis.DQ3Quest,ramia=globalThis.DQ3Ramia,ghost=globalThis.DQ3GhostField;
     const lowerWorld=globalThis.DQ3World?.lower;
-    const endor=globalThis.DQ3EndorCasino,counters=globalThis.DQ3EndorCounters;
-    const maps={...(lowerWorld?{lower:{name:"アレフガルド",w:lowerWorld.w,h:lowerWorld.h,pad:0,image:"./assets/surface-atlas.png"}}:{}),...(raw.rooms||raw),...(campaign?.rooms||{}),...(endor?.rooms||{}),...(ext?{surface:ext.surfaceMap}:{})};
+    const endor=globalThis.DQ3EndorCasino,counters=globalThis.DQ3EndorCounters,roadShrine=globalThis.DQ3RoadShrine;
+    const maps={...(lowerWorld?{lower:{name:"アレフガルド",w:lowerWorld.w,h:lowerWorld.h,pad:0,image:"./assets/surface-atlas.png"}}:{}),...(raw.rooms||raw),...(campaign?.rooms||{}),...(endor?.rooms||{}),...(roadShrine?.rooms||{}),...(ext?{surface:ext.surfaceMap}:{})};
     const gfx=opt.gfx||globalThis.DQ3GFX||globalThis.DQ3_GFX||{};
     const text=opt.text||globalThis.DQ3_TEXT||{};
     // The black opening doesn't need an image. Don't make startup depend on
@@ -322,6 +322,8 @@
       return retained.concat(aliahanNightResidents[id].map(([key,x,y,type,dir,message])=>
         ({id:id+'-night-'+key,sprite:id+'Actor'+type,x,y,dir,message,zone:'outside'})));
     };
+    // These original dialogue records identify sleeping/sleep-talking residents.
+    const sleepingResidentLines=new Set([770,782,814,837,851,856,857,859,860,889,975,1268,1596]);
     const resetResidents=()=>{
       if(assaram&&!s.quest.overworldNight){assaram=null;fieldPartyVisual?.reset?.(s,displayParty());}
       const layout=shipQuest?.placement(s.room,s.quest)||{};
@@ -358,7 +360,9 @@
        const g=(actorRows.r14||[]).find(v=>v.x===11&&v.y===26);
        if(g)rows.push({...g,id:'gupta-merchant',x:5,y:24,dir:'up',turn:false,wander:false});
       }
-      residents=globalThis.DQ3Residents?.create(rows,(x,y,n)=>walkable(x,y)&&(!n||!globalThis.DQ3Interiors||globalThis.DQ3Interiors.samePlane(roofView(),n.x,n.y,x,y)))||null;
+      const seedMerchant=globalThis.DQ3KazaveSeedMerchant?.placement;
+      if(s.room===seedMerchant?.room&&!comparisonOnly)rows.push({...seedMerchant,solid:true,zone:'chapter'});
+      residents=globalThis.DQ3Residents?.create(rows.map(n=>sleepingResidentLines.has(regionalNight(s.room)?n.nightMessage??n.message:n.message)?{...n,sleeping:true}:n),(x,y,n)=>walkable(x,y)&&(!n||!globalThis.DQ3Interiors||globalThis.DQ3Interiors.samePlane(roofView(),n.x,n.y,x,y)))||null;
     };
     const room=()=>maps[s.room]||{};
     const initialEquipment=['どうのつるぎ','たびびとのふく'];
@@ -491,7 +495,8 @@
         return globalThis.DQ3Endgame?.terrain(s.quest,{room,x,y},raw)??raw;
       }
       const raw=ext?.surface.get(x,y);
-      return globalThis.DQ3GreenSilver?.worldTile(x,y,raw,s.quest)??raw;
+      const adjusted=globalThis.DQ3GreenSilver?.worldTile(x,y,raw,s.quest)??raw;
+      return room==='surface'?(roadShrine?.fieldTile(x,y,adjusted)??adjusted):adjusted;
     };
     const airborne=()=>s.room==='surface'&&s.quest.ramia?.aboard===true;
     const state=()=>({...s,addons: {bag:addonBag,dangerRed:addonDanger},lastLevelUps:(s.lastLevelUps||[]).map(a=>({...a})),reserveBag:reserve?.restore(s.reserveBag)||[],airborne:airborne(),oliviaPush:!!olivia,roomName:room().name,level:heroLevel(),quest:{...s.quest,boat:s.quest.boat?{...s.quest.boat}:null},flags:{...s.flags},items:[...s.items],menu:s.mode==='menu'||fieldPanel?{cursor:menu,party:fieldParty(),panel:fieldPanel?.api?.view?.()||null,commands:MENU.slice()}:null,
@@ -935,6 +940,12 @@
       const usesNativePhysical=encounter?.nativeDungeon===true||
         !!mid&&encounter?.enemyArt===mid||!!nativeEncounterRules&&encounter?.enemyArt===nativeEncounterRules;
       let growthPlan=null;
+      const planDrop=(party,drop)=>{
+        if(!drop)return null;
+        const receiver=party.find(a=>a.items?.length<8);
+        const location=receiver?'pocket':addonBag&&reserve?.receive(s.reserveBag,drop.item).ok?'bag':'full';
+        return {...drop,location,receiver:receiver?.id??null};
+      };
       function rewardPlan(party,reward){
          if(growthPlan)return growthPlan.ledger;
          const records=new Map();
@@ -985,7 +996,7 @@
            if(!before.has(skill.id))growth.push({line:member.name+'は　'+skill.label+'をおぼえた！'});
           }
          }
-         growthPlan={records,ledger:{gold:s.gold+reward.gold,perMember,gainGold:reward.gold,rows,growth}};
+         growthPlan={records,ledger:{gold:s.gold+reward.gold,perMember,gainGold:reward.gold,rows,growth,drop:planDrop(party,reward.drop)}};
          return growthPlan.ledger;
       }
       // Debug battles get a disposable wallet; ordinary battles spend only the carried gold.
@@ -998,7 +1009,7 @@
       const rules={...(usesNativePhysical?globalThis.DQ3_NATIVE_RULES?.create()||{}:{}),...(spells?{spells}:{}),...(useHerbs?{items:globalThis.DQ3BattleItems}:{}),...observedHunterFly?.rules,...observedNajimi?.rules,...observedForest,...observedAnt,...mage,
         ...(observedHunterFly&&observedAnt?{enemyAction:q=>observedAnt.enemyAction(q)??observedHunterFly.rules.enemyAction(q)}:{}),...zomaMimic?.rules,...observedVampire,...observedHoimiSlime,...(story?opt.storyBattleRules:{})};
       battle=controller.create({
-        treasury,id:story,encounter,party:formation,onSound:sound,allowDebugSkills:!!debugSession,fighterSkills:!!debugSession||masteryLive()&&((!story&&!zomaMimic)||controller===globalThis.DQ3EndgameBattle||controller===globalThis.DQ3_OROCHI_BATTLE||controller===globalThis.DQ3Baramos),hdJobs:!!debugSession||opt.hdJobs===true&&!story&&!comparisonOnly&&!s.checkpoint&&!zomaMimic,skillsEnabled:opt.skillsEnabled===true&&!story&&!comparisonOnly&&!s.checkpoint&&!zomaMimic,nativeVictoryAudio:!story,nativeAllFled:!story,nativeDefeatAudio:!story&&!comparisonOnly&&!s.checkpoint,rng:opt.battleRandom,
+        treasury,id:story,encounter,party:formation,onSound:sound,allowDebugSkills:!!debugSession,fighterSkills:!!debugSession||masteryLive()&&((!story&&!zomaMimic)||controller===globalThis.DQ3EndgameBattle||controller===globalThis.DQ3_OROCHI_BATTLE||controller===globalThis.DQ3Baramos),hdJobs:!!debugSession||opt.hdJobs===true&&!story&&!comparisonOnly&&!s.checkpoint&&!zomaMimic,skillsEnabled:opt.skillsEnabled===true&&!story&&!comparisonOnly&&!s.checkpoint&&!zomaMimic,nativeVictoryAudio:!story,nativeAllFled:!story,nativeDrops:!story&&!debugSession&&!zomaMimic&&!comparisonOnly&&!s.checkpoint,dropRng:opt.dropRandom,nativeDefeatAudio:!story&&!comparisonOnly&&!s.checkpoint,rng:opt.battleRandom,
         nativeCrowCadence:!story&&!comparisonOnly&&!s.checkpoint&&s.room==='surface'&&encounter.id==='crows-788'&&
           formation.length===1&&formation[0].id==='hero'&&formation[0].level===1,
         ...(!story||!comparisonOnly&&!s.checkpoint?{rewardLedger:rewardPlan}:{}),enemyArt:encounter?.enemyArt,dangerRed:()=>addonDanger,reducedMotion,
@@ -1045,6 +1056,14 @@
             const ids=r.party.map(a=>a.id);
             if(ids.length===team.party.length&&ids.every(a=>team.party.includes(a)))team.party=ids;
             setGuild(team);
+          }
+          if(r.outcome==='victory'&&growthPlan?.ledger.drop){
+            const drop=growthPlan.ledger.drop,rows=fieldParty();
+            const receiver=rows.find(a=>a.id===drop.receiver&&a.items.length<8);
+            if(drop.location==='pocket'&&receiver){receiver.items.push(drop.item);applyFieldParty(rows);}
+            else if(drop.location==='bag'&&addonBag&&reserve){
+              const saved=reserve.receive(s.reserveBag,drop.item);if(saved.ok)s.reserveBag=saved.bag;
+            }
           }
           if(r.outcome==='victory'&&!debugSession&&r.reward?.loot?.length){
             const rows=fieldParty();
@@ -1385,6 +1404,7 @@
     function walkable(x,y){
       if(romariaSlotAt(x,y))return false;
       if(endor?.rooms[s.room])return endor.passable(s.room,x,y);
+      if(s.room===roadShrine?.id)return roadShrine.passable(x,y);
       const rescue=fieldRescueActor();if(rescue?.x===x&&rescue?.y===y)return false;
       if(closedAliahanCastleDoor(x,y))return false;
       if(najimiFallAt(x,y))return true;
@@ -1425,7 +1445,7 @@
       return ['.','1',1,true,'S'].includes(row[x]);
     }
     function chapterTransition(next){
-      const casino=endor?.transition(next);if(casino)return casino;
+      const extension=endor?.transition(next)||roadShrine?.transition(next);if(extension)return extension;
       if(next.room==='r8'&&next.x===25&&next.y===5&&!next.quest?.zomaStair)return null;
       const merchant=globalThis.DQ3MerchantQuest;
       if(next.room==='surface'&&next.complete&&merchant&&next.x===merchant.marker[0]&&next.y===merchant.marker[1]){
@@ -3019,6 +3039,44 @@
         emit();return true;
       }catch(_){if(current())fail();else notice();return true;}
     }
+    const seedStatIndex={str:0,agi:1,vit:2,int:3,luck:4,maxHp:5};
+    function merchantSeedValue(targetId,key){
+      const i=seedStatIndex[key];if(!Number.isInteger(i))return null;
+      if(targetId==='hero')return heroCap()[i];
+      const stats=guild?.snapshot().roster.find(r=>r.id===targetId)?.stats;
+      return stats?.[key]??(key==='maxHp'?stats?.hp:null);
+    }
+    function applyMerchantSeed({targetId,item}){
+      const kit=globalThis.DQ3FieldStatItems, spec=kit?.lookup(item);
+      if(s.room!=='r20'||fieldPanel?.kind!=='kazave-seeds'||!spec)return {ok:false};
+      const who=fieldParty().find(row=>row.id===targetId);
+      if(!who||who.hp<=0||who.condition==='dead')return {ok:false};
+      const [key]=spec, before=merchantSeedValue(targetId,key),limit=key==='maxHp'?999:255;
+      if(!Number.isSafeInteger(before)||before<0)return {ok:false};
+      if(before>=limit)return {ok:false,maxed:true};
+      const after=Math.min(limit,before+kit.roll(item,opt.battleRandom)),delta=after-before;
+      if(targetId==='hero'){
+        const mods=kit.restore(s.heroSeedMods);
+        mods[key]=(mods[key]||0)+delta;s.heroSeedMods=mods;
+      }else{
+        const snapshot=guild.snapshot(),record=snapshot.roster.find(r=>r.id===targetId);
+        if(!record)return {ok:false};
+        record.stats[key]=after;setGuild(snapshot);
+      }
+      return {ok:true,before,after};
+    }
+    function tryKazaveSeedMerchant(x,y){
+      const module=globalThis.DQ3KazaveSeedMerchant,p=module?.placement;
+      if(!p||comparisonOnly||s.room!==p.room||x!==p.x||y!==p.y||
+         !p.approach.some(a=>a.x===s.x&&a.y===s.y&&a.dir===s.dir))return false;
+      residents?.face(p.id,s.dir);clearInputs();s.mode='fieldPanel';s.event='kazave-seeds';s.page=0;
+      const flow=module.create({getParty:fieldParty,onApply:applyMerchantSeed,
+        getStat:({targetId,key})=>merchantSeedValue(targetId,key),onSound:sound,onChange:emit,
+        onClose:()=>{s.event=null;s.page=-1;clearInputs();closeFieldPanel();}
+      });
+      fieldPanel={kind:'kazave-seeds',api:{view:flow.view,input:flow.input,draw:()=>flow.draw(c,fieldPaint())}};
+      flow.open();return true;
+    }
     function talk(){
       const towards=D[s.dir];
       if(s.room==='r9'&&towards&&s.x+towards[0]===11&&s.y+towards[1]===2)residents?.face(regionalNight()?'r9actor0night':'r9actor0',s.dir);
@@ -3031,7 +3089,7 @@
         return false;
       };
       const [dx,dy]=D[s.dir],x=s.x+dx,y=s.y+dy;
-      if(tryFieldRescue(x,y))return;
+      if(tryKazaveSeedMerchant(x,y)||tryFieldRescue(x,y))return;
       if(openRomariaSlot())return;
       if(tryEndorCounter(x,y)||tryEndorPoker(x,y))return;
       const casinoTalk=endor?.rooms[s.room]?endor.talkAt(s.room,s.x,s.y,s.dir,x,y,npcs()):null;
@@ -3691,7 +3749,7 @@
       }
     }
     function drawMenus(){
-      if(['arena','romaria-slot','endor-poker','endor-counter'].includes(fieldPanel?.kind)){fieldPanel.api.draw();return;}
+      if(['arena','romaria-slot','endor-poker','endor-counter','kazave-seeds'].includes(fieldPanel?.kind)){fieldPanel.api.draw();return;}
       if(fieldPanel?.kind==='settings'){fieldPanel.api.draw(fieldPaint());return;}
       if(s.mode!=='menu'&&!fieldPanel&&!s.event?.startsWith('isisPrayer:')&&!crownCommandNotice())return;
       if(['nativeShop','church','dama','vault'].includes(fieldPanel?.kind)){
@@ -3762,6 +3820,7 @@
         } else if(bg&&!luidaInside()&&!campaign?.rooms[s.room]&&roofView()?.zone&&nativeData()?.image)
           globalThis.DQ3Interiors?.paint(c,bg,roofView(),camx,camy,nativeTile);
         else if(bg&&campaign?.rooms[s.room])campaign.draw(c,bg,s.room,camx,camy,s.quest,s);
+        else if(bg&&s.room===roadShrine?.id)roadShrine.draw(c,bg,camx,camy);
         else if(bg&&worldLayer(s.room)){
           const grid=s.room==='lower'?lowerWorld:ext?.surface;
           grid?.draw(c,bg,camx,camy,(x,y)=>fieldTile(s.room,x,y));
@@ -3778,8 +3837,7 @@
         if(slot?.room===s.room)slot.cabinet(c,slot.x*16-camx,slot.y*16-camy);
         if(endor?.stairAt(s.room)){
           const [ex,ey]=endor.stairAt(s.room);
-          const stairs=bitmap('./assets/endor-dq3-stair.png');
-          if(stairs?.state==='ready')c.drawImage(stairs.image,ex*16-camx,ey*16-camy);
+          endor.drawStair(c,ex*16-camx,ey*16-camy);
         }
         paintFloorFlash();
         if(fieldGlow?.room===s.room&&frame<fieldGlow.until&&Math.floor(frame/12)%2===0){

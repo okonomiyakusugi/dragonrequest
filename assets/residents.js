@@ -8,7 +8,7 @@
    const occupies=(n,x,y)=>(n.x===x&&n.y===y)||(n.walk?.x===x&&n.walk?.y===y);
    function tick(hero,next,visible=()=>true){
      for(const n of residents){
-       if(!visible(n)||!n.wander&&!n.turn)continue;
+       if(!visible(n)||n.sleeping||!n.wander&&!n.turn)continue;
        if(n.walk){if(++n.walk.frame>=16){n.x=n.walk.x;n.y=n.walk.y;n.walk=null;}continue;}
        if(Math.abs(n.x-hero.x)>9||Math.abs(n.y-hero.y)>8)continue;
       if(++n.age<(n.interval||42))continue;
@@ -29,7 +29,7 @@
        phase:w?(w.frame<8?1:0):undefined};
    });
    const block=(x,y,visible)=>residents.some(n=>n.solid!==false&&visible(n)&&occupies(n,x,y));
-   function face(id,from){const n=residents.find(a=>a.id===id);if(n&&!n.walk&&opposite[from]&&n.turnOnTalk!==false)n.dir=opposite[from];}
+   function face(id,from){const n=residents.find(a=>a.id===id);if(n&&!n.sleeping&&!n.walk&&opposite[from]&&n.turnOnTalk!==false)n.dir=opposite[from];}
    return {tick,view,block,face};
  }
  globalThis.DQ3Residents={create};

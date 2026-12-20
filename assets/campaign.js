@@ -276,7 +276,7 @@
    if(dir&&warp?.[0].includes(dir[0]))return {...enter(warp[1],warp[2],'down',true),cut:'travelDoor',frames:744};
    const verifiedStair=townStairs[room+':'+x+','+y];
    if(verifiedStair)return dir&&verifiedStair[0].includes(dir[0])?enter(verifiedStair[1],verifiedStair[2],verifiedStair[3],true):null;
-   if(newTownRooms.has(room))return null;
+   if(newTownRooms.has(room))return room==='r20'?globalThis.DQ3OpenPerimeter?.transition(s,tile)||null:null;
    // FC Rev0A entries 204/200 pair the locked Romaria gate with the western shrine gate.
    const shrineGate={'r148:9,8':[39,2,9],'r39:2,9':[148,9,8],
      'r39:18,9':[38,2,6],'r38:2,6':[39,18,9],

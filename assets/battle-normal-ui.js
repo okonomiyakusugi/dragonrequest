@@ -70,7 +70,7 @@ function create(cfg={}){
  if(!g.DQ3_WAR_RESEARCH||!enemyArt)throw new Error('Load battle-general.js and enemy art first');
  const e=cfg.encounter, p=cfg.party,skills=cfg.skillsEnabled===true&&!cfg.createModel,hd=cfg.hdJobs===true&&(!cfg.createModel||cfg.allowDebugSkills===true),fighterEnabled=(typeof cfg.fighterSkills==='boolean'?cfg.fighterSkills:hd)&&(!cfg.createModel||cfg.allowDebugSkills===true||cfg.allowFighterSkills===true);
  const model=(cfg.createModel??g.DQ3_WAR_RESEARCH.createBattle)({party:p,groups:e?.groups,encounterId:e.id,rng:cfg.rng,treasury:cfg.treasury,rules:cfg.rules,skillsEnabled:skills,hdJobs:hd,fighterSkills:fighterEnabled,debugSkillsEnabled:cfg.allowDebugSkills===true,
-   canEscape:cfg.canEscape,nativeAllFled:cfg.nativeAllFled===true,allowBattleReturn:cfg.allowBattleReturn,onFinish:out=>cfg.onFinish?.({...out,encounter:e.id})});
+   canEscape:cfg.canEscape,nativeAllFled:cfg.nativeAllFled===true,nativeDrops:cfg.nativeDrops,dropRng:cfg.dropRng,allowBattleReturn:cfg.allowBattleReturn,onFinish:out=>cfg.onFinish?.({...out,encounter:e.id})});
  const spellModule=!cfg.createModel&&typeof cfg.rules?.spells?.list==='function'&&typeof cfg.rules.spells.validate==='function'&&typeof cfg.rules.spells.cast==='function'?cfg.rules.spells:null;
  const spellCommand=cfg.createModel?cfg.spellCommand:spellModule&&(cfg.spellCommand??(({actor,state})=>spellModule.list(actor,state?.turn)));
  const itemModule=!cfg.createModel&&['list','targets','validate','use'].every(k=>typeof cfg.rules?.items?.[k]==='function')?cfg.rules.items:null;
@@ -167,10 +167,17 @@ function create(cfg={}){
      model.autoRound();messages=renderingViews(s);action=-1;advance();
    }else if(s.phase==='command')choose();else if(s.departure==='rura')acknowledge();else phase=s.phase==='victory'&&cfg.rewardLedger?'rewardText':'result';
  }else{box=messages[action];announce(box.attackCue);}};
- const hasReward=()=>['rewardText','growthPrompt','levelUp','result'].includes(phase);
+ let dropPage=0;
+ const hasReward=()=>['rewardText','growthPrompt','levelUp','dropText','result'].includes(phase);
  const ledgerFor=s=>hasReward()&&s.phase==='victory'&&cfg.rewardLedger&&s.reward?(ledgerCache??=(cfg.rewardLedger(s.party,s.reward))):null;
+ const afterGrowth=()=>{phase=ledgerCache?.drop?'dropText':'result';dropPage=age=0;};
+ const dropCopy=drop=>[
+  [drop.multiple?'まものたちは':drop.monsterName+'は','たからばこを　もっていた！'],
+  [(p.find(a=>a.hp>0)?.name||p[0]?.name||'')+'は　たからばこを','あけた！'],
+  ['なんと　'+drop.item+'を','みつけた！', ...(drop.location==='bag'?['ふくろに　いれた。']:drop.location==='full'?['もちきれなかった。']:[])]
+ ];
  const rewardCopy=(ledger)=>{const living=ledger.rows.filter(v=>v.alive);return [living.length>1?'それぞれ':(living[0]?.name||ledger.rows[0]?.name||'')+'は',
-  japaneseDigits(ledger.perMember)+'ポイントの　けいけんちをかくとく！',japaneseDigits(ledger.gainGold)+'ゴールドを　てにいれた！'];};
+  japaneseDigits(ledger.perMember)+'ポイントの　けいけんちをかくとく！',...(ledger.drop&&phase!=='result'?[]:[japaneseDigits(ledger.gainGold)+'ゴールドを　てにいれた！'])];};
  const growthWait=()=>ledgerCache?.growth?.[growthIndex]?.head?levelMusicFrames:16;
  const mpCostView=s=>{
    const spell=spellView(),skill=skillView();
@@ -197,7 +204,8 @@ function create(cfg={}){
      ...(skillView()?{skillRow,skillHeader,skillPage:pageIndex(skillRow),skillOptions:phase==='skills'?skillRows(s).map(v=>confirmedName(v.label)):phase==='hdTarget'?hdTargets(s).map(v=>v.name):phase==='linkPartner'?currentLinkPartners(s).map(v=>v.name):phase==='hdNoMp'?['ＭＰがたりない']:phase==='hdNoGold'?['ゴールドがたりない']:coverTargets(s).map(v=>v.name)}:{}),
      ...(spellCommand||skills||hd||fighterEnabled?{commandOptions:commands(s).map(v=>caption[v]),...((skills||hd||fighterEnabled)?{commandLabels:commands(s).map(v=>abilityLabel(s,v)),canRun:canRun()}: {}),...(spellView()?{spellChoices:choiceSpells.map(v=>({...v})),spellRow,spellHeader,spellPage:Math.floor(spellRow/SPELL_PAGE),noSpellMp:!!noSpellMp}:{}),...(phase==='spellTarget'?{spellTargets:spellTargets(s).map(a=>({id:a.id,label:a.name})),...(hasSpellTargetSides()?{spellTargetHeader,spellEnemyTarget}:{})}:{} )}:{}),
      encounter:e.id,evidence:e.evidence,step:e.step??null,
-     ...(ledger?{rewardLedger:ledger}:{}),...(phase==='levelUp'?{levelUp:growthLog.at(-1),levelUpLines:growthLog.slice(-3),levelUpIndex:growthIndex}:{}),
+     ...(ledger?{rewardLedger:ledger}:{}),
+     ...(phase==='dropText'?{dropPage,dropLines:dropCopy(ledger.drop)[dropPage]}:{}),...(phase==='levelUp'?{levelUp:growthLog.at(-1),levelUpLines:growthLog.slice(-3),levelUpIndex:growthIndex}:{}),
      ...(cfg.nativeAllFled&&phase==='result'&&s.phase==='enemies-fled'&&age>=18?{flightAudio:'area'}:{}),
      ...(cfg.nativeDefeatAudio&&(phase==='action'&&box?.defeatMusic&&age>=3||phase==='result'&&s.phase==='defeated')?{defeatAudio:'defeat'}:{}),
      ...(cfg.nativeVictoryAudio&&box?.victoryMusic?{victoryAudio:'victory'}:
@@ -532,8 +540,10 @@ function create(cfg={}){
    }else if(phase==='levelUp'){
      if(k==='a'&&age>=growthWait()){
        const row=ledgerCache.growth[++growthIndex];age=0;
-       if(row)appendGrowth(row);else phase='result';
+       if(row)appendGrowth(row);else afterGrowth();
      }
+   }else if(phase==='dropText'){
+     if(k==='a'||k==='b'){if(++dropPage>=dropCopy(ledgerCache.drop).length)phase='result';else if(dropPage===1)announce('chest-open');age=0;}
    }else if(phase==='result'){
      if(model.state().phase==='enemies-fled'){
        if(age>=56&&['a','b','up','down','left','right'].includes(k))acknowledge();
@@ -548,7 +558,7 @@ function create(cfg={}){
    if(phase==='action'&&box?.timedCue&&previousAge<box.timedCueAt&&age>=box.timedCueAt)announce(box.timedCue);
    if(phase==='appearance'&&age>=112)choose();
    if(phase==='action'&&age>=box.frames)advance();
-   if(phase==='rewardText'&&age>=16){phase=ledgerFor(model.state())?.growth?.length?'growthPrompt':'result';age=0;}
+   if(phase==='rewardText'&&age>=16){if(ledgerFor(model.state())?.growth?.length)phase='growthPrompt';else afterGrowth();age=0;}
    return state();
  }
  function line(ctx,gfx,str,x,y){
@@ -750,13 +760,13 @@ function create(cfg={}){
      if(hasReward()){
        if(v.modelPhase==='victory'){
         const ledger=v.rewardLedger;
-        rows=phase==='levelUp'?growthLog.slice(-3):ledger?rewardCopy(ledger):
+        rows=phase==='dropText'?dropCopy(ledger.drop)[dropPage]:phase==='levelUp'?growthLog.slice(-3):ledger?rewardCopy(ledger):
           cfg.victoryLines?.(v)??[japaneseDigits(v.reward.experience)+'ポイントの　けいけんちをかくとく！',japaneseDigits(v.reward.gold)+'ゴールドを　てにいれた！'];
        }
        if(v.modelPhase==='escaped')rows=['うまく　にげきれた！'];
        if(v.modelPhase==='enemies-fled')rows=['まものたちは　にげだした！'.slice(0,Math.floor(age/4)+1)];
        if(v.modelPhase==='defeated')rows=['ぜんめつ　してしまった。'];
-       if((phase==='result'||phase==='growthPrompt'||phase==='levelUp'&&age>=growthWait())&&age%32<16)gfx.drawTile(uiCtx,115,128,208);
+       if((phase==='result'||phase==='dropText'||phase==='growthPrompt'||phase==='levelUp'&&age>=growthWait())&&age%32<16)gfx.drawTile(uiCtx,115,128,208);
      }
      const rowsShown=box?.attackTextAt!==undefined?age<box.attackTextAt?0:age<box.damageTextAt?1:3:preHit?1:3;
      (box?.spellFx==='cast'&&age<(box.castTextAt??18)?[]:rows.slice(0,rowsShown)).forEach((str,i)=>f(str,40,160+i*16));

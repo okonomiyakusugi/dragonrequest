@@ -6,6 +6,7 @@ const sites=Object.freeze({
  r10:['surface',25,97,'ulr','down'],
  r14:['surface',113,153,'udlr','down'],
  r2:['surface',18,43,'udlr','down'],
+ r20:['surface',65,38,'udlr','down'],
  r21:['surface',42,189,'udlr','down'],
  r24:['surface',223,203,'udlr','down'],
  r35:['surface',103,49,'ud','down'],
