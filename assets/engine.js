@@ -214,7 +214,10 @@
     let elderAge=0, elderStep=0, elderX=112, elderY=80, elderTarget=null, elderDir='left', townCut=null, battle=null, guild=null, registration=null, shop=null;
     // Physical sources can overlap (e.g. ArrowRight + D + a held touch).
     // Last direction pressed wins, and releasing one source never releases another.
-    const held=new Map(), stairSources=new Set(), inputs=[];
+    const held=new Map(), stairSources=new Set(), dashSources=new Set(), inputs=[];
+    // A B held to move must not become a dialogue advance when a step
+    // triggers a cutscene. Only a fresh B press in that window can do so.
+    const isDialogueButton=([source,btn])=>btn==='a'||(btn==='b'&&!dashSources.has(source));
     let lateCut=null,olivia=null,endingPlayer=null,endingMuted=true;
     let innWallet=false;
     let baharataNorthRetry=false;
@@ -657,7 +660,7 @@
     const autoDialogue=p=>p.auto===true||p.wait===false&&p.auto!==false;
     const readyDialogue=()=>mainReveal?.done()??visibleChars()>=maxChars(dlg.pages[s.page]);
     const manualDialogue=p=>!p.choice&&!openingAuto(s.event,s.page)&&!autoDialogue(p);
-    const heldConfirm=()=>[...held.values()].some(v=>v==='a'||v==='b');
+    const heldConfirm=()=>[...held].some(isDialogueButton);
     // Native Baharata: a continuous hold scrolls ~2f after a middle page,
     // even if released on that boundary, but allows ~92f on the final page.
     const heldDialogueReady=()=>{
@@ -771,7 +774,7 @@
         onUnsupported:()=>{s.goal='この戦闘見本では「こうげき」のみ検証済みです。';emit();},
         onFinish:r=>{battle=null;if(masteryLive())jobMastery?.victory(masteryRecord,[{id:'hero',job:'hero',hp:r.hp}]);Object.assign(s,{gold:s.gold+r.gold,experience:s.experience+r.experience,hp:r.hp,mp:r.mp,mode:'walk',goal:'戦闘見本を終えた（15経験値・6G）'});s.flags.crowTrace=true;emit();}
       });
-      held.clear();inputs.length=0;emit();
+      clearInputs();emit();
     }
     const storyControllers=()=>[globalThis.DQ3_OROCHI_BATTLE,globalThis.DQ3_BOSS_TROLL_BATTLE,globalThis.DQ3Baramos,globalThis.DQ3EndgameBattle,globalThis.DQ3ZomaStatueBattle,globalThis.DQ3_BAHARATA_BATTLE,globalThis.DQ3FirstKandataBattle];
     function startStoryBattle(id){
@@ -1996,7 +1999,9 @@
         if(r.reserveAwarded){showReserveReceipt(r.reserveAwarded,()=>{if(r.after)doQuest(r.after,{...r.afterExtra,...ownerExtra});});return;}
         if(r.answer)doQuest('answer',{question:r.answer,yes,...ownerExtra,...r.afterExtra});
         else if(r.after)doQuest(r.after,{...r.afterExtra,...ownerExtra});
-        else if(r.nativeRecordOrigin==='romaria')kingLater('romaria',null,false,r.afterRecord?()=>doQuest(r.afterRecord,{owner}):null);
+        else if(r.nativeRecordOrigin==='romaria')kingLater('romaria',
+          r.continueJourney?()=>doQuest(r.continueJourney,{owner}):null,false,
+          r.afterRecord?()=>doQuest(r.afterRecord,{owner}):null);
         else if(r.cut==='shoalRises'){doQuest('shoalRises',{owner});s.goal='ほこらが　あらわれた';emit();}
         else if(r.cut&&startLateCut(r.cut,r)){}
         else if(r.cut){if(!startChapterCut(r.cut)){if(r.cut==='portoga-ship-granted')s.goal='ふねを　てにいれた';emit();}}
@@ -2065,9 +2070,9 @@
       if(!dlg)s.mode=returnToMenu?'menu':'walk';
       emit();
     }
-    function fieldNotice(lines,after,cue){
+    function fieldNotice(lines,after,cue,cueAt=18){
       const pages=Array.isArray(lines[0])?lines.map(p=>({lines:p,blink:true})):[{lines,blink:true}];
-      if(cue)pages[0]={...pages[0],cue,cueAt:18};
+      if(cue)pages[0]={...pages[0],cue,cueAt};
       say('fieldNotice',()=>{
        after?.();if(fieldPanel&&!dlg){s.mode='fieldPanel';emit();}
       },pages);
@@ -2209,12 +2214,12 @@
         canEscape:escapeBlocked?false:undefined,escapeBlockedText:sealing?'しかし　じゅもんは　かきけされた！':undefined,
         effects:{repel:true,door:true,curse:true,time:true,chest:true,hazard:true,invisible:true}};
     }
-    function applyFieldWarp(d,type,withRuraSound=false){
+    function applyFieldWarp(d,type,withFlightSound=false){
       if(!d?.room||!Array.isArray(d.pos))return;
       if(type==='return'&&s.quest.shipGranted&&(s.quest.f60b8&192)===128&&Array.isArray(d.dock)){
         s.quest.boat={room:'surface',x:d.dock[0],y:d.dock[1],dir:'down'};s.aboard=false;
       }
-      if(withRuraSound)sound(typeof withRuraSound==='string'?withRuraSound:'rura-warp');
+      if(withFlightSound)sound('rura-flight');
       s.goal=d.name||'もどってきた';stairScene(d.room,d.pos,d.dir||'down',90,false);
     }
     function openChimeraWing(owner,slot){
@@ -2253,7 +2258,7 @@
           fieldPanel=origin;fieldNotice(['しかし　なにも　おこらなかった。']);return;
         }
         closeFieldPanel(false);
-        fieldNotice([a.name+'は　キメラのつばさを','つかった！'],()=>applyFieldWarp(d,'return','chimera-wing'));
+        fieldNotice([a.name+'は　キメラのつばさを','つかった！'],()=>applyFieldWarp(d,'return',true));
       },draw(canvas,h){
         origin?.api?.draw?.(canvas,h);
         const ds=view().destinations,first=Math.max(0,cursor-5),shown=ds.slice(first,first+6);
@@ -2313,7 +2318,7 @@
         fieldNotice(lines?.length?lines:['しかし　なにも　おこらなかった！']);
        }
        if(r.ok&&r.transition)applyFieldWarp(r.transition.to,r.transition.type,successfulRura);
-      },castCue);
+      },castCue,successfulRura?0:18);
       return true;
     }
     const whistle=Object.freeze({id:'whistle',label:'くちぶえ',mp:0});
@@ -3095,7 +3100,7 @@
               if(transfer){transit();return true;}
               if(typeof flow.tick==='function'){
                 const prev=flow.state();
-                const heldEdge=[...held.values()].reverse().find(k=>k==='a'||k==='b')||null;
+                const heldEdge=[...held].reverse().find(isDialogueButton)?.[1]||null;
                 flow.tick(1,heldEdge);const next=flow.state();
                 if(prev.phase!==next.phase||prev.id!==next.id||prev.page!==next.page||prev.gold!==next.gold||prev.combatCue?.seq!==next.combatCue?.seq){sync();emit();}
               }
@@ -3196,14 +3201,6 @@
       if(s.room==='r86'&&s.dir==='up'){
         if(!s.quest.overworldNight&&s.x===10&&s.y===5){isisQueen();return;}
         if(s.quest.overworldNight&&s.x===17&&s.y===8){say('isisQueenSleep',null,[['＊「むにゃむにゃ……。']]);return;}
-      }
-      if(s.room==='r74'&&s.x===18&&s.y===4&&s.dir==='up'&&!s.quest.crownKing&&!royalSleeping){
-        const plan=s.quest.crownRomariaHeard?null:()=>{
-          s.quest.crownRomariaHeard=true;
-          const name=guild?.snapshot().hero?.name||'ああああ';
-          say('npc:1719',null,(script[1719]||[]).map(page=>page.map(line=>line.replaceAll('{F5}',name))));
-        };
-        say('npc:1718',()=>kingLater('romaria',plan),script[1718]);return;
       }
       if(s.room==='r107'&&s.x===10&&s.y===5&&s.dir==='up'&&!s.quest.lateComplete){
         const id= s.quest.f60c5&128?1739:1738;
@@ -3654,7 +3651,9 @@
         if(scripted?dlg.age>=scripted:autoDialogue(p)&&dlg.age>maxChars(p)*1.35+(p.autoFrames||45))advance();
       }
       if(walk&&(!walk.olivia||s.mode==='walk')){
-        if(++walk.n===16){
+        const dash=dashSources.size>0&&canDash()&&!walk.forced&&!walk.arena&&!walk.olivia&&!walk.flight&&!rockMove;
+        walk.n=Math.min(16,walk.n+(dash?2:1));
+        if(walk.n===16){
           if(sequence?.hd){
             const q=sequence;q.actor.x+=q.mx;q.actor.y+=q.my;q.mx=q.my=0;q.previousDir=null;
             if(q.tag==='mother'&&q.index===4)q.hold=38;
@@ -4209,18 +4208,21 @@
       stockComparisonKit(id);s.hp=heroCap()[5];s.mp=heroCap()[6];
       setScene('r14',[0,12],'right');emit();draw();return true;
     }
+    const canDash=()=>opt.bDash!==false&&!comparisonOnly&&s.complete&&s.mode==='walk'&&
+      !s.aboard&&!airborne()&&!dlg&&!fieldPanel&&!sequence&&!townCut&&!chapterCut&&!screenCut&&!stairsCut&&!lateCut;
     const press=(b,source='api:'+b,edge=true)=>{
       if(paused||(strictBook&&slot===null&&!s.checkpoint)||(!D[b]&&b!=='a'&&b!=='b')||held.has(source))return;
-      const already=[...held].some(([k,v])=>v===b&&!stairSources.has(k));
+      const already=[...held].some(([k,v])=>v===b&&!stairSources.has(k)&&!dashSources.has(k));
       held.set(source,b);
+      if(b==='b'&&canDash()){dashSources.add(source);return;}
       if(edge&&!already)inputs.push(b);
     };
-    const release=(b,source='api:'+b)=>{if(held.get(source)===b){held.delete(source);stairSources.delete(source);}};
+    const release=(b,source='api:'+b)=>{if(held.get(source)===b){held.delete(source);stairSources.delete(source);dashSources.delete(source);}};
     const tap=b=>{const source=Symbol(b);press(b,source);release(b,source);};
     const fallback={w:'up',s:'down',a:'left',d:'right',z:'a',x:'b',' ':'a'};
     const mapped=e=>keys[e.code]||keys[e.key]||fallback[e.key?.toLowerCase()];
     const keySource=e=>'keyboard:'+((e.code&&e.code!=='Unidentified')?e.code:e.key?.toLowerCase());
-    const clearInputs=()=>{held.clear();stairSources.clear();inputs.length=0;};
+    const clearInputs=()=>{held.clear();stairSources.clear();dashSources.clear();inputs.length=0;};
     const down=e=>{
       if(e.isComposing||e.target?.closest?.('input,textarea,select,[contenteditable]'))return;
       if(e.ctrlKey||e.metaKey||e.altKey)return;

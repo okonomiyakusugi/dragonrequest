@@ -223,6 +223,7 @@ document.addEventListener('visibilitychange',()=>{
  if(!document.hidden&&soundOn&&audio?.state?.()!=='running')paintSound('retry');
 });
 const padSources=new Map();
+const padDashHeld=()=>[...padSources.values()].some(source=>source.k==='b'&&!source.launch);
 const lastPadGesture=new WeakMap();
 const recentlyHandled=b=>performance.now()-(lastPadGesture.get(b)??-Infinity)<650;
 function beginPad(id,b,kind){
@@ -254,7 +255,7 @@ for(const b of document.querySelectorAll('[data-key]')){
  // On Windows native Enter auto-repeat must not generate repeated click edges.
  b.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.repeat)e.preventDefault();});
  b.addEventListener('pointerdown',e=>{
-  if(launchPhase==='play'&&assistEnabled&&directions.has(k)&&game?.state().mode==='walk')return;
+  if(launchPhase==='play'&&assistEnabled&&!padDashHeld()&&directions.has(k)&&game?.state().mode==='walk')return;
   if(!directions.has(k))stopAssist();
   const touch=e.pointerType==='touch';
   if(!touch&&e.button!==0)return;
@@ -264,7 +265,7 @@ for(const b of document.querySelectorAll('[data-key]')){
   if(!touch){e.preventDefault();try{b.setPointerCapture?.(e.pointerId)}catch{}}
  });
  b.addEventListener('touchstart',e=>{
-  if(!game||(launchPhase==='play'&&assistEnabled&&directions.has(k)&&game.state().mode==='walk'))return;
+  if(!game||(launchPhase==='play'&&assistEnabled&&!padDashHeld()&&directions.has(k)&&game.state().mode==='walk'))return;
   if(!directions.has(k))stopAssist();
   for(const t of e.changedTouches)beginPad('touch:'+t.identifier,b,'touch');
   if(e.cancelable)e.preventDefault();
@@ -277,9 +278,9 @@ for(const b of document.querySelectorAll('[data-key]')){
  // Native keyboard/AT activation emits a click, and some embedded previews
  // emit only click. Suppress only pointer events that the pad just handled.
  b.addEventListener('click',e=>{
-  if(assistInput(k))return;
-  if(!directions.has(k))stopAssist();
   if((e.detail!==0&&recentlyHandled(b))||(e.detail===0&&!e.isTrusted&&recentlyHandled(b)))return;
+  if(!padDashHeld()&&assistInput(k))return;
+  if(!directions.has(k))stopAssist();
   if(!launchInput(k))game?.tap(k);
  });
 }
@@ -344,7 +345,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)releasePad(
      (compareEncounter||compareDungeon)?Promise.resolve(true):loadEncounterScript('encounters-noaniels-observed','DQ3NoanielsDungeonObserved')
     ]).then(flags=>{if(!flags.every(Boolean))lowerLoad=null;});
   }
-  game=await window.DQ3.create(canvas,{reserveBag:bagRequested,hdJobs:hdJobsRequested,registrationSeeds:seedsRequested,equipmentExtras:equipRequested,settingsEnabled:standardPlay,fieldSettings:{bgm:volume(audioPreference.bgm),se:volume(audioPreference.se),travelers:travelersRequested,mastery:standardPlay&&(options.has('mastery')?options.get('mastery')!=='0':userSettings.mastery!==false),textSpeed:userSettings.textSpeed,battleSpeed:userSettings.battleSpeed,bag:bagRequested,equip:equipRequested,mantan:standardPlay&&userSettings.mantan!==false},onSettingsChange:settings=>{updateVolumes(settings);if(standardPlay)try{window.localStorage.setItem(settingsKey,JSON.stringify(settings));}catch{}},stepBack:true,skillsEnabled:!comparisonRun&&!compareEncounter&&!compareDungeon&&options.get('skills')==='1',dangerRed:options.get('red')==='1',nativeEncounters:compareEncounter&&nativeReady,upperDungeonEncounters:dungeonReady,nativeLowerField:!comparisonRun,najimiLive:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeHoimiSlime:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeHunterFly:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeBaharataAnt:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeNoanielsEntrances:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeForestBasement:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeCapeCave:!comparisonRun&&!compareEncounter&&!compareDungeon,measuredBattle:!(compareEncounter&&nativeReady),requireBookSelection:!comparisonRun,startPaused:!comparisonRun,sfcEncounterAreas,worldEncounters:standardPlay,comparisonOnly:comparisonRun,debugMode:debug.enabled,onChange:show,onStairLanding:stopAssist,onAssetState:k=>{
+  game=await window.DQ3.create(canvas,{reserveBag:bagRequested,hdJobs:hdJobsRequested,registrationSeeds:seedsRequested,equipmentExtras:equipRequested,settingsEnabled:standardPlay,fieldSettings:{bgm:volume(audioPreference.bgm),se:volume(audioPreference.se),travelers:travelersRequested,mastery:standardPlay&&(options.has('mastery')?options.get('mastery')!=='0':userSettings.mastery!==false),textSpeed:userSettings.textSpeed,battleSpeed:userSettings.battleSpeed,bag:bagRequested,equip:equipRequested,mantan:standardPlay&&userSettings.mantan!==false},onSettingsChange:settings=>{updateVolumes(settings);if(standardPlay)try{window.localStorage.setItem(settingsKey,JSON.stringify(settings));}catch{}},stepBack:true,bDash:standardPlay,skillsEnabled:!comparisonRun&&!compareEncounter&&!compareDungeon&&options.get('skills')==='1',dangerRed:options.get('red')==='1',nativeEncounters:compareEncounter&&nativeReady,upperDungeonEncounters:dungeonReady,nativeLowerField:!comparisonRun,najimiLive:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeHoimiSlime:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeHunterFly:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeBaharataAnt:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeNoanielsEntrances:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeForestBasement:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeCapeCave:!comparisonRun&&!compareEncounter&&!compareDungeon,measuredBattle:!(compareEncounter&&nativeReady),requireBookSelection:!comparisonRun,startPaused:!comparisonRun,sfcEncounterAreas,worldEncounters:standardPlay,comparisonOnly:comparisonRun,debugMode:debug.enabled,onChange:show,onStairLanding:stopAssist,onAssetState:k=>{
     mapAssetState=k;
     if(game)show(game.state());
   },onBlocked:()=>stopAssist(),onSound:k=>{if(soundOn)useSound(()=>audio?.play(k));},onScene:k=>{if(['lower','r46','r163','r60','r214','r215','r151','r159','r45'].includes(k))prepareLowerField();scene=({upstairs:'home',downstairs:'home',home_up:'home',home_down:'home',king:'castle',throne:'castle',registration:'town'})[k]||k;},onFinish:show});
@@ -365,7 +366,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)releasePad(
    title();
   }
   window.DQ3_PLAY=game;show(game.state());
-  const s=document.createElement('script');s.src='./assets/audio.js?v=1.0.172';s.async=true;
+  const s=document.createElement('script');s.src='./assets/audio.js?v=1.0.175';s.async=true;
   s.onload=()=>{
    audio=window.DQ3Audio;
    if(audio){
