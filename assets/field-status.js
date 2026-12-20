@@ -76,7 +76,7 @@ function create(cfg={}){
    job:x.job,label:x.label||JOBS[x.job]||x.job,unknown:x.unknown===true,rank:Math.max(0,Math.min(8,Math.trunc(Number(x.rank)||0))),
    wins:Math.max(0,Math.trunc(Number(x.wins)||0)),nextWins:Number.isFinite(x.nextWins)?Math.max(0,Math.trunc(x.nextWins)):null
  })): [];
- const commands=()=>[...labels,...(cfg.onBagSort?[g.DQ3ReserveBag?.sortLabel||'ふくろせいり']:[]),...(cfg.onAutoHeal?['まんたん']:[])];
+ const commands=()=>[...labels,...(cfg.onBagSort?[g.DQ3ReserveBag?.sortLabel||'ふくろせいり']:[]),...(cfg.onAutoHeal?['まんたん']:[]),...(cfg.onMonsterBook?['ずかん']:[])];
  function get(){return members(cfg.getParty?.()||[]);}
  function view(){const shown=noticePage();return {phase,mode:phase,cursor,member,party:get(),commands:commands(),
   ...(shown?{detailPage:{...shown,rows:shown.rows.map(r=>typeof r==='string'?r:{...r})}}:{}),
@@ -105,6 +105,7 @@ function create(cfg={}){
    if(k!=='a'||!n)return view();
    member=0;
    const commanded=commands()[cursor];
+   if(commanded==='ずかん'){cfg.onMonsterBook();return view();}
    if(commanded==='ふくろせいり'||commanded==='まんたん'){
     const lines=(commanded==='ふくろせいり'?cfg.onBagSort?.():cfg.onAutoHeal?.())||['なにも　おこらなかった。'];
     error=lines;phase='notice';return changed();

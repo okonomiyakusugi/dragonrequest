@@ -1008,7 +1008,11 @@ function createBattle(cfg={}){
  const special=spellRules?.special;
  const itemRules=['list','targets','validate','use'].every(k=>typeof rules.items?.[k]==='function')?rules.items:null;
  const skills=cfg.skillsEnabled===true,hd=cfg.hdJobs===true,fighterEnabled=typeof cfg.fighterSkills==='boolean'?cfg.fighterSkills:hd,covers=new Map(),flinch=new Set(),hdSand=new Set(),fighterDodge=new Map(),warriorCharge=new Map();
- const party=cfg.party.map(v=>fighter(v,'party',undefined,spellRules||skills||hd||fighterEnabled,itemRules));
+ const party=cfg.party.map(v=>{
+   const unit=fighter(v,'party',undefined,spellRules||skills||hd||fighterEnabled,itemRules);
+   if(v.weaponScope==='group'||v.weaponScope==='all')unit.weaponScope=v.weaponScope;
+   return unit;
+ });
  const groups=cfg.groups.map(group=>{
    if(!text(group.id)||!text(group.name)||!Array.isArray(group.members)||!group.members.length||group.members.length>9)
      throw new TypeError('Invalid enemy group');
@@ -1279,9 +1283,13 @@ function createBattle(cfg={}){
         if(out?.interruptRound)break actions;
         continue;
        }
-       if(op.type==='item'){const played=itemRules.use(itemInput(c,op));if(!played?.equipped)continue;}
+       if(op.type==='item'){const played=itemRules.use(itemInput(c,op));if(!played?.equipped)continue;delete c.weaponScope;}
        const group=groupWithTargets(op.group);
        const candidates=living(group?.members??[]);
+       if(op.type==='attack'&&c.weaponScope){
+         for(const target of c.weaponScope==='all'?living(foes):candidates)combat(c,target,guards);
+         continue;
+       }
        const retained=n&&candidates.find(t=>t.id===lastTarget);
        const chosen=!retained&&candidates.length&&rules.playerTarget?.(snapshot(c),clone(candidates),rnd);
        const target=retained||(chosen?candidates.find(t=>t.id===chosen.id):pickTarget(candidates,c));

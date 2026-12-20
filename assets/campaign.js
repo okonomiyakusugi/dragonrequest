@@ -1,6 +1,45 @@
 /* Exact recovered local geometry; only selected verified entrances are enabled. */
 (() => {
  const data=globalThis.DQ3_CHAPTER_DATA||{rooms:{},portals:{}};
+ // Optional HD-2D-inspired medal king extension, built with existing FC tiles.
+ const medalWellId='medalWell',medalWellAt=[28,38],medalWellLadder=[3,3];
+ if(data.rooms.r113){
+  const w=23,h=19,grid=Array.from({length:h},()=>Array(w).fill(0x16));
+  // Cave route winds below a separate, rectangular indoor hall.
+  const route=[[3,3],[3,7],[5,7],[5,11],[7,11],[7,14],[11,14],[11,16],[17,16],[17,13]];
+  const path=new Set();
+  for(let i=1;i<route.length;i++){
+   const [x,y]=route[i-1],[xx,yy]=route[i];
+   for(let ay=Math.min(y,yy);ay<=Math.max(y,yy);ay++)
+    for(let ax=Math.min(x,xx);ax<=Math.max(x,xx);ax++)path.add(ax+','+ay);
+  }
+  for(const point of path){
+   const [x,y]=point.split(',').map(Number);
+   for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)
+    if(!path.has((x+dx)+','+(y+dy)))grid[y+dy][x+dx]=0x26;
+   grid[y][x]=0x3e;
+  }
+  grid[3][3]=0x2a;
+  for(let y=2;y<=12;y++)for(let x=9;x<=21;x++)
+   grid[y][x]=y===2||y===12?0x5b:x===9||x===21?0x4b:0x48;
+  grid[12][17]=0x48;
+  // Small side room, carpeted dais, table and benches; no fake treasure tiles.
+  for(let y=3;y<=10;y++)if(y!==9)grid[y][13]=0x4b;
+  for(let y=4;y<=8;y++)for(let x=15;x<=19;x++)grid[y][x]=0x43;
+  grid[4][17]=0x40;grid[6][11]=0x41;grid[7][11]=0x47;grid[8][11]=0x41;
+  grid[4][15]=grid[4][19]=0x44;
+  const properties=[...data.rooms.r113.properties];
+  // Out-of-map 0x16 is visually black but must never be passable.
+  properties[0x16]=128;
+  properties[0x1e]=0;
+  data.rooms[medalWellId]={id:medalWellId,name:'メダルおうのへや',w,h,pad:0,outer:false,
+   image:data.rooms.r113.image,outside:0x16,properties,
+   tileIDs:grid.map(row=>row.map(n=>n.toString(16).padStart(2,'0')).join(''))};
+  data.actors??={};
+  data.actors[medalWellId]=[{id:'medal-king',sprite:'r113actor4',x:17,y:5,dir:'down',turnOnTalk:false}];
+ }
+ const medalWellEntrance=s=>Boolean(data.rooms[medalWellId]&&s.room==='town'&&
+  (s.complete||s.flags?.departed)&&!s.aboard&&!s.airborne&&s.x===medalWellAt[0]&&s.y===medalWellAt[1]);
  const directions={up:[0,-1],right:[1,0],down:[0,1],left:[-1,0]};
  const enter=(room,pos,dir,stair=false)=>({room:'r'+room,pos,dir,stair});
  const field=(x,y)=>({room:'surface',pos:[x,y],dir:'down'});
@@ -243,6 +282,9 @@
  }
  function transition(s){
    const {room,x,y,dir}=s;
+   if(medalWellEntrance(s))return {room:medalWellId,pos:medalWellLadder,dir:'down',stair:true};
+   if(room===medalWellId&&x===medalWellLadder[0]&&y===medalWellLadder[1])
+     return {room:'town',pos:[28,37],dir:'up',stair:true};
    // Portoga's castle gate is drawn as a two-tile opening.
    if(room==='r10'&&y===6&&(x===3||x===4))
      return {...enter(113,[x+11,29],'up'),mapEntry:true};
@@ -359,7 +401,7 @@
    return globalThis.DQ3OpenPerimeter?.transition(s,tile)||null;
  }
  // Multi-level indoor Rev0A maps hide every other high-three-bit class.
- const mixedDisplayPlanes=new Set(['r29','r95','r52','r54','r161','r47','r48']);
+ const mixedDisplayPlanes=new Set(['r29','r95','r52','r54','r161','r47','r48',medalWellId]);
  function actorOnDisplayPlane(r,actor,q,source){
    if(!mixedDisplayPlanes.has(r)||!Number.isInteger(source?.x)||!Number.isInteger(source?.y))return true;
    const x=actor.cellX??Math.round(actor.x),y=actor.cellY??Math.round(actor.y);
@@ -382,5 +424,5 @@
      ctx.drawImage(atlas,0,i*16,16,16,x*16-camx,y*16-camy,16,16);
    }
  }
- globalThis.DQ3Campaign={data,rooms:data.rooms,transition,allows,draw,tile,actorOnDisplayPlane};
+ globalThis.DQ3Campaign={data,rooms:data.rooms,transition,allows,draw,tile,actorOnDisplayPlane,medalWellEntrance};
 })();
