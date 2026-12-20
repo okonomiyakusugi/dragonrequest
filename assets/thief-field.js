@@ -2,13 +2,13 @@
 ((g)=>{
 'use strict';
 const definitions=Object.freeze([
- Object.freeze({id:'treasure-nose',label:'とうぞくのはな',level:13,mp:0}),
- Object.freeze({id:'sneak',label:'しのびあし',level:17,mp:4}),
- Object.freeze({id:'remirama',label:'レミラーマ',level:20,mp:2})
+ Object.freeze({id:'treasure-nose',label:'とうぞくのはな',rank:4,level:13,mp:0}),
+ Object.freeze({id:'sneak',label:'しのびあし',rank:5,level:17,mp:4}),
+ Object.freeze({id:'remirama',label:'レミラーマ',rank:6,level:20,mp:2})
 ]);
 const mpOf=a=>Number(a?.mp??a?.stats?.mp??0);
 const eligible=a=>a?.job==='thief'&&(a.hp??a.stats?.hp??0)>0&&a.condition!=='dead'&&a.status!=='dead';
-const skills=a=>Array.isArray(a?.debugSkills)?((a.hp??a.stats?.hp??0)>0&&a.condition!=='dead'&&a.status!=='dead'?definitions.filter(x=>a.debugSkills.includes(x.id)):[]):eligible(a)?definitions.filter(x=>Number(a.level)>=x.level):[];
+const skills=(a,{mastery=false}={})=>Array.isArray(a?.debugSkills)?((a.hp??a.stats?.hp??0)>0&&a.condition!=='dead'&&a.status!=='dead'?definitions.filter(x=>a.debugSkills.includes(x.id)):[]):eligible(a)?definitions.filter(x=>mastery?(g.DQ3JobMastery?.info(a.job,a.masteryWins?.[a.job])?.rank??1)>=x.rank:Number(a.level)>=x.level):[];
 function markers(room,quest,catalog=g.DQ3Treasure){
  if(!catalog?.entries||typeof catalog.inspect!=='function')return [];
  const found=new Map();
@@ -16,8 +16,8 @@ function markers(room,quest,catalog=g.DQ3Treasure){
   found.set(e.id,{x:e.x,y:e.y});
  return [...found.values()];
 }
-function use(id,{actor,room,quest,catalog=g.DQ3Treasure}={}){
- const skill=skills(actor).find(x=>x.id===id);
+function use(id,{actor,room,quest,mastery=false,catalog=g.DQ3Treasure}={}){
+ const skill=skills(actor,{mastery}).find(x=>x.id===id);
  if(!skill)return {ok:false,reason:'unavailable'};
  if(mpOf(actor)<skill.mp)return {ok:false,reason:'mp'};
  if(id==='sneak')return {ok:true,mpCost:skill.mp,steps:128};

@@ -38,22 +38,57 @@ const warriorCatalog=Object.freeze(Object.fromEntries([
  ['warrior-double','はやぶさぎり',7,115,'enemy'],
  ['warrior-critical','まじんぎり',8,150,'enemy']
 ].map(([id,label,rank,baseWins,target])=>[id,Object.freeze({id,label,rank,baseWins,target,job:'warrior',mp:0,kind:id})])));
-const catalog=Object.freeze({...hdCatalog,...fighterCatalog,...warriorCatalog});
+// Existing HD-style vocations use star ranks in mastery mode only.
+const hdRanks=Object.freeze({lick:1,song:2,groom:3,blade:4,yell:4,biglick:5,fire:5,rock:6,parabreath:7,ice:8,
+ sand:1,sleep:2,wind:3,para:4,assassin:5});
+const expanded=Object.freeze(Object.fromEntries([
+ ['ember-cut','かえんぎり','armamentalist',1,5,'enemy','power',1.25,{hero:2,'vocation-hero':2}],
+ ['lightning-cut','いなずまぎり','armamentalist',3,7,'enemy','power',1.5,{hero:4,'vocation-hero':4}],
+ ['vacuum-cut','しんくうぎり','hero',5,7,'enemy','power',1.55,{'vocation-hero':5}],
+ ['gigaslash','ギガスラッシュ','hero',6,38,'all','giga',0,{'vocation-hero':6}],
+ ['meditate','めいそう','hero',5,5,'self','heal',500,{'vocation-hero':5}],
+ ['sword-dance','つるぎのまい','warrior',6,10,'all','multihit',.65],
+ ['metal-cut','メタルぎり','battle-master',8,6,'enemy','metal',1,{warrior:7}],
+ ['sweeping-sword','さみだれけん','warrior',7,8,'all','power',1],
+ ['heavy-cut','こんしんぎり','warrior',8,14,'enemy','power',2.1],
+ ['flying-knee','とびひざげり','fighter',2,3,'enemy','power',1.35],
+ ['sure-fist','ひっちゅうけん','fighter',3,4,'enemy','sure',1],
+ ['sure-critical','かいしんひっちゅう','fighter',8,64,'enemy','critical',1],
+ ['stone-shot','いしつぶて','merchant',2,3,'all','stones',0],
+ ['spin-cut','ぶんまわし','merchant',5,8,'group','power',.9],
+ ['lunar-sault','ムーンサルト','jester',6,8,'all','lunar',1.65],
+ ['hustle','ハッスルダンス','superstar',6,14,'party','heal',70,{jester:7}],
+ ['twisted-lash','らせんうち','thief',6,7,'group','confuseHit',.85],
+ ['hypnos','ヒュプノスハント','thief',7,11,'enemy','hypnos',1],
+ ['wake-up','ツッコミ','jester',2,4,'ally','cleanse',0]
+].map(([id,label,job,rank,mp,target,mode,n,other={}])=>[id,Object.freeze({id,label,job,rank,mp,target,kind:'expanded',mode,n,ranks:Object.freeze({[job]:rank,...other})})])));
+const catalog=Object.freeze({...hdCatalog,...fighterCatalog,...warriorCatalog,...expanded});
+const rankFor=(s,job)=>s.ranks?.[job]??(s.id==='warrior-double'&&['hero','vocation-hero'].includes(job)?6:s.job===job?s.rank??hdRanks[s.id]:null);
+const jobWins=(j,r)=>g.DQ3JobMastery?.config[j]?.thresholds[r-1];
+
 const requiredWins=s=>g.DQ3JobMastery?.config[s.job]?.thresholds[s.rank-1]??Math.round(s.baseWins*2/3);
+// FC jobs with no natural MP still need usable physical techniques.
+const nonmagic=new Set(['warrior','fighter','merchant','jester','battle-master','superstar']);
+const skillFor=(s,a)=>s?.kind==='expanded'&&nonmagic.has(a?.job)?{...s,mp:0}:s;
 const hdSkills=(a,{hd=true,fighter=hd}={})=>a?Object.values(catalog).filter(s=>{
- const mastery=s.rank!=null;
- if(mastery?!fighter:!hd)return false;
+ if(s.id==='sure-critical'&&a.battleSpentSkills?.includes(s.id))return false;
+ const ranked=s.rank!=null;
+ if(ranked?!fighter:!hd&&!fighter)return false;
  if(Array.isArray(a.debugSkills))return a.debugSkills.includes(s.id);
- return s.job===a.job&&(mastery?(a.masteryWins?.[s.job]??0)>=requiredWins(s):(a.level??1)>=s.lv);
-}):[];
-const masterySkills=a=>hdSkills(a,{hd:false,fighter:true});
+ if(!fighter)return !ranked&&s.job===a.job&&(a.level??1)>=s.lv;
+ const rank=rankFor(s,a.job);
+ return rank!=null&&(a.masteryWins?.[a.job]??0)>=(jobWins(a.job,rank)??(s.rank!=null&&s.baseWins!=null?requiredWins(s):Infinity));
+}).map(s=>skillFor(s,a)):[];
+const masterySkills=a=>hdSkills(a,{hd:false,fighter:true}).filter(s=>!hdRanks[s.id]||['monster-wrangler','thief'].includes(a.job));
 const fighterSkills=a=>masterySkills(a).filter(s=>s.job==='fighter');
 const skillDefinitions=()=>Object.values(catalog).map(s=>({id:s.id,label:s.label,job:s.job,...(s.rank!=null?{rank:s.rank,wins:requiredWins(s)}:{})}));
 function executeSkill(c,op,{party,foes,groupWithTargets,living,rnd,add,rules,snapshot,flinch,hdSand,fighterDodge,special,turn,warriorCharge,warriorHit,warriorCritical}){
-  const h=catalog[op.skill], amount=(lo,hi)=>lo+Math.floor(rnd()*(hi-lo+1));
-  if(!h)return;
+  const h=skillFor(catalog[op.skill],c), amount=(lo,hi)=>lo+Math.floor(rnd()*(hi-lo+1));
+  if(!h||h.id==='sure-critical'&&c.battleSpentSkills?.includes(h.id))return;
   if(c.mp<h.mp){add('hd-skill-mp',{actor:c.id});return;}
-  c.mp-=h.mp;add('hd-skill',{actor:c.id,skill:h.label,skillId:h.id,remainingMp:c.mp});
+  c.mp-=h.mp;
+  if(h.id==='sure-critical')c.battleSpentSkills=[...(c.battleSpentSkills||[]),h.id];
+  add('hd-skill',{actor:c.id,skill:h.label,skillId:h.id,remainingMp:c.mp});
   if(h.kind==='heal'){
     for(const t of living(party).filter(v=>h.target==='party'||v.id===op.target)){
       const gain=Math.min(t.maxHp-t.hp,amount(h.min,h.max));
@@ -71,27 +106,77 @@ function executeSkill(c,op,{party,foes,groupWithTargets,living,rnd,add,rules,sna
     t.hp=Math.max(0,t.hp-n);add('hd-hurt',{actor:c.id,target:t.id,damage:n,remainingHp:t.hp});
     if(!t.hp)add('knockout',{actor:t.id});
   };
+  if(h.kind==='expanded'){
+    const metal=t=>[49,108].includes(t.nativeId)||/メタル/.test(t.name);
+    const immune=t=>special?.immune(t,turn)===true;
+    const harm=(t,n,ignoreMetal=false)=>{
+      const dealt=Math.min(t.hp,Math.max(0,Math.floor(ignoreMetal||!metal(t)?n:Math.min(1,n))));
+      t.hp-=dealt;add('hd-hurt',{actor:c.id,target:t.id,damage:dealt,remainingHp:t.hp});
+      if(!t.hp)add('knockout',{actor:t.id});
+    };
+    const impact=(t,scale=h.n)=>Math.floor(rules.damage(snapshot(c),snapshot(t),rnd())*scale);
+    const hit=(t,scale=h.n)=>warriorHit?warriorHit(c,t,scale,false):harm(t,impact(t,scale));
+    if(h.mode==='heal'){
+      for(const t of (h.target==='self'?[c]:living(party))){
+        const n=Math.min(t.maxHp-t.hp,h.id==='hustle'?amount(70,80):h.n);
+        t.hp+=n;add('hd-heal',{actor:c.id,target:t.id,amount:n,remainingHp:t.hp});
+      }
+      return;
+    }
+    if(h.mode==='cleanse'){
+      const t=living(party).find(v=>v.id===op.target);
+      if(!t)return;
+      const affected=/^(paralyzed|sleep|asleep|confused)$/.test(t.condition||'')||Number.isInteger(t.battleSleep)||t.battleConfused===true;
+      if(affected){
+        if(/^(paralyzed|sleep|asleep|confused)$/.test(t.condition||''))delete t.condition;
+        delete t.battleSleep;delete t.battleConfused;
+      }
+      announce(t,'expanded-cleanse',affected);return;
+    }
+    if(h.mode==='multihit'){
+      for(let i=0;i<4;i++){
+        const candidates=living(foes);if(!candidates.length)break;
+        const t=candidates[Math.floor(rnd()*candidates.length)];
+        if(immune(t))announce(t,'miss',false);else hit(t);
+      }return;
+    }
+    for(const t of targets){
+      if(immune(t)){announce(t,'miss',false);continue;}
+      if(h.mode==='critical'){
+        if(warriorCritical)warriorCritical(c,t);else harm(t,c.attack,true);
+      }else if(h.mode==='metal')harm(t,metal(t)?amount(1,2):impact(t),true);
+      else if(h.mode==='sure')harm(t,impact(t));
+      else if(h.mode==='stones'||h.mode==='giga')harm(t,h.mode==='stones'?amount(14,20):amount(225,275));
+      else if(h.mode==='lunar')hit(t,Math.max(.7,h.n-(targets.length-1)*.25));
+      else if(h.mode==='hypnos')hit(t,(t.battleConfused||Number.isInteger(t.battleSleep)||/^(sleep|asleep|confused)$/.test(t.condition||''))?3:1);
+      else if(h.mode==='confuseHit'){const before=t.hp;hit(t);if(t.hp>0&&t.hp<before){const ok=rnd()<.33;if(ok)t.battleConfused=true;announce(t,'expanded-confuse',ok);}}
+      else if(h.mode==='power')hit(t);
+    }
+    return;
+  }
   if(h.job==='warrior'){
-    if(h.id==='warrior-focus'){warriorCharge.set(c.id,turn+1);announce(c,'warrior-focus',true);return;}
+    const landCritical=warriorCritical??((a,t)=>{const n=Math.min(t.hp,a.attack);t.hp-=n;add('critical-hit',{actor:a.id,target:t.id,damage:n,remainingHp:t.hp});if(!t.hp){if(t.side==='party')t.condition='dead';add('knockout',{actor:t.id});}});
+    const landHit=warriorHit??((a,t,scale,focus)=>{const before=t.hp;hurt(t,Math.floor(rules.damage(snapshot(a),snapshot(t),rnd())*scale*(focus?2:1)));return before-t.hp;});
+    if(h.id==='warrior-focus'){warriorCharge?.set(c.id,turn+1);announce(c,'warrior-focus',true);return;}
     if(h.id==='warrior-frenzy'){
       const pool=[...living(party),...living(foes)].filter(u=>!special?.immune(u,turn));
-      if(pool.length)warriorCritical(c,pool[Math.floor(rnd()*pool.length)]);
+      if(pool.length)landCritical(c,pool[Math.floor(rnd()*pool.length)]);
       return;
     }
     const t=targets[0];
     if(!t)return;
     if(special?.immune(t,turn)){announce(t,'miss',false);return;}
     if(h.id==='warrior-critical'){
-      if(rnd()<3/8)warriorCritical(c,t);else announce(t,'miss',false);
+      if(rnd()<3/8)landCritical(c,t);else announce(t,'miss',false);
       return;
     }
-    const focus=warriorCharge.get(c.id)===turn;
-    warriorCharge.delete(c.id);
+    const focus=warriorCharge?.get(c.id)===turn;
+    warriorCharge?.delete(c.id);
     if(h.id==='warrior-double'){
-      for(let i=0;i<2&&t.hp>0;i++)warriorHit(c,t,.75,focus);
-    }else if(h.id==='warrior-gust')warriorHit(c,t,.8,focus);
+      for(let i=0;i<2&&t.hp>0;i++)landHit(c,t,.75,focus);
+    }else if(h.id==='warrior-gust')landHit(c,t,.8,focus);
     else if(h.id==='warrior-recoil'){
-      const dealt=warriorHit(c,t,1.5,focus);
+      const dealt=landHit(c,t,1.5,focus);
       const recoil=Math.floor(dealt/4);
       if(recoil>0){
         c.hp=Math.max(0,c.hp-recoil);
@@ -189,10 +274,10 @@ function fighter(v,side,base,abilities,items){
           agility:v.agility??base?.agility, mp:v.mp??base?.mp??(side==='enemy'?nativeStats?.get(v.nativeId??base?.nativeId)?.mp:0)??0};
  if(abilities){
    if(side==='party'){
-     if(Array.isArray(v.debugSkills))o.debugSkills=v.debugSkills.filter(i=>Object.hasOwn(hdCatalog,i));
+     if(Array.isArray(v.debugSkills))o.debugSkills=v.debugSkills.filter(i=>Object.hasOwn(catalog,i));
      if(typeof v.job==='string')o.job=v.job;
      if(INT(v.level,1,99))o.level=v.level;
-     const career=['fighter','warrior'].filter(k=>INT(v.masteryWins?.[k],0,Number.MAX_SAFE_INTEGER));
+     const career=Object.keys(v.masteryWins||{}).filter(k=>Object.hasOwn(g.DQ3JobMastery?.config||{},k)&&INT(v.masteryWins[k],0,Number.MAX_SAFE_INTEGER));
      if(career.length)o.masteryWins=Object.fromEntries(career.map(k=>[k,v.masteryWins[k]]));
      if(INT(v.native07c,0,255))o.native07c=v.native07c;
      if(INT(v.nativeLuck,0,255))o.nativeLuck=v.nativeLuck;
