@@ -755,7 +755,7 @@
       beginScreenCut(measured??(worldLayer(id)?'map':'map-in'),()=>setScene(id,pos,dir));
     };
     let sfcAreaSampler=null;
-    function startNormalEncounter(prev){
+    function startNormalEncounter(prev,forced=false){
       if(airborne()||!encounterSampler||!globalThis.DQ3_NORMAL_BATTLE||!s.complete)return;
       const spot={room:s.room,x:s.x,y:s.y,heroLead:(guild?.snapshot()?.party?.[0]??'hero')==='hero',terrain:worldLayer(s.room)?fieldTile(s.room,s.x,s.y):nativeTile(s.x,s.y),aboard:s.aboard,night:!!s.quest.overworldNight};
       spot.hunterFlyModel=opt.nativeHunterFly===true;
@@ -765,9 +765,16 @@
       const sfc=globalThis.DQ3SfcAreas;
       if(opt.sfcEncounterAreas===true&&!comparisonOnly&&!s.checkpoint&&sfc?.scope(spot)&&globalThis.DQ3DebugMonsters){
         sfcAreaSampler??=sfc.create({rng:opt.encounterRandom??opt.battleRandom});
-        const result=sfcAreaSampler.step({...spot,storyLate:s.quest.f60c5,storyBaramos:s.quest.f60cb});
+        const result=sfcAreaSampler.step({...spot,storyLate:s.quest.f60c5,storyBaramos:s.quest.f60cb},{forced});
         if(result.kind==='battle')encounter=result.encounter;
       }else if(s.aboard)return;
+      else if(forced){
+        if(spot.room==='surface'&&[1,2,3,4,5,6].includes(spot.terrain)&&globalThis.DQ3_ENCOUNTERS?.early(spot)){
+          const rng=opt.encounterRandom??opt.battleRandom??Math.random;
+          const type=['crows-788','slime-slime-crow','crow-and-slime'][Math.floor(rng()*3)];
+          if(!(s.quest.f60c5&128)&&(s.quest.f60cb&144)!==128)encounter=encounterSampler.spawn(type);
+        }
+      }
       else if(measuredDungeon&&!s.checkpoint){
         const [sampler,rules]=measuredDungeon;
         // A missed, unverified, or no-profile roll is terminal for this step.
@@ -788,13 +795,14 @@
         const rows=fieldParty();
         encounter=rows.length===4&&rows.every(p=>p.hp>0)?nativeSampler.step(spot):encounterSampler.step(spot);
       }else if(s.room==='surface')encounter=encounterSampler.step(spot);
-      if(encounter&&s.repelSteps>0&&worldLayer(s.room)){
+      if(!forced&&encounter&&s.repelSteps>0&&worldLayer(s.room)){
         const id=encounter.groups.flatMap(gr=>gr.members.map(m=>m.nativeId??gr.nativeId));
         const strength=encounter.areaLevel??globalThis.DQ3_ENEMY_NATIVE_STATS?.maxLevel(id);
         if(Number.isInteger(strength)&&heroLevel()>=strength+5)return;
       }
-      if(encounter&&extraFieldOn()&&s.sneakSteps>0&&stealthRandom()<.5)return;
-      if(encounter)beginScreenCut('battle',()=>startBattle(encounter,null));
+      if(!forced&&encounter&&extraFieldOn()&&s.sneakSteps>0&&stealthRandom()<.5)return;
+      if(encounter){beginScreenCut('battle',()=>startBattle(encounter,null));return true;}
+      return false;
     }
     const heroLevel=()=>levels?.levelFor(debugActor('hero')?.job||'hero',s.experience)||1;
     const growthFields=['str','agi','vit','int','luck','maxHp','maxMp'];
@@ -2063,10 +2071,12 @@
       });
       return true;
     }
+    const whistle=Object.freeze({id:'whistle',label:'くちぶえ',mp:0});
     const fieldSkillList=actor=>{
       if(debugActor(actor?.id))actor={...actor,debugSkills:debugActor(actor.id).skills};
       const opts={mastery:masteryLive()};
-      return [...(globalThis.DQ3ThiefField?.skills(actor,opts)||[]),...(globalThis.DQ3FieldRescue?.skills(actor,opts)||[])];
+      const canWhistle=actor?.hp>0&&(actor.debugSkills?.includes(whistle.id)||opts.mastery&&actor.job==='jester'&&jobMastery.info('jester',actor.masteryWins?.jester)?.rank>=2);
+      return [...(globalThis.DQ3ThiefField?.skills(actor,opts)||[]),...(globalThis.DQ3FieldRescue?.skills(actor,opts)||[]),...(canWhistle?[whistle]:[])];
     };
     const rescueScope=()=>({enabled:extraFieldOn(),room:s.room,x:s.x,y:s.y,dir:s.dir,doorOpen:s.room==='r69'&&(nativeTile(8,5)&31)===8});
     const fieldRescueActor=()=>globalThis.DQ3FieldRescue?.actor(rescueScope(),s.fieldRescue);
@@ -2090,6 +2100,12 @@
       if(!extraFieldOn())return false;
       const rows=fieldParty(),actor=rows.find(a=>a.id===owner);
       if(actor&&debugActor(owner))actor.debugSkills=debugActor(owner).skills;
+      if(id==='whistle'){
+        if(!fieldSkillList(actor).some(v=>v.id===id)||s.aboard||airborne()||s.checkpoint)return false;
+        closeFieldPanel(false);
+        if(!startNormalEncounter([s.x,s.y],true))fieldNotice(['しかし　まものは','あらわれなかった！']);
+        return true;
+      }
       if(id==='wild-sense'){
         if(!fieldSkillList(actor).some(x=>x.id===id))return false;
         const report=globalThis.DQ3FieldRescue.hint(rescueScope(),s.fieldRescue);

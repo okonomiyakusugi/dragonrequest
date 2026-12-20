@@ -28,7 +28,7 @@ function catalog(){
  const spells=[...new Map([...battle,...field])].map(([id,label])=>({id,label,context:field.has(id)?battle.has(id)?'both':'field':'battle'}));
  const skills=[...(g.DQ3_WAR_RESEARCH?.skillDefinitions?.()||[]).map(s=>({...s,context:'battle'})),
   ...(g.DQ3ThiefField?.definitions||[]).map(s=>({id:s.id,label:s.label,context:'field'})),
-  ...(g.DQ3FieldRescue?.definitions||[]).map(s=>({id:s.id,label:s.label,context:'field'}))];
+  ...(g.DQ3FieldRescue?.definitions||[]).map(s=>({id:s.id,label:s.label,context:'field'})),{id:'whistle',label:'くちぶえ',context:'field'}];
  return {jobs:Object.entries(g.DQ3Party?.JOBS||{}).map(([id,label])=>({id,label})),
   equipment:gear.map(id=>({id,label:id})),spells,
   skills,unavailableSkills:[{id:'cover',label:'かばう（通常戦のみ。デバッグでは設定できません）'}]};

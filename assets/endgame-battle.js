@@ -80,7 +80,8 @@ function createModel(cfg){
      if(ward?.reflected)add('spell-special',{actor:enemy.id,target:member.id,kind:'reflected'});
      const target=ward?.target||member;
      if(ward?.blocked){add('spell-special',{actor:enemy.id,target:target.id,kind:'iron-hit'});continue;}
-     const rolled=range(lo,hi),raw=type==='zoma'&&!ward?.reflected?zomaGearDamage(target,tag,rolled):rolled;
+     const rolled=range(lo,hi),geared=type==='zoma'&&!ward?.reflected?zomaGearDamage(target,tag,rolled):rolled;
+     const raw=tag==='spell'?(g.DQ3BattleSpells?.mitigateMagic?.(target,geared,turn)??geared):geared;
      const amount=tag==='breath'?spellRules?.mitigateBreath?.(target,raw)??raw:raw;
      suffer(enemy,target,amount,guards,'effectDamage');
     }

@@ -9,6 +9,7 @@ const core={
  behoim:['ベホイム',7,'member','heal',164,184,{}],
  behoimi:['ベホイミ',5,'member','heal',75,94,{[H]:31,[C]:15,[S]:15}],
  behoma:['ベホマ',7,'member','healAllHP',0,0,{[H]:35,[C]:31,[S]:31}],
+ zao:['ザオ',5,'member','reviveOne',0,0,{}],
  zaoral:['ザオラル',10,'member','revivePartial',0,0,{[H]:37,[C]:25,[S]:25}],
  behomazun:['ベホマズン',62,'party','healAllHP',0,0,{[H]:40}],
  kiary:['キアリー',2,'member','poison',0,0,{[C]:12,[S]:12}],
@@ -30,7 +31,7 @@ const order={
  [S]:'hoimi kiary behoimi kiarik zaoral behoma behomalar zaorik relemith rura impas tramana ranaruta shanaku remuol abacam'
 };
 const knownName=(m,x)=>x===m.id||x===m.name;
-const usableCore=new Set(['heal','healAllHP','revivePartial','reviveFull','poison','paralyzed','return','escape']);
+const usableCore=new Set(['heal','healAllHP','revivePartial','reviveOne','reviveFull','poison','paralyzed','return','escape']);
 function list(member){
  if(!member)return [];
  const job=globalThis.DQ3JobMastery?.spellBase(member.job)||member.job;
@@ -106,8 +107,8 @@ function cast(input={}){
    lines.push(name(v)+'の　'+item+'の','のろいが　とけた！');
   }
  }else if(effect.startsWith('revive')){
-  if(!dead(v)||(effect==='revivePartial'&&roll(rng)>=0.5))lines.push(NO);
-  else {v.condition='normal';v.hp=effect==='reviveFull'?v.maxHp:Math.max(1,Math.floor(v.maxHp/2));affected.push(v.id);lines.push(name(v)+'は　いきかえった！');}
+  if(!dead(v)||(effect!=='reviveFull'&&roll(rng)>=0.5))lines.push(NO);
+  else {v.condition='normal';v.hp=effect==='reviveFull'?v.maxHp:effect==='reviveOne'?1:Math.max(1,Math.floor(v.maxHp/2));affected.push(v.id);lines.push(name(v)+'は　いきかえった！');}
  }
  return {ok:true,party,lines,affected,spell:id,cost:mp,transition,stepEffect};
 }

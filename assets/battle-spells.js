@@ -14,6 +14,9 @@ const entries=[
  ['behomazun','ベホマズン',62,'party','fullHeal',0,0,{[H]:38}],
  ['kiary','キアリー',2,'member','cure',0,0,c(11),'poison'],
  ['kiarik','キアリク',6,'member','cure',0,0,c(15),'paralyzed'],
+ ['zao','ザオ',5,'member','reviveOne',0,0,{}],
+ ['mahori','マホリー',4,'member','cureSeal',0,0,{}],
+ ['magicbarrier','マジックバリア',6,'party','magicWard',0,0,{}],
  ['zaoral','ザオラル',10,'member','revive',0,0,{[H]:35,...c(24)}],
  ['zaorik','ザオリク',20,'member','fullRevive',0,0,c(38)],
  ['mera','メラ',2,'enemyGroup','singleDamage',8,13,{[H]:2,...m(1)},'fire'],
@@ -165,7 +168,7 @@ function cast(input={}){
   if(eff.includes('Damage')){
    const span=args.enemyPower;
    const power=caster.side==='enemy'&&Array.isArray(span)&&span.length===2&&span.every(Number.isInteger)&&span[0]>=0&&span[1]>=span[0]&&span[1]<=999?{min:span[0],max:span[1]}:s;
-   const d=amount(power,rng);u.hp=Math.max(0,hp(u)-d);
+   const d=mitigateMagic(u,amount(power,rng),args.round);u.hp=Math.max(0,hp(u)-d);
    notify('spell-damage',u,{damage:d,amount:d,remainingHp:u.hp});
    if(!u.hp){u.condition='dead';emit('knockout',{actor:u.id,spell:s.id});}
    affected.push(u.id);continue;
@@ -177,13 +180,19 @@ function cast(input={}){
    notify('spell-heal',u,{amount:next-old,healed:next-old,remainingHp:next});
    affected.push(u.id);continue;
   }
-  if(eff==='revive'||eff==='fullRevive'){
-   if(!dead(u)||eff==='revive'&&roll(rng)>=.50)continue;
-   u.condition='normal';u.hp=eff==='fullRevive'?ceil(u):Math.max(1,Math.floor(ceil(u)/2));
+  if(['revive','reviveOne','fullRevive'].includes(eff)){
+   if(!dead(u)||eff!=='fullRevive'&&roll(rng)>=.50)continue;
+   u.condition='normal';u.hp=eff==='fullRevive'?ceil(u):eff==='reviveOne'?1:Math.max(1,Math.floor(ceil(u)/2));
    notify('spell-status',u,{condition:'revived',status:'revived',amount:u.hp,remainingHp:u.hp});
    affected.push(u.id);continue;
   }
   if(dead(u))continue;
+  if(eff==='cureSeal'){
+   if(u.condition!=='silenced'&&u.spellSilenced!==true&&u.battleSeal!==true)continue;
+   if(u.condition==='silenced')u.condition='normal';
+   delete u.spellSilenced;delete u.battleSeal;
+   notify('spell-status',u,{condition:'normal',status:'cured',previous:'silence'});affected.push(u.id);continue;
+  }
   if(eff==='cure'){
    const sleepy=s.element==='sleep'&&(u.condition==='asleep'||Number.isInteger(u.battleSleep));
    if(u.condition!==s.element&&!sleepy)continue;
@@ -201,6 +210,11 @@ function cast(input={}){
   }else if(eff==='agilityUp'||eff==='attackUp'){
    stat=eff==='agilityUp'?'agility':'attack';const base=baseOf(u,stat);
    delta=changeStat(u,stat,eff==='agilityUp'?Math.min(255,(Number(u[stat])||0)+base):base*2);
+  }else if(eff==='magicWard'){
+   const round=Number.isInteger(args.round)?args.round:1,last=u.battleMagicWardUntil;
+   u.battleMagicWardUntil=Math.min(round+7,Math.max(round,last??round)+3);
+   u.battleMagicWardStages=(last??0)>=round?Math.min(2,(u.battleMagicWardStages||1)+1):1;
+   stat='magicWard';delta=1;
   }else if(eff==='breathWard'){
    stat='breathWard';if(u.battleBreathWard!==true){u.battleBreathWard=true;delta=1;}
   }
@@ -208,6 +222,9 @@ function cast(input={}){
  }
  if(!affected.length&&!notifiedFailure&&rows.every(v=>!v?.resistances?.[s.element]))notify('spell-fail',null,{reason:'no-effect'});
  return {ok:true,spell:s,spent:s.mp,affected};
+}
+function mitigateMagic(u,damage,turn=1){
+ return (u?.battleMagicWardUntil??0)>=turn?Math.max(0,Math.floor(damage/(u.battleMagicWardStages===2?4:2))):damage;
 }
 function losesTurn(actor,{rng=Math.random,emit=()=>{},sleepRecovery}={}){
  if(actor.condition==='paralyzed'){emit('inactive-turn',{actor:actor.id,condition:'paralyzed'});return true;}
@@ -236,9 +253,10 @@ function removeBuffs(target){
  let done=false;
  for(const [k,t] of [['battleBaseDefense','defense'],['battleBaseAttack','attack'],['battleBaseAgility','agility']])if(Number.isFinite(target[k])){target[t]=target[k];delete target[k];done=true;}
  if(target.battleBreathWard){delete target.battleBreathWard;done=true;}
+ if(target.battleMagicWardUntil!=null){delete target.battleMagicWardUntil;delete target.battleMagicWardStages;done=true;}
  return done;
 }
-const api=Object.freeze({catalog,list,sortBook,command,validate,validateSpell:validate,cast,useSpell:cast,mitigateBreath,removeBuffs,losesTurn,confusedTarget,blindMiss,
+const api=Object.freeze({catalog,list,sortBook,command,validate,validateSpell:validate,cast,useSpell:cast,mitigateBreath,mitigateMagic,removeBuffs,losesTurn,confusedTarget,blindMiss,
  provenance:'FC版の対象・MP・基本範囲。習得はレベル目安、個別耐性・乱数・バフ上限・復活成功率は仮。'});
 globalThis.DQ3BattleSpells=api;if(typeof module!=='undefined')module.exports=api;
 })();
