@@ -1584,9 +1584,12 @@
     }
     function openShop(){
       if(!globalThis.DQ3_WEAPON_SHOP)return;
-      if(guild&&guild.snapshot().party.join(',')!=='hero'){say('shopUnverified',null,[['この開発版の買い物は','勇者ひとりのときだけ試せます。']]);return;}
+      if(guild&&guild.snapshot().party.join(',')!=='hero'){
+        if(openNativeShop({id:'aliahan-weapon-shop',kind:'weapon',stock:globalThis.DQ3_WEAPON_SHOP.stock}))return;
+        say('shopUnverified',null,[['この開発版の買い物は','勇者ひとりのときだけ試せます。']]);return;
+      }
       shop=globalThis.DQ3_WEAPON_SHOP.create({
-        gold:s.gold,items:s.items,heroName:fieldParty().find(a=>a.id==='hero')?.name??'ああああ',partySize:1,
+        gold:s.gold,items:s.items,getParty:fieldParty,heroName:fieldParty().find(a=>a.id==='hero')?.name??'ああああ',partySize:1,
         onPurchase:r=>{s.gold=r.gold;s.items=r.items;emit();},
         onClose:()=>{shop=null;s.mode='walk';s.goal='アリアハンの　まち';emit();}
       });
@@ -3619,7 +3622,7 @@
         windowBox(48,16,96,64,'コマンド');MENU.forEach((t,i)=>nativeText(t,64+(i%2)*40,32+Math.floor(i/2)*16));
         h.cursor(56,32);
        }
-       fieldPanel.api.draw({...h,box:windowBox},{lines:panelLines(v),revealChoices:panelDone()});return;
+       fieldPanel.api.draw({...h,box:windowBox,sign:(k,x,y)=>{c.fillStyle='#fff';c.fillRect(x+1,y+3,5,1);if(k==='＋')c.fillRect(x+3,y+1,1,5);}},{lines:panelLines(v),revealChoices:panelDone()});return;
       }
       windowBox(48,16,96,64,'コマンド');
       MENU.forEach((t,i)=>nativeText(t,64+(i%2)*40,32+Math.floor(i/2)*16));

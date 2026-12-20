@@ -33,9 +33,10 @@ function create(cfg={}){
    const list=typeof MSG[n]==='function'?MSG[n](arg):MSG[n];
    history.push(...list);messages.push(n);
  }
+ const gearPreview=()=>phase==='list'?g.DQ3FieldInventory?.shopPreview(stock[cursor]?.item,cfg.getParty?.()||[]):null;
  function state(){
    const lines=history.slice(-3), yesNo=phase==='greeting'||phase==='more';
-   return {shop:ID,phase,gold,items:items.slice(), heroName,cursor,choice,yesNo,stocked,
+   return {shop:ID,phase,gold,items:items.slice(), heroName,cursor,choice,yesNo,stocked,preview:gearPreview(),
            lines, messageId:messages.at(-1)??null,messages:messages.slice(),elapsed,
            lastPurchase:lastPurchase?{...lastPurchase,items:lastPurchase.items.slice()}:null};
  }
@@ -112,6 +113,7 @@ function create(cfg={}){
    }
    fw(w.greeting);
    (presentation.lines||s.lines).forEach((r,i)=>line(r,56,160+i*16));
+   if(presentation.revealChoices!==false)g.DQ3FieldInventory?.drawShopPreview(s.preview,{box:(x,y,w,h,title)=>gfx.drawWindow(ctx,x,y,w,h,{title}),text:line,sign:(k,x,y)=>{ctx.fillStyle='#fff';ctx.fillRect(x+1,y+3,5,1);if(k==='＋')ctx.fillRect(x+3,y+1,1,5);}});
    if(s.yesNo&&presentation.revealChoices!==false){
      fw(w.yesNo);line('はい',176,64);line('いいえ',176,80);
      if(elapsed%32<16)tile(114,168,64+choice*16);

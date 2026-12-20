@@ -4,7 +4,7 @@
 const capacity=8, categories=['ぶき','よろい','たて','かぶと'];
 const actions=['つかう','わたす','すてる'];
 const digits=n=>String(Math.max(0,Math.trunc(Number(n)||0))).replace(/[0-9]/g,d=>'０１２３４５６７８９'[+d]);
-const equipmentTable=Object.freeze({"ひのきのぼう":[0,2,255,-1],"こんぼう":[0,7,253,-3],"どうのつるぎ":[0,12,253,-6],"せいなるナイフ":[0,14,255,-7],"てつのやり":[0,28,253,-14],"てつのオノ":[0,40,241,-20],"はがねのつるぎ":[0,33,121,-16],"まどうしのつえ":[0,15,10],"どくばり":[0,10,2],"てつのつめ":[0,30,64],"おうごんのつめ":[0,55,64],"とげのむち":[0,18,185],"おおばさみ":[0,48,16],"くさりがま":[0,24,253,-12],"らいじんのけん":[0,95,17],"ふぶきのつるぎ":[0,80,17],"まじんのオノ":[0,90,16],"あまぐものつえ":[0,16,14],"ガイアのつるぎ":[0,48,17],"さざなみのつえ":[0,33,14],"りりょくのつえ":[0,55,14],"ゾンビキラー":[0,65,61],"はやぶさのけん":[0,5,41],"おおかなづち":[0,55,16],"いなずまのけん":[0,85,17],"いかづちのつえ":[0,30,10],"おうじゃのけん":[0,120,1],"くさなぎのけん":[0,63,25],"ドラゴンキラー":[0,77,17],"さばきのつえ":[0,35,12],"ぬののふく":[1,4,255],"けいこぎ":[1,10,200],"かわのよろい":[1,12,61],"はでなふく":[1,28,128],"てつのよろい":[1,25,49],"はがねのよろい":[1,32,17],"まほうのよろい":[1,40,29],"みかわしのふく":[1,20,255],"ひかりのよろい":[1,75,1],"てつのまえかけ":[1,22,32],"ぬいぐるみ":[1,15,255],"ぶとうぎ":[1,23,72],"まほうのほうい":[1,30,12],"みずのはごろも":[1,40,2],"くさりかたびら":[1,20,61],"たびびとのふく":[1,8,191],"こうらのよろい":[1,16,61],"だいちのよろい":[1,50,17],"ドラゴンメイル":[1,45,17],"やいばのよろい":[1,55,17],"てんしのローブ":[1,35,14],"かわのたて":[2,4,189],"てつのたて":[2,12,49],"ちからのたて":[2,40,17],"ゆうしゃのたて":[2,50,1],"せいどうのたて":[2,7,61],"みかがみのたて":[2,30,29],"きんのかんむり":[3,6,191],"てつかぶと":[3,16,29],"ふしぎなぼうし":[3,8,174],"ターバン":[3,8,160],"かわのぼうし":[3,2,191],"てっかめん":[3,25,17]});
+const equipmentTable=Object.freeze({"ひのきのぼう":[0,2,255,-1],"こんぼう":[0,7,253,-3],"どうのつるぎ":[0,12,253,-6],"せいなるナイフ":[0,14,255,-7],"てつのやり":[0,28,253,-14],"てつのオノ":[0,40,241,-20],"はがねのつるぎ":[0,33,121,-16],"まどうしのつえ":[0,15,10],"どくばり":[0,10,2],"てつのつめ":[0,30,64],"おうごんのつめ":[0,55,64],"とげのむち":[0,18,185],"おおばさみ":[0,48,16],"くさりがま":[0,24,253,-12],"らいじんのけん":[0,95,17],"ふぶきのつるぎ":[0,80,17],"まじんのオノ":[0,90,16],"あまぐものつえ":[0,16,14],"ガイアのつるぎ":[0,48,17],"さざなみのつえ":[0,33,14],"はかいのつるぎ":[0,110,17],"りりょくのつえ":[0,55,14],"ゾンビキラー":[0,65,61],"はやぶさのけん":[0,5,41],"おおかなづち":[0,55,16],"いなずまのけん":[0,85,17],"いかづちのつえ":[0,30,10],"おうじゃのけん":[0,120,1],"くさなぎのけん":[0,63,25],"ドラゴンキラー":[0,77,17],"さばきのつえ":[0,35,12],"ぬののふく":[1,4,255],"けいこぎ":[1,10,200],"かわのよろい":[1,12,61],"はでなふく":[1,28,128],"てつのよろい":[1,25,49],"はがねのよろい":[1,32,17],"まほうのよろい":[1,40,29],"みかわしのふく":[1,20,255],"ひかりのよろい":[1,75,1],"てつのまえかけ":[1,22,32],"ぬいぐるみ":[1,15,255],"ぶとうぎ":[1,23,72],"まほうのほうい":[1,30,12],"みずのはごろも":[1,40,2],"くさりかたびら":[1,20,61],"たびびとのふく":[1,8,191],"あぶないみずぎ":[1,1,255],"こうらのよろい":[1,16,61],"だいちのよろい":[1,50,17],"ドラゴンメイル":[1,45,17],"やいばのよろい":[1,55,17],"てんしのローブ":[1,35,14],"かわのたて":[2,4,189],"てつのたて":[2,12,49],"ちからのたて":[2,40,17],"ゆうしゃのたて":[2,50,1],"せいどうのたて":[2,7,61],"みかがみのたて":[2,30,29],"きんのかんむり":[3,6,191],"てつかぶと":[3,16,29],"ふしぎなぼうし":[3,8,174],"ターバン":[3,8,160],"かわのぼうし":[3,2,191],"てっかめん":[3,25,17]});
 const table=()=>g.DQ3NativeGearData||equipmentTable;
 function iteminfo(item){
  if(typeof item!=='string')return null;
@@ -34,6 +34,8 @@ function allowed(row,job){
  }
  const idx=jobs.indexOf(job);return idx<0||!!(row[2]&(1<<idx));
 }
+const sexRestrictedGear=new Set(['あぶないみずぎ','まほうのみずぎ','まほうのビキニ']);
+const wearable=(item,row,a)=>allowed(row,a.job)&&(!sexRestrictedGear.has(item)||a.sex==='female');
 function clean(p){
  const items=(p.items||[]).filter(v=>typeof v==='string').slice(0,capacity);
  const equipped=[];
@@ -62,7 +64,7 @@ function strongestHeld(p){
   }else if(!valid(r))keep.add(i);
  }
  p.items.forEach((item,i)=>{
-  const r=iteminfo(item);if(!valid(r)||lock.has(r[0])||bad.has(item)||!allowed(r,p.job)||(['あぶないみずぎ','まほうのみずぎ','まほうのビキニ'].includes(item)&&p.sex!=='female'))return;
+  const r=iteminfo(item);if(!valid(r)||lock.has(r[0])||bad.has(item)||!wearable(item,r,p))return;
   const n=r[0]===0&&p.job==='fighter'&&Number.isInteger(r[3])?r[3]:r[1],prior=best.get(r[0]);
   if(n<0||(n===0&&!old.includes(i)))return;
   if(!prior||n>prior.n||n===prior.n&&old.includes(i)&&!old.includes(prior.i))best.set(r[0],{n,i});
@@ -84,7 +86,7 @@ function create(cfg={}){
  const owner=()=>party[ownerIndex];
  const active=()=>owner()?.items[row]||null;
  const choices=()=>owner()?.items.map((item,slot)=>({item,slot,record:iteminfo(item)}))
-   .filter(v=>v.record?.[0]===category&&allowed(v.record,owner().job))
+   .filter(v=>v.record?.[0]===category&&wearable(v.item,v.record,owner()))
    .concat({item:'なにももたない',slot:-1,record:null})||[{item:'なにももたない',slot:-1}];
  const slotAt=(a,i)=>a.equippedSlots.find(n=>iteminfo(a.items[n])?.[0]===i);
  const partChanges=i=>proposed&&slotAt(owner(),i)!==slotAt(proposed,i);
@@ -367,7 +369,36 @@ function create(cfg={}){
  }
  return Object.freeze({open,view,input,tick,draw,close});
 }
-const api=Object.freeze({create,equipmentNames:()=>Object.keys(table()),canonicalBag:clean,removeBagSlot:remove,equipmentBonuses,iteminfo,strongestHeld,canEquip:(item,job)=>allowed(iteminfo(item),job),categories:Object.freeze(categories)});
+// Read-only equipment comparison for stocked shop rows; no purchase or equip.
+function shopPreview(item,party=[]){
+ const row=iteminfo(item),bangle=item==='ほしふるうでわ';
+ if(!bangle&&(!row||!Number.isInteger(row[0])||row[0]<0||row[0]>3))return null;
+ const stat=!bangle&&row[0]===0?'attack':'defense';
+ const rows=party.slice(0,4).map(a=>{
+  const eq=Array.isArray(a.equippedSlots)?clean(a).equipment:[...(a.equipment||[])];
+  const identical=eq.includes(item), prior=bangle?undefined:eq.find(v=>iteminfo(v)?.[0]===row[0]);
+  const eligible=bangle||wearable(item,row,a);
+  const locked=!identical&&!!prior&&(a.cursed||[]).includes(prior);
+  const old=equipmentBonuses(eq,a.job), next=bangle?old:equipmentBonuses([...eq.filter(v=>iteminfo(v)?.[0]!==row[0]),item],a.job);
+  const strength=a.stats?.str??a.str, agility=a.stats?.agi??a.agi;
+  const difference=bangle?identical?0:Number.isFinite(agility)?Math.floor(Math.min(255,agility*2)/2)-Math.floor(agility/2):null
+   :stat==='attack'&&Number.isFinite(strength)?Math.max(0,strength+next.attack)-Math.max(0,strength+old.attack):next[stat]-old[stat];
+  return {id:a.id,name:a.name||a.id,eligible,locked,delta:eligible&&!locked?difference:null};
+ });
+ return rows.length?{item,stat,rows}:null;
+}
+function drawShopPreview(preview,{box,text,sign}){
+ if(!preview)return;
+ box(160,48,88,16+16*preview.rows.length,preview.stat==='attack'?'こうげき':'しゅび');
+ preview.rows.forEach(({name,eligible,locked,delta},i)=>{
+  const y=64+i*16,label=!eligible?'だめ':locked?'のろい':delta==null?'－':(delta>0?'＋':delta<0?'－':'')+digits(Math.abs(delta));
+  text(Array.from(name).slice(0,4).join(''),168,y);
+  const x=240-8*Array.from(label).length;
+  if(sign&&['＋','－'].includes(label[0])){sign(label[0],x,y);text(label.slice(1),x+8,y);}
+  else text(label,x,y);
+ });
+}
+const api=Object.freeze({create,shopPreview,drawShopPreview,equipmentNames:()=>Object.keys(table()),canonicalBag:clean,removeBagSlot:remove,equipmentBonuses,iteminfo,strongestHeld,canEquip:(item,job)=>allowed(iteminfo(item),job),categories:Object.freeze(categories)});
 g.DQ3FieldInventory=api;
 if(typeof module!=='undefined')module.exports=api;
 })(globalThis);
