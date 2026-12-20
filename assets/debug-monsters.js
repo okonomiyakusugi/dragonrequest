@@ -80,18 +80,18 @@ function build(recipe,field=false){
   groups.push({...row,id:name,nativeId:id,members});
  }
  // SFC-area and debug battles share this allocator. The fixed 76 px slots
- // used to leave gaps wider than the sprites in three-small-foe formations.
- const three=groups.flatMap(group=>group.members.map(member=>({key:member.id,id:group.nativeId,w:art[group.id].w})));
- if(three.length===3&&three.every(m=>(original.get(m.id)?.w??Infinity)<=40)){
-  if(three.every(m=>m.id===6)&&three.every(m=>m.w===24)){
+ // used to leave gaps wider than the sprites in small paired and triple formations.
+ const compact=groups.flatMap(group=>group.members.map(member=>({key:member.id,id:group.nativeId,w:art[group.id].w})));
+ if((compact.length===2||compact.length===3)&&compact.every(m=>(original.get(m.id)?.w??Infinity)<=40)){
+  if(compact.length===3&&compact.every(m=>m.id===6&&m.w===24)){
    // FC Rev0A record 6x3, also used in the measured Najimi encounter.
-   three.forEach((m,index)=>{positions[m.key][0]=80+32*index;});
+   compact.forEach((m,index)=>{positions[m.key][0]=80+32*index;});
   }else{
    // Use tile-aligned footprints and one tile of separation; center the
    // formation on the same axis as the measured solo/three-foe frames.
-   const footprints=three.map(m=>Math.ceil(m.w/8)*8);
-   let x=124-Math.floor((footprints.reduce((a,n)=>a+n,16))/2);
-   three.forEach((m,index)=>{
+   const footprints=compact.map(m=>Math.ceil(m.w/8)*8);
+   let x=124-Math.floor((footprints.reduce((a,n)=>a+n,8*(compact.length-1)))/2);
+   compact.forEach((m,index)=>{
     const span=footprints[index];
     positions[m.key][0]=x+Math.floor((span-m.w)/2);x+=span+8;
    });
@@ -99,7 +99,7 @@ function build(recipe,field=false){
  }
  const enemyArt={art,drawEnemy(c,id,x,y){const p=pixels.get(id);if(!p)return false;for(const [u,v,color] of p){c.fillStyle=color;c.fillRect(x+u,y+v,1,1);}return true;}};
  return {id:field?'sfc-area-'+recipe.join('-'):'debug-monsters',nativeDungeon:true,positions,groups,enemyArt,
-  evidence:field?'出現種はSFC版資料。確率と編成数は暫定。敵の基本能力と画像はFC版。':'試験用の任意編成。基本能力はFC版。敵の行動・特殊効果は原作未照合。一部の小型3体の配置を調整。'};
+  evidence:field?'出現種はSFC版資料。確率と編成数は暫定。敵の基本能力と画像はFC版。':'試験用の任意編成。基本能力はFC版。敵の行動・特殊効果は原作未照合。小型2～3体の間隔を調整。'};
 }
 const api=Object.freeze({catalog,record:id=>catalog()[id]??null,make:recipe=>build(recipe),field:recipe=>build(recipe,true),LIMIT,COUNT});
 g.DQ3DebugMonsters=api;
