@@ -1,4 +1,4 @@
-/* SFC encounter roster only, not SFC odds/stats. Data study: https://gcgx.games/dq3/area */
+/* World coverage uses the decoded FC grid, with selected SFC rosters. Data study: https://gcgx.games/dq3/area */
 (function(g){'use strict';
  const area=(level,day,night=null,fixed=[])=>Object.freeze({level,day:Object.freeze(day),night,fixed:Object.freeze(fixed.map(Object.freeze))});
  const champagne12=area(11,[18,16,17,14,27],14);
@@ -58,70 +58,95 @@
  // band at the vessel's tile, with independently sourced SFC species.
  // The SFC coordinate boundaries themselves have not been measured.
  const upperSeaBand=Object.freeze(['upper-sea','upper-sea-dama-sue-tedon','upper-sea-volcano','upper-sea-shoal-assaram']);
- function resolve(loc){
-   if(!loc||loc.airborne||loc.flying)return null;
-   if(loc.aboard){
-     if(loc.terrain!==0)return null;
-     if(loc.room==='lower')return 'lower-sea';
-     if(loc.room!=='surface')return null;
-     if(!Number.isInteger(loc.x)||loc.x<0||loc.x>=256||!Number.isInteger(loc.y)||loc.y<0||loc.y>=256)return null;
-     const fc=g.DQ3NativeEncounters?.profile({world:'upper',terrain:0,aboard:true,x:loc.x,y:loc.y});
-     return upperSeaBand[fc-4]??'upper-sea';
+ const land=new Set([1,2,3,4,5,7]);
+ // Resolve the decoded 16x16 FC land profiles and sea bands, including Alefgard.
+ // Town/portal icons, unwalkable peaks and flight do not enter the encounter grid.
+ function worldProfile(loc){
+   if(!loc||loc.enabled===false||loc.airborne||loc.flying||!['surface','lower'].includes(loc.room))return null;
+   const lower=loc.room==='lower', {x,y,terrain}=loc;
+   if(!Number.isInteger(x)||!Number.isInteger(y)||x<0||y<0||x>=(lower?158:256)||y>=(lower?138:256))return null;
+   if(loc.aboard?terrain!==0:!land.has(terrain))return null;
+   const basis=g.DQ3NativeEncounters;if(!basis)return null;
+   const context=basis.normalize(loc), id=basis.profile(context), gate=basis.gate(id,context);
+   if(!Number.isInteger(id)||!gate?.rate)return null;
+   return {id,context,gate,key:'fc-'+(lower?'lower':'upper')+(loc.aboard?'-sea-':'-land-')+id};
+ }
+ const worldScope=loc=>worldProfile(loc)!==null;
+ function resolve(loc,{sfc=true}={}){
+   if(!loc||loc.enabled===false||loc.airborne||loc.flying)return null;
+   if(['surface','lower'].includes(loc.room)){
+     const world=worldProfile(loc);
+     if(!world)return null;
+     if(!sfc)return world.key;
+     if(loc.aboard)return loc.room==='lower'?'lower-sea':upperSeaBand[world.id-4]??world.key;
+     if(loc.room==='lower')return world.key;
+     if(world.id===8)return 'romaria';
+     if(world.id===9)return 'kazave';
+     const {x,y}=loc;
+     if(x>=110&&x<=121&&y>=149&&y<=152)return 'baharata-north';
+     if(x>=109&&x<=112&&y>=153&&y<=157)return 'baharata-west';
+     if(x>=113&&x<=121&&y>=153&&y<=157)return 'baharata-east-south';
+     if(world.id===17)return 'baharata-north';
+     if(world.id===18)return 'baharata-west';
+     if(world.id===19)return 'baharata-east-south';
+     return world.key;
    }
-   if(Object.hasOwn(zones,loc.room))return loc.room;
-   if(loc.room!=='surface'||!Number.isInteger(loc.x)||!Number.isInteger(loc.y)||![1,2,3,4,5,6,7].includes(loc.terrain))return null;
-   const {x,y}=loc;
-   // The recovered FC field profile 9 contains Kazave and the same regional
-   // core roster. The additional armor and night bat follow the SFC list.
-   if(g.DQ3NativeEncounters?.profile({world:'upper',x,y,terrain:loc.terrain})===9)return 'kazave';
-   // Same settlement envelope as the existing local FC comparison.
-   // Species follow the SFC list; it is not a measured SFC encounter grid.
-   if((x>=49&&x<=55&&y>=87&&y<=94)||(x===48&&y>=91&&y<=94))return 'romaria';
-   // Bounded FC coordinates near the settlement (113/114,153). SFC
-   // roster names are the reference; grid boundary is provisional.
-   if(x>=110&&x<=121&&y>=149&&y<=152)return 'baharata-north';
-   if(x>=109&&x<=112&&y>=153&&y<=157)return 'baharata-west';
-   if(x>=113&&x<=121&&y>=153&&y<=157)return 'baharata-east-south';
-   return null;
+   return sfc&&!loc.aboard&&Object.hasOwn(zones,loc.room)?loc.room:null;
  }
  const scope=loc=>resolve(loc)!==null;
- function create({rng=Math.random,grace=5,cooldown=5}={}){
-   let rest=grace;
+ function fcFormation(world,byte,art){
+   const basis=g.DQ3NativeEncounters, hasArt=id=>art[id]?.art===true;
+   const limit=Symbol(), {id,context}=world;
+   let raw;
+   try{let left=512;raw=basis.formation(id,context,()=>{if(--left<0)throw limit;return byte();});}
+   catch(e){if(e!==limit)throw e;}
+   const recipe=raw?.flatMap(({id,count})=>hasArt(id)?Array(Math.min(count,8)).fill(id):[]).slice(0,8)??[];
+   if(recipe.length)return recipe;
+   // Fall back only within this profile when the selected species cannot be
+   // drawn, including an exhausted draw. Never substitute from another area.
+   const slots=basis.possible(id,context).map(r=>({...r,ids:r.ids.filter(hasArt)})).filter(r=>r.ids.length);
+   const weight=slots.reduce((sum,r)=>sum+r.weight,0);
+   let roll=Math.floor(byte()*weight/256);
+   for(const slot of slots){if(roll<slot.weight)return [slot.ids[Math.floor(byte()*slot.ids.length/256)]];roll-=slot.weight;}
+   return null;
+ }
+ function create({rng=Math.random,grace=5,cooldown=5,sfc=true}={}){
+   let rest=grace, catalog=null, providerRef=null;
    function step(loc,{forced=false}={}){
-     const zone=resolve(loc);if(zone===null)return {kind:'outside'};
+     const zone=resolve(loc,{sfc});if(zone===null)return {kind:'outside'};
      if((loc.storyLate&128)||(loc.storyBaramos&144)===128)return {kind:'miss'};
-     const z=zones[zone]??fieldZones[zone];
+     const z=zones[zone]??fieldZones[zone], world=!z?worldProfile(loc):null;
      if(!forced&&rest){rest--;return {kind:'miss'};}
-     // Provisional odds kept separate from the reference table.
-     if(!forced&&rng()>=1/21)return {kind:'miss'};
-     // Include a night-only pool entry; no double-count if it is already in the pool.
-     const ids=new Set(z.day);
-     if(loc.night&&z.night!==null)ids.add(z.night);
-     const pool=[...ids];
+     const byte=()=>Math.floor(rng()*256);
+     if(!forced&&(world?((world.gate.outer<256&&byte()>=world.gate.outer)||byte()>=world.gate.rate):rng()>=1/21))return {kind:'miss'};
      const provider=g.DQ3DebugMonsters;
-     const roll=z.fixed.length?rng():1;
-     const fixed=roll<.125;
-     let recipe;
-     if(fixed)recipe=z.fixed[Math.floor(roll*8*z.fixed.length)];
+     if(!provider)return {kind:'unhandled'};
+     if(providerRef!==provider||!catalog?.length){providerRef=provider;catalog=provider.catalog();}
+     let recipe,fixed=false;
+     if(world)recipe=fcFormation(world,byte,catalog);
      else {
-       const id=pool[Math.floor(rng()*pool.length)];
-       const monster=provider?.record(id);
-       if(!monster?.art)return {kind:'unhandled',id};
-       const count=zone==='romaria'&&id===27?1:monster.maxHP<=24?1+Math.floor(rng()*3):1+Math.floor(rng()*2);
-       recipe=Array(count).fill(id);
+       const pool=[...new Set([...z.day,...(loc.night&&z.night!==null?[z.night]:[])])];
+       const roll=z.fixed.length?rng():1;
+       fixed=roll<.125;
+       if(fixed)recipe=z.fixed[Math.floor(roll*8*z.fixed.length)];
+       else if(pool.length){
+         const id=pool[Math.floor(rng()*pool.length)], monster=catalog[id];
+         if(!monster?.art)return {kind:'unhandled',id};
+         const count=zone==='romaria'&&id===27?1:monster.maxHP<=24?1+Math.floor(rng()*3):1+Math.floor(rng()*2);
+         recipe=Array(count).fill(id);
+       }
+       if(!recipe?.every(id=>catalog[id]?.art))return {kind:'unhandled',recipe};
      }
-     // An unresolved art slot is terminal; no silent substitution or reroll.
-     if(!recipe?.every(id=>provider?.record(id)?.art))return {kind:'unhandled',recipe};
-     const e=provider.field(recipe);
+     const e=recipe?.length?provider.field(recipe):null;
      if(!e)return {kind:'unhandled',recipe};
-     // The field allocator shares the comparison roster, which starts every
-     // enemy at max HP. Rev0A rolls the caterpillar's starting HP separately.
-     const groups=e.groups.map(group=>group.nativeId!==13?group:{...group,
-       members:group.members.map(member=>({...member,hp:member.maxHp-Math.floor((Math.floor(member.maxHp/4)+1)*Math.floor(rng()*256)/256)}))});
+     const groups=e.groups.map(group=>!world&&group.nativeId!==13?group:{...group,
+       members:group.members.map(member=>({...member,hp:member.maxHp-Math.floor((Math.floor(member.maxHp/4)+1)*byte()/256)}))});
+     const areaLevel=z?.level??g.DQ3_ENEMY_NATIVE_STATS?.maxLevel(recipe);
      rest=cooldown;
-     return {kind:'battle',encounter:{...e,groups,areaLevel:z.level,zone,sfcFixed:fixed}};
+     const evidence=world?'FC Rev 0Aの地帯・抽選表を使用。未収録画像の敵は対象外。':e.evidence;
+     return {kind:'battle',encounter:{...e,...(world?{id:zone+'-'+recipe.join('-'),nativeFieldProfile:world.id}:{}),groups,areaLevel,zone,evidence,sfcFixed:fixed}};
    }
    return Object.freeze({step,reset(){rest=grace;}});
  }
- g.DQ3SfcAreas=Object.freeze({create,scope,resolve,zones,fieldZones,art});
+ g.DQ3SfcAreas=Object.freeze({create,scope,resolve,worldScope,worldProfile,zones,fieldZones,art});
 })(globalThis);
