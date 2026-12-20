@@ -983,7 +983,7 @@
         return true;
       }};
       battle=controller.create({
-        treasury,id:story,encounter,party:formation,onSound:sound,allowDebugSkills:!!debugSession,fighterSkills:!!debugSession||masteryLive()&&((!story&&!zomaMimic)||controller===globalThis.DQ3EndgameBattle||controller===globalThis.DQ3_OROCHI_BATTLE),hdJobs:!!debugSession||opt.hdJobs===true&&!story&&!comparisonOnly&&!s.checkpoint&&!zomaMimic,skillsEnabled:opt.skillsEnabled===true&&!story&&!comparisonOnly&&!s.checkpoint&&!zomaMimic,nativeVictoryAudio:!story,nativeAllFled:!story,nativeDefeatAudio:!story&&!comparisonOnly&&!s.checkpoint,rng:opt.battleRandom,
+        treasury,id:story,encounter,party:formation,onSound:sound,allowDebugSkills:!!debugSession,fighterSkills:!!debugSession||masteryLive()&&((!story&&!zomaMimic)||controller===globalThis.DQ3EndgameBattle||controller===globalThis.DQ3_OROCHI_BATTLE||controller===globalThis.DQ3Baramos),hdJobs:!!debugSession||opt.hdJobs===true&&!story&&!comparisonOnly&&!s.checkpoint&&!zomaMimic,skillsEnabled:opt.skillsEnabled===true&&!story&&!comparisonOnly&&!s.checkpoint&&!zomaMimic,nativeVictoryAudio:!story,nativeAllFled:!story,nativeDefeatAudio:!story&&!comparisonOnly&&!s.checkpoint,rng:opt.battleRandom,
         nativeCrowCadence:!story&&!comparisonOnly&&!s.checkpoint&&s.room==='surface'&&encounter.id==='crows-788'&&
           formation.length===1&&formation[0].id==='hero'&&formation[0].level===1,
         ...(!story||!comparisonOnly&&!s.checkpoint?{rewardLedger:rewardPlan}:{}),enemyArt:encounter?.enemyArt,dangerRed:()=>addonDanger,reducedMotion,

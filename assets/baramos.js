@@ -85,7 +85,11 @@ function drawEnemy(ctx,name,x,y){
  return true;
 }
 // The default controller is untouched. The model factory below is used only here.
-function createModel({party,groups,rng=Math.random,rules={},onFinish}={}){
+// Enable only techniques whose effects the native-style boss adapter can resolve.
+const supportedSkills=Object.freeze(['warrior-focus','warrior-recoil','warrior-gust','warrior-frenzy','warrior-double','warrior-critical',
+ 'ember-cut','lightning-cut','vacuum-cut','gigaslash','meditate','sword-dance','metal-cut','sweeping-sword','heavy-cut',
+ 'flying-knee','sure-fist','sure-critical','stone-shot','spin-cut','lunar-sault','hustle','falcon-four','great-guard']);
+function createModel({party,groups,rng=Math.random,rules={},fighterSkills=false,debugSkillsEnabled=false,onFinish}={}){
  const g0=groups?.[0], f0=g0?.members?.[0];
  if(g0?.id!==id||groups.length!==1||g0.members.length!==1||!Array.isArray(party)||!party.length||party.length>4)
   throw TypeError('Baramos expects one enemy and one to four heroes');
@@ -104,6 +108,11 @@ function createModel({party,groups,rng=Math.random,rules={},onFinish}={}){
  const special=spellRules?.special;
  const itemRules=['list','validate','use'].every(k=>typeof rules.items?.[k]==='function')?rules.items:null;
  const liveGroups=[{...g0,members:[foe]}];
+ const skills=g.DQ3_WAR_RESEARCH, warriorCharge=new Map();
+ const skillFor=(actor,cmd)=>fighterSkills&&supportedSkills.includes(cmd.skill)&&skills?.hdSkills(actor,{hd:false,fighter:true})
+   .find(move=>move.id===cmd.skill&&actor.mp>=move.mp&&
+     (move.target==='enemy'?cmd.target===foe.id:move.target==='group'?cmd.target===foe.group:
+      ['self','all','party'].includes(move.target)&&cmd.target==null));
  // Rev0A enemy record 132; battle encounter ID 144 is not the table index.
  // Resistance selectors 8 (defense), 6 (sleep), 7 (seal), 9 (blind), 11 (confusion).
  const tiers={defenseDown:1,sleep:2,seal:2,blind:1,confuse:3};
@@ -131,18 +140,21 @@ function createModel({party,groups,rng=Math.random,rules={},onFinish}={}){
  };
  function hurt(a,b,amount,type='attack',extra={}){
    if(special?.immune(b,turn)){add('spell-special',{actor:a.id,target:b.id,kind:'iron-hit'});return;}
-   b.hp=Math.max(0,b.hp-value(amount));
-   add(type,{actor:a.id,target:b.id,damage:value(amount),remainingHp:b.hp,...extra});
+   const damage=(fighterSkills&&skills?.stanceDamage?skills.stanceDamage(b,value(amount),turn):value(amount));
+   b.hp=Math.max(0,b.hp-damage);
+   add(type,{actor:a.id,target:b.id,damage,remainingHp:b.hp,...extra});
    if(b.hp===0){b.condition='dead';add('knockout',{actor:a.id,target:b.id});}
  }
- function hit(a,b,guards){
+ function hit(a,b,guards,scale=1,focus=false,critical=false){
    if(!b?.hp)return;
-   if((rules.dodge?.(a,b,roll())??false)){add('dodge',{actor:a.id,target:b.id});return;}
-   if(spellRules?.blindMiss?.(a,roll)){add('attack-miss',{actor:a.id,target:b.id});return;}
+   if(!critical&&(rules.dodge?.(a,b,roll())??false)){add('dodge',{actor:a.id,target:b.id});return;}
+   if(!critical&&spellRules?.blindMiss?.(a,roll)){add('attack-miss',{actor:a.id,target:b.id});return;}
    const r=roll();
-   const dmg=rules.damage?.(a,b,r)??g.DQ3_NATIVE_RULES?.physicalDamage(a.attack,b.defense,Math.floor(r*256))
-     ??Math.floor(Math.max(0,a.attack-(b.defense>>1))/2);
-   hurt(a,b,guards.has(b.id)?rules.defend?.(dmg)??Math.floor(dmg/2):dmg,'attack',{defended:guards.has(b.id)});
+   const raw=critical?a.attack:(rules.damage?.(a,b,r)??g.DQ3_NATIVE_RULES?.physicalDamage(a.attack,b.defense,Math.floor(r*256))
+     ??Math.floor(Math.max(0,a.attack-(b.defense>>1))/2));
+   const dmg=Math.floor(raw*scale*(focus?2:1)), before=b.hp;
+   hurt(a,b,guards.has(b.id)&&!critical?rules.defend?.(dmg)??Math.floor(dmg/2):dmg,critical?'critical-hit':'attack',{defended:guards.has(b.id)&&!critical});
+   return before-b.hp;
  }
  const cycle=layout.castle.battle.actionCycle;
  function chooseEnemyAction(){
@@ -200,7 +212,7 @@ function createModel({party,groups,rng=Math.random,rules={},onFinish}={}){
   for(const c of commands){
    const actor=current.find(a=>a.id===c?.actor);
    if(!actor||by.has(c.actor)||!(['attack','defend','escape'].includes(c.type)
-      ||c.type==='item'&&itemRules?.validate(itemArgs(actor,c))?.ok||c.type==='dragon'&&special?.dragon(actor,turn)||c.type==='spell'&&spellRules?.validate(castArgs(actor,c))?.ok)||(c.type==='attack'&&c.group!==id))
+      ||c.type==='skill'&&skillFor(actor,c)||c.type==='item'&&itemRules?.validate(itemArgs(actor,c))?.ok||c.type==='dragon'&&special?.dragon(actor,turn)||c.type==='spell'&&spellRules?.validate(castArgs(actor,c))?.ok)||(c.type==='attack'&&c.group!==id))
     throw TypeError('Invalid Baramos command');
    by.set(c.actor,c);
   }
@@ -211,7 +223,7 @@ function createModel({party,groups,rng=Math.random,rules={},onFinish}={}){
    attempts++;add('escape-attempt',{actor:flee.id,attempts});add('escape-blocked',{actor:flee.id,allowed:false});
    foeTurn(new Set());
   }else{
-   const order=[...current,foe].map((a,i)=>[a,rules.initiative?.(a,roll())??((g.DQ3_NATIVE_RULES?.nativeInitiative(Math.min(255,Math.max(0,a.agility|0)),Math.floor(roll()*256))??(a.agility+randint(0,7)))),i,special?.prioritizes(by.get(a.id))||0]).sort((a,b)=>b[3]-a[3]||b[1]-a[1]||a[2]-b[2]);
+   const order=[...current,foe].map((a,i)=>[a,rules.initiative?.(a,roll())??((g.DQ3_NATIVE_RULES?.nativeInitiative(Math.min(255,Math.max(0,a.agility|0)),Math.floor(roll()*256))??(a.agility+randint(0,7)))),i,(special?.prioritizes(by.get(a.id))||0)+(fighterSkills&&by.get(a.id)?.type==='skill'?(skills?.skillPriority?.(by.get(a.id).skill)||0):0)]).sort((a,b)=>b[3]-a[3]||b[1]-a[1]||a[2]-b[2]);
    for(const [a] of order){
     if(!a.hp||!foe.hp||!living().length||special?.immune(a,turn))continue;
     if(a===foe){foeTurn(guards);continue;}
@@ -230,7 +242,16 @@ function createModel({party,groups,rng=Math.random,rules={},onFinish}={}){
     if(cmd.type==='defend'){add('defend',{actor:a.id});continue;}
     if(cmd.type==='spell'){spellRules.cast(castArgs(a,cmd));continue;}
     if(cmd.type==='item'){itemRules.use(itemArgs(a,cmd));continue;}
-    hit(a,foe,guards);
+    if(cmd.type==='skill'){
+     if(!skillFor(a,cmd)){add('hd-skill-mp',{actor:a.id});continue;}
+     skills.executeSkill(a,cmd,{party:heroes,foes:[foe],groups:liveGroups,groupWithTargets:key=>key===id?liveGroups[0]:null,
+      living:rows=>rows.filter(u=>u.hp>0),rnd:roll,add,rules:{damage:rules.damage??((x,y,r)=>g.DQ3_NATIVE_RULES.physicalDamage(x.attack,y.defense,Math.floor(r*256)))},
+      snapshot:copy,special,turn,warriorCharge,warriorHit:(src,dst,scale,focus)=>hit(src,dst,guards,scale,focus),
+      warriorCritical:(src,dst)=>hit(src,dst,guards,1,false,true)});
+     continue;
+    }
+    const focus=fighterSkills&&warriorCharge.get(a.id)===turn;if(focus)warriorCharge.delete(a.id);
+    hit(a,foe,guards,1,focus);
    }
   }
   if(!living().length){phase='defeated';add('defeated');}
@@ -239,6 +260,7 @@ function createModel({party,groups,rng=Math.random,rules={},onFinish}={}){
    const wanted=value(rules.regenerate?.({foe:{...foe},round:turn},roll())??randint(88,112));
    const amount=Math.min(wanted,foe.maxHp-foe.hp);
    if(amount>0){foe.hp+=amount;add('regenerate',{actor:foe.id,amount,remainingHp:foe.hp});}
+   for(const [actor,expires] of warriorCharge)if(expires<=turn||!heroes.some(a=>a.id===actor&&a.hp>0))warriorCharge.delete(actor);
    special?.finishRound([...heroes,foe],turn,add);turn++;
   }
   return state();
@@ -263,7 +285,7 @@ function create(cfg={}){
  if(!g.DQ3_NORMAL_BATTLE)throw Error('Baramos requires battle-normal-ui.js');
  const encounter=spawn(cfg.id??id,cfg);
  if(!encounter)throw RangeError('Unknown Baramos encounter');
- return g.DQ3_NORMAL_BATTLE.create({...cfg,encounter,canEscape:false,createModel,nativeMiss:true,
+ return g.DQ3_NORMAL_BATTLE.create({...cfg,encounter,canEscape:false,createModel,nativeMiss:true,allowFighterSkills:true,allowedSkills:supportedSkills,
   spellCommand:cfg.spellCommand??(typeof cfg.rules?.spells?.command==='function'?cfg.rules.spells.command:undefined),
   ...(cfg.rules?.items?{itemCommand:({actor})=>cfg.rules.items.list(actor)}:{}),
   enemyArt:{art,drawEnemy},suppressVictoryMessage:true,
