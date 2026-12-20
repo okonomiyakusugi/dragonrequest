@@ -5,16 +5,23 @@ const capacity=8, categories=['ぶき','よろい','たて','かぶと'];
 const actions=['つかう','わたす','すてる'];
 const digits=n=>String(Math.max(0,Math.trunc(Number(n)||0))).replace(/[0-9]/g,d=>'０１２３４５６７８９'[+d]);
 const equipmentTable=Object.freeze({"ひのきのぼう":[0,2,255,-1],"こんぼう":[0,7,253,-3],"どうのつるぎ":[0,12,253,-6],"せいなるナイフ":[0,14,255,-7],"てつのやり":[0,28,253,-14],"てつのオノ":[0,40,241,-20],"はがねのつるぎ":[0,33,121,-16],"まどうしのつえ":[0,15,10],"どくばり":[0,10,2],"てつのつめ":[0,30,64],"おうごんのつめ":[0,55,64],"とげのむち":[0,18,185],"おおばさみ":[0,48,16],"くさりがま":[0,24,253,-12],"らいじんのけん":[0,95,17],"ふぶきのつるぎ":[0,80,17],"まじんのオノ":[0,90,16],"あまぐものつえ":[0,16,14],"ガイアのつるぎ":[0,48,17],"さざなみのつえ":[0,33,14],"はかいのつるぎ":[0,110,17],"りりょくのつえ":[0,55,14],"ゾンビキラー":[0,65,61],"はやぶさのけん":[0,5,41],"おおかなづち":[0,55,16],"いなずまのけん":[0,85,17],"いかづちのつえ":[0,30,10],"おうじゃのけん":[0,120,1],"くさなぎのけん":[0,63,25],"ドラゴンキラー":[0,77,17],"さばきのつえ":[0,35,12],"ぬののふく":[1,4,255],"けいこぎ":[1,10,200],"かわのよろい":[1,12,61],"はでなふく":[1,28,128],"てつのよろい":[1,25,49],"はがねのよろい":[1,32,17],"まほうのよろい":[1,40,29],"みかわしのふく":[1,20,255],"ひかりのよろい":[1,75,1],"てつのまえかけ":[1,22,32],"ぬいぐるみ":[1,15,255],"ぶとうぎ":[1,23,72],"まほうのほうい":[1,30,12],"みずのはごろも":[1,40,2],"くさりかたびら":[1,20,61],"たびびとのふく":[1,8,191],"あぶないみずぎ":[1,1,255],"こうらのよろい":[1,16,61],"だいちのよろい":[1,50,17],"ドラゴンメイル":[1,45,17],"やいばのよろい":[1,55,17],"てんしのローブ":[1,35,14],"かわのたて":[2,4,189],"てつのたて":[2,12,49],"ちからのたて":[2,40,17],"ゆうしゃのたて":[2,50,1],"せいどうのたて":[2,7,61],"みかがみのたて":[2,30,29],"きんのかんむり":[3,6,191],"てつかぶと":[3,16,29],"ふしぎなぼうし":[3,8,174],"ターバン":[3,8,160],"かわのぼうし":[3,2,191],"てっかめん":[3,25,17]});
+// DQIV remake wearers mapped to their DQIII counterpart jobs.
+const liquidShield=Object.freeze([2,60,22]);
 const table=()=>g.DQ3NativeGearData||equipmentTable;
 function iteminfo(item){
  if(typeof item!=='string')return null;
+ if(item==='はぐメタのたて'||item==='はぐれメタルのたて')return liquidShield;
  const source=table(),key=item.replace('ずく','づく');
  return Object.hasOwn(source,item)?source[item]:Object.hasOwn(source,key)?source[key]:null;
 }
 const neverDiscard=new Set(['とうぞくのカギ','まほうのカギ','さいごのカギ','とうぞくのかぎ','まほうのかぎ','さいごのかぎ','まほうのたま','おうのてがみ','くろこしょう','ドラゴンのさとり','はぐれのさとり']);
+const gearJob=job=>{
+ const native=g.DQ3JobMastery?.gear(job)||job;
+ return native==='thief'||native==='monster-wrangler'?'merchant':native;
+};
 const useTargets=new Set(['やくそう','どくけしそう','せかいじゅのは','まんげつそう']);
 function equipmentBonuses(equipment=[],job){
- job=g.DQ3JobMastery?.gear(job)||job;
+ job=gearJob(job);
  let attack=0,defense=0;
  const used=new Set();
  for(const item of equipment||[]){
@@ -25,13 +32,11 @@ function equipmentBonuses(equipment=[],job){
  return {attack,defense};
 }
 function allowed(row,job){
- job=g.DQ3JobMastery?.gear(job)||job;
+ job=gearJob(job);
+ if(row===liquidShield)return ['warrior','mage','cleric','armamentalist'].includes(job);
  if(!row)return false;
  if(row[2]==null)return true;
  const jobs=['hero','mage','cleric','sage','warrior','merchant','fighter','jester'];
- if(job==='monster-wrangler'||job==='thief'){
-  return !!(row[2]&(1<<jobs.indexOf('merchant')));
- }
  const idx=jobs.indexOf(job);return idx<0||!!(row[2]&(1<<idx));
 }
 const sexRestrictedGear=new Set(['あぶないみずぎ','まほうのみずぎ','まほうのビキニ']);
@@ -52,7 +57,8 @@ function clean(p){
 function remove(from,index){const p=clean(from);p.items.splice(index,1);p.equippedSlots=p.equippedSlots.filter(i=>i!==index).map(i=>i>index?i-1:i);p.equipment=p.equippedSlots.map(i=>p.items[i]);return p;}
 function strongestHeld(p){
  const jobs=['hero','mage','cleric','sage','warrior','merchant','fighter','jester'];
- if(!jobs.includes(g.DQ3JobMastery?.gear(p.job)||p.job)||!Array.isArray(p.items)||p.items.length>8||p.items.some(x=>typeof x!=='string'))return p;
+ const job=gearJob(p.job);
+ if(!jobs.includes(job)||!Array.isArray(p.items)||p.items.length>8||p.items.some(x=>typeof x!=='string'))return p;
  const old=clean(p).equippedSlots,keep=new Set(),lock=new Set(),best=new Map();
  const bad=new Set(['はかいのつるぎ','もろはのつるぎ','じごくのよろい','なげきのたて','ふこうのかぶと','はんにゃのめん',...(Array.isArray(p.cursed)?p.cursed:[])]);
  const valid=r=>Array.isArray(r)&&Number.isInteger(r[0])&&r[0]>=0&&r[0]<4&&Number.isInteger(r[1]);
@@ -65,7 +71,7 @@ function strongestHeld(p){
  }
  p.items.forEach((item,i)=>{
   const r=iteminfo(item);if(!valid(r)||lock.has(r[0])||bad.has(item)||!wearable(item,r,p))return;
-  const n=r[0]===0&&p.job==='fighter'&&Number.isInteger(r[3])?r[3]:r[1],prior=best.get(r[0]);
+  const n=r[0]===0&&job==='fighter'&&Number.isInteger(r[3])?r[3]:r[1],prior=best.get(r[0]);
   if(n<0||(n===0&&!old.includes(i)))return;
   if(!prior||n>prior.n||n===prior.n&&old.includes(i)&&!old.includes(prior.i))best.set(r[0],{n,i});
  });
@@ -75,7 +81,7 @@ function strongestHeld(p){
 }
 function create(cfg={}){
  let party=[],mode='closed',operation='items',ownerIndex=0,row=0,act=0,recipient=0,category=0,notice=null,resumeNotice=null;
- let proposed=null,parts=new Set(),partIndex=0,typed=null, externalNotice=false,noticeMode=null,bagRow=0,bagBack='owner';
+ let proposed=null,parts=new Set(),partIndex=0,typed=null, externalNotice=false,noticeMode=null,bagRow=0,bagBack='owner',bagGiveBack='bag';
  const bagEnabled=()=>operation==='items'&&typeof cfg.getReserve==='function'&&typeof cfg.onReserveMove==='function';
  const bag=()=>bagEnabled()?cfg.getReserve():[];
  const bagOption={id:'reserve',name:'ふくろ'};
@@ -222,7 +228,8 @@ function create(cfg={}){
   const delta=k==='up'?-1:k==='down'?1:0,clip=(n,count)=>Math.max(0,Math.min(Math.max(0,count-1),n+delta));
   if(bagEnabled()){
    if(k==='right'&&['owner','item'].includes(mode)){bagBack=mode;mode='bag';bagRow=Math.max(0,Math.min(bagRow,bag().length-1));return view();}
-   if((k==='left'||k==='b')&&mode==='bagRecipient'){mode='bag';return view();}
+   if((k==='left'||k==='b')&&mode==='bagRecipient'){mode=bagGiveBack;return view();}
+   if((k==='left'||k==='b')&&mode==='bagAction'){mode='bag';return view();}
    if(k==='left'&&mode==='bag'){mode=bagBack;return view();}
   }
   if(k==='right'&&mode==='owner'&&operation==='equip'&&cfg.equipmentExtras===true)return offerStrongest();
@@ -249,7 +256,7 @@ function create(cfg={}){
   if(delta){
    if(mode==='owner')ownerIndex=clip(ownerIndex,recipients(bagEnabled()).length);
    else if(mode==='item')row=clip(row,owner().items.length);
-   else if(mode==='action')act=clip(act,actions.length);
+   else if(mode==='action'||mode==='bagAction')act=clip(act,mode==='bagAction'?2:actions.length);
    else if(mode==='recipient'||mode==='target'||mode==='bagRecipient')recipient=clip(recipient,recipients(mode==='recipient').length);
    else if(mode==='bag')bagRow=clip(bagRow,bag().length);
    else if(mode==='equip')row=clip(row,choices().length);
@@ -280,8 +287,17 @@ function create(cfg={}){
    }else return discard();
   }else if(mode==='recipient')return give(recipient);
   else if(mode==='bag'){
-   if(!bag()[bagRow])return view();
-   recipient=Math.min(ownerIndex,party.length-1);mode='bagRecipient';
+   const stack=bag()[bagRow];
+   if(!stack)return view();
+   if(cfg.onReserveUse&&g.DQ3ReserveBag?.isProtected(stack.item)){act=0;mode='bagAction';return view();}
+   recipient=Math.min(ownerIndex,party.length-1);mode='bagRecipient';bagGiveBack='bag';
+  }else if(mode==='bagAction'){
+   const stack=bag()[bagRow];if(!stack){mode='bag';return view();}
+   if(act===0){
+    if(cfg.onReserveUse?.({item:stack.item,slot:bagRow})===true){mode='closed';return view();}
+    return inform(['ここでは　それは','つかえない。'],()=>{mode='bag';return view();});
+   }
+   recipient=Math.min(ownerIndex,party.length-1);mode='bagRecipient';bagGiveBack='bagAction';
   }else if(mode==='bagRecipient')return reserveMove('withdraw',recipient);
   else if(mode==='target')return use(recipient);
   else if(mode==='equipConfirm')return chooseStrongest();
@@ -308,8 +324,8 @@ function create(cfg={}){
     text(v.item,x+16,32+16*i);
    });if(rs.length)cursor(x+8,32+16*req);
   };
-  const realMode=mode==='notice'?(['bag','bagRecipient'].includes(noticeMode)?noticeMode:operation==='equip'?'equipResult':owner()?.items.length?'action':'owner'):mode;
-  if(['bag','bagRecipient'].includes(realMode)){
+  const realMode=mode==='notice'?(['bag','bagAction','bagRecipient'].includes(noticeMode)?noticeMode:operation==='equip'?'equipResult':owner()?.items.length?'action':'owner'):mode;
+  if(['bag','bagAction','bagRecipient'].includes(realMode)){
    const rows=bag(),first=Math.max(0,Math.min(bagRow-5,rows.length-6)),display=rows.slice(first,first+6);
    box(64,48,168,128,'ふくろ');
 
@@ -321,6 +337,9 @@ function create(cfg={}){
     if(first+i===bagRow)cursor(72,yy);
    });
    if(realMode==='bagRecipient')person(0,16,'だれに',recipient,true);
+   if(realMode==='bagAction'){
+    box(152,0,72,48);text('つかう',168,16);text('わたす',168,32);cursor(160,16+16*act);
+   }
    return;
   }
   if(operation==='equip'){
@@ -398,7 +417,7 @@ function drawShopPreview(preview,{box,text,sign}){
   else text(label,x,y);
  });
 }
-const api=Object.freeze({create,shopPreview,drawShopPreview,equipmentNames:()=>Object.keys(table()),canonicalBag:clean,removeBagSlot:remove,equipmentBonuses,iteminfo,strongestHeld,canEquip:(item,job)=>allowed(iteminfo(item),job),categories:Object.freeze(categories)});
+const api=Object.freeze({create,shopPreview,drawShopPreview,equipmentNames:()=>[...Object.keys(table()),'はぐメタのたて'],canonicalBag:clean,removeBagSlot:remove,equipmentBonuses,iteminfo,strongestHeld,canEquip:(item,job)=>allowed(iteminfo(item),job),categories:Object.freeze(categories)});
 g.DQ3FieldInventory=api;
 if(typeof module!=='undefined')module.exports=api;
 })(globalThis);
