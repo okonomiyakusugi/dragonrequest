@@ -919,6 +919,8 @@
       const observedHunterFly=!story&&!s.checkpoint&&!comparisonOnly&&opt.nativeHunterFly===true?
        globalThis.DQ3OrdinaryHunterFly?.prepare(encounter,spells):null;
       if(observedHunterFly)encounter=observedHunterFly.encounter;
+      const ordinaryMage=!story&&!comparisonOnly&&!s.checkpoint&&spells?globalThis.DQ3OrdinaryMage?.prepare(encounter):null;
+      if(ordinaryMage)encounter=ordinaryMage;
       const observedAnt=!story&&!comparisonOnly&&!s.checkpoint&&opt.nativeBaharataAnt===true?
         globalThis.DQ3BaharataAntCandidate?.prepare(encounter):null;
       const mage=!story&&!comparisonOnly&&!s.checkpoint&&opt.nativeBaharataAnt===true?globalThis.DQ3P19Mage?.create(encounter,spells):null;
@@ -992,13 +994,14 @@
         if(debugSession)debugBattleGold-=n;else s.gold-=n;
         return true;
       }};
+      const rules={...(usesNativePhysical?globalThis.DQ3_NATIVE_RULES?.create()||{}:{}),...(spells?{spells}:{}),...(useHerbs?{items:globalThis.DQ3BattleItems}:{}),...observedHunterFly?.rules,...observedNajimi?.rules,...observedForest,...observedAnt,...mage,
+        ...(observedHunterFly&&observedAnt?{enemyAction:q=>observedAnt.enemyAction(q)??observedHunterFly.rules.enemyAction(q)}:{}),...zomaMimic?.rules,...observedVampire,...observedHoimiSlime,...(story?opt.storyBattleRules:{})};
       battle=controller.create({
         treasury,id:story,encounter,party:formation,onSound:sound,allowDebugSkills:!!debugSession,fighterSkills:!!debugSession||masteryLive()&&((!story&&!zomaMimic)||controller===globalThis.DQ3EndgameBattle||controller===globalThis.DQ3_OROCHI_BATTLE||controller===globalThis.DQ3Baramos),hdJobs:!!debugSession||opt.hdJobs===true&&!story&&!comparisonOnly&&!s.checkpoint&&!zomaMimic,skillsEnabled:opt.skillsEnabled===true&&!story&&!comparisonOnly&&!s.checkpoint&&!zomaMimic,nativeVictoryAudio:!story,nativeAllFled:!story,nativeDefeatAudio:!story&&!comparisonOnly&&!s.checkpoint,rng:opt.battleRandom,
         nativeCrowCadence:!story&&!comparisonOnly&&!s.checkpoint&&s.room==='surface'&&encounter.id==='crows-788'&&
           formation.length===1&&formation[0].id==='hero'&&formation[0].level===1,
         ...(!story||!comparisonOnly&&!s.checkpoint?{rewardLedger:rewardPlan}:{}),enemyArt:encounter?.enemyArt,dangerRed:()=>addonDanger,reducedMotion,
-        rules:{...(usesNativePhysical?globalThis.DQ3_NATIVE_RULES?.create()||{}:{}),...(spells?{spells}:{}),...(useHerbs?{items:globalThis.DQ3BattleItems}:{}),...observedHunterFly?.rules,...observedNajimi?.rules,...observedForest,...observedAnt,...mage,
-         ...(observedHunterFly&&observedAnt?{enemyAction:q=>observedAnt.enemyAction(q)??observedHunterFly.rules.enemyAction(q)}:{}),...zomaMimic?.rules,...observedVampire,...observedHoimiSlime,...(story?opt.storyBattleRules:{})},
+        rules:ordinaryMage?globalThis.DQ3OrdinaryMage.wrap(rules):rules,
         canEscape:!story,allowBattleReturn:!story&&s.room==='surface'&&!s.aboard,onFinish:r=>{
           if(r.outcome==='victory')rewardPlan(r.party,r.reward);
           battle=null;
@@ -1823,8 +1826,8 @@
       const bird=ramia?.action(s.quest.ramia,input);
       const merchant=globalThis.DQ3MerchantQuest,partyRows=input.partyRows;
       const market=merchant?.action(s.quest,{...input,kind:kind==='answer'&&/^merchant/.test(input.question)?input.question:kind,party:partyRows});
-      const marketResult=market?{...market,items:market.items||bag,answer:market.choice,afterExtra:{candidate:market.candidate}}:null;
-      const birdResult=bird?{flags:{...s.quest,ramia:bird.ramia},items:bird.items||bag,message:bird.message,substitute:bird.substitute,after:bird.after}:null;
+      const marketResult=market?{...market,items:market.items||bag,answer:market.choice,afterExtra:{candidate:market.candidate,actor:input.actor}}:null;
+      const birdResult=bird?{flags:{...s.quest,ramia:bird.ramia},items:bird.items||bag,message:bird.message,substitute:bird.substitute,after:bird.after,afterExtra:{actorId:input.actorId}}:null;
       const r=birdResult||marketResult||globalThis.DQ3PurpleOrb?.action(s.quest,input)
         ||globalThis.DQ3FirstKandata?.action(s.quest,input)
         ||globalThis.DQ3GreenSilver?.action(s.quest,input)
@@ -2986,7 +2989,9 @@
       if(n?.id){
         residents?.face(n.id,s.dir);
         // Resolve the gift through the elder, not one approach tile.
-        if(s.room==='r110'&&n.id==='r110actor0'&&doQuest('talk',{actorId:n.id}))return;
+        const questResidentIds=['r110actor0','r216actor0','r160actor0','r42actor0','r88actor0','r37actor0','r37actor1','r81actor1night','r137actor4','r137actor4night'];
+        if(questResidentIds.includes(n.id)&&doQuest('talk',{actorId:n.id}))return;
+        if(n.id==='r114actor0'&&doQuest('talk',{actor:'merchant-elder'}))return;
         if(s.room==='r69'){
           const talkLines={
             0:[1045,['＊「くそー！　あの　ナジミのとうの','　　ろうじんめ！']],
@@ -3076,6 +3081,37 @@
         if(textID!=null&&dialogue(textID))return;
       }
       if(n?.event){say(n.event);return;}
+      const nativeNpc=globalThis.DQ3NativeNpcDialogue;
+      const nativeResident=n?.id&&nativeNpc?.lookup(n.id,s.quest.overworldNight===true,!!(s.quest.f60b7&4));
+      if(nativeResident){
+        const [kind,value,subtype,otherwise]=nativeResident;
+        if(kind==='none'){say('nobody',null,[['そのほうこうには　だれも　いない。']]);return;}
+        if(kind==='church'&&openChurch(true))return;
+        if(kind==='inn'){inn(value);return;}
+        if(kind==='arena'&&openArena(value))return;
+        if(kind==='shop'){
+          const shop=globalThis.DQ3FieldShop,ax=n.cellX??n.x,ay=n.cellY??n.y;
+          const existing=Object.values(shop?.shops||{}).find(q=>q.room===s.room&&q.stockIndex===value&&q.actor?.[0]===ax&&q.actor?.[1]===ay);
+          if(shop&&openNativeShop(existing||{id:'npc-shop:'+n.id,room:s.room,kind:subtype,stockIndex:value,stock:shop.stock(value)}))return;
+        }
+        if(kind==='speech'||kind==='question'){
+          const deferNative=message=>{
+            const source=nativeNpc.lines(message);
+            if(!source?.length)return null;
+            const introChild=message===1566;
+            const variable=introChild?(fieldParty().find(a=>a.id==='hero')?.sex==='female'?'め':'こ'):
+              s.quest.merchant?.name||s.quest.merchantRecord?.name||'しょうにん';
+            return source.map(row=>row.map(str=>str.replaceAll('{ED}',variable)));
+          };
+          const rows=deferNative(value);
+          if(rows){
+            const ask=kind==='question';
+            say('npc:'+value,ask?yes=>{const answer=yes?subtype:otherwise;say('npc:'+answer,null,deferNative(answer));}:null,
+              rows.map((lines,i)=>({lines,choice:ask&&i===rows.length-1,blink:!ask||i!==rows.length-1})));
+            return;
+          }
+        }
+      }
       if(n){say('nativeDialoguePending',null,[['この住人の　せりふは','原作と　照合中です。']]);return;}
       say('nobody',null,[['そのほうこうには　だれも　いない。']]);
     }

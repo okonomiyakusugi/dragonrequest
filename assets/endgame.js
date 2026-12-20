@@ -88,7 +88,7 @@ function action(q,e){
   flags.f60bf|=4;give(item.staff);
   return out(1627,{got:item.staff});
  }
- if(e.kind==='talk'&&(here(42,10,8,'left')||here(42,8,9,'up')||here(42,8,7,'down'))){
+ if(e.kind==='talk'&&(here(42,10,8,'left')||here(42,8,9,'up')||here(42,8,7,'down')||e.room==='r42'&&e.actorId==='r42actor0')){
   if(flags.f60bf&8)return out([1623,1744]);
   if(!has(item.charm))return out([1623,1626]);
   if(!has(item.sun)||!has(item.staff))return out([1623,1625]);

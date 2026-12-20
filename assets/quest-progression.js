@@ -35,9 +35,9 @@ function action(q,e){
   flags.f60b7|=4;
   return make(282,{removeBagSlot:{id:e.owner,index:at},resetActors:true});
  }
- if(e.night&&(here(81,1,4,'up')||here(81,2,3,'left'))){
-   if(e.kind==='talk')return make(1527,{answer:'isisNightWeapon'});
-   if(e.kind==='answer'&&e.question==='isisNightWeapon')return e.yes?make(1528):make(1529,{answer:'isisNightArmor'});
+ if(e.night&&(here(81,1,4,'up')||here(81,2,3,'left')||e.room==='r81'&&e.actorId==='r81actor1night')){
+   if(e.kind==='talk')return make(1527,{answer:'isisNightWeapon',afterExtra:{actorId:e.actorId}});
+   if(e.kind==='answer'&&e.question==='isisNightWeapon')return e.yes?make(1528):make(1529,{answer:'isisNightArmor',afterExtra:{actorId:e.actorId}});
    if(e.kind==='answer'&&e.question==='isisNightArmor')return make(e.yes?1528:1530);
  }
  if((e.kind==='talk'||e.kind==='answer')&&e.room==='r22'&&
@@ -83,10 +83,10 @@ function action(q,e){
  if(e.kind==='nordClear'){flags.nordLead=false;flags.nordOpened=false;flags.f60b6|=32;return make(null,{open:true});}
  // Popota scans recruited characters in original slot order, not battle order.
  if((e.kind==='talk'||e.kind==='muorGift')&&e.room==='r137'&&
-   ((e.x===3&&e.y===5&&e.dir==='up')||(e.x===2&&e.y===4&&e.dir==='right'))){
+   ((e.x===3&&e.y===5&&e.dir==='up')||(e.x===2&&e.y===4&&e.dir==='right')||['r137actor4','r137actor4night'].includes(e.actorId))){
    const gift='みずでっぽう',roster=(e.partyRows||[]).filter(p=>Array.isArray(p.items)).sort((a,b)=>a.slot-b.slot);
    const has=roster.some(p=>p.items.includes(gift)),to=roster.find(p=>p.items.length<8);
-   if(e.kind==='talk')return make(1564,{after:has?null:'muorGift'});
+   if(e.kind==='talk')return make(1564,{after:has?null:'muorGift',afterExtra:{actorId:e.actorId}});
    if(has)return null;
    if(!to)return make([1565,1702]);
    const added=[...to.items,gift];
@@ -95,9 +95,9 @@ function action(q,e){
  if(e.kind==='talk'){
   if(here(47,49,21,'right')&&(flags.f60b6&32))return make(421);
   if(here(113,9,7,'up'))return make(flags.f60bf&64?1551:1549,{after:flags.f60bf&64?null:'letter'});
-  if(here(216,9,8,'up'))return make(flags.f60bf&2?1637:1634,{answer:flags.f60bf&2?'keyAgain':'keyOffer'});
+  if(here(216,9,8,'up')||e.room==='r216'&&e.actorId==='r216actor0')return make(flags.f60bf&2?1637:1634,{answer:flags.f60bf&2?'keyAgain':'keyOffer'});
   if(e.room==='r110'&&e.actorId==='r110actor0')return make(flags.f60bf&32?1482:1481,{after:flags.f60bf&32?null:'ball'});
-  if(here(160,7,7,'up'))return make(flags.f60b6&2?1633:1632);
+  if(here(160,7,7,'up')||e.room==='r160'&&e.actorId==='r160actor0')return make(flags.f60b6&2?1633:1632);
  }
  if(e.kind==='answer'){
   if(e.question==='nordAsk'){
