@@ -24,6 +24,10 @@ function manual(actor,all,round){return !dragon(actor,round)&&canAct(actor,all,r
 function ward({id,caster,target,round,kind='spell',reflected=false}){
  if(!target)return {blocked:true,reason:'missing-target'};
  if(immune(target,round))return {blocked:true,reason:'astron',target};
+ if(kind==='breath'&&!reflected&&caster&&caster.id!==target.id&&(target.battleTailwindUntil??0)>=(round??1)){
+  delete target.battleTailwindUntil;
+  return {target:caster,reflected:true,blocked:immune(caster,round),reason:immune(caster,round)?'astron':undefined};
+ }
  if(kind==='spell'&&!reflected&&target.battleMirror===true&&caster&&caster.id!==target.id&&!exceptions.has(id)){
   return {target:caster,reflected:true,blocked:immune(caster,round),reason:immune(caster,round)?'astron':undefined};
  }
@@ -195,7 +199,7 @@ function clearForm(a){
   delete a.battleFormBase;
  }
 }
-function clear(a){for(const k of ['battleMirror','battleIronUntil','battleTimeUntil','battleTimeFrom','battleSurprisedAt','battleCritical','battleDarkness','battleSeal','battleSleep','battleConfused','blinded'])delete a[k];clearForm(a);}
+function clear(a){for(const k of ['battleMirror','battleTailwindUntil','battleStandIn','battleIronUntil','battleTimeUntil','battleTimeFrom','battleSurprisedAt','battleCritical','battleDarkness','battleSeal','battleSleep','battleConfused','blinded'])delete a[k];clearForm(a);}
 const rows=Object.freeze(entries.map(([id,name,mp,target,effect,_a,_b,level])=>Object.freeze({id,name,label:name,mp,target,effect,level})));
 function wrap(base){
  const byId=Object.fromEntries(rows.map(v=>[v.id,v]));
