@@ -219,7 +219,8 @@ function create(cfg={}){
        emit({frames:47,lines:[targetName+(event.ok?effects[event.kind]||'に　きいた！':event.kind==='miss'?'には　あたらなかった！':'には　きかなかった。')]});
      }
      else if(event.type==='hd-flinch')emit({frames:47,lines:[actorName+'は　うごけない！']});
-     else if(event.type==='link-begin')emit({frames:60,lines:[actorName+'と　'+who(event.partner)+'の　れんけい！',event.name+'！']});
+     else if(event.type==='link-begin')emit({frames:60,...(event.skill==='wave-link'?{attackCue:'battle-freezing-wave'}:{}),lines:[actorName+'と　'+who(event.partner)+'の　れんけい！',event.name+'！']});
+     else if(event.type==='link-dampen')emit({frames:43,lines:[targetName+'の　つよめるちからが','かきけされた！']});
      else if(event.type==='link-field')emit({frames:43,lines:['てきのあしもとに　ひのじんが　ひろがった！']});
      else if(event.type==='link-field-hit')emit({frames:43,lines:['ひのじんが　もえあがった！']});
      else if(event.type==='link-fail')emit({frames:48,lines:['しかし　れんけいできなかった！']});

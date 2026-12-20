@@ -146,6 +146,7 @@ function resolve({s,caster,party,target,spellIds,groups,round,rng=Math.random,em
   return {affected};
  }
  if(s.effect==='reflect'){
+   if((caster.battleLinkDampen??0)>=round){emit('spell-fail',{...meta,reason:'dampened'});return {affected:[]};}
   caster.battleMirror=true;emit('spell-special',{...meta,kind:'mirror',target:caster.id});return {affected:[caster.id]};
  }
  if(s.effect==='morph'){
@@ -199,7 +200,7 @@ function clearForm(a){
   delete a.battleFormBase;
  }
 }
-function clear(a){for(const k of ['battleMirror','battleTailwindUntil','battleStandIn','battleDeflect','battleLinkUsed','battleBeastFrom','battleBeastUntil','battleIronUntil','battleTimeUntil','battleTimeFrom','battleSurprisedAt','battleCritical','battleDarkness','battleSeal','battleSleep','battleConfused','blinded'])delete a[k];clearForm(a);}
+function clear(a){for(const k of ['battleMirror','battleTailwindUntil','battleStandIn','battleDeflect','battleLinkUsed','battleLinkDampen','battleBeastFrom','battleBeastUntil','battleIronUntil','battleTimeUntil','battleTimeFrom','battleSurprisedAt','battleCritical','battleDarkness','battleSeal','battleSleep','battleConfused','blinded'])delete a[k];clearForm(a);}
 const rows=Object.freeze(entries.map(([id,name,mp,target,effect,_a,_b,level])=>Object.freeze({id,name,label:name,mp,target,effect,level})));
 function wrap(base){
  const byId=Object.fromEntries(rows.map(v=>[v.id,v]));

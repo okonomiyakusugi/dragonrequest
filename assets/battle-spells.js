@@ -175,6 +175,9 @@ function cast(input={}){
     ??(s.id==='manusa'?(caster.side==='enemy'&&u.side==='party'?manusaPartyResists(u,rng):u.side==='enemy'&&!bossProtection?manusaFoeResists(u,rng):undefined):undefined)
     ??(bossProtection||(extra?.resists(u,s,rng)??resists(u,s.element,rng)));
   if(s.element&&eff!=='cure'&&resisted()){notify('spell-fail',u,{reason:'resisted'});notifiedFailure=true;continue;}
+  if((u.battleLinkDampen??0)>=(args.round??1)&&['attackUp','agilityUp','defenseUp','breathWard','magicWard'].includes(eff)){
+    notify('spell-fail',u,{reason:'dampened'});notifiedFailure=true;continue;
+  }
   const sideEffect=extra?.apply({s,caster,u,party,groups,rng,notify,emit,args});
   if(sideEffect!==undefined){if(sideEffect)affected.push(u.id);else if(u.hp>0){notify('spell-fail',u,{reason:'no-effect'});notifiedFailure=true;}continue;}
   let delta=0;
