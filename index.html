@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>アリアハンの朝 | FC版再現 v1.0.173</title>
+<title>アリアハンの朝 | FC版再現 v1.0.175</title>
 <style>
 :root{color-scheme:dark;--bg:#0f1216;--panel:#151a20;--ink:#f4f0e5;--dim:#b7b9b7;--line:#373e45;--accent:#ffc979;font:16px/1.55 system-ui,sans-serif}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink)}
@@ -45,7 +45,7 @@ details{margin:14px 0;color:var(--dim);font-size:.875rem}summary{cursor:pointer;
 </style>
 </head>
 <body><main>
-<header><div><h1>アリアハンの朝</h1><small>FC版 Rev 0A・ブラウザ版 v1.0.173</small></div>
+<header><div><h1>アリアハンの朝</h1><small>FC版 Rev 0A・ブラウザ版 v1.0.175</small></div>
 <div class="tools"><button id="debugOpen" type="button" hidden aria-controls="debugPanel" aria-expanded="false">デバッグ（F2）</button><button id="compare" aria-controls="reference" aria-pressed="false">原作と比較</button><button id="audio" aria-pressed="false" disabled>音声オフ</button><button id="restart" type="button" disabled aria-controls="bootScreen">冒険の書</button><button id="resume" type="button" hidden>開発記録から再開</button><small id="activeBookLabel" hidden></small><button id="retryMap" hidden>画像を再読み込み</button></div></header>
 <div id="frame" class="frame">
 <section class="box"><div class="row"><b>プレイ画面</b><small id="location">読み込み中</small></div>
@@ -73,7 +73,7 @@ details{margin:14px 0;color:var(--dim);font-size:.875rem}summary{cursor:pointer;
 </div></section>
 <p id="status" role="status">起動準備中。表示が変わらない場合は、Safariでこのリンクを開き直してください。</p><noscript><p>ゲームの実行にはJavaScriptが必要です。</p></noscript>
 <p id="keys">矢印キー：移動　Z / Enter：A　X / Esc：B　スマホは画面のボタン。Aでコマンド、Bで戻ります。</p>
-<p><small>再読み込み前に、王さまに話して「ぼうけんのしょ」に記録してください。</small></p><details><summary>この版の範囲と操作</summary><p><a href="?debug=1">保存しない比較・デバッグを開く</a></p><p>長押しが伝わらない画面では「連続歩き補助」をオンにし、画面の矢印を一度押すと歩き続けます。「止まる」か、同じ矢印をもう一度押すと止まります。</p><p>FC版 Rev 0A の地図・台詞・ドット絵をもとに、アリアハンの出発から、6色のオーブ、ラーミア、バラモス、アレフガルド、ゾーマ戦と終幕まで遊べるブラウザ版です。冒険の書は3枠あり、このブラウザに保存されます。従来の記録は1枠目から続けられます。照合用パーティーが通常の記録を上書きすることはありません。</p><p>原作と完全に同じではありません。ロマリアとメルキドの闘技場では、原作照合済みの18種で、券売・観戦・精算を遊べます。対戦は自動で進み、結果表示はAで閉じます。全モンスターの出場や一部演出、夜間イベント、洞窟・塔での通常遭遇には未再現の部分があります。原作ROMやエミュレーターは含みません。</p><p><a href="?encounters=native">照合済みの原作遭遇を試す（4人生存時・難しめ）</a>。切り替える前に冒険の記録を保存してください。</p></details>
+<p><small>再読み込み前に、王さまに話して「ぼうけんのしょ」に記録してください。</small></p><details><summary>この版の範囲と操作</summary><p>フィールドでは、B（キーボードは X）を押しながら方向を入力するとダッシュできます。</p><p><a href="?debug=1">保存しない比較・デバッグを開く</a></p><p>長押しが伝わらない画面では「連続歩き補助」をオンにし、画面の矢印を一度押すと歩き続けます。「止まる」か、同じ矢印をもう一度押すと止まります。</p><p>FC版 Rev 0A の地図・台詞・ドット絵をもとに、アリアハンの出発から、6色のオーブ、ラーミア、バラモス、アレフガルド、ゾーマ戦と終幕まで遊べるブラウザ版です。冒険の書は3枠あり、このブラウザに保存されます。従来の記録は1枠目から続けられます。照合用パーティーが通常の記録を上書きすることはありません。</p><p>原作と完全に同じではありません。ロマリアとメルキドの闘技場では、原作照合済みの18種で、券売・観戦・精算を遊べます。対戦は自動で進み、結果表示はAで閉じます。全モンスターの出場や一部演出、夜間イベント、洞窟・塔での通常遭遇には未再現の部分があります。原作ROMやエミュレーターは含みません。</p><p><a href="?encounters=native">照合済みの原作遭遇を試す（4人生存時・難しめ）</a>。切り替える前に冒険の記録を保存してください。</p></details>
 <p><a href="?compare=baharata" target="_blank" rel="noopener">バハラタから出港・オーブまで試す（照合用）</a> ／ <a href="?compare=zoma" target="_blank" rel="noopener">ゾーマ戦とエンディングを試す（照合用）</a></p>
 <p><a href="./arena-special.html">ゾーマの特別試合を見る</a>（しんりゅう・ダークドレアム・グランドラゴーン／掛け金・セーブなし）</p>
 <details><summary>新しい区間の進み方</summary><p>町の外から岬の洞窟や森のほこらを経てナジミの塔に向かいます。4階の老人から鍵を受け取ったら、レーベ北東の家の扉の前で「どうぐ」から鍵を使います。魔法の玉は、いざないの洞窟の封印の前で使えます。</p><p>アリアハンやロマリア、ランシールなどの店で仲間別の売買ができます。宿屋では人数分の料金で生きている仲間が回復します。通常戦闘とバハラタの救出戦では「どうぐ」からやくそうを使えます。救出戦では、覚えたマヌーサやラリホーで子分の攻撃を抑えられます。アリアハンとロマリアの教会では、倒れた仲間を生き返らせられます。オーブは6色とも用意しました。ラーミアの台座の上で「どうぐ」からオーブを使います。終盤の照合では上に1マスで1戦目に入り、ゾーマ戦では「どうぐ」で「ひかりのたま」を使えます。体力が減ったら「けんじゃのいし」で仲間全員を回復できます。最後まで進めると原作のスタッフロールを再生します。音を聞くには「音声オン」を選びます。</p><p>グリンラッドで杖を交換して得た骨を「つかう」と、幽霊船のおおよその方角が分かります。オリビアで船が押し戻され始めたら、Aで止めて「どうぐ」から「あいのおもいで」を使います。</p><p>いざないの洞窟を抜けたほこらには、ロマリア側から戻れます。イシスの南入口から城の宝物庫を探すと、ほしふるうでわが手に入ります。持ち物から「つかう」で装着します。洞窟の奥では左の扉を進みます。ピラミッドの3階では外側のボタンを東、西の順に押します。奥で宝箱を「しらべる」と魔法の鍵が手に入り、関所からポルトガへ行けます。持ち物がいっぱいなら、不要な装備を1つ手放してから王に話してください。</p></details>
@@ -104,7 +104,7 @@ details{margin:14px 0;color:var(--dim);font-size:.875rem}summary{cursor:pointer;
 <script defer src="./assets/battle-normal-ui.js?v=1.0.167"></script>
 <script defer src="./assets/battle-native-rules.js"></script>
 <script defer src="./assets/battle-baharata.js"></script>
-<script defer src="./assets/first-kandata.js?v=1.0.172"></script>
+<script defer src="./assets/first-kandata.js?v=1.0.175"></script>
 <script defer src="./assets/first-kandata-art.js"></script>
 <script defer src="./assets/first-kandata-battle.js"></script>
 <script defer src="./assets/battle-orochi.js?v=1.0.145"></script>
@@ -184,7 +184,7 @@ details{margin:14px 0;color:var(--dim);font-size:.875rem}summary{cursor:pointer;
 <script defer src="./assets/dq4-endor-poker.js?v=1.0.161"></script>
 <script defer src="./assets/endor-poker-ui.js?v=1.0.161"></script>
 <script defer src="./assets/road-shrine.js?v=1.0.166"></script>
-<script defer src="./assets/engine.js?v=1.0.173"></script>
+<script defer src="./assets/engine.js?v=1.0.175"></script>
 <script defer src="./assets/encounters-najimi-observed.js?v=1.0.102"></script>
 <script defer src="./assets/encounters-forest-observed.js?v=1.0.105"></script>
 <script defer src="./assets/encounters-cape-observed.js?v=1.0.95"></script>
@@ -192,4 +192,4 @@ details{margin:14px 0;color:var(--dim);font-size:.875rem}summary{cursor:pointer;
 <script defer src="./assets/title-menu.js?v=1.0.83"></script>
 <script defer src="./assets/field-settings.js?v=1.0.78"></script><script defer src="./assets/debug-sandbox.js?v=1.0.115"></script><script defer src="./assets/debug-menu.js?v=1.0.115"></script><script defer src="./assets/defeat-cue.js?v=1.0.93"></script><script defer src="./assets/debug-monster-facts.js"></script>
 <script defer src="./assets/debug-monsters.js?v=1.0.153"></script>
-<script defer src="./assets/app.js?v=1.0.173"></script><script src="./assets/watch.js"></script></body></html>
+<script defer src="./assets/app.js?v=1.0.175"></script><script src="./assets/watch.js"></script></body></html>
