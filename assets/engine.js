@@ -1024,6 +1024,16 @@
             if(ids.length===team.party.length&&ids.every(a=>team.party.includes(a)))team.party=ids;
             setGuild(team);
           }
+          if(r.outcome==='victory'&&!debugSession&&r.reward?.loot?.length){
+            const rows=fieldParty();
+            for(const item of r.reward.loot){
+              if(!['やくそう','すばやさのたね'].includes(item))continue;
+              const member=rows.find(a=>a.hp>0&&a.items.length<8);
+              if(member)member.items.push(item);
+              else if(addonBag&&reserve){const r=reserve.receive(s.reserveBag,item);if(r.ok)s.reserveBag=r.bag;}
+            }
+            applyFieldParty(rows);
+          }
           fieldPartyVisual?.reorder?.(s,displayParty());
           s.lastLevelUps=gains;s.mode='walk';
           s.goal=gains.length?gains.map(a=>a.name+'は　レベル'+fullWidth(a.level)+'に　なった！').join('　'):r.outcome==='victory'?'せんとうに　かった':'たびを　つづける';

@@ -54,9 +54,9 @@ function createModel(cfg){
    const d=skillAPI?.stanceDamage(b,base,turn)??base;
    b.hp=Math.max(0,b.hp-d);
    add(tag,{actor:a.id,target:b.id,damage:d,remainingHp:b.hp});
-   if(!b.hp){if(b!==enemy)b.condition='dead';add('knockout',{actor:b.id});}
+   if(!b.hp){if(skillAPI?.linkKnockout)skillAPI.linkKnockout(b,turn,add);else{if(b!==enemy)b.condition='dead';add('knockout',{actor:b.id});}}
  }
- const attack=(a,b,guards)=>{b=shield(a,b);const charged=a!==enemy&&warriorCharge.get(a.id)===turn;if(charged)warriorCharge.delete(a.id);if(a===enemy&&(fighterDodge.get(b.id)??0)>=turn&&rng()<.5){add('dodge',{actor:a.id,target:b.id});return;}if(!charged&&(spellRules?.blindMiss?.(a,rng)||hdSand.has(a.id)&&rng()<.625)){add('attack-miss',{actor:a.id,target:b.id});return;}suffer(a,b,rule.damage(a,b,rng())*(charged?2:1),guards);};
+ const attack=(a,b,guards)=>{const initial=b;const shelter=a===enemy?g.DQ3_LINK_SUPPORT?.intercept(party,b,turn,rng):null;if(shelter){add('cover-hit',{actor:shelter.id,target:b.id});b=shelter;}b=shield(a,b);const charged=a!==enemy&&warriorCharge.get(a.id)===turn;if(charged)warriorCharge.delete(a.id);if(a===enemy&&((fighterDodge.get(b.id)??0)>=turn&&rng()<.5||g.DQ3_LINK_SUPPORT?.evasion(b,turn,rng))){add('dodge',{actor:a.id,target:b.id});skillAPI?.linkCounter?.(b,a,{dodge:true},turn,add,rule,rng,special);return;}if(!charged&&(spellRules?.blindMiss?.(a,rng)||hdSand.has(a.id)&&rng()<.625)){add('attack-miss',{actor:a.id,target:b.id});return;}const prev=b.hp;suffer(a,b,rule.damage(skillAPI?.linkCombatStats?.(a,turn)??a,skillAPI?.linkCombatStats?.(b,turn)??b,rng())*(charged?2:1),guards);if(a===enemy&&prev>b.hp)skillAPI?.linkCounter?.(b,a,{intercepted:initial!==b,damage:prev-b.hp},turn,add,rule,rng,special);};
  const range=(minimum,maximum)=>minimum+Math.floor(rng()*(maximum-minimum+1));
  const pick=a=>a[Math.floor(rng()*a.length)];
  const spells={flame:['breath','ほのお',30,40],strongFlame:['breath','はげしいほのお',70,90],
@@ -192,7 +192,7 @@ function createModel(cfg){
      const amount=Math.min(enemy.regen,enemy.maxHp-enemy.hp);
      if(amount>0){enemy.hp+=amount;add('regenerate',{actor:ekey,amount,remainingHp:enemy.hp});}
      for(const [id,end] of warriorCharge)if(end<=turn||!party.some(a=>a.id===id&&a.hp>0))warriorCharge.delete(id);
-     skillAPI?.finishSkills?.(party,turn,add);special?.finishRound([...party,enemy],turn,add);turn++;
+     skillAPI?.finishSkills?.(party,turn,add);special?.finishRound([...party,enemy],turn,add);skillAPI?.advanceLinkSupport?.(party,turn+1,add);turn++;
    }
    return state();
  }

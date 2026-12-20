@@ -52,17 +52,23 @@ function createModel({party,groups,rng=Math.random,rules={},onFinish,fighterSkil
    if(special?.immune(b,turn)){add('spell-special',{actor:a.id,target:b.id,kind:'iron-hit'});return;}
    const damage=amount(skills?.stanceDamage(b,n,turn)??n);b.hp=Math.max(0,b.hp-damage);
    add(type,{actor:a.id,target:b.id,damage,remainingHp:b.hp,defended:guarded});
-   if(!b.hp){b.condition='dead';add('knockout',{actor:b.id,target:b.id});}
+   if(!b.hp){if(skills?.linkKnockout)skills.linkKnockout(b,turn,add);else{b.condition='dead';add('knockout',{actor:b.id,target:b.id});}}
  }
  const guardedDamage=(n,b,guards)=>guards.has(b.id)?(rules.defend?.(n)??Math.floor(n/2)):n;
  function hit(a,b,guards){
    if(!b?.hp)return;
+   const first=b,p=a===foes?g.DQ3_LINK_SUPPORT?.intercept(heroes,b,turn,roll):null;
+   if(p){add('cover-hit',{actor:p.id,target:b.id});b=p;}
    b=shield(a,b);
-   const miss=roll();if(rules.dodge?.(a,b,miss)??(miss<.03)){add('dodge',{actor:a.id,target:b.id});return;}
+   const miss=roll();if((rules.dodge?.(a,b,miss)??(miss<.03))||a===foes&&g.DQ3_LINK_SUPPORT?.evasion(b,turn,roll)){
+     add('dodge',{actor:a.id,target:b.id});if(a===foes)skills?.linkCounter?.(b,a,{dodge:true},turn,add,rules,roll,special);return;
+   }
    if(spellRules?.blindMiss?.(a,roll)){add('attack-miss',{actor:a.id,target:b.id});return;}
-   const r=roll(),n=amount(rules.damage?.(a,b,r)??g.DQ3_NATIVE_RULES.physicalDamage(a.attack,b.defense,Math.floor(r*256)));
+   const r=roll(),aa=skills?.linkCombatStats?.(a,turn)??a,bb=skills?.linkCombatStats?.(b,turn)??b;
+   const n=amount(rules.damage?.(aa,bb,r)??g.DQ3_NATIVE_RULES.physicalDamage(aa.attack,bb.defense,Math.floor(r*256)));
    b=skills?.deflectTarget(a,b,heroes,[foes],turn,special,roll,add)??b;
-   hurt(a,b,guardedDamage(n,b,guards),'attack',guards.has(b.id));
+   const before=b.hp;hurt(a,b,guardedDamage(n,b,guards),'attack',guards.has(b.id));
+   if(a===foes&&before>b.hp)skills?.linkCounter?.(b,a,{intercepted:b!==first,damage:before-b.hp},turn,add,rules,roll,special);
  }
  function foeAction(guards,slot){
    const targets=living();if(!foes.hp||!targets.length)return;
@@ -130,7 +136,7 @@ function createModel({party,groups,rng=Math.random,rules={},onFinish,fighterSkil
    if(living().length)skills?.finishFireLink([foes],turn,add,special);
    if(!living().length){phase='defeated';reward={gold:0,experience:0};add('defeated');}
    else if(!foes.hp){phase='victory';const base={gold:gr.gold,experience:gr.experience};reward=skills?.rewardWithLinks(base,heroes)??base;add('victory',reward);}
-   else {special?.finishRound([...heroes,foes],turn,add);turn++;}
+   else {special?.finishRound([...heroes,foes],turn,add);skills?.advanceLinkSupport?.(heroes,turn+1,add);turn++;}
    return state();
  }
  function acknowledge(){
