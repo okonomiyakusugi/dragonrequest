@@ -85,13 +85,14 @@ function createModel({party,groups,rng=Math.random,rules={},onFinish,fighterSkil
    if(phase!=='command')throw new Error('Orochi battle is not waiting for commands');
    const current=living(),by=new Map();
    if(!Array.isArray(commands)||commands.length!==current.length)throw new TypeError('One command per living actor required');
+   skills?.validateLinks(commands,current,turn,special);
    for(const c of commands){
      const a=current.find(a=>a.id===c?.actor);
      if(!a||by.has(c.actor))throw new TypeError('Invalid Orochi command');
      const valid=c.type==='dragon'?special?.dragon(a,turn):c.type==='spell'?spellRules?.validate(spellInput(a,c))?.ok:
       c.type==='skill'?usable(a).some(v=>v.id===c.skill&&a.mp>=v.mp):
       c.type==='item'?itemRules?.validate(itemInput(a,c))?.ok:
-      c.type==='attack'?c.group===gr.id:c.type==='defend'||c.type==='escape';
+      c.type==='attack'?c.group===gr.id:c.type==='defend'||c.type==='escape'||c.type==='linkWait'&&!!skills;
      if(!valid)throw new TypeError('Invalid Orochi command');
      by.set(c.actor,c);
    }
@@ -106,6 +107,7 @@ function createModel({party,groups,rng=Math.random,rules={},onFinish,fighterSkil
        .sort((a,b)=>b[3]-a[3]||b[1]-a[1]||a[2]-b[2]);
      for(const [actor] of order){
        if(!actor.hp||!foes.hp||!living().length||special?.immune(actor,turn))continue;
+       if(by.get(actor.id)?.type==='linkWait')continue;
        if(spellRules?.losesTurn?.(actor,{rng:roll,emit:add}))continue;
        const scrambled=spellRules?.confusedTarget?.(actor,actor===foes?[foes]:heroes,actor===foes?heroes:[foes],roll);
        if(scrambled!==undefined){if(scrambled)hit(actor,scrambled,guards);continue;}

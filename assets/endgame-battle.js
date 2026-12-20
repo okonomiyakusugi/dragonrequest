@@ -143,6 +143,8 @@ function createModel(cfg){
  function round(cmd){
    if(phase!=='command')throw Error('Battle is not awaiting commands');
    const p=living();if(special)cmd=special.completeCommands(cmd,p,turn);
+   skillAPI?.validateLinks(cmd,p,turn,special);
+   if(!skillAPI&&cmd.some(v=>v.type==='linkWait'))throw new TypeError('Links are disabled');
    const moves=new Map(cmd.map(c=>[c.actor,c]));
    if(cmd.length!==p.length||p.some(x=>!moves.has(x.id)))throw Error('Each conscious member needs a command');
    for(const a of p){
@@ -162,6 +164,7 @@ function createModel(cfg){
      const order=[...p,enemy].map(x=>[x,rule.initiative(skillAPI?.initiativeActor(x,turn)??x,rng()),(special?.prioritizes(moves.get(x.id))||0)+(skillAPI?.skillPriority(moves.get(x.id)?.skill)||0)]).sort((a,b)=>b[2]-a[2]||b[1]-a[1]);
      for(const [a] of order){
        if(!a.hp||!enemy.hp||!living().length||special?.immune(a,turn))continue;
+       if(moves.get(a.id)?.type==='linkWait')continue;
        if(spellRules?.losesTurn?.(a,{rng,emit:add}))continue;
        const scrambled=spellRules?.confusedTarget?.(a,a===enemy?[enemy]:party,a===enemy?party:[enemy],rng);
        if(scrambled!==undefined){if(scrambled)attack(a,scrambled,guard);continue;}

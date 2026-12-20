@@ -34,9 +34,10 @@ function create(cfg={}){
   ?['attack','spell',actor===0?'escape':'defend','item']:actor===0?baseCommands:['attack','defend','item'];
  const coverTargets=(s=model.state())=>s.party.filter(u=>u.hp>0&&u.id!==active(s)[actor]?.id);
  const canCover=s=>active(s)[actor]?.job==='warrior'&&coverTargets(s).length>0;
- const hdBook=(s=model.state())=>(hd||fighterEnabled)?g.DQ3_WAR_RESEARCH.hdSkills(active(s)[actor],{hd,fighter:fighterEnabled}).filter(v=>!cfg.allowedSkills||cfg.allowedSkills.includes(v.id)):[];
+ const linkPartners=(s=model.state())=>active(s).slice(actor+1).filter(v=>g.DQ3_WAR_RESEARCH.canLinkPartner(v)&&!pending.some(x=>x.partner===v.id)&&!cfg.rules?.spells?.special?.immune(v,s.turn));
+ const hdBook=(s=model.state())=>(hd||fighterEnabled)?g.DQ3_WAR_RESEARCH.hdSkills(active(s)[actor],{hd,fighter:fighterEnabled}).filter(v=>(!cfg.allowedSkills||cfg.allowedSkills.includes(v.id))&&(v.id!=='rekko-link'||g.DQ3_WAR_RESEARCH.aliveToRepeat(active(s)[actor])&&linkPartners(s).length>0)):[];
  const skillRows=(s=model.state())=>[...(skills&&canCover(s)?[{id:'cover',label:'かばう'}]:[]),...hdBook(s)];
- let chosenSkill=null,skillRow=0,skillHeader=false;
+ let chosenSkill=null,skillRow=0,skillHeader=false,chosenPartner=null;
  const hdTargets=(s=model.state())=>chosenSkill?.target==='ally'?s.party.filter(v=>v.hp>0):chosenSkill?.target==='group'?visibleGroups(s):visibleGroups(s).flatMap(gr=>gr.members.filter(v=>v.hp>0)).map(v=>({...v,name:who(v.id)}));
  const dualAbility=s=>skillRows(s).length>0&&spellbook(s).length>0;
  const canRun=()=>(skills||hdBook().length>0)&&actor===0&&cfg.canEscape!==false;
@@ -47,7 +48,7 @@ function create(cfg={}){
    return [...rows,'defend','item'];
  };
  const abilityLabel=(s,which)=>caption[which]+(dualAbility(s)&&['spell','skill'].includes(which)?' ▶':'');
- const skillView=()=>['skills','coverTarget','hdTarget','hdNoMp','hdNoGold'].includes(phase);
+ const skillView=()=>['skills','coverTarget','hdTarget','linkPartner','hdNoMp','hdNoGold'].includes(phase);
  const hasSpellTargetSides=()=>cfg.allowSpellEnemyTarget?.(choiceSpells[spellRow])===true;
  const allySpellTarget=()=>!spellEnemyTarget&&['member','ally'].includes(choiceSpells[spellRow]?.target);
  const spellTargets=(s)=>allySpellTarget()?s.party:visibleGroups(s);
@@ -102,7 +103,7 @@ function create(cfg={}){
      ...(phase==='itemGroup'?{itemTargets:weaponGroups(s).map(v=>({id:v.id,label:v.name}))}:{}),
      ...(phase==='itemTarget'?{itemTargets:itemTargets(s).map(v=>({id:v.id,label:v.name}))}:{}),
      ...((skills||hd)&&phase==='runMenu'?{runOptions:['にげる']}:{}),
-     ...(skillView()?{skillRow,skillHeader,skillPage:pageIndex(skillRow),skillOptions:phase==='skills'?skillRows(s).map(v=>confirmedName(v.label)):phase==='hdTarget'?hdTargets(s).map(v=>v.name):phase==='hdNoMp'?['ＭＰがたりない']:phase==='hdNoGold'?['ゴールドがたりない']:coverTargets(s).map(v=>v.name)}:{}),
+     ...(skillView()?{skillRow,skillHeader,skillPage:pageIndex(skillRow),skillOptions:phase==='skills'?skillRows(s).map(v=>confirmedName(v.label)):phase==='hdTarget'?hdTargets(s).map(v=>v.name):phase==='linkPartner'?linkPartners(s).map(v=>v.name):phase==='hdNoMp'?['ＭＰがたりない']:phase==='hdNoGold'?['ゴールドがたりない']:coverTargets(s).map(v=>v.name)}:{}),
      ...(spellCommand||skills||hd||fighterEnabled?{commandOptions:commands(s).map(v=>caption[v]),...((skills||hd||fighterEnabled)?{commandLabels:commands(s).map(v=>abilityLabel(s,v)),canRun:canRun()}: {}),...(spellView()?{spellChoices:choiceSpells.map(v=>({...v})),spellRow,spellHeader,spellPage:Math.floor(spellRow/SPELL_PAGE),noSpellMp:!!noSpellMp}:{}),...(phase==='spellTarget'?{spellTargets:spellTargets(s).map(a=>({id:a.id,label:a.name})),...(hasSpellTargetSides()?{spellTargetHeader,spellEnemyTarget}:{})}:{} )}:{}),
      encounter:e.id,evidence:e.evidence,step:e.step??null,
      ...(ledger?{rewardLedger:ledger}:{}),...(phase==='levelUp'?{levelUp:growthLog.at(-1),levelUpLines:growthLog.slice(-3),levelUpIndex:growthIndex}:{}),
@@ -217,6 +218,8 @@ function create(cfg={}){
        emit({frames:47,lines:[targetName+(event.ok?effects[event.kind]||'に　きいた！':event.kind==='miss'?'には　あたらなかった！':'には　きかなかった。')]});
      }
      else if(event.type==='hd-flinch')emit({frames:47,lines:[actorName+'は　うごけない！']});
+     else if(event.type==='link-begin')emit({frames:60,lines:[actorName+'と　'+who(event.partner)+'の　れんけい！',event.name+'！']});
+     else if(event.type==='link-fail')emit({frames:48,lines:['しかし　れんけいできなかった！']});
      else if(event.type==='cover-ready')emit({frames:47,lines:[actorName+'は　'+targetName+'を','かばう　かまえを　とった！']});
      else if(event.type==='cover-hit')emit({frames:47,lines:[actorName+'が　'+targetName+'を　かばった！']});
      else if(event.type==='defend')emit({frames:47,lines:[actorName+'は　みをまもっている。']});
@@ -231,15 +234,17 @@ function create(cfg={}){
    }
    return out;
  }
- function record(c,group,item,abilityTarget,itemEquip=false){
-   const s=model.state(), a=active(s);pending.push({actor:a[actor].id,type:c,group,...(c==='item'?{item,target:abilityTarget,...(itemEquip?{itemEquip:true}:{})}:c==='spell'?{spell:item,target:abilityTarget}:c==='cover'?{target:abilityTarget}:c==='skill'?{skill:item,target:abilityTarget}:{})});
+ function record(c,group,item,abilityTarget,itemEquip=false,partner=null){
+   const s=model.state(), a=active(s);pending.push({actor:a[actor].id,type:c,group,...(c==='item'?{item,target:abilityTarget,...(itemEquip?{itemEquip:true}:{})}:c==='spell'?{spell:item,target:abilityTarget}:c==='cover'?{target:abilityTarget}:c==='skill'?{skill:item,target:abilityTarget,...(partner?{partner}:{})}:{})});
    if(c==='escape'){
      // Solo case verified; party escape commits the round provisionally.
-     for(let i=actor+1;i<a.length;i++)pending.push({actor:a[i].id,type:'defend'});
+     for(let i=actor+1;i<a.length;i++)if(!pending.some(q=>q.partner===a[i].id))pending.push({actor:a[i].id,type:'defend'});
      actor=a.length;
-   }else actor++;
+   }else{do{actor++;}while(actor<a.length&&pending.some(q=>q.partner===a[actor].id));}
    if(actor<a.length){phase='command';cursor=target=age=0;abilitySide='spell';return;}
-   const before=model.state();model.round(pending);messages=renderingViews(before);action=-1;phase='action';advance();
+   const waits=pending.filter(q=>q.partner).map(q=>({actor:q.partner,type:'linkWait',leader:q.actor}));
+   const ordered=new Map([...pending,...waits].map(q=>[q.actor,q]));
+   const before=model.state();model.round(a.map(q=>ordered.get(q.id)));messages=renderingViews(before);action=-1;phase='action';advance();
  }
  function input(k){
    if(k==='a'){
@@ -247,7 +252,7 @@ function create(cfg={}){
       phase==='command'&&!!commands(model.state())[cursor]||
       phase==='target'&&!!visibleGroups()[target]||
       phase==='runMenu'&&canRun()||phase==='skills'&&(skillHeader||!!skillRows()[skillRow])||
-      phase==='coverTarget'&&!!coverTargets()[target]||phase==='hdTarget'&&!!hdTargets()[target]||
+      phase==='coverTarget'&&!!coverTargets()[target]||phase==='hdTarget'&&!!hdTargets()[target]||phase==='linkPartner'&&!!linkPartners()[target]||
       phase==='spells'&&(spellHeader||!!choiceSpells[spellRow])||
       phase==='spellTarget'&&(spellTargetHeader||!!spellTargets(model.state())[target])||
       phase==='items'&&!!choiceItems[itemRow]||phase==='itemAction'||
@@ -286,7 +291,7 @@ function create(cfg={}){
          else{phase=itemModule?'no-usable-item':'not-yet';age=0;if(!itemModule)cfg.onUnsupported?.('items');}
        }
      }
-     if(k==='b'&&actor>0){actor--;pending.pop();cursor=0;abilitySide='spell';}
+     if(k==='b'&&actor>0){const held=pending.pop();actor=Math.max(0,active().findIndex(x=>x.id===held?.actor));cursor=0;abilitySide='spell';}
    }else if(phase==='target'){
      if(k==='b'){phase='command';age=0;}
      if(k==='up'||k==='down')target=Math.max(0,Math.min(visibleGroups().length-1,target+(k==='up'?-1:1)));
@@ -300,6 +305,7 @@ function create(cfg={}){
      if(k==='a'&&rows[skillRow]){
        chosenSkill=rows[skillRow];
        if(chosenSkill.id==='cover'){phase='coverTarget';target=age=0;}
+       else if(chosenSkill.id==='rekko-link'){phase='linkPartner';chosenPartner=null;target=age=0;}
        else if(active()[actor].mp<chosenSkill.mp){phase='hdNoMp';age=0;}
        else if(chosenSkill.gold&&(cfg.treasury?.balance()??0)<chosenSkill.gold){phase='hdNoGold';age=0;}
        else if(['party','all','self'].includes(chosenSkill.target))record('skill',undefined,chosenSkill.id);
@@ -307,13 +313,18 @@ function create(cfg={}){
      }
    }else if(phase==='hdNoMp'||phase==='hdNoGold'){
      if(k==='a'||k==='b'){phase='skills';target=skillRow;age=0;}
-   }else if(phase==='hdTarget'||phase==='coverTarget'){
+   }else if(phase==='linkPartner'){
      if(k==='b'){phase='skills';target=skillRow;age=0;return state();}
+     const rows=linkPartners();
+     if(k==='up'||k==='down')target=Math.max(0,Math.min(rows.length-1,target+(k==='up'?-1:1)));
+     if(k==='a'&&rows[target]){chosenPartner=rows[target].id;phase='hdTarget';target=age=0;}
+   }else if(phase==='hdTarget'||phase==='coverTarget'){
+     if(k==='b'){phase=chosenSkill?.id==='rekko-link'?'linkPartner':'skills';target=phase==='skills'?skillRow:0;age=0;return state();}
      const rows=phase==='coverTarget'?coverTargets():hdTargets();
      if(k==='up'||k==='down')target=Math.max(0,Math.min(rows.length-1,target+(k==='up'?-1:1)));
      if(k==='a'&&rows[target]){
        if(phase==='coverTarget')record('cover',undefined,undefined,rows[target].id);
-       else record('skill',undefined,chosenSkill.id,rows[target].id);
+       else record('skill',undefined,chosenSkill.id,rows[target].id,false,chosenSkill.id==='rekko-link'?chosenPartner:null);
      }
    }else if(phase==='spells'){
      if(k==='b'){
@@ -515,13 +526,14 @@ function create(cfg={}){
        }
      }
      if(skillView()){
-       drawAbilityList(skillRows().map(r=>r.label),skillRow,skillHeader,phase==='hdTarget'||phase==='coverTarget');
+       drawAbilityList(skillRows().map(r=>r.label),skillRow,skillHeader,phase==='hdTarget'||phase==='coverTarget'||phase==='linkPartner');
        if(phase==='hdNoMp'){win(104,192,120,32);f('MPが　たりない！',112,208);}
        if(phase==='hdNoGold'){win(64,176,176,48);f('ゴールドが　たりない！',72,192);f(japaneseDigits(chosenSkill.gold)+'ゴールド　ひつよう',72,208);}
-       if(phase==='hdTarget'||phase==='coverTarget'){
-         const rows=phase==='coverTarget'?coverTargets():hdTargets();
+       if(phase==='hdTarget'||phase==='coverTarget'||phase==='linkPartner'){
+         const rows=phase==='coverTarget'?coverTargets():phase==='linkPartner'?linkPartners():hdTargets();
          const start=Math.floor(target/4)*4,page=rows.slice(start,start+4);
          win(96,144,128,16+16*page.length);
+         if(phase==='linkPartner')f('れんけいする なかま',104,144);
          page.forEach((row,i)=>f(Array.from(row.name).slice(0,13).join(''),112,160+i*16));
          if(age%32<16)gfx.drawTile(uiCtx,114,104,160+(target-start)*16);
        }
