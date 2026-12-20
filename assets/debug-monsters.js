@@ -82,7 +82,8 @@ function build(recipe,field=false){
  // SFC-area and debug battles share this allocator. The fixed 76 px slots
  // used to leave gaps wider than the sprites in small paired and triple formations.
  const compact=groups.flatMap(group=>group.members.map(member=>({key:member.id,id:group.nativeId,w:art[group.id].w})));
- if((compact.length===2||compact.length===3)&&compact.every(m=>(original.get(m.id)?.w??Infinity)<=40)){
+ const batPair=compact.length===2&&compact.every(m=>m.id===14);
+ if(batPair||(compact.length===2||compact.length===3)&&compact.every(m=>(original.get(m.id)?.w??Infinity)<=40)){
   if(compact.length===3&&compact.every(m=>m.id===6&&m.w===24)){
    // FC Rev0A record 6x3, also used in the measured Najimi encounter.
    compact.forEach((m,index)=>{positions[m.key][0]=80+32*index;});
