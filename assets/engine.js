@@ -564,7 +564,7 @@
       if(id!=='r26'&&id!=='r142')mayraForgeDelay=false;
       if(worldLayer(s.room)&&!worldLayer(id)){
        s.fieldArrival={room:id,pos:(pos||[]).slice(),dir};
-       s.escapeAnchor=['r45','r62','r46','r60','r151','r152','r47','r48','r52','r59','r8','r57','r64'].includes(id)
+       s.escapeAnchor=escapeEntrances.has(id)
          ?{id:'entrance',name:'そとへ　でた',room:s.room,pos:[s.x,s.y],dir:'down'}:null;
       }
       if(worldLayer(id))s.escapeAnchor=null;
@@ -2261,6 +2261,14 @@
         return [];
       });
     }
+    // Water reachable from these island exits. Don't move a ship for
+    // inland destinations, before launch, or out of a locked harbour.
+    const islandDocks=Object.freeze({
+      edinbear:[17,43],luzami:[208,243],liamland:[53,242],jipang:[158,147],sue:[215,76],shoal:[162,59],
+      zoma:[67,55],rubiss:[100,12]
+    });
+    const newEscapeEntrances=['r63','r61','r53','r55','r49','r50','r58'];
+    const escapeEntrances=new Set(['r45','r62','r46','r60','r151','r152','r47','r48','r52','r59','r8','r57','r64',...newEscapeEntrances]);
     const townOpenSky=new Set(['town','castle','r1','r6','r7','r9','r10','r11','r12','r14','r15','r16','r17','r18','r19','r20','r21','r22','r23','r24','r25','r26','r35','r51','r80','r85','r150',
       ...(globalThis.DQ3MerchantQuest?.phases?.map(p=>p.room)||[])]);
     const travelSky=()=>worldLayer(s.room)||((townOpenSky.has(s.room)||room().outer===true)&&
@@ -2270,7 +2278,7 @@
     }
     function spellContext(){
       const openSky=travelSky()&&!airborne()&&!s.quest.crownKing;
-      const dungeon=['r45','r62','r228','r229','r230','r231','r46','r163','r164','r165','r47','r48','r52','r59','r60','r151','r152','r159','r160','r161','r162','r178','r207','r208','r209','r210','r211','r212','r213','r214','r215','r216','r237','r8','r57','r167','r64','r239','r240','r241','r242','r200','r201','r202','r203'].includes(s.room);
+      const dungeon=[...newEscapeEntrances,'r45','r62','r228','r229','r230','r231','r46','r163','r164','r165','r47','r48','r52','r59','r60','r151','r152','r159','r160','r161','r162','r178','r207','r208','r209','r210','r211','r212','r213','r214','r215','r216','r237','r8','r57','r167','r64','r239','r240','r241','r242','r200','r201','r202','r203'].includes(s.room);
       const sealing=['r197','r195','r56'].includes(s.room);
       const escapeBlocked=sealing||['r204','r7','r146','r147','r83'].includes(s.room)||worldLayer(s.room)&&!s.aboard;
       return {room:s.room,x:s.x,y:s.y,surface:s.room==='surface',outdoors:openSky,
@@ -2281,8 +2289,18 @@
     }
     function applyFieldWarp(d,type,withFlightSound=false){
       if(!d?.room||!Array.isArray(d.pos))return;
-      if(type==='return'&&s.quest.shipGranted&&(s.quest.f60b8&192)===128&&Array.isArray(d.dock)){
-        s.quest.boat={room:'surface',x:d.dock[0],y:d.dock[1],dir:'down'};s.aboard=false;
+      if(type==='return'){
+        const region=s.layer==='lower'?'lower':'surface',dock=d.dock??islandDocks[d.id];
+        if(Array.isArray(dock)&&waterAt(region,...dock)){
+          if(region==='surface'&&s.quest.shipGranted&&(s.quest.f60b8&192)===128&&(s.quest.boat?.room==='surface'||!s.quest.boat&&d.dock))
+            s.quest.boat={room:region,x:dock[0],y:dock[1],dir:'down'};
+          else if(region==='lower'&&s.quest.lowerBoat?.room==='lower')
+            s.quest.lowerBoat={room:region,x:dock[0],y:dock[1],dir:'down'};
+        }
+        // The Dragon Queen's plateau has no land or sea route off it.
+        // Bring an already hatched Ramia, never grant access before hatching.
+        if(region==='surface'&&d.id==='dragon-queen'&&(s.quest.ramia?.f60b9&64)&&s.quest.ramia.hatch===-1)
+          s.quest.ramia={...s.quest.ramia,park:[103,50],aboard:false,dir:null,tick:0};
       }
       if(withFlightSound)sound(withFlightSound==='spell'?'rura-spell-flight':'rura-flight');
       s.goal=d.name||'もどってきた';stairScene(d.room,d.pos,d.dir||'down',withFlightSound?(withFlightSound==='spell'?80:81):90,false,d.anchor);
