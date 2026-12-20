@@ -1,16 +1,21 @@
 /* FC Rev 0A: first Kandata tower loop and Romaria's temporary throne. */
 (()=>{'use strict';
 const CROWN='きんのかんむり', BATTLE='shampane-kandata';
-const restore=q=>({
-  crownTower:[0,1,3,7,128].includes(q?.crownTower)?q.crownTower:0,
-  crownVictory:q?.crownVictory===true,
-  crownOpened:q?.crownOpened===true,
-  crownReturned:q?.crownReturned===true||q?.crownKing===true||q?.crownAbdicated===true,
-  crownAbdicated:q?.crownAbdicated===true,
-  crownKing:q?.crownKing===true,
-  crownRomariaHeard:q?.crownRomariaHeard===true,
+const restore=q=>{
+ // Pardon, an opened crown chest or the handover is durable evidence that
+ // this first encounter is over, even in older books missing crownVictory.
+ const returned=q?.crownReturned===true||q?.crownKing===true||q?.crownAbdicated===true;
+ const opened=returned||q?.crownOpened===true;
+ const pardoned=opened||q?.crownTower===128;
+ const won=pardoned||q?.crownVictory===true;
+ return {
+  crownTower:pardoned?128:won?7:[0,1,3,7].includes(q?.crownTower)?q.crownTower:0,
+  crownVictory:won,crownOpened:opened,crownReturned:returned,
+  crownAbdicated:q?.crownAbdicated===true,crownKing:q?.crownKing===true,
+  crownRomariaHeard:won||q?.crownRomariaHeard===true,
   crownKingParty:Array.isArray(q?.crownKingParty)?q.crownKingParty.filter(i=>typeof i==='string').slice(0,4):[]
-});
+ };
+};
 const chamber=new Set(['r63','r232','r233','r235','r236','r238']);
 function action(q,e){
  const flags={...q,...restore(q)},items=(e.items||[]).slice(),owner=e.owner||'hero';
@@ -79,13 +84,24 @@ function action(q,e){
     flags.crownReturned=true;
     return make([1675,1676],{answer:'crownAccept',removeBagSlot:{id:p?.id||owner,index:at}});
    }
-   return flags.crownReturned?make(1720,{nativeRecordOrigin:'romaria',afterRecord:'crownRepeatOffer'}):null;
+   if(flags.crownReturned)return make(1720,{nativeRecordOrigin:'romaria',afterRecord:'crownRepeatOffer'});
+   if(flags.crownVictory){
+    const lines=flags.crownOpened?['＊「かんむりを　みつけたのじゃな。','　　もってきて　くれぬか？']:
+     flags.crownTower===128?['＊「カンダタを　たおしたそうじゃな。','　　とうの　たからばこに','　　かんむりが　あるはずじゃ。']:
+     ['＊「カンダタを　たおしたそうじゃな。','　　とうに　もどって　カンダタに','　　はなしてみるが　よい。'];
+    return make(null,{displayLines:[lines],nativeRecordOrigin:'romaria'});
+   }
+   return make(1718,{nativeRecordOrigin:'romaria',
+    continueJourney:flags.crownRomariaHeard?null:'crownCommission'});
   }
   if(e.room==='r72'&&flags.crownKing&&({
    '4,12':'up','3,11':'right','5,11':'left','4,10':'down'
   }[e.x+','+e.y]===e.dir)){
    return make(1679,{answer:'crownContinue'});
   }
+ }
+ if(e.kind==='crownCommission'&&!flags.crownVictory&&!flags.crownRomariaHeard){
+  flags.crownRomariaHeard=true;return make(1719);
  }
  if(e.kind==='crownRepeatOffer'&&flags.crownReturned&&!flags.crownKing)
   return make(1721,{answer:'crownReaccept'});
@@ -143,7 +159,18 @@ const royalSpeech={
  r77:{0:['＊「なんと　おうさまに　されたか。','　　あいつの　わるいくせは','　　まだ　なおらぬらしいな。']}
 };
 function residentSpeech(room,n,q,night){
- if(!q?.crownKing||!n)return null;
+ if(!q||!n)return null;
+ if(!q.crownKing){
+  // Castle adviser: message 1418 is the first-crown request, not a
+  // generic greeting. Leave unrelated residents and the Noaniels quest alone.
+  if(room!=='r74'||n.id!=='r74actor2'||n.sleeping)return null;
+  const phase=restore(q);
+  if(phase.crownReturned)return 1674; // native congratulation; not a request
+  if(!phase.crownVictory)return null; // original request via the actor data
+  if(phase.crownOpened)return ['＊「おうかんは　おうさまに','　　おわたしくだされ。'];
+  if(phase.crownTower===128)return ['＊「おうかんは　とうの','　　たからばこに　あるそうです。'];
+  return ['＊「カンダタを　たおしたとか。','　　おうかんのことを　カンダタに','　　おたずねくだされ。'];
+ }
  // Don't wake sleeping night residents or replace the church priest.
  if(room==='r1'&&night){
   if(n.slot===6&&n.id==='r1actor6night')return q.f60b7&4?1673:1672;
