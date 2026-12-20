@@ -35,7 +35,7 @@ function create(cfg={}){
  const coverTargets=(s=model.state())=>s.party.filter(u=>u.hp>0&&u.id!==active(s)[actor]?.id);
  const canCover=s=>active(s)[actor]?.job==='warrior'&&coverTargets(s).length>0;
  const isLinkSkill=id=>g.DQ3_WAR_RESEARCH.isLinkSkill(id);
- const linkPartners=(s=model.state(),id=chosenSkill?.id)=>active(s).slice(actor+1).filter(v=>g.DQ3_WAR_RESEARCH.canLinkPartner(v,id)&&g.DQ3_WAR_RESEARCH.linkAffordable(v,id)&&!pending.some(x=>x.partner===v.id)&&!cfg.rules?.spells?.special?.immune(v,s.turn));
+ const linkPartners=(s=model.state(),id=chosenSkill?.id)=>active(s).slice(actor+1).filter(v=>g.DQ3_WAR_RESEARCH.canLinkPartner(v,id,active(s)[actor])&&g.DQ3_WAR_RESEARCH.linkAffordable(v,id)&&!pending.some(x=>x.partner===v.id)&&!cfg.rules?.spells?.special?.immune(v,s.turn));
  const hdBook=(s=model.state())=>(hd||fighterEnabled)?g.DQ3_WAR_RESEARCH.hdSkills(active(s)[actor],{hd,fighter:fighterEnabled}).filter(v=>(!cfg.allowedSkills||cfg.allowedSkills.includes(v.id))&&(!isLinkSkill(v.id)||g.DQ3_WAR_RESEARCH.aliveToRepeat(active(s)[actor])&&g.DQ3_WAR_RESEARCH.linkAffordable(active(s)[actor],v.id)&&linkPartners(s,v.id).length>0)):[];
  const skillRows=(s=model.state())=>[...(skills&&canCover(s)?[{id:'cover',label:'かばう'}]:[]),...hdBook(s)];
  let chosenSkill=null,skillRow=0,skillHeader=false,chosenPartner=null;
@@ -223,6 +223,7 @@ function create(cfg={}){
        for(const id of event.emptiedMp??[])mp[id]=0;
        emit({frames:60,...(event.skill==='wave-link'?{attackCue:'battle-freezing-wave'}:['medroa-link','cross-burst'].includes(event.skill)?{spellFx:'cast'}:{}),lines:[actorName+'と　'+who(event.partner)+'の　れんけい！',event.name+'！']});
      }
+     else if(event.type==='hero-dance-end')emit({frames:43,lines:[actorName+'の　こうげきりょくが','もとに　もどった！']});
      else if(event.type==='link-dampen')emit({frames:43,lines:[targetName+'の　つよめるちからが','かきけされた！']});
      else if(event.type==='link-field')emit({frames:43,lines:['てきのあしもとに　ひのじんが　ひろがった！']});
      else if(event.type==='link-field-hit')emit({frames:43,lines:['ひのじんが　もえあがった！']});

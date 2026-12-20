@@ -90,7 +90,9 @@ const expanded=Object.freeze(Object.fromEntries([
  ['sleep-link','スリープアタック','thief',6,0,'enemy','sleepLink',0],
  ['gospel-sword','ゴスペルソード','hero',7,0,'enemy','gospelSword',0,{'vocation-hero':7}],
  ['cross-burst','クロスマダンテ','mage',8,0,'all','crossBurst',0],
- ['lullaby-link','ユグノアのうた','sage',7,0,'all','lullabyLink',0]
+ ['lullaby-link','ユグノアのうた','sage',7,0,'all','lullabyLink',0],
+ ['swift-link','はやぶさのまい','thief',7,0,'enemy','swiftLink',0,{hero:7,'vocation-hero':7}],
+ ['hero-dance','ゆうしゃのまい','hero',6,0,'party','heroDance',0,{'vocation-hero':6,dancer:6,jester:7,superstar:5}]
 ].map(([id,label,job,rank,mp,target,mode,n,other={}])=>[id,Object.freeze({id,label,job,rank,mp,target,kind:'expanded',mode,n,ranks:Object.freeze({[job]:rank,...other})})])));
 const catalog=Object.freeze({...hdCatalog,...fighterCatalog,...warriorCatalog,...expanded});
 const rankFor=(s,job)=>s.ranks?.[job]??(s.id==='warrior-double'&&['hero','vocation-hero'].includes(job)?6:s.job===job?s.rank??hdRanks[s.id]:null);
@@ -118,8 +120,10 @@ const fighterSkills=a=>masterySkills(a).filter(s=>s.job==='fighter');
 const skillDefinitions=()=>Object.values(catalog).map(s=>({id:s.id,label:s.label,job:s.job,...(s.rank!=null?{rank:s.rank,wins:requiredWins(s)}:{})}));
 // Stances expire when the round ends and do not alter save stats.
 const skillPriority=id=>id==='great-guard'||id==='stand-in'||id==='deflect'?1.5:id==='lullaby-link'?1.25:id==='reckless-strike'?1:id==='warrior-gust'?.5:0;
-const protectionSkills=Object.freeze(['stand-in','tailwind','great-guard','deflect','beast-mode','hire-army','love-whip','rekko-link','gospel-link','fire-link','metal-link','wave-link','medroa-link','sleep-link','gospel-sword','cross-burst','lullaby-link']);
-const partners=Object.freeze({'rekko-link':{sage:6,fighter:8},'gospel-link':{cleric:6,sage:6},'fire-link':{hero:4,'vocation-hero':4},'metal-link':{hero:7,'vocation-hero':7},'wave-link':{hero:6,'vocation-hero':6},'medroa-link':{sage:8,hero:8,'vocation-hero':8},'sleep-link':{hero:6,'vocation-hero':6,warrior:8},'gospel-sword':{mage:6,sage:6},'cross-burst':{cleric:8,sage:8},'lullaby-link':{hero:6,'vocation-hero':6}});
+const protectionSkills=Object.freeze(['stand-in','tailwind','great-guard','deflect','beast-mode','hire-army','love-whip','rekko-link','gospel-link','fire-link','metal-link','wave-link','medroa-link','sleep-link','gospel-sword','cross-burst','lullaby-link','swift-link','hero-dance']);
+const partners=Object.freeze({'rekko-link':{sage:6,fighter:8},'gospel-link':{cleric:6,sage:6},'fire-link':{hero:4,'vocation-hero':4},'metal-link':{hero:7,'vocation-hero':7},'wave-link':{hero:6,'vocation-hero':6},'medroa-link':{sage:8,hero:8,'vocation-hero':8},'sleep-link':{hero:6,'vocation-hero':6,warrior:8},'gospel-sword':{mage:6,sage:6},'cross-burst':{cleric:8,sage:8},'lullaby-link':{hero:6,'vocation-hero':6},'swift-link':{thief:7,hero:7,'vocation-hero':7},'hero-dance':{hero:6,'vocation-hero':6,dancer:6,jester:7,superstar:5}});
+const linkHero=a=>['hero','vocation-hero'].includes(a?.job);
+const linkPerformer=a=>['dancer','jester','superstar'].includes(a?.job);
 const isLinkSkill=id=>Object.hasOwn(partners,id);
 const metalLinkFoe=t=>[49,108].includes(t.monsterRecordId)||/^(メタルスライム|はぐれメタル)([A-ZＡ-Ｚ])?$/.test(t.name);
 const linkBuffKeys=['battleMirror','battleMagicBoostUntil','battleCritical','battleTailwindUntil','battleBreathWard','battleMagicWardUntil','battleMagicWardStages','battleBeastFrom','battleBeastUntil','battleMpFocusStart','battleMpFocusEnd'];
@@ -130,7 +134,9 @@ function removeLinkBuffs(t){
  }
 }
 const isLink=cmd=>cmd?.type==='skill'&&isLinkSkill(cmd.skill);
-function canLinkPartner(a,id='rekko-link'){
+function canLinkPartner(a,id='rekko-link',lead){
+ if(id==='hero-dance'&&lead&&!(linkHero(lead)&&linkPerformer(a)||linkPerformer(lead)&&linkHero(a)))return false;
+ if(id==='swift-link'&&lead&&!(lead.job==='thief'&&linkHero(a)||a?.job==='thief'&&linkHero(lead)))return false;
  return !!a&&isLinkSkill(id)&&aliveToRepeat(a)&&!a.battleLinkUsed&&(Array.isArray(a.debugSkills)?a.debugSkills.includes(id):
   (a.masteryWins?.[a.job]??0)>=(jobWins(a.job,partners[id][a.job])??Infinity));
 }
@@ -142,7 +148,7 @@ function validateLinks(commands,actors,turn,special){
  for(const c of commands){
   if(!isLink(c))continue;
   const actor=actors.find(v=>v.id===c.actor),p=actors.find(v=>v.id===c.partner);
-  if(!actor||!aliveToRepeat(actor)||actor===p||!canLinkPartner(p,c.skill)||special?.immune(p,turn)||special?.dragon(p,turn)||used.has(p.id)||by.get(p.id)?.type!=='linkWait'||by.get(p.id)?.leader!==actor.id)throw new TypeError('Invalid link partner');
+  if(!actor||!aliveToRepeat(actor)||actor===p||!canLinkPartner(p,c.skill,actor)||special?.immune(p,turn)||special?.dragon(p,turn)||used.has(p.id)||by.get(p.id)?.type!=='linkWait'||by.get(p.id)?.leader!==actor.id)throw new TypeError('Invalid link partner');
   used.add(p.id);
  }
  for(const c of commands)if(c?.type==='linkWait'&&!used.has(c.actor))throw new TypeError('Unpaired link command');
@@ -180,7 +186,7 @@ function executeSkill(c,op,{party,foes,groupWithTargets,living,rnd,add,rules,sna
   if(isLinkSkill(h.id)){
     const partner=party.find(p=>p.id===op.partner),chosen=foes.find(t=>t.id===op.target);
     const target=chosen?.hp>0?chosen:living(groupWithTargets(chosen?.group)?.members??[])[0];
-    if(h.target==='enemy'&&!target||!canLinkPartner(partner,h.id)||special?.immune(partner,turn)||special?.dragon(partner,turn)||special&&!special.canAct(partner,[...party,...foes],turn)){add('link-fail',{actor:c.id,partner:op.partner});return;}
+    if(h.target==='enemy'&&!target||!canLinkPartner(partner,h.id,c)||special?.immune(partner,turn)||special?.dragon(partner,turn)||special&&!special.canAct(partner,[...party,...foes],turn)){add('link-fail',{actor:c.id,partner:op.partner});return;}
     if(!linkAffordable(c,h.id)||!linkAffordable(partner,h.id)||['medroaLink','crossBurst'].includes(h.mode)&&(!linkCastAvailable(c,turn)||!linkCastAvailable(partner,turn))){add('link-fail',{actor:c.id,partner:partner.id});return;}
     c.battleLinkUsed=partner.battleLinkUsed=true;
     const spent=h.mode==='crossBurst'?c.mp+partner.mp:0;
@@ -215,6 +221,28 @@ function executeSkill(c,op,{party,foes,groupWithTargets,living,rnd,add,rules,sna
       const raw=spent?spent*2:amount(base-20,base+20);
       const amountAfterWard=g.DQ3BattleSpells?.mitigateMagic(t,raw,turn)??raw;
       linkedDamage(c,t,stanceDamage(t,amountAfterWard,turn),'spell-damage');
+     }return;
+    }
+    if(h.mode==='heroDance'){
+     for(const t of living(party)){
+      if(special?.immune(t,turn)||(t.battleLinkDampen??0)>=turn)continue;
+      const base=t.battleBaseAttack??t.attack,up=Math.min(999,Math.floor(base*1.5)),gain=up-t.attack;
+      if(gain<=0)continue; // Keep stronger (or already identical) effects.
+      t.battleBaseAttack=base;
+      t.battleHeroDance={until:turn+3,gain};
+      t.attack=up;
+      add('spell-buff',{actor:c.id,target:t.id,stat:'attack',amount:gain,delta:gain});
+     }return;
+    }
+    if(h.mode==='swiftLink'){
+     if(special?.immune(target,turn)){add('spell-special',{actor:c.id,target:target.id,kind:'iron-hit'});return;}
+     for(const a of [c,partner])for(let i=0;i<2&&target.hp>0;i++){
+      if(warriorHit){warriorHit(a,target,1,false);continue;}
+      const miss=rules.playerHitGate?rules.playerHitGate(snapshot(a),snapshot(target),rnd):
+       rules.dodge?.(snapshot(a),snapshot(target),rnd())||a.blinded&&(rules.blindedMiss?.(snapshot(a),rnd)??rnd()<.625);
+      if(miss){add('hd-skill-effect',{actor:a.id,target:target.id,kind:'miss',ok:false});continue;}
+      const raw=metalLinkFoe(target)?1:rules.damage(snapshot(a),snapshot(target),rnd());
+      linkedDamage(a,target,stanceDamage(target,raw,turn));
      }return;
     }
     if(h.mode==='sleepLink'||h.mode==='gospelSword'){

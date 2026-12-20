@@ -229,6 +229,7 @@ function cast(input={}){
    delta=changeStat(u,stat,now-Math.floor((s.id==='rukanan'?now:base)*s.min/100));
   }else if(eff==='agilityUp'||eff==='attackUp'){
    stat=eff==='agilityUp'?'agility':'attack';const base=baseOf(u,stat);
+   if(stat==='attack')delete u.battleHeroDance; // Baikiruto replaces the dance.
    delta=changeStat(u,stat,eff==='agilityUp'?Math.min(255,(Number(u[stat])||0)+base):base*2);
   }else if(eff==='magicWard'){
    const round=Number.isInteger(args.round)?args.round:1,last=u.battleMagicWardUntil;
@@ -271,7 +272,14 @@ function confusedTarget(actor,same,other,rng=Math.random){
 }
 function blindMiss(actor,rng){return actor.blinded===true&&Math.floor(roll(rng)*256)<160;}
 function mitigateBreath(target,damage){return target?.battleBreathWard?Math.floor(damage/2):damage;}
+function clearHeroDance(target){
+ const dance=target.battleHeroDance;if(!dance)return false;
+ target.attack=Math.max(0,target.attack-dance.gain);
+ delete target.battleHeroDance;
+ return true;
+}
 function removeBuffs(target){
+ delete target.battleHeroDance;
  let done=false;
  if(target.battleBeastUntil!=null){delete target.battleBeastFrom;delete target.battleBeastUntil;done=true;}
  for(const [k,t] of [['battleBaseDefense','defense'],['battleBaseAttack','attack'],['battleBaseAgility','agility']])if(Number.isFinite(target[k])){target[t]=target[k];delete target[k];done=true;}
@@ -279,7 +287,7 @@ function removeBuffs(target){
  if(target.battleMagicWardUntil!=null){delete target.battleMagicWardUntil;delete target.battleMagicWardStages;done=true;}
  return done;
 }
-const api=Object.freeze({catalog,list,sortBook,command,validate,validateSpell:validate,cast,useSpell:cast,mitigateBreath,mitigateMagic,removeBuffs,losesTurn,confusedTarget,blindMiss,
+const api=Object.freeze({catalog,list,sortBook,command,validate,validateSpell:validate,cast,useSpell:cast,mitigateBreath,mitigateMagic,removeBuffs,clearHeroDance,losesTurn,confusedTarget,blindMiss,
  provenance:'FC版の対象・MP・基本範囲。習得はレベル目安、個別耐性・乱数・バフ上限・復活成功率は仮。'});
 globalThis.DQ3BattleSpells=api;if(typeof module!=='undefined')module.exports=api;
 })();
