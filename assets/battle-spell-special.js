@@ -10,7 +10,7 @@ const entries=[
 
 ];
 const immune=(actor,round)=>Number.isInteger(round)&&Number.isInteger(actor?.battleIronUntil)&&round<=actor.battleIronUntil;
-const exceptions=new Set(['megante','astron','fubahha','moshas','parupunte','mahocanta','doragoramu','rura']);
+const exceptions=new Set(['megante','astron','fubahha','moshas','parupunte','mahocanta','doragoramu','rura','madante']);
 const timeOwner=(actors,round)=>actors.find(a=>a.hp>0&&Number.isInteger(a.battleTimeFrom)&&round>=a.battleTimeFrom&&round<=a.battleTimeUntil);
 const prioritizes=(cmd,actor,actors=[],r)=>timeOwner(actors,r)?.id===actor?.id&&actor?3:cmd?.type==='spell'&&cmd.spell==='astron'?1:0;
 function canAct(actor,all,round){
