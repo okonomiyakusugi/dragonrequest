@@ -2985,6 +2985,8 @@
       if(n?.id==='motherHome'){residents?.face(n.id,s.dir);motherVisit();return;}
       if(n?.id){
         residents?.face(n.id,s.dir);
+        // Resolve the gift through the elder, not one approach tile.
+        if(s.room==='r110'&&n.id==='r110actor0'&&doQuest('talk',{actorId:n.id}))return;
         if(s.room==='r69'){
           const talkLines={
             0:[1045,['＊「くそー！　あの　ナジミのとうの','　　ろうじんめ！']],

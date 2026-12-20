@@ -96,7 +96,7 @@ function action(q,e){
   if(here(47,49,21,'right')&&(flags.f60b6&32))return make(421);
   if(here(113,9,7,'up'))return make(flags.f60bf&64?1551:1549,{after:flags.f60bf&64?null:'letter'});
   if(here(216,9,8,'up'))return make(flags.f60bf&2?1637:1634,{answer:flags.f60bf&2?'keyAgain':'keyOffer'});
-  if(here(110,4,4,'up'))return make(flags.f60bf&32?1482:1481,{after:flags.f60bf&32?null:'ball'});
+  if(e.room==='r110'&&e.actorId==='r110actor0')return make(flags.f60bf&32?1482:1481,{after:flags.f60bf&32?null:'ball'});
   if(here(160,7,7,'up'))return make(flags.f60b6&2?1633:1632);
  }
  if(e.kind==='answer'){
@@ -128,7 +128,7 @@ function action(q,e){
  if(e.kind==='checkpointDoor'){flags.gateDoors|=(e.x===3||e.x===5?1:2);return make(null,{open:true});}
  if(e.kind==='pyramidGate'){flags.f60b7|=16;return make(null,{open:true});}
  if(e.kind==='letter')return give(LETTER,64,1550);
- if(e.kind==='ball')return give(BALL,32,null);
+ if(e.kind==='ball'&&e.room==='r110'&&!(flags.f60bf&32))return give(BALL,32,null);
  if(e.kind==='seal'&&items.includes(BALL)&&!(flags.f60b6&2)){
   flags.f60b6|=2;items.splice(items.indexOf(BALL),1);return make(null,{open:true});
  }
