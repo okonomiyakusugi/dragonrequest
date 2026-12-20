@@ -231,6 +231,12 @@ function create(cfg={}){
        for(const id of event.emptiedMp??[])mp[id]=0;
        emit({frames:60,...(event.skill==='wave-link'?{attackCue:'battle-freezing-wave'}:['medroa-link','cross-burst'].includes(event.skill)?{spellFx:'cast'}:{}),lines:event.partner2?['３にんの　れんけい！',event.name+'！']:[actorName+'と　'+who(event.partner)+'の　れんけい！',event.name+'！']});
      }
+     else if(event.type==='polka-ready')emit({frames:48,lines:['こうげきりょくと　しゅびりょくが','あがった！']});
+     else if(event.type==='polka-recover'){
+       hp[event.actor]=event.remainingHp;mp[event.actor]=event.remainingMp;
+       const gains=[event.hp?'ＨＰ '+japaneseDigits(event.hp):null,event.mp?'ＭＰ '+japaneseDigits(event.mp):null].filter(Boolean).join('　');
+       emit({frames:40,lines:[actorName+'は　ようせいのちからで',gains+'　かいふく！']});
+     }
      else if(event.type==='roulette-ready')emit({frames:48,lines:['このたたかいに　かてば','けいけんちと　ゴールドが２ばい！']});
      else if(event.type==='hero-dance-end')emit({frames:43,lines:[actorName+'の　こうげきりょくが','もとに　もどった！']});
      else if(event.type==='link-dampen')emit({frames:43,lines:[targetName+'の　つよめるちからが','かきけされた！']});
