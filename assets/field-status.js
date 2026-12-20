@@ -30,6 +30,7 @@ function drawHud(ctx,api,party){
 const STAR=['0001000','0001000','1111111','0111110','0011100','0110110','0100010'];
 const STAR_EDGE=['0001000','0001000','1110111','0100010','0010100','0100010','0100010'];
 function star(ctx,x,y,filled){ctx.fillStyle='#fff';(filled?STAR:STAR_EDGE).forEach((row,j)=>Array.from(row).forEach((p,i)=>{if(p==='1')ctx.fillRect(x+i,y+j,1,1);}));}
+const ABILITY_ROWS=4,ABILITY_COLS=2,ABILITY_LABEL=9;
 const box={menu:[32,48,80,64],detail:[32,48,80,96],numbers:[112,48,112,176],equipment:[32,144,80,80],gold:[160,16,64,32]};
 function create(cfg={}){
  let phase='closed',cursor=0,member=0,chosen=[],error='',onlyHero=false;
@@ -44,7 +45,7 @@ function create(cfg={}){
   if(!a)return;
   for(const [type,title,fn] of [['spells','じゅもん',cfg.getKnownSpells],['skills','とくぎ',cfg.getKnownSkills]]){
    if(typeof fn!=='function')continue;
-   const pages=groups(known(fn,a.id),8);
+   const pages=groups(known(fn,a.id),ABILITY_ROWS*ABILITY_COLS);
    pages.forEach((rows,i)=>detailPages.push({type,title,rows,i,total:pages.length}));
   }
   if(masteryEnabled){
@@ -148,9 +149,15 @@ function create(cfg={}){
   }
   if(noticePage()&&reading()&&a){
    const v=noticePage();
-   w(32,32,192,176,a.name);
+   w(32,32,192,phase==='mastery'?176:112,a.name);
    t(v.title,48,48);
-   if(v.total>1){const q=fmt(v.i+1,1)+'／'+fmt(v.total,1);t(q,208-8*Array.from(q).length,48);}
+   if(v.total>1){
+    const now=fmt(v.i+1,1),total=fmt(v.total,1);
+    const x=208-8*(now.length+1+total.length),slash=x+now.length*8;
+    t(now,x,48);t(total,slash+8,48);
+    ctx.fillStyle='#fff';
+    for(let j=0;j<6;j++)ctx.fillRect(slash+6-j,49+j,1,1);
+   }
    if(!v.rows.length)t(phase==='mastery'?'まだ　きろくが　ありません。':'おぼえていません。',48,80);
    if(phase==='mastery'){
     v.rows.forEach((r,i)=>{
@@ -163,7 +170,10 @@ function create(cfg={}){
      t('しょうり：'+fmt(active.wins,5),48,168);
      t(active.rank>=8?'さいこうランク':active.nextWins==null?'つぎ：－':'つぎまで：'+fmt(active.nextWins,5),48,184);
     }
-   }else v.rows.forEach((label,i)=>t(Array.from(label).slice(0,20).join(''),48,64+i*16));
+   }else v.rows.forEach((label,i)=>{
+    const x=48+Math.floor(i/ABILITY_ROWS)*88,y=64+(i%ABILITY_ROWS)*16;
+    t(Array.from(label).slice(0,ABILITY_LABEL).join(''),x,y);
+   });
   }
   if(phase==='member'||phase==='order'){
    const sy=phase==='order'?80:64,visible=phase==='order'?p.filter(v=>!chosen.includes(v.id)):p;
