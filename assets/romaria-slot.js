@@ -10,15 +10,40 @@
   const first=rng.byte()&15;
   let indices=[first,first,first],phase='bet',stake=0,gain=0,won=[],note='',choice=0;
   let reel=null,age=0;
+  let enhanced=false,remaining=0,announced=false,isJackpot=false;
+  const FC_JITTER=1063, JACKPOT=7, CHANCE_GAMES=5;
+  const run=(positions,source)=>native.createSpin({machine,positions,
+    frameEntropy:()=>source.advance(FC_JITTER),randomByte:()=>source.byte()});
+  const predict=(positions)=>{
+   const sim=run(positions,native.rng(rng.snapshot()));
+   for(let i=0;i<550&&!sim.state().done;i++)sim.tick();
+   return sim.state();
+  };
+  const jackpot=w=>w.some(e=>e.role===JACKPOT);
+  function guaranteedStart(start,predicted){
+   return native.strips[machine].map((strip,i)=>{
+    const mask=strip.length-1,delta=(predicted.index[i]-start[i])&mask;
+    const target=(strip.indexOf(JACKPOT)-1)&mask;
+    return (target-delta)&mask;
+   });
+  }
   const view=()=>{
    const v=reel?.state();
    return {phase,stake,gold:getGold(),grid:v?.grid??native.reels(machine,indices),
     offset:v?.offset??[0,0,0],indices:v?.index??indices.slice(),running:v?.stopped.map(x=>!x)??[false,false,false],
-    wins:won.map(v=>v.line),gain,note,choice,age,machine,stopped:v?.stopped.filter(Boolean).length??0};
+    wins:won.map(v=>v.line),gain,note,choice,age,machine,enhanced,remaining,announced:announced&&age>=94,isJackpot,stopped:v?.stopped.filter(Boolean).length??0};
   };
   function start(){
-   phase='spin';age=0;gain=0;won=[];note='';
-   reel=native.createSpin({machine,positions:indices,frameEntropy:()=>rng.advance(1063),randomByte:()=>rng.byte()});
+   phase='spin';age=0;gain=0;won=[];note='';announced=false;isJackpot=false;
+   let setup=indices;
+   if(enhanced){
+    const forecast=predict(indices);
+    const boosted=remaining>0;if(boosted)remaining--;
+    const extra=roll()<(boosted?16:2);
+    if(extra)setup=guaranteedStart(indices,forecast);
+    announced=extra||jackpot(native.results(forecast.grid,stake));
+   }
+   reel=run(setup,rng);
    cue('dialogue-confirm');
   }
   function input(key){
@@ -28,6 +53,12 @@
     if(key==='b'||key==='a'&&choice===1){cue('confirm');leave();return;}
     if(key==='a'){phase='bet';reel=null;stake=0;gain=0;won=[];note='';cue('confirm');}
     return;
+   }
+   if(!stake&&(key==='right'||key==='left')){
+    enhanced=key==='right';
+    if(!enhanced)remaining=0;
+    note=enhanced?'えんしゅつ　あり。':'FCの　あたりかた。';
+    cue('confirm');return;
    }
    if(key==='b'&&!stake){cue('confirm');leave();return;}
    if(key==='up'){
@@ -49,8 +80,9 @@
     if(q.done){
      indices=q.index;won=native.results(q.grid,stake);
      const current=getGold(),next=Math.min(MAX,current+won.reduce((n,v)=>n+v.amount,0));
-     gain=next-current;setGold(next);phase='result';choice=0;
-     if(gain)cue('chest-open');
+     gain=next-current;setGold(next);phase='result';choice=0;isJackpot=jackpot(won);
+     if(enhanced&&isJackpot){remaining=CHANCE_GAMES;cue('slot-jackpot');}
+     else if(gain)cue('chest-open');
      break;
     }
    }
@@ -120,14 +152,22 @@
     tile(ctx,'#5b0000',86,157,66,14);
     t(wide(v.gold),86,160);
    }
+   if(v.enhanced){
+    const status=v.phase==='spin'&&v.announced?'おおあたり　かくてい！':v.remaining?'かくへん　あと'+wide(v.remaining)+'かい':'えんしゅつ　あり';
+    if(v.phase==='spin'&&v.announced){
+     const color='#ffc44d';
+     tile(ctx,color,32,37,152,2);tile(ctx,color,32,151,152,2);tile(ctx,color,32,39,2,112);tile(ctx,color,182,39,2,112);
+    }
+    h.windowBox(32,10,152,26);t(status,40,21);
+   }
    h.windowBox(24,177,208,44);
-   if(v.phase==='spin')t('リールが　まわっている…',40,192);
+   if(v.phase==='spin')t(v.announced?'７が　そろうぞ！':'リールが　まわっている…',40,192);
    else if(v.phase==='result'){
-    t((v.gain?wide(v.gain)+'まい！　':'')+'もういちど？',40,188);
+    t((v.isJackpot&&v.enhanced?'おおあたり！　':v.gain?wide(v.gain)+'まい！　':'')+'もういちど？',40,188);
     t('はい　　　いいえ',64,204);h.cursor(v.choice?104:56,204);
    }else{
     t(v.note||'うえで　いれる　　いま '+wide(v.stake)+'まい',40,188);
-    t('A：まわす　　B：やめる',40,204);
+    t(!v.stake?'みぎ：えんしゅつ　ひだり：FC':'A：まわす　　B：やめる',40,204);
    }
    return;
   }

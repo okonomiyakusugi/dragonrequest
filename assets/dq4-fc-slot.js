@@ -9,6 +9,7 @@
   let [lo,hi,step]=seed.map(n=>n&255);
   return {
    advance:n=>{lo=(lo+n)&255;},
+   snapshot:()=>[lo,hi,step],
    byte(){
     // FC IV fixed-bank C891/C8AD; shift with polynomial $1021.
     for(let pass=0;pass<2;pass++)for(let i=0;i<8;i++){

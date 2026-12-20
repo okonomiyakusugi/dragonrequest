@@ -273,7 +273,7 @@
     }
     const panelLines=v=>panelReveal?.lines()||v.lines;
     const panelDone=()=>!panelReveal||panelReveal.done();
-    const actorRows={...(globalThis.DQ3_NPC_DATA?.rooms||{}),...(campaign?.data.actors||{})};
+    const actorRows={...(globalThis.DQ3_NPC_DATA?.rooms||{}),...(campaign?.data.actors||{}),...(endor?.rooms?.endorCasino?{endorCasino:endor.actors('endorCasino')}:{})};
     if(gfx.actors&&globalThis.DQ3_CHAPTER_GFX)Object.assign(gfx.actors,globalThis.DQ3_CHAPTER_GFX);
     const roofAt=(x,y)=>!!(parseInt(room().tileIDs?.[y]?.slice(x*2,(x+1)*2)||'0',16)&32);
     let assaram=null,arenaVisit=null;
@@ -1346,7 +1346,6 @@
     }
     function npcs(){
       const known=residents?.view(residentVisible)||[];
-      if(endor?.rooms[s.room])return endor.actors(s.room);
       const fixed=[...legacyNpcs(),...assaramActors()];
       const replaced=globalThis.DQ3_NPC_DATA?.replaces?.[s.room]||[];
       return [...fixed.filter(n=>!replaced.includes(n.sprite)),...known].filter(n=>!globalThis.DQ3Interiors||globalThis.DQ3Interiors.visible(roofView(),n));
@@ -2989,8 +2988,15 @@
       if(tryFieldRescue(x,y))return;
       if(openRomariaSlot())return;
       if(tryEndorCounter(x,y)||tryEndorPoker(x,y))return;
-      const casinoLines=endor?.talkAt(s.room,s.x,s.y,s.dir,x,y);
-      if(casinoLines?.length){say('endor-resident',null,casinoLines);return;}
+      const casinoTalk=endor?.rooms[s.room]?endor.talkAt(s.room,s.x,s.y,s.dir,x,y,npcs()):null;
+      if(casinoTalk){
+        if(casinoTalk.actor)residents?.face(casinoTalk.actor,s.dir);
+        if(casinoTalk.responses){
+          say('endor-resident:'+casinoTalk.id,yes=>say(yes?'endor-resident:1287':'endor-resident:1288',null,yes?casinoTalk.responses.yes:casinoTalk.responses.no),
+           casinoTalk.pages.map((lines,i)=>({lines,choice:i===casinoTalk.pages.length-1})));
+        }else say('endor-resident:'+casinoTalk.id,null,casinoTalk.pages);
+        return;
+      }
       if(elderReserves(x,y)){
        const d={up:'down',down:'up',left:'right',right:'left'}[s.dir];
        if(elderX%16===0)elderDir=d;
@@ -3764,9 +3770,10 @@
           if(n.hidden||!n.key||!Number.isFinite(n.x)||!Number.isFinite(n.y))continue;
           let x=n.x*16-camx,y=n.y*16-camy-4;
           if(x>=-16&&x<256&&y>=-16&&y<240){
-            if(['endor-poker-dealer','endor-coin-seller','endor-prize-clerk'].includes(n.key)){
-              const local={'endor-poker-dealer':'dealer','endor-coin-seller':'coins','endor-prize-clerk':'prizes'}[n.key];
-              const a=bitmap('./assets/dq4-endor-'+local+'.png');if(a?.state==='ready')c.drawImage(a.image,x,y);
+            if(Number.isInteger(n.endorSprite)){
+              const a=bitmap('./assets/dq4-endor-actors.png');
+              if(a?.state==='ready')c.drawImage(a.image,n.endorSprite*16,0,16,16,x,y,16,16);
+              else sprite('r72actor6',n.dir||'down',phase,x,y);
             }
             else if(n.key==='field-rescue-slime')globalThis.DQ3FieldRescue.draw(c,x,y);
             else if(n.key.startsWith('ramia:'))globalThis.DQ3RamiaArt?.draw(c,n.key.slice(6),n.dir||'down',n.phase??phase,x,y);
