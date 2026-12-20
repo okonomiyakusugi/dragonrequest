@@ -21,7 +21,7 @@ function drawEnemy(ctx,id,x,y){
 // as strike/strike, breath/breath, and the two mixed orders. Exact RNG/weights,
 // breath endpoint distribution, and party resistances are not established.
 const evidence='FC Rev 0A：通常打撃・ほのお・毎ラウンド2回行動・戦闘画像を確認。選択率、乱数列、耐性と行動順は暫定。';
-function createModel({party,groups,rng=Math.random,rules={},onFinish,fighterSkills=false}){
+function createModel({party,groups,rng=Math.random,rules={},onFinish,fighterSkills=false,treasury}){
  const gr=groups?.[0],orig=gr?.members?.[0];
  if(!orig||gr.id!=='orochi'||groups.length!==1||gr.members.length!==1||!Array.isArray(party)||!party.length||party.length>4)
    throw new TypeError('Orochi expects one enemy and a party of one to four');
@@ -116,7 +116,7 @@ function createModel({party,groups,rng=Math.random,rules={},onFinish,fighterSkil
         for(let n=0;n<repeats;n++){
         if(n&&(!foes.hp||!skills.aliveToRepeat(actor)||special?.immune(actor,turn)))break;
         if(chosen.type==='dragon')special?.dragonBreath(actor,[foes],turn,{rng:roll,emit:add,scheduled:true,hit:(b,n)=>hurt(actor,b,n,'effectDamage',false)});
-        else if(chosen.type==='skill')skills.executeSkill(actor,chosen,{party:heroes,foes:[foes],groupWithTargets:id=>id===gr.id?spellGroups[0]:null,living:list=>list.filter(x=>x.hp>0),rnd:roll,add,rules,snapshot:copy,special,turn});
+        else if(chosen.type==='skill')skills.executeSkill(actor,chosen,{party:heroes,foes:[foes],groupWithTargets:id=>id===gr.id&&foes.hp>0?spellGroups[0]:null,living:list=>list.filter(x=>x.hp>0),rnd:roll,add,rules,snapshot:copy,special,turn,treasury});
         else if(chosen.type==='defend')add('defend',{actor:actor.id});
         else if(chosen.type==='spell'){const args=spellInput(actor,chosen);if(n&&!spellRules.validate(args)?.ok)break;spellRules.cast(args);}
         else if(chosen.type==='item')itemRules.use(itemInput(actor,chosen));
