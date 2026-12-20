@@ -106,9 +106,24 @@ function create(cfg={}){
  const rewardCopy=(ledger)=>{const living=ledger.rows.filter(v=>v.alive);return [living.length>1?'それぞれ':(living[0]?.name||ledger.rows[0]?.name||'')+'は',
   japaneseDigits(ledger.perMember)+'ポイントの　けいけんちをかくとく！',japaneseDigits(ledger.gainGold)+'ゴールドを　てにいれた！'];};
  const growthWait=()=>ledgerCache?.growth?.[growthIndex]?.head?levelMusicFrames:16;
+ const mpCostView=s=>{
+   const spell=spellView(),skill=skillView();
+   if(!spell&&!skill||phase==='spells'&&spellHeader||phase==='skills'&&skillHeader)return null;
+   const row=spell?choiceSpells[spellRow]:phase==='skills'?skillRows(s)[skillRow]:chosenSkill;
+   if(row?.id==='cross-burst'){
+     const first=active(s)[actor]?.mp;
+     const second=phase==='linkPartner'?currentLinkPartners(s)[target]?.mp:undefined;
+     return {mp:[first,second].filter(Number.isInteger),all:true,linked:true};
+   }
+   if(row?.id==='cover')return {mp:[0],all:false};
+   if(!Number.isInteger(row?.mp)||row.mp<0)return null;
+   const all=row.id==='madante'||row.id==='sacrifice-dance';
+   const current=active(s)[actor]?.mp;
+   return {mp:[all&&Number.isInteger(current)?current:row.mp],all};
+ };
  function state(){
-   const s=model.state(),ledger=ledgerFor(s);return {...s,party:showGrowth(HUD?.enrich(s.party,p)??s.party),modelPhase:s.phase,phase,age,cursor,target,actor,
-     shownPlayer:active(s)[actor]?.id??null,...(itemView()?{itemChoices:choiceItems.map(v=>({...v})),itemRow,itemAction}:{}),
+   const s=model.state(),ledger=ledgerFor(s),abilityCost=mpCostView(s);return {...s,party:showGrowth(HUD?.enrich(s.party,p)??s.party),modelPhase:s.phase,phase,age,cursor,target,actor,
+     shownPlayer:active(s)[actor]?.id??null,...(abilityCost?{abilityCost}:{}),...(itemView()?{itemChoices:choiceItems.map(v=>({...v})),itemRow,itemAction}:{}),
      ...(phase==='itemGroup'?{itemTargets:weaponGroups(s).map(v=>({id:v.id,label:v.name}))}:{}),
      ...(phase==='itemTarget'?{itemTargets:itemTargets(s).map(v=>({id:v.id,label:v.name}))}:{}),
      ...((skills||hd)&&phase==='runMenu'?{runOptions:['にげる']}:{}),
@@ -543,7 +558,17 @@ function create(cfg={}){
      function drawAbilityList(rows,selected,header,showTarget=false){
        const first=pageStart(selected), local=selected-first;
        const colX=i=>72+Math.floor(i/SPELL_ROWS)*88,rowY=i=>160+(i%SPELL_ROWS)*16;
-       win(56,144,184,80,title);
+       const cost=v.abilityCost;
+       // Extend the list down by one row, keeping its two columns and the
+       // page tab exactly where they were. The quote follows the cursor.
+       win(56,144,184,96,title);
+       if(cost){
+         const amounts=cost.mp.map(japaneseDigits);
+         const detail=cost.linked?(amounts.length===2?amounts.join('と'):'ふたりともぜんぶ'):
+           cost.all?'ぜんぶ　'+amounts[0]:amounts[0];
+         const text='MP　'+detail;
+         f(text,224-Array.from(text).length*8,224);
+       }
        rows.slice(first,first+SPELL_PAGE).forEach((label,i)=>f(cellName(label),colX(i),rowY(i)));
        if(!header&&(age%32<16||showTarget)&&rows[selected]!=null)gfx.drawTile(uiCtx,114,colX(local)-8,rowY(local));
        if(rows.length>SPELL_PAGE){
