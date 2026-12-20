@@ -181,11 +181,13 @@ function resolve({s,caster,party,target,spellIds,groups,round,rng=Math.random,em
 function finishRound(actors,round,emit=()=>{}){
  let done=false;
  for(const a of actors){
-  if(a.battlePolka>=round&&a.hp>0&&a.condition!=='dead'&&!immune(a,round)){
+  const lambda=a.battleLambdaUntil>=round;
+  if((lambda||a.battlePolka>=round)&&a.hp>0&&a.condition!=='dead'&&!immune(a,round)){
    const hp=Math.max(0,Math.min((a.maxHp??a.hp)-a.hp,Math.max(1,Math.floor((a.maxHp??a.hp)*.08))));
    const mp=Math.max(0,Math.min((a.maxMp??a.mp)-a.mp,Math.max(1,Math.floor((a.maxMp??a.mp)*.08))));
-   if(hp||mp){a.hp+=hp;a.mp+=mp;emit('polka-recover',{actor:a.id,hp,mp,remainingHp:a.hp,remainingMp:a.mp});}
+   if(hp||mp){a.hp+=hp;a.mp+=mp;emit(lambda?'lambda-recover':'polka-recover',{actor:a.id,hp,mp,remainingHp:a.hp,remainingMp:a.mp});}
   }
+  if(a.battleLambdaUntil<=round)delete a.battleLambdaUntil;
   if(a.battleHolyPrayerUntil<=round)delete a.battleHolyPrayerUntil;
   if(a.battlePolka<=round)delete a.battlePolka;
   if(a.battlePolkaDefense?.until<=round)g.DQ3BattleSpells?.clearPolkaDefense(a);
@@ -216,7 +218,7 @@ function clearForm(a){
   delete a.battleFormBase;
  }
 }
-function clear(a){g.DQ3BattleSpells?.clearHeroDance(a);g.DQ3BattleSpells?.clearPolkaDefense(a);delete a.battlePolka;delete a.battleHolyPrayerUntil;for(const k of ['battleMirror','battleTailwindUntil','battleStandIn','battleDeflect','battleLinkUsed','battleRoulette','battleLinkDampen','battleBeastFrom','battleBeastUntil','battleIronUntil','battleTimeUntil','battleTimeFrom','battleSurprisedAt','battleCritical','battleDarkness','battleSeal','battleSleep','battleConfused','blinded'])delete a[k];clearForm(a);}
+function clear(a){g.DQ3BattleSpells?.clearHeroDance(a);g.DQ3BattleSpells?.clearPolkaDefense(a);delete a.battlePolka;delete a.battleHolyPrayerUntil;delete a.battleLambdaUntil;for(const k of ['battleMirror','battleTailwindUntil','battleStandIn','battleDeflect','battleLinkUsed','battleRoulette','battleLinkDampen','battleBeastFrom','battleBeastUntil','battleIronUntil','battleTimeUntil','battleTimeFrom','battleSurprisedAt','battleCritical','battleDarkness','battleSeal','battleSleep','battleConfused','blinded'])delete a[k];clearForm(a);}
 const rows=Object.freeze(entries.map(([id,name,mp,target,effect,_a,_b,level])=>Object.freeze({id,name,label:name,mp,target,effect,level})));
 function wrap(base){
  const byId=Object.fromEntries(rows.map(v=>[v.id,v]));
