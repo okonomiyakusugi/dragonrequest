@@ -72,7 +72,9 @@ const expanded=Object.freeze(Object.fromEntries([
  ['falcon-four','ちょうはやぶさぎり','battle-master',8,16,'enemy','fixedFour',.8,{hero:8,'vocation-hero':8}],
  ['mp-focus','せいしんとういつ','monster-wrangler',7,3,'self','mpFocus',0],
  ['black-fog','くろいきり','monster-wrangler',8,12,'all','blackFog',0],
- ['eerie-light','ぶきみなひかり','jester',5,6,'enemy','magicFrailty',0]
+ ['eerie-light','ぶきみなひかり','jester',5,6,'enemy','magicFrailty',0],
+ ['reckless-strike','すてみ','fighter',5,9,'enemy','reckless',2,{paladin:4}],
+ ['great-guard','だいぼうぎょ','hero',4,2,'self','greatGuard',0,{'vocation-hero':4}]
 ].map(([id,label,job,rank,mp,target,mode,n,other={}])=>[id,Object.freeze({id,label,job,rank,mp,target,kind:'expanded',mode,n,ranks:Object.freeze({[job]:rank,...other})})])));
 const catalog=Object.freeze({...hdCatalog,...fighterCatalog,...warriorCatalog,...expanded});
 const rankFor=(s,job)=>s.ranks?.[job]??(s.id==='warrior-double'&&['hero','vocation-hero'].includes(job)?6:s.job===job?s.rank??hdRanks[s.id]:null);
@@ -94,6 +96,9 @@ const hdSkills=(a,{hd=true,fighter=hd}={})=>a?Object.values(catalog).filter(s=>{
 const masterySkills=a=>hdSkills(a,{hd:false,fighter:true}).filter(s=>!hdRanks[s.id]||['monster-wrangler','thief'].includes(a.job));
 const fighterSkills=a=>masterySkills(a).filter(s=>s.job==='fighter');
 const skillDefinitions=()=>Object.values(catalog).map(s=>({id:s.id,label:s.label,job:s.job,...(s.rank!=null?{rank:s.rank,wins:requiredWins(s)}:{})}));
+// Stances expire when the round ends and do not alter save stats.
+const skillPriority=id=>id==='great-guard'?1.5:id==='reckless-strike'?1:id==='warrior-gust'?.5:0;
+const stanceDamage=(target,damage,turn)=>target.battleGreatGuard===turn?Math.floor(damage/10):target.battleReckless===turn?Math.min(65535,damage*2):damage;
 function executeSkill(c,op,{party,foes,groupWithTargets,living,rnd,add,rules,snapshot,flinch,hdSand,fighterDodge,special,turn,warriorCharge,warriorHit,warriorCritical}){
   const h=skillFor(catalog[op.skill],c), amount=(lo,hi)=>lo+Math.floor(rnd()*(hi-lo+1));
   if(!h||c.battleSpentSkills?.includes(h.id))return;
@@ -133,6 +138,12 @@ function executeSkill(c,op,{party,foes,groupWithTargets,living,rnd,add,rules,sna
       if(focus)warriorCharge?.delete(c.id);
       return warriorHit?warriorHit(c,t,scale,focus):harm(t,impact(t,scale*(focus?2:1)));
     };
+    if(h.mode==='greatGuard'){c.battleGreatGuard=turn;announce(c,'great-guard',true);return;}
+    if(h.mode==='reckless'){
+      c.battleReckless=turn;
+      for(const t of targets)if(immune(t))announce(t,'miss',false);else hit(t);
+      return;
+    }
     if(h.mode==='charge'){
       const t=h.target==='self'?c:living(party).find(v=>v.id===op.target);
       if(t&&warriorCharge){warriorCharge.set(t.id,turn+1);announce(t,'warrior-focus',true);}
@@ -443,6 +454,7 @@ function createBattle(cfg={}){
    let damage=rules.criticalDamage?.(snapshot(attacker),rnd())??g.DQ3_NATIVE_RULES?.criticalDamage(attacker.attack,Math.floor(rnd()*256))??attacker.attack;
    const defended=guards.has(actor.id);
    if(defended)damage=rules.defend(damage);
+   damage=stanceDamage(actor,damage,turn);
    if(!INT(damage,0,65535))throw new RangeError('Invalid critical damage');
    actor.hp=Math.max(0,actor.hp-damage);
    add('critical-hit',{actor:attacker.id,target:actor.id,damage,remainingHp:actor.hp,defended});
@@ -460,6 +472,7 @@ function createBattle(cfg={}){
    if(miss){add('hd-skill-effect',{actor:attacker.id,target:target.id,kind:'miss',ok:false});return 0;}
    let damage=Math.floor(rules.damage(snapshot(attacker),snapshot(target),rnd())*scale*(focus?2:1));
    if(guards.has(target.id))damage=rules.defend(damage);
+   damage=stanceDamage(target,damage,turn);
    if(/メタル/.test(target.name))damage=Math.min(1,damage);
    if(!INT(damage))throw new RangeError('Invalid skill damage');
    const dealt=Math.min(damage,target.hp);
@@ -491,6 +504,7 @@ function createBattle(cfg={}){
    let amt=estimate??rules.damage(snapshot(attacker),snapshot(actor),rnd());
    if(focus&&!/メタル/.test(actor.name))amt=Math.min(65535,amt*2);
    if(guards.has(actor.id))amt=rules.defend(amt);
+   amt=stanceDamage(actor,amt,turn);
    if(!INT(amt,0,65535))throw new RangeError('Damage rule returned invalid value');
    actor.hp=Math.max(0,actor.hp-amt);
    add('attack',{actor:attacker.id,target:actor.id,damage:amt,remainingHp:actor.hp,defended:guards.has(actor.id)});
@@ -538,7 +552,7 @@ function createBattle(cfg={}){
    }
    combat(actor,pickTarget(living(party),actor),guards);
  }
- const turnOrder=(list,commands)=>list.map((c,i)=>[c,rules.initiative(snapshot(c),rnd()),i,(special?.prioritizes(commands?.get(c.id),c,[...party,...foes],turn)||0)+(commands?.get(c.id)?.skill==='warrior-gust'?.5:0)])
+ const turnOrder=(list,commands)=>list.map((c,i)=>[c,rules.initiative(snapshot(c),rnd()),i,(special?.prioritizes(commands?.get(c.id),c,[...party,...foes],turn)||0)+skillPriority(commands?.get(c.id)?.skill)])
   .sort((a,b)=>b[3]-a[3]||b[1]-a[1]||(rules.laterInitiativeFirst?b[2]-a[2]:a[2]-b[2]));
  function repeatEnemy(actor,guards){
    const n=rules.enemyActionCount?.(snapshot(actor))??1;
@@ -599,7 +613,8 @@ function createBattle(cfg={}){
        if(c.side==='enemy'&&flinch.delete(c.id)){add('hd-flinch',{actor:c.id});continue;}
        if(sleepUsesTurn(c)||confusion(c,guards))continue;
        if(c.side==='enemy'){repeatEnemy(c,guards);continue;}
-       if(special?.dragon(c,turn)&&special.dragonBreath(c,living(foes),turn,{rng:rnd,emit:add,hit:(target,amount)=>{
+       if(special?.dragon(c,turn)&&special.dragonBreath(c,living(foes),turn,{rng:rnd,emit:add,hit:(target,raw)=>{
+        const amount=stanceDamage(target,raw,turn);
         target.hp=Math.max(0,target.hp-amount);
         add('effectDamage',{actor:c.id,target:target.id,damage:amount,remainingHp:target.hp});
         if(!target.hp)add('knockout',{actor:target.id});
@@ -688,7 +703,7 @@ const observations=Object.freeze({
  slimeCrowSample:Object.freeze({fieldX:170,fieldY:224,slimeHp:Object.freeze([8,6]),crowHp:Object.freeze([8]),goldTotal:6,experienceTotal:13,heroFinalHp:3}),
  notes:'Early replay confirms candidate species and one group sample. No original zone table, encounter rate, escape odds, multi-party reward division, AI or damage formula implied.',
 });
-const api=Object.freeze({hdSkills,fighterSkills,masterySkills,skillDefinitions,executeSkill,finishSkills,createBattle,createEncounterSampler,provisionalRules:APPROX,observations});
+const api=Object.freeze({hdSkills,fighterSkills,masterySkills,skillDefinitions,executeSkill,finishSkills,stanceDamage,skillPriority,createBattle,createEncounterSampler,provisionalRules:APPROX,observations});
 g.DQ3_WAR_RESEARCH=api;
 if(typeof module!=='undefined')module.exports=api;
 })(globalThis);
