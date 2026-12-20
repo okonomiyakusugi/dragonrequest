@@ -14,7 +14,7 @@
   let onStateChange=null;
   // Nominal mix trims only; decoded native waveforms/timings stay unchanged.
   const mixMusic=Object.freeze({endorCasino:0.72,victory:1.35,'level-up':0.53});
-  const mixEffect=Object.freeze({'slot-jackpot':.56,'fc-spell-cast':.66,'fc-spell-impact':.72,'travel-door':.68,'rura-cast':.23,'rura-warp':.20,'battle-breath':0.72,'battle-freezing-wave':0.46,confirm:1.45,'enemy-attack':0.25,'party-attack':0.25,
+  const mixEffect=Object.freeze({'slot-jackpot':.56,'fc-spell-cast':.66,'fc-spell-impact':.72,'travel-door':.68,'rura-cast':.23,'rura-warp':.20,'chimera-wing':.23,'battle-breath':0.72,'battle-freezing-wave':0.46,confirm:1.45,'enemy-attack':0.25,'party-attack':0.25,
     'enemy-impact':0.19,'party-impact':0.19,'party-dodge':0.25,'party-miss':0.25});
   const volumes={bgm:1,se:1};
   let ctx, output, bgmBus, seBus, selection = 'silent', music, enabled = false, muted = false, epoch = 0;
@@ -48,6 +48,24 @@
     return getVolumes();
   }
   function buffer(name) {
+    if(name==='chimera-wing'){
+      // Join the two captured phases into one SE, with a short tail so the
+      // recorded endpoint does not cut an audible waveform mid-cycle.
+      decoded[name]??=Promise.all([buffer('rura-cast'),buffer('rura-warp')]).then(([cast,travel])=>{
+        const rate=cast.sampleRate,a=cast.getChannelData(0),b=travel.getChannelData(0);
+        const join=Math.min(a.length,b.length,Math.round(rate*.008));
+        const fade=Math.min(b.length-join,Math.round(rate*.12));
+        const clip=ctx.createBuffer(1,a.length+b.length-join,rate), out=clip.getChannelData(0);
+        out.set(a);
+        for(let j=0;j<b.length;j++){
+          const mix=j<join?(j+1)/join:1, at=a.length-join+j;
+          const envelope=fade>0&&j>=b.length-fade?(b.length-1-j)/fade:1;
+          out[at]=(j<join?out[at]*(1-mix):0)+b[j]*mix*envelope;
+        }
+        return clip;
+      }).catch(error=>{delete decoded[name];throw error;});
+      return decoded[name];
+    }
     if(name==='defeat'){
       if(!decoded.defeat){
         const rate=ctx.sampleRate||48000,pcm=g.DQ3DefeatCue.render(rate),b=ctx.createBuffer(1,pcm.length,rate);
@@ -110,7 +128,7 @@
       if (!init()) return false;
       if(ctx.state!=='running')await ctx.resume();
       if(ctx.state!=='running')return false;
-      if (!enabled) { enabled = true; update(); for (const name of ['confirm','stairs','battle','victory','level-up','inn-rest','field','town','castle','cave',...Object.keys(stepEffects),...Object.keys(externalEffects)]) buffer(name).catch(()=>{}); }
+      if (!enabled) { enabled = true; update(); for (const name of ['confirm','stairs','chimera-wing','battle','victory','level-up','inn-rest','field','town','castle','cave',...Object.keys(stepEffects),...Object.keys(externalEffects)]) buffer(name).catch(()=>{}); }
       return ctx.state==='running';
     } catch (_) { return false; }
   }
@@ -129,7 +147,7 @@
     update();
   }
   async function play(id) {
-    if (!enabled || muted || (id!=='confirm'&&id!=='dialogue-confirm'&&id!=='stairs'&&id!=='slot-jackpot'&&!Object.hasOwn(stepEffects,id)&&!Object.hasOwn(externalEffects,id))) return;
+    if (!enabled || muted || (id!=='confirm'&&id!=='dialogue-confirm'&&id!=='stairs'&&id!=='slot-jackpot'&&id!=='chimera-wing'&&!Object.hasOwn(stepEffects,id)&&!Object.hasOwn(externalEffects,id))) return;
     // A/B page advance and A answer use the same native pulse as menu confirmation.
     // A separate output lets the next letters or question cue start without cancelling it.
     if(id==='dialogue-confirm'){
