@@ -11,6 +11,7 @@
   const externalEffects=Object.freeze({'fc-spell-cast':'./assets/fc-spell-cast.wav?v=1.0.161','fc-spell-impact':'./assets/fc-spell-impact.wav?v=1.0.161','travel-door':'./assets/travel-door.mp3?v=1.0.156'});
   const decoded = {};
   let voiceNode=null, voiceEpoch=0, voiceHoldUntil=0;
+  let ruraCastPending=null;
   let onStateChange=null;
   // Nominal mix trims only; decoded native waveforms/timings stay unchanged.
   const mixMusic=Object.freeze({endorCasino:0.72,victory:1.35,'level-up':0.53});
@@ -145,8 +146,22 @@
     if(next==='level-up')queuedLevels=Math.min(16,queuedLevels+1);
     update();
   }
-  async function play(id) {
-    if (!enabled || muted || (id!=='confirm'&&id!=='dialogue-confirm'&&id!=='stairs'&&id!=='slot-jackpot'&&id!=='rura-flight'&&!Object.hasOwn(stepEffects,id)&&!Object.hasOwn(externalEffects,id))) return;
+  async function play(id, waitForEnd=false) {
+    if(!enabled||muted)return;
+    if(id==='rura-spell-cast'){
+      const playCast=play('fc-spell-cast',true);
+      ruraCastPending=playCast;
+      await playCast;
+      if(ruraCastPending===playCast)ruraCastPending=null;
+      return;
+    }
+    if(id==='rura-spell-flight'){
+      // If A advanced the field message quickly, wait for actual audio
+      // completion instead of overlapping the spell chime and the flight.
+      if(ruraCastPending)await ruraCastPending;
+      return play('rura-flight');
+    }
+    if (id!=='confirm'&&id!=='dialogue-confirm'&&id!=='stairs'&&id!=='slot-jackpot'&&id!=='rura-flight'&&!Object.hasOwn(stepEffects,id)&&!Object.hasOwn(externalEffects,id)) return;
     // A/B page advance and A answer use the same native pulse as menu confirmation.
     // A separate output lets the next letters or question cue start without cancelling it.
     if(id==='dialogue-confirm'){
@@ -172,7 +187,10 @@
       }
       node.buffer=pcm;
       gain.gain.value=mixEffect[id]??(id==='stairs'||id==='dialogue-confirm'?0.82:id==='wall-bump'?0.18:id==='dialogue-voice'||id==='question'?0.82:Object.hasOwn(stepEffects,id)?0.74:0.68);
-      node.connect(gain);gain.connect(seBus);node.start();
+      node.connect(gain);gain.connect(seBus);
+      const ended=waitForEnd?new Promise(resolve=>{node.onended=resolve;}):null;
+      node.start();
+      if(ended)await ended;
     } catch (error) { console.warn('DQ3Audio: effect could not be decoded',error); }
   }
   g.DQ3Audio=Object.freeze({enable,mute,scene,play,setVolumes,getVolumes,state:()=>ctx?.state??'uninitialized',onState:callback=>{onStateChange=typeof callback==='function'?callback:null;}});

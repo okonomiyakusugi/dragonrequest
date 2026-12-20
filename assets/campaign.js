@@ -4,6 +4,9 @@
  const directions={up:[0,-1],right:[1,0],down:[0,1],left:[-1,0]};
  const enter=(room,pos,dir,stair=false)=>({room:'r'+room,pos,dir,stair});
  const field=(x,y)=>({room:'surface',pos:[x,y],dir:'down'});
+ const isisShore=(x,y)=>y===135&&(x===36||x===37)||y===136&&(x===35||x===38)||
+   y===137&&(x===35||x===36||x===39)||y===138&&x>=36&&x<=38;
+ const isisApproach={up:[0,1],down:[0,-1],left:[1,0],right:[-1,0]};
  const teleport={ 'r162:4,34':{room:'r147',pos:[2,4],dir:'down',stair:true,cut:'travelDoor',frames:744},'r147:2,4':{room:'r162',pos:[4,34],dir:'down',stair:true,cut:'travelDoor',frames:744} };
  const landing={
    'r9:r110':'right','r9:r109':'right','r110:r9':'left','r109:r9':'left',
@@ -68,7 +71,7 @@
    const m=data.rooms[room];if(!m)return null;
    if(x<0||y<0||x>=m.w||y>=m.h)return m.outside;
    const changed=[...(globalThis.DQ3FirstKandata?.edits(room,q)||[]),...(globalThis.DQ3Treasure?.edits(room,q)||[]),...(globalThis.DQ3GoldenClawRoute?.edits(room,q)||[]),...(globalThis.DQ3SamanaoQuest?.edits(room,q)||[]),...(globalThis.DQ3PurpleOrb?.edits(room,q)||[]),...(globalThis.DQ3GreenSilver?.edits(room,q)||[]),...(globalThis.DQ3Endgame?.edits?.(room,q)||[]),...(globalThis.DQ3LowerRoute?.edits(room,q)||[]),...(globalThis.DQ3Quest?.edits(room,q)||[]),...(globalThis.DQ3OrbQuest?.edits(room,q)||[]),...(globalThis.DQ3LastKey?.edits(room,q)||[]),...(globalThis.DQ3FieldKeys?.edits(room,q)||[])].find(p=>p[0]===x&&p[1]===y);
-   return changed?.[2]??getGrid(m)[y*m.w+x];
+   return changed?.[2]??globalThis.DQ3OpenPerimeter?.claimed(room,x,y)??getGrid(m)[y*m.w+x];
  }
  // Only measured field boundaries and stairs are actionable for these maps.
  // Other decoded indoor links are not evidence of a traversable transition.
@@ -168,7 +171,7 @@
   if(room==='r228'&&x===0&&y===13&&dir==='left')return {...field(202,101),dir:'left'};
   if(room==='r62'&&y===44&&x===13)return field(203,101);
   if(room==='r28'&&x===15&&y===12&&dir==='up')return field(27,104);
-  if(room==='r30'&&x===3&&y===-1)return field(56,147);
+  if(room==='r30'&&(x===3||x===4)&&y===-1&&dir==='up')return field(56,147);
   if(room==='r31'&&x===11&&y===17)return field(28,159);
   if(room==='r34'&&x===7&&y===8&&dir==='up')return field(122,49);
   if(room==='r36'&&x===5&&y===10)return field(151,142);
@@ -211,7 +214,7 @@
   const tower=globalThis.DQ3FirstKandata;
   if(tower?.boundary(room,x,y,dir,q))return true;
   if(room==='r236'&&y>=7&&y<=8&&(x===-1&&dir==='left'||x===14&&dir==='right'))return true;
-  if(globalThis.DQ3Reeve?.boundary(room,x,y,dir)||out(room,x,y,dir)||globalThis.DQ3OpenPerimeter?.edge(room,x,y,dir,q,tile))return true;
+  if(!(room==='r1'&&q?.crownKing&&y>=48)&&(globalThis.DQ3Reeve?.boundary(room,x,y,dir)||out(room,x,y,dir)||globalThis.DQ3OpenPerimeter?.edge(room,x,y,dir,q,tile)))return true;
   const stair=townStairs[room+':'+x+','+y]||shrineWarp[room+':'+x+','+y];
   if(dir&&stair?.[0].includes(dir[0]))return true;
   const m=data.rooms[room];if(!m||x<0||y<0||x>=m.w||y>=m.h)return false;
@@ -252,7 +255,11 @@
     if(x===52&&y===88)return enter(1,[16,47],'up');
     if(x===30&&y===60&&!s.aboard)return enter(63,[33,18],'left');
     if(x===34&&y===117)return enter(59,[22,47],'up');
-    if(x===36&&y===138&&dir==='up')return enter(150,[8,14],'up');
+    // The Isis world marker is the dry shore of the oasis, not its water.
+    // Crossing onto the shore enters Isis; walking along it after exiting does not.
+    const approach=isisApproach[dir];
+    if(!s.aboard&&approach&&isisShore(x,y)&&
+      !isisShore(x+approach[0],y+approach[1]))return enter(150,[8,14],'up');
     if(y===97&&((x===25&&dir!=='left')||(x===26&&dir!=='right')))return enter(10,[40,17],'left');
     if(x===38&&y===73)return enter(43,[24,13],'left');
     if(x===35&&y===73)return enter(44,[0,13],'right');
@@ -268,15 +275,22 @@
     if(x===18&&y===43)return enter(2,[13,42],'up');
     if(x===162&&y===58&&(s.quest?.f60b6&4))return enter(4,[9,22],'up');
    }
+   // The authoring table names the left half of each two-tile Isis gate.
+   // The right half is walkable too and leads through the same doorway.
+   if(room==='r150'&&x===8&&y===9)return enter(80,[0,36],'right');
+   if(room==='r80'&&x===16&&y===20)return enter(85,[18,54],'up');
    const side=sideStairs[room+':'+x+','+y];if(side)return {room:side[0],pos:side[1],dir:side[2]||dir,stair:true};
-   const edge=out(room,x,y,dir);if(edge)return edge;
+   const edge=out(room,x,y,dir);if(edge){
+     if(room==='r1'&&edge.room==='surface'&&s.quest?.crownKing)return null;
+     return edge;
+   }
    const fall=arpDrop(room,x,y,dir);if(fall)return {...enter(fall[0],fall.slice(1),dir,true),frames:105};
    if(room==='r6'&&x===28&&y===6)return null;
    const warp=shrineWarp[room+':'+x+','+y];
    if(dir&&warp?.[0].includes(dir[0]))return {...enter(warp[1],warp[2],'down',true),cut:'travelDoor',frames:744};
    const verifiedStair=townStairs[room+':'+x+','+y];
    if(verifiedStair)return dir&&verifiedStair[0].includes(dir[0])?enter(verifiedStair[1],verifiedStair[2],verifiedStair[3],true):null;
-   if(newTownRooms.has(room))return room==='r20'?globalThis.DQ3OpenPerimeter?.transition(s,tile)||null:null;
+   if(newTownRooms.has(room))return globalThis.DQ3OpenPerimeter?.transition(s,tile)||null;
    // FC Rev0A entries 204/200 pair the locked Romaria gate with the western shrine gate.
    const shrineGate={'r148:9,8':[39,2,9],'r39:2,9':[148,9,8],
      'r39:18,9':[38,2,6],'r38:2,6':[39,18,9],

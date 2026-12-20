@@ -13,6 +13,29 @@ const rows=[
  ['r45',32,33,0x3f,'やくそう',0x6090,32],
  ['r161',4,2,0x3f,'どくけしそう',0x6098,1],
  ['r161',2,39,0x5f,'せいなるナイフ',0x6099,128],
+ // FC Pyramid map: Rev0A chest tiles (0x17) and the floor-by-floor FC loot map.
+ ['r59',5,5,31,null],
+ ['r59',22,6,31,null],
+ ['r59',23,6,31,null],
+ ['r59',6,16,31,null],
+ ['r59',6,19,31,null,null,null,true],
+ ['r59',6,22,31,null,null,null,true],
+ ['r59',9,32,31,null],
+ ['r59',36,32,31,null],
+ ['r209',4,35,31,null],
+ ['r211',10,12,31,176,null,null,'pyramidMummies'],
+ ['r211',11,12,31,40,null,null,'pyramidMummies'],
+ ['r211',12,12,31,'ちからのたね',null,null,'pyramidMummies'],
+ ['r211',13,12,31,80,null,null,'pyramidMummies'],
+ ['r211',13,13,31,'すばやさのたね',null,null,'pyramidMummies'],
+ ['r211',13,14,31,112,null,null,'pyramidMummies'],
+ ['r211',13,15,31,24,null,null,'pyramidMummies'],
+ ['r211',12,15,31,304,null,null,'pyramidMummies'],
+ ['r211',11,15,31,'キメラのつばさ',null,null,'pyramidMummies'],
+ ['r211',10,15,31,56,null,null,'pyramidMummies'],
+ ['r211',10,14,31,'やくそう',null,null,'pyramidMummies'],
+ ['r211',10,13,31,24,null,null,'pyramidMummies'],
+ ['r212',4,4,31,'はでなふく'],
  ['r219',20,17,0x3f,'さとりのしょ',0x60a2,128],
  ['r63',29,25,0x1f,'キメラのつばさ',0x6093,16],
  ['r233',22,4,0x7f,384,0x60a3,16],
@@ -42,20 +65,22 @@ const rows=[
  ['r203',24,19,0x1f,null,0x609f,8,'zomaMimic']
 ];
 const entries=rows.map(([room,x,y,open,reward,address,mask,trap])=>({
- id:room+':'+x+','+y,room,x,y,open,address,mask,...(trap?{trap}:Number.isInteger(reward)?{gold:reward}:reward?{item:reward}:{empty:true})
+ id:room+':'+x+','+y,room,x,y,open,address,mask,...(trap?{trap}:{}),...(Number.isInteger(reward)?{gold:reward}:reward?{item:reward}:{empty:!trap})
 }));
 const bySite=new Map(entries.map(e=>[e.room+':'+e.x+','+e.y,Object.freeze(e)]));
 const nativeKey=box=>box.room==='r202'||box.room==='r203'?'f'+box.address.toString(16):null;
 const byte=x=>Number.isInteger(x)?x&255:0;
 const restore=q=>{
  const set=new Set(Array.isArray(q?.treasureClaims)?q.treasureClaims:[]);
- return {f609e:byte(q?.f609e),treasureClaims:entries.filter(e=>{
+ const wins=new Set(Array.isArray(q?.pyramidGuardWins)?q.pyramidGuardWins:[]);
+ return {pyramidGuardWins:entries.filter(e=>e.trap==='pyramidMummies'&&wins.has(e.id)&&!set.has(e.id)).map(e=>e.id),f609e:byte(q?.f609e),treasureClaims:entries.filter(e=>{
   const key=nativeKey(e);
   return set.has(e.id)||key&&(byte(q?.[key])&e.mask);
  }).map(e=>e.id)};
 };
 function remember(flags,box){
  flags.treasureClaims.push(box.id);
+ flags.pyramidGuardWins=flags.pyramidGuardWins.filter(id=>id!==box.id);
  const key=nativeKey(box);
  if(key)flags[key]=byte(flags[key])|box.mask;
 }
@@ -72,17 +97,23 @@ function recipient(e,owner,items){
 function action(q,e){
  if(e.kind==='treasureRubyNote'&&e.room==='r165'&&e.x===17&&e.y===19&&restore(q).treasureClaims.includes('r165:17,19'))
   return {flags:q,items:(e.items||[]).slice(),message:331};
- if(!['search','treasureOpen','treasureClaim'].includes(e.kind))return null;
+ if(!['search','treasureOpen','treasureClaim','treasureGuardWin'].includes(e.kind))return null;
  const box=bySite.get(e.room+':'+e.x+','+e.y);
  if(!box)return null;
  const flags={...q,...restore(q)},items=(e.items||[]).slice(),owner=e.owner||'hero';
  const out=(message,more={})=>({flags,items,message,...more});
  if(flags.treasureClaims.includes(box.id))return e.kind==='search'?out([327,326]):null;
  if(e.kind!=='search'&&e.treasureId!==box.id)return null;
+ const guarded=box.trap==='pyramidMummies';
+ if(e.kind==='treasureGuardWin'){
+  if(!guarded||flags.treasurePending!==box.id)return null;
+  if(!flags.pyramidGuardWins.includes(box.id))flags.pyramidGuardWins.push(box.id);
+  return out(null,{after:'treasureClaim',afterExtra:{treasureId:box.id}});
+ }
  const to=box.item?recipient(e,owner,items):null;
  // The authorised full-inventory branch never alters a carrier's inventory.
  const ground=box.open===null;
- if(box.item&&!to&&!nativeKey(box)&&(e.kind!=='search'||ground)){
+ if(box.item&&!to&&!nativeKey(box)&&(!guarded||flags.pyramidGuardWins.includes(box.id))&&(e.kind!=='search'||ground)){
   if(e.reserveAward===box.item&&(e.kind!=='treasureClaim'||flags.treasurePending===box.id)){
    delete flags.treasurePending;
    remember(flags,box);
@@ -104,10 +135,13 @@ function action(q,e){
   return out(100,{after:'treasureClaim',afterExtra:{treasureId:box.id}});
  }
  if(flags.treasurePending!==box.id)return null;
+ if(guarded&&!flags.pyramidGuardWins.includes(box.id))return out(null,{
+  displayId:'pyramidMummies',displayLines:[['どこからともなく　ぶきみな　こえが','きこえてきた……。']],pyramidMummies:box.id
+ });
  delete flags.treasurePending;
  remember(flags,box);
  if(box.trap==='zomaMimic')return out(428,{zomaMimic:true,displayLines:[['{F5}は　たからばこを　あけた！','なんと　たからばこは','ミミックだった！']]});
- if(box.trap)return out(429,{arpTrap:true});
+ if(box.trap===true)return out(429,{arpTrap:true});
  if(box.empty)return out(329,{open:true});
  if(!box.item)return out(38,{goldDisplay:box.gold,goldFound:box.gold,open:true});
  const aftermath=box.id==='r165:17,19'?{after:'treasureRubyNote'}:{};

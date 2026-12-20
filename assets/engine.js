@@ -911,7 +911,7 @@
         {lines:['＊「おお　ああああ！','　　しんでしまうとは　ふがいない！'],blink:true,wait:true}
       ]),defeatMusic);
     }
-    function startBattle(encounter,story){
+    function startBattle(encounter,story,fieldAfter=null){
       const team=guild?.snapshot();
       const currentParty=fieldParty();
       const experienceById=new Map(currentParty.map(a=>[a.id,a.experience??0]));
@@ -1020,7 +1020,7 @@
           formation.length===1&&formation[0].id==='hero'&&formation[0].level===1,
         ...(!story||!comparisonOnly&&!s.checkpoint?{rewardLedger:rewardPlan}:{}),enemyArt:encounter?.enemyArt,dangerRed:()=>addonDanger,reducedMotion,
         rules:ordinaryMage?globalThis.DQ3OrdinaryMage.wrap(rules):rules,
-        canEscape:!story,allowBattleReturn:!story&&s.room==='surface'&&!s.aboard,onFinish:r=>{
+        canEscape:!story&&!fieldAfter,allowBattleReturn:!story&&s.room==='surface'&&!s.aboard,onFinish:r=>{
           if(r.outcome==='victory')rewardPlan(r.party,r.reward);
           battle=null;
           const hero=r.party.find(a=>a.id==='hero');
@@ -1091,6 +1091,7 @@
             if(s.quest.shipGranted&&(s.quest.f60b8&192)===128)s.quest.boat={room:'surface',x:168,y:220,dir:'down'};
             s.aboard=false;stairScene('surface',[172,219],'down',90,false);s.goal='アリアハンに　もどってきた';
           }
+          fieldAfter?.(r.outcome);
           emit();
         }
       });
@@ -1389,6 +1390,8 @@
       if(campaign?.rooms[code])return campaign.tile(code,x,y,q);
       const changed=globalThis.DQ3FieldKeys?.edits(code,q)?.find(v=>v[0]===x&&v[1]===y);
       if(changed)return changed[2];
+      const gate=s.complete?globalThis.DQ3OpenPerimeter?.claimed(code,x,y):undefined;
+      if(gate!==undefined)return gate;
       const v=maps[code]?.tileIDs?.[y]?.slice(x*2,(x+1)*2);
       return v?.length===2?parseInt(v,16):nativeData(code)?.outside??null;
     }
@@ -1405,7 +1408,7 @@
       return !!(p&128)&&[11,12,13].includes(p&15);
     }
     const nativeRoomWalk=()=>(
-      s.room==='registration'||s.room==='upstairs'&&s.flags.departed
+      s.room==='registration'||s.room==='upstairs'&&s.flags.departed||s.complete&&['town','castle'].includes(s.room)
     )&&nativeData()?.properties?.length===32;
     // One roof component contains the Aliahan church. Its seats/floor share
     // the town tile properties, not the opening route's observed walk mask.
@@ -1489,7 +1492,7 @@
         // Use the native collision table in the registration room and in the
         // hero’s home after the opening, not the observed walk mask.
         const useRoomTable=nativeRoomWalk();
-        const edge=useRoomTable||nativeChurchWalk(x,y)?undefined:room().edges?.[s.x+','+s.y]?.[dir];
+        const edge=useRoomTable||nativeChurchWalk(x,y)||globalThis.DQ3OpenPerimeter?.transition({...s,x,y,dir})?undefined:room().edges?.[s.x+','+s.y]?.[dir];
         const returnFloor=!useRoomTable&&s.room==='upstairs'&&s.flags.departed&&(x===8&&y===8||x===9&&y===7);
         const behindMother=s.room==='upstairs'&&!s.flags.stairs&&x===7&&y===8;
         const occupant=elderReserves(x,y)||serviceCounter(x,y)||residents?.block(x,y,residentVisible)||npcs().some(n=>n.solid!==false&&n.x===x&&n.y===y);
@@ -2016,6 +2019,14 @@
           }
           else stairScene(r.jump.room,r.jump.pos,r.jump.dir,r.jump.frames||80,false);
         }
+        else if(r.pyramidMummies){
+          const encounter=globalThis.DQ3DebugMonsters?.field([32,32,32,32]);
+          if(encounter)beginScreenCut('battle',()=>startBattle(encounter,null,outcome=>{
+            if(s.quest.treasurePending!==r.pyramidMummies)return;
+            if(outcome==='victory')doQuest('treasureGuardWin',{owner,treasureId:r.pyramidMummies});
+            else delete s.quest.treasurePending;
+          }));
+        }
         else if(r.arpTrap){const encounter=globalThis.DQ3ArpTrap?.encounter();if(encounter)beginScreenCut('battle',()=>startBattle(encounter,null));}
         else if(r.zomaMimic){
           const encounter=globalThis.DQ3ZomaMimic?.encounter({room:s.room,x:s.x,y:s.y,rng:opt.battleRandom});
@@ -2219,7 +2230,7 @@
       if(type==='return'&&s.quest.shipGranted&&(s.quest.f60b8&192)===128&&Array.isArray(d.dock)){
         s.quest.boat={room:'surface',x:d.dock[0],y:d.dock[1],dir:'down'};s.aboard=false;
       }
-      if(withFlightSound)sound('rura-flight');
+      if(withFlightSound)sound(withFlightSound==='spell'?'rura-spell-flight':'rura-flight');
       s.goal=d.name||'もどってきた';stairScene(d.room,d.pos,d.dir||'down',90,false);
     }
     function openChimeraWing(owner,slot){
@@ -2276,7 +2287,7 @@
       if(r.ok||r.cost>0)applyFieldParty(r.party);
       closeFieldPanel(false);
       const successfulRura=spellId==='rura'&&r.ok&&r.transition?.type==='return'&&!!r.transition.to?.room&&Array.isArray(r.transition.to.pos);
-      const castCue=r.spell?'fc-spell-cast':null;
+      const castCue=successfulRura?'rura-spell-cast':r.spell?'fc-spell-cast':null;
       if(r.ok&&['r197','r195','r56'].includes(s.room)&&['door','time','invisible'].includes(r.stepEffect?.type)){
        fieldNotice([...(r.lines||[]),'しかし　じゅもんは　かきけされた！'],undefined,castCue);return true;
       }
@@ -2317,7 +2328,7 @@
         const lines=id?campaign.data.messages[id]?.flat():null;
         fieldNotice(lines?.length?lines:['しかし　なにも　おこらなかった！']);
        }
-       if(r.ok&&r.transition)applyFieldWarp(r.transition.to,r.transition.type,successfulRura);
+       if(r.ok&&r.transition)applyFieldWarp(r.transition.to,r.transition.type,successfulRura?'spell':false);
       },castCue,successfulRura?0:18);
       return true;
     }
@@ -3918,7 +3929,8 @@
         }
         else if(bg)c.drawImage(bg,bx,by);
         if(!campaign?.rooms[s.room]){
-         const changes=globalThis.DQ3FieldKeys?.edits(s.room,s.quest)||[];
+         const changes=[...(globalThis.DQ3FieldKeys?.edits(s.room,s.quest)||[]),
+           ...(s.complete&&!luidaInside()&&!indoor()&&!roofView()?.zone?globalThis.DQ3OpenPerimeter?.edits(s.room)||[]:[])];
          if(changes.length){
           const atlas=paletteBitmap(nativeData()?.image,true).usable?.image;
           if(atlas)for(const [x,y,raw] of changes)c.drawImage(atlas,0,(raw&31)*16,16,16,x*16-camx,y*16-camy,16,16);
