@@ -2273,16 +2273,34 @@
       ...(globalThis.DQ3MerchantQuest?.phases?.map(p=>p.room)||[])]);
     const travelSky=()=>worldLayer(s.room)||((townOpenSky.has(s.room)||room().outer===true)&&
       !roofAt(s.x,s.y)&&!luidaInside()&&!indoor());
+    const remakeFieldTravel=()=>!comparisonOnly||!!debugSession;
+    const travelSeals=new Set(['r56','r95','r96','r195','r197','r207','r208']);
+    const endingTravelRooms=new Set(['r8','r107','r200','r201','r202','r203','r204']);
+    function sealedReturn(){
+      if(s.aboard||airborne()||s.quest.ramia?.aboard||(!s.complete&&remakeFieldTravel()))
+        return 'いまは　ここから　とべない。';
+      if(!remakeFieldTravel())return null;
+      if(travelSeals.has(s.room))return 'ふしぎな　チカラに　かきけされた！';
+      const q=s.quest;
+      if(q.crownKing||q.trialParty?.length||assaram?.split||lateCut||chapterCut||sequence||
+         q.ramia?.hatch>=0&&s.room==='r37'||(q.f60cb&144)===128||
+         (q.f60c5&128)&&!q.lateComplete&&endingTravelRooms.has(s.room))
+        return 'いまは　ここを　はなれられない。';
+      return null;
+    }
     function wingContext(){
-      return {canReturn:travelSky()&&!s.aboard&&!airborne()&&!s.quest.crownKing,returnDestinations:knownReturnDestinations()};
+      const returnBlockedText=sealedReturn();
+      return {canReturn:!returnBlockedText&&(remakeFieldTravel()||travelSky())&&!s.quest.crownKing,
+        returnDestinations:knownReturnDestinations(),returnBlockedText};
     }
     function spellContext(){
       const openSky=travelSky()&&!airborne()&&!s.quest.crownKing;
+      const travel=wingContext();
       const dungeon=[...newEscapeEntrances,'r45','r62','r228','r229','r230','r231','r46','r163','r164','r165','r47','r48','r52','r59','r60','r151','r152','r159','r160','r161','r162','r178','r207','r208','r209','r210','r211','r212','r213','r214','r215','r216','r237','r8','r57','r167','r64','r239','r240','r241','r242','r200','r201','r202','r203'].includes(s.room);
       const sealing=['r197','r195','r56'].includes(s.room);
       const escapeBlocked=sealing||['r204','r7','r146','r147','r83'].includes(s.room)||worldLayer(s.room)&&!s.aboard;
       return {room:s.room,x:s.x,y:s.y,surface:s.room==='surface',outdoors:openSky,
-        aboard:s.aboard,canReturn:openSky&&!s.aboard,returnDestinations:knownReturnDestinations(),
+        aboard:s.aboard,...travel,freeRura:remakeFieldTravel(),
         escapeDestination:dungeon&&!escapeBlocked?s.escapeAnchor:null,blockedReturnSpends:dungeon||escapeBlocked&&!worldLayer(s.room),
         canEscape:escapeBlocked?false:undefined,escapeBlockedText:sealing?'しかし　じゅもんは　かきけされた！':undefined,
         effects:{repel:true,door:true,curse:true,time:true,chest:true,hazard:true,invisible:true}};
@@ -2314,7 +2332,7 @@
       if(!inventory?.removeBagSlot||!valid(caster(fieldParty())))return false;
       const origin=fieldPanel,ctx=wingContext();
       if(!ctx.canReturn||!ctx.returnDestinations.length){
-        fieldNotice(['しかし　なにも　おこらなかった。']);return 'submenu';
+        fieldNotice([ctx.returnBlockedText||'しかし　なにも　おこらなかった。']);return 'submenu';
       }
       let cursor=0;
       const view=()=>({stage:'destination',cursor,destinations:ctx.returnDestinations.map(d=>d.name)});
@@ -2327,7 +2345,7 @@
         if(k!=='a')return;
         const d=ds[cursor],rows=fieldParty(),a=caster(rows),i=rows.indexOf(a);
         if(!c.canReturn||!d?.room||!Array.isArray(d.pos)||!valid(a)){
-          fieldPanel=origin;fieldNotice(['しかし　なにも　おこらなかった。']);return;
+          fieldPanel=origin;fieldNotice([c.returnBlockedText||'しかし　なにも　おこらなかった。']);return;
         }
         let committed=false;
         if(fromReserve){
@@ -2534,8 +2552,14 @@
             else{stage='list';book=spellRows.length?'spells':'skills';choice=0;}
           }else if(stage==='list'&&ss[choice]){
             if(book==='skills'){sound('confirm');castJobFieldSkill(ss[choice].id,member.id);return;}
-            if(member.mp<ss[choice].mp){fieldNotice(['ＭＰが　たりない！']);return;}
-            if(ss[choice].target==='destination'&&(spellContext().canReturn||spellContext().blockedReturnSpends)){ds=knownReturnDestinations();stage='destination';targ=0;}
+            const spell=ss[choice], context=spellContext();
+            if(member.mp<globalThis.DQ3FieldSpells.mpCost(spell,context)){fieldNotice(['ＭＰが　たりない！']);return;}
+            if(spell.target==='destination'){
+              if(context.returnBlockedText){fieldNotice([context.returnBlockedText]);return;}
+              if((context.canReturn||context.blockedReturnSpends)&&context.returnDestinations.length){
+                ds=context.returnDestinations;stage='destination';targ=0;
+              }else fieldNotice(['いまは　いけるところが　ない。']);
+            }
             else if(['ally','member','single','living','dead','single-ally'].includes(ss[choice].target)){stage='target';targ=0;}
             else castFieldSpell(rows[owner].id,ss[choice].id);
           }else if(stage==='target')castFieldSpell(rows[owner].id,ss[choice].id,rows[targ].id);
