@@ -2,9 +2,9 @@
 ((g)=>{
 'use strict';
 const definitions=Object.freeze([
- Object.freeze({id:'treasure-nose',label:'とうぞくのはな',rank:4,level:13,mp:0}),
- Object.freeze({id:'sneak',label:'しのびあし',rank:5,level:17,mp:4}),
- Object.freeze({id:'remirama',label:'レミラーマ',rank:6,level:20,mp:2})
+ Object.freeze({id:'treasure-nose',label:'とうぞくのはな',rank:7,level:13,mp:0}),
+ Object.freeze({id:'sneak',label:'しのびあし',rank:6,level:17,mp:4}),
+ Object.freeze({id:'remirama',label:'レミラーマ',rank:8,level:20,mp:2})
 ]);
 const mpOf=a=>Number(a?.mp??a?.stats?.mp??0);
 const eligible=a=>a?.job==='thief'&&(a.hp??a.stats?.hp??0)>0&&a.condition!=='dead'&&a.status!=='dead';

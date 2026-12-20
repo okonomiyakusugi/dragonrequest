@@ -168,7 +168,9 @@ function cast(input={}){
   if(eff.includes('Damage')){
    const span=args.enemyPower;
    const power=caster.side==='enemy'&&Array.isArray(span)&&span.length===2&&span.every(Number.isInteger)&&span[0]>=0&&span[1]>=span[0]&&span[1]<=999?{min:span[0],max:span[1]}:s;
-   const d=mitigateMagic(u,amount(power,rng),args.round);u.hp=Math.max(0,hp(u)-d);
+   const rolled=amount(power,rng);
+   const powered=(caster.battleMagicBoostUntil??0)>=(args.round??1)?rolled*2:rolled;
+   const d=mitigateMagic(u,powered,args.round);u.hp=Math.max(0,hp(u)-d);
    notify('spell-damage',u,{damage:d,amount:d,remainingHp:u.hp});
    if(!u.hp){u.condition='dead';emit('knockout',{actor:u.id,spell:s.id});}
    affected.push(u.id);continue;
