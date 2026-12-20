@@ -35,8 +35,8 @@ function create(cfg={}){
  const coverTargets=(s=model.state())=>s.party.filter(u=>u.hp>0&&u.id!==active(s)[actor]?.id);
  const canCover=s=>active(s)[actor]?.job==='warrior'&&coverTargets(s).length>0;
  const isLinkSkill=id=>g.DQ3_WAR_RESEARCH.isLinkSkill(id);
- const linkPartners=(s=model.state(),id=chosenSkill?.id)=>active(s).slice(actor+1).filter(v=>g.DQ3_WAR_RESEARCH.canLinkPartner(v,id)&&!pending.some(x=>x.partner===v.id)&&!cfg.rules?.spells?.special?.immune(v,s.turn));
- const hdBook=(s=model.state())=>(hd||fighterEnabled)?g.DQ3_WAR_RESEARCH.hdSkills(active(s)[actor],{hd,fighter:fighterEnabled}).filter(v=>(!cfg.allowedSkills||cfg.allowedSkills.includes(v.id))&&(!isLinkSkill(v.id)||g.DQ3_WAR_RESEARCH.aliveToRepeat(active(s)[actor])&&linkPartners(s,v.id).length>0)):[];
+ const linkPartners=(s=model.state(),id=chosenSkill?.id)=>active(s).slice(actor+1).filter(v=>g.DQ3_WAR_RESEARCH.canLinkPartner(v,id)&&g.DQ3_WAR_RESEARCH.linkAffordable(v,id)&&!pending.some(x=>x.partner===v.id)&&!cfg.rules?.spells?.special?.immune(v,s.turn));
+ const hdBook=(s=model.state())=>(hd||fighterEnabled)?g.DQ3_WAR_RESEARCH.hdSkills(active(s)[actor],{hd,fighter:fighterEnabled}).filter(v=>(!cfg.allowedSkills||cfg.allowedSkills.includes(v.id))&&(!isLinkSkill(v.id)||g.DQ3_WAR_RESEARCH.aliveToRepeat(active(s)[actor])&&g.DQ3_WAR_RESEARCH.linkAffordable(active(s)[actor],v.id)&&linkPartners(s,v.id).length>0)):[];
  const skillRows=(s=model.state())=>[...(skills&&canCover(s)?[{id:'cover',label:'かばう'}]:[]),...hdBook(s)];
  let chosenSkill=null,skillRow=0,skillHeader=false,chosenPartner=null;
  const hdTargets=(s=model.state())=>chosenSkill?.target==='ally'?s.party.filter(v=>v.hp>0):chosenSkill?.target==='group'?visibleGroups(s):visibleGroups(s).flatMap(gr=>gr.members.filter(v=>v.hp>0)).map(v=>({...v,name:who(v.id)}));
@@ -219,7 +219,10 @@ function create(cfg={}){
        emit({frames:47,lines:[targetName+(event.ok?effects[event.kind]||'に　きいた！':event.kind==='miss'?'には　あたらなかった！':'には　きかなかった。')]});
      }
      else if(event.type==='hd-flinch')emit({frames:47,lines:[actorName+'は　うごけない！']});
-     else if(event.type==='link-begin')emit({frames:60,...(event.skill==='wave-link'?{attackCue:'battle-freezing-wave'}:event.skill==='medroa-link'?{spellFx:'cast'}:{}),lines:[actorName+'と　'+who(event.partner)+'の　れんけい！',event.name+'！']});
+     else if(event.type==='link-begin'){
+       for(const id of event.emptiedMp??[])mp[id]=0;
+       emit({frames:60,...(event.skill==='wave-link'?{attackCue:'battle-freezing-wave'}:['medroa-link','cross-burst'].includes(event.skill)?{spellFx:'cast'}:{}),lines:[actorName+'と　'+who(event.partner)+'の　れんけい！',event.name+'！']});
+     }
      else if(event.type==='link-dampen')emit({frames:43,lines:[targetName+'の　つよめるちからが','かきけされた！']});
      else if(event.type==='link-field')emit({frames:43,lines:['てきのあしもとに　ひのじんが　ひろがった！']});
      else if(event.type==='link-field-hit')emit({frames:43,lines:['ひのじんが　もえあがった！']});
