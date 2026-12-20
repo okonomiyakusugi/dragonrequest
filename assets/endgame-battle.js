@@ -185,6 +185,7 @@ function createModel(cfg){
        }
      }
    }
+   if(living().length)skillAPI?.finishFireLink([enemy],turn,add,special);
    if(!living().length){phase='defeated';add('defeated');}
    else if(!enemy.hp){phase='victory';reward={...resultAward};add('victory',reward);}
    else{

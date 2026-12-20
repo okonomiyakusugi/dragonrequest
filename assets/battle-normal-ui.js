@@ -34,8 +34,9 @@ function create(cfg={}){
   ?['attack','spell',actor===0?'escape':'defend','item']:actor===0?baseCommands:['attack','defend','item'];
  const coverTargets=(s=model.state())=>s.party.filter(u=>u.hp>0&&u.id!==active(s)[actor]?.id);
  const canCover=s=>active(s)[actor]?.job==='warrior'&&coverTargets(s).length>0;
- const linkPartners=(s=model.state())=>active(s).slice(actor+1).filter(v=>g.DQ3_WAR_RESEARCH.canLinkPartner(v)&&!pending.some(x=>x.partner===v.id)&&!cfg.rules?.spells?.special?.immune(v,s.turn));
- const hdBook=(s=model.state())=>(hd||fighterEnabled)?g.DQ3_WAR_RESEARCH.hdSkills(active(s)[actor],{hd,fighter:fighterEnabled}).filter(v=>(!cfg.allowedSkills||cfg.allowedSkills.includes(v.id))&&(v.id!=='rekko-link'||g.DQ3_WAR_RESEARCH.aliveToRepeat(active(s)[actor])&&linkPartners(s).length>0)):[];
+ const isLinkSkill=id=>g.DQ3_WAR_RESEARCH.isLinkSkill(id);
+ const linkPartners=(s=model.state(),id=chosenSkill?.id)=>active(s).slice(actor+1).filter(v=>g.DQ3_WAR_RESEARCH.canLinkPartner(v,id)&&!pending.some(x=>x.partner===v.id)&&!cfg.rules?.spells?.special?.immune(v,s.turn));
+ const hdBook=(s=model.state())=>(hd||fighterEnabled)?g.DQ3_WAR_RESEARCH.hdSkills(active(s)[actor],{hd,fighter:fighterEnabled}).filter(v=>(!cfg.allowedSkills||cfg.allowedSkills.includes(v.id))&&(!isLinkSkill(v.id)||g.DQ3_WAR_RESEARCH.aliveToRepeat(active(s)[actor])&&linkPartners(s,v.id).length>0)):[];
  const skillRows=(s=model.state())=>[...(skills&&canCover(s)?[{id:'cover',label:'かばう'}]:[]),...hdBook(s)];
  let chosenSkill=null,skillRow=0,skillHeader=false,chosenPartner=null;
  const hdTargets=(s=model.state())=>chosenSkill?.target==='ally'?s.party.filter(v=>v.hp>0):chosenSkill?.target==='group'?visibleGroups(s):visibleGroups(s).flatMap(gr=>gr.members.filter(v=>v.hp>0)).map(v=>({...v,name:who(v.id)}));
@@ -219,6 +220,8 @@ function create(cfg={}){
      }
      else if(event.type==='hd-flinch')emit({frames:47,lines:[actorName+'は　うごけない！']});
      else if(event.type==='link-begin')emit({frames:60,lines:[actorName+'と　'+who(event.partner)+'の　れんけい！',event.name+'！']});
+     else if(event.type==='link-field')emit({frames:43,lines:['てきのあしもとに　ひのじんが　ひろがった！']});
+     else if(event.type==='link-field-hit')emit({frames:43,lines:['ひのじんが　もえあがった！']});
      else if(event.type==='link-fail')emit({frames:48,lines:['しかし　れんけいできなかった！']});
      else if(event.type==='cover-ready')emit({frames:47,lines:[actorName+'は　'+targetName+'を','かばう　かまえを　とった！']});
      else if(event.type==='cover-hit')emit({frames:47,lines:[actorName+'が　'+targetName+'を　かばった！']});
@@ -305,7 +308,7 @@ function create(cfg={}){
      if(k==='a'&&rows[skillRow]){
        chosenSkill=rows[skillRow];
        if(chosenSkill.id==='cover'){phase='coverTarget';target=age=0;}
-       else if(chosenSkill.id==='rekko-link'){phase='linkPartner';chosenPartner=null;target=age=0;}
+       else if(isLinkSkill(chosenSkill.id)){phase='linkPartner';chosenPartner=null;target=age=0;}
        else if(active()[actor].mp<chosenSkill.mp){phase='hdNoMp';age=0;}
        else if(chosenSkill.gold&&(cfg.treasury?.balance()??0)<chosenSkill.gold){phase='hdNoGold';age=0;}
        else if(['party','all','self'].includes(chosenSkill.target))record('skill',undefined,chosenSkill.id);
@@ -317,14 +320,18 @@ function create(cfg={}){
      if(k==='b'){phase='skills';target=skillRow;age=0;return state();}
      const rows=linkPartners();
      if(k==='up'||k==='down')target=Math.max(0,Math.min(rows.length-1,target+(k==='up'?-1:1)));
-     if(k==='a'&&rows[target]){chosenPartner=rows[target].id;phase='hdTarget';target=age=0;}
+     if(k==='a'&&rows[target]){
+       chosenPartner=rows[target].id;
+       if(['party','all','self'].includes(chosenSkill.target))record('skill',undefined,chosenSkill.id,undefined,false,chosenPartner);
+       else{phase='hdTarget';target=age=0;}
+     }
    }else if(phase==='hdTarget'||phase==='coverTarget'){
-     if(k==='b'){phase=chosenSkill?.id==='rekko-link'?'linkPartner':'skills';target=phase==='skills'?skillRow:0;age=0;return state();}
+     if(k==='b'){phase=isLinkSkill(chosenSkill?.id)?'linkPartner':'skills';target=phase==='skills'?skillRow:0;age=0;return state();}
      const rows=phase==='coverTarget'?coverTargets():hdTargets();
      if(k==='up'||k==='down')target=Math.max(0,Math.min(rows.length-1,target+(k==='up'?-1:1)));
      if(k==='a'&&rows[target]){
        if(phase==='coverTarget')record('cover',undefined,undefined,rows[target].id);
-       else record('skill',undefined,chosenSkill.id,rows[target].id,false,chosenSkill.id==='rekko-link'?chosenPartner:null);
+       else record('skill',undefined,chosenSkill.id,rows[target].id,false,isLinkSkill(chosenSkill.id)?chosenPartner:null);
      }
    }else if(phase==='spells'){
      if(k==='b'){

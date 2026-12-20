@@ -183,7 +183,8 @@ function cast(input={}){
    const power=caster.side==='enemy'&&Array.isArray(span)&&span.length===2&&span.every(Number.isInteger)&&span[0]>=0&&span[1]>=span[0]&&span[1]<=999?{min:span[0],max:span[1]}:s;
    const rolled=eff==='allMpDamage'?s.mp*2:amount(power,rng);
    const powered=eff!=='allMpDamage'&&(caster.battleMagicBoostUntil??0)>=(args.round??1)?rolled*2:rolled;
-   const turn=args.round??1,base=mitigateMagic(u,powered,turn);
+   const turn=args.round??1,fieldBonus=s.element==='fire'&&(u.battleFireLink?.until??0)>=turn?1.25:1;
+   const base=mitigateMagic(u,powered*fieldBonus,turn);
    const d=globalThis.DQ3_WAR_RESEARCH?.stanceDamage(u,base,turn)??base;u.hp=Math.max(0,hp(u)-d);
    notify('spell-damage',u,{damage:d,amount:d,remainingHp:u.hp});
    if(!u.hp){u.condition='dead';emit('knockout',{actor:u.id,spell:s.id});}
