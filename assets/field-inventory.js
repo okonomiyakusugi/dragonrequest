@@ -178,7 +178,9 @@ function create(cfg={}){
   if((owner().stats?.hp===0||owner().status==='dead')&&!g.DQ3FieldStatItems?.lookup(active()))return inform([owner().name+'は　しんでいるので','どうぐを　つかえない。']);
   if(owner().status==='paralyzed')return inform([owner().name+'は　うごけないので','どうぐを　つかえない。']);
   const effective={owner:owner().id,item:active(),slot:row,target:party[next]?.id??owner().id};
-  if(cfg.onUse?.(effective)===true){mode='closed';return view();}
+  const used=cfg.onUse?.(effective);
+  if(used===true){mode='closed';return view();}
+  if(used==='submenu')return view();
   return inform(['しかし　なにも　おこらなかった！']);
  }
  function chooseEquip(){

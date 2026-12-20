@@ -1950,6 +1950,7 @@
       const owner=typeof payload.owner==='string'?payload.owner:payload.owner?.id||payload.ownerId||'hero';
       const name=typeof payload.item==='string'?payload.item:payload.item?.name;
       if(!name)return false;
+      if(name==='キメラのつばさ')return openChimeraWing(owner,payload.slot);
       if(name===globalThis.DQ3SamanaoQuest?.BONE&&s.room==='surface'){
         const info=ghost?.bearing(s.quest,s.x,s.y);
         if(info){
@@ -2048,6 +2049,50 @@
         canEscape:escapeBlocked?false:undefined,escapeBlockedText:sealing?'しかし　じゅもんは　かきけされた！':undefined,
         effects:{repel:true,door:true,curse:true,time:true,chest:true,hazard:true,invisible:true}};
     }
+    function applyFieldWarp(d,type,withRuraSound=false){
+      if(!d?.room||!Array.isArray(d.pos))return;
+      if(type==='return'&&s.quest.shipGranted&&(s.quest.f60b8&192)===128&&Array.isArray(d.dock)){
+        s.quest.boat={room:'surface',x:d.dock[0],y:d.dock[1],dir:'down'};s.aboard=false;
+      }
+      if(withRuraSound)sound('rura-warp');
+      s.goal=d.name||'もどってきた';stairScene(d.room,d.pos,d.dir||'down',90,false);
+    }
+    function openChimeraWing(owner,slot){
+      const item='キメラのつばさ',inventory=globalThis.DQ3FieldInventory;
+      const valid=a=>a&&a.hp>0&&a.condition!=='paralyzed'&&Number.isInteger(slot)&&a.items[slot]===item;
+      if(!inventory?.removeBagSlot||!valid(fieldParty().find(m=>m.id===owner)))return false;
+      const origin=fieldPanel,ctx=spellContext();
+      if(!ctx.canReturn||!ctx.returnDestinations.length){
+        fieldNotice(['しかし　なにも　おこらなかった。']);return 'submenu';
+      }
+      let cursor=0;
+      const view=()=>({stage:'destination',cursor,destinations:spellContext().returnDestinations.map(d=>d.name)});
+      fieldPanel={kind:'wing',api:{view,input(k){
+        if(k==='b'){fieldPanel=origin;sound('cancel');emit();return;}
+        const c=spellContext(),ds=c.returnDestinations;
+        if(k==='up'||k==='down'){
+          cursor=Math.max(0,Math.min(ds.length-1,cursor+(k==='down'?1:-1)));emit();return;
+        }
+        if(k!=='a')return;
+        const d=ds[cursor],rows=fieldParty(),i=rows.findIndex(m=>m.id===owner),a=rows[i];
+        if(!c.canReturn||!d?.room||!Array.isArray(d.pos)||!valid(a)){
+          fieldPanel=origin;fieldNotice(['しかし　なにも　おこらなかった。']);return;
+        }
+        rows[i]=inventory.removeBagSlot(a,slot);
+        if(!applyFieldParty(rows)){
+          fieldPanel=origin;fieldNotice(['しかし　なにも　おこらなかった。']);return;
+        }
+        closeFieldPanel(false);sound('rura-cast');
+        fieldNotice([a.name+'は　キメラのつばさを','つかった！'],()=>applyFieldWarp(d,'return',true));
+      },draw(canvas,h){
+        origin?.api?.draw?.(canvas,h);
+        const ds=view().destinations,first=Math.max(0,cursor-5),shown=ds.slice(first,first+6);
+        h.windowBox(64,128,80,16+Math.max(1,shown.length)*16,'どこへ');
+        shown.forEach((n,i)=>h.text(n,80,144+i*16));
+        if(shown.length)h.cursor(72,144+(cursor-first)*16);
+      }}};
+      return 'submenu';
+    }
     function castFieldSpell(casterId,spellId,targetId){
       const api=globalThis.DQ3FieldSpells;
       if(!api)return false;
@@ -2097,16 +2142,7 @@
         const lines=id?campaign.data.messages[id]?.flat():null;
         fieldNotice(lines?.length?lines:['しかし　なにも　おこらなかった！']);
        }
-       if(r.ok&&r.transition){
-        const d=r.transition.to;
-        if(d?.room&&Array.isArray(d.pos)){
-         if(r.transition.type==='return'&&s.quest.shipGranted&&(s.quest.f60b8&192)===128&&Array.isArray(d.dock)){
-          s.quest.boat={room:'surface',x:d.dock[0],y:d.dock[1],dir:'down'};s.aboard=false;
-         }
-         if(successfulRura)sound('rura-warp');
-         s.goal=d.name||'もどってきた';stairScene(d.room,d.pos,d.dir||'down',90,false);
-        }
-       }
+       if(r.ok&&r.transition)applyFieldWarp(r.transition.to,r.transition.type,successfulRura);
       });
       return true;
     }
