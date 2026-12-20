@@ -159,7 +159,7 @@ function create(cfg={}){
        emit({frames:53,lines:[targetName+label]});
      }else if(event.type==='spell-buff'){
        const what={defense:'しゅびりょく',attack:'こうげきりょく',agility:'すばやさ'}[event.stat];
-       emit({frames:53,lines:[what?targetName+'の　'+what+'が':targetName+'は　ほのおから','　'+(what?Math.sign(event.amount)<0?'さがった！':'あがった！':'まもられた！')]});
+       emit({frames:53,lines:[what?targetName+'の　'+what+'が':targetName+(event.stat==='magicWard'?'は　じゅもんから':'は　ほのおから'),'　'+(what?Math.sign(event.amount)<0?'さがった！':'あがった！':'まもられた！')]});
      }else if(event.type==='spell-fail'||event.type==='spell-no-target'){
        const line=event.reason==='mp'?'MPが　たりない！':event.type==='spell-no-target'?'しかし　あいてが　いなかった！':event.reason==='resisted'?targetName+'には　きかなかった。':'しかし　きかなかった！';
        const precise=event.reason==='resisted'&&event.spell==='rariho'&&event.target?.startsWith('baramos:')?targetName+'は　ねむらなかった！':line;

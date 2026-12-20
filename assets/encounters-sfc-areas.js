@@ -79,13 +79,13 @@
  const scope=loc=>resolve(loc)!==null;
  function create({rng=Math.random,grace=5,cooldown=5}={}){
    let rest=grace;
-   function step(loc){
+   function step(loc,{forced=false}={}){
      const zone=resolve(loc);if(zone===null)return {kind:'outside'};
      if((loc.storyLate&128)||(loc.storyBaramos&144)===128)return {kind:'miss'};
      const z=zones[zone]??fieldZones[zone];
-     if(rest){rest--;return {kind:'miss'};}
+     if(!forced&&rest){rest--;return {kind:'miss'};}
      // Provisional odds kept separate from the reference table.
-     if(rng()>=1/21)return {kind:'miss'};
+     if(!forced&&rng()>=1/21)return {kind:'miss'};
      // Include a night-only pool entry; no double-count if it is already in the pool.
      const ids=new Set(z.day);
      if(loc.night&&z.night!==null)ids.add(z.night);
