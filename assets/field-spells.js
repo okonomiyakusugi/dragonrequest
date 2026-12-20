@@ -41,6 +41,7 @@ function list(member){
  if(supplied){for(const id of Object.keys(catalog))if(!ids.includes(id)&&supplied.some(x=>knownName(catalog[id],x)))ids.push(id);}
  return ids.map(id=>catalog[id]).filter(m=>supplied?supplied.some(x=>knownName(m,x)):(m.levels[job]??Infinity)<=Math.max(1,member.level||1));
 }
+const mpCost=(spell,context={})=>spell?.id==='rura'&&context.freeRura===true?0:spell?.mp??0;
 const name=m=>m?.name||'';
 const dead=m=>m?.hp<=0||m?.condition==='dead';
 const NO='しかし　なにも　おこらなかった！';
@@ -60,13 +61,15 @@ function cast(input={}){
  if(!u)return f('missing-caster',[]);
  const block=whyUnavailable(u);if(block)return f('caster',block);
  const spell=list(u).find(m=>knownName(m,spellId));if(!spell)return f('not-learned',[]);
- const {id,effect,target,mp,min,max}=spell;
+ const {id,effect,target,min,max}=spell;
+ const mp=mpCost(spell,context);
  const v=target==='member'?party.find(m=>m.id===targetId):null;
  if(target==='member'&&!v)return f('target-required',[]);
  if((Number(u.mp)||0)<mp)return f('mp',['MPが　たりない！']);
  const phrase=name(u)+'は　'+spell.name+'を　となえた！';
  let transition=null,stepEffect=null;
  if(effect==='return'){
+  if(context.returnBlockedText)return f('return-blocked',[context.returnBlockedText]);
   const destinations=Array.isArray(context.returnDestinations)?context.returnDestinations:[];
   if(!destinations.length||typeof context.canReturn!=='boolean')return f('unverified-destination',[phrase,NO]);
   const d=destinations.find(a=>a.id===targetId);
@@ -113,7 +116,7 @@ function cast(input={}){
  return {ok:true,party,lines,affected,spell:id,cost:mp,transition,stepEffect};
 }
 const nativeWindows=Object.freeze({casters:{x:80,y:32,w:80,rowY:48},spells:{x:160,y:16,w:64,rowY:32},target:{x:32,y:48,w:64,rowY:64},destination:{x:64,y:128,w:80,rowY:144},current:{x:32,y:48,w:176,rowY:64}});
-const api=Object.freeze({catalog,list,cast,whyUnavailable,nativeWindows});
+const api=Object.freeze({catalog,list,cast,mpCost,whyUnavailable,nativeWindows});
 globalThis.DQ3FieldSpells=api;
 if(typeof module!=='undefined')module.exports=api;
 })();
