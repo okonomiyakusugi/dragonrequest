@@ -127,7 +127,7 @@ function create(cfg={}){
  const hasSpellTargetSides=()=>cfg.allowSpellEnemyTarget?.(choiceSpells[spellRow])===true;
  const allySpellTarget=()=>!spellEnemyTarget&&['member','ally'].includes(choiceSpells[spellRow]?.target);
  const spellTargets=(s)=>allySpellTarget()?s.party:visibleGroups(s);
- const itemTargets=(s)=>itemModule?.targets(s.party)??active(s);
+ const itemTargets=(s)=>(itemModule??cfg.rules?.items)?.targets?.(s.party,choiceItems[itemRow]?.item)??active(s);
  const itemView=()=>['items','itemTarget','itemAction','itemGroup'].includes(phase);
  const weaponGroups=(s=model.state())=>itemAction===1?visibleGroups(s):itemModule.toolGroups(s.groups,e.id);
  const spellView=()=>['spells','spellTarget'].includes(phase);
@@ -262,6 +262,9 @@ function create(cfg={}){
        hp[event.target]=0;
        if(event.type==='spell-death'&&event.lines&&Object.hasOwn(conditions,event.target))conditions[event.target]='dead';
        emit({frames:58,lines:event.lines??(event.type==='spell-banish'?[targetName+'は','ひかりのなかに　きえさった！']:[targetName+'は　たおれた！'])});
+     }else if(event.type==='item-recover-mp'){
+       mp[event.target]=event.remainingMp;
+       emit({frames:58,lines:[targetName+'の MPが',japaneseDigits(event.amount)+'　かいふくした！']});
      }else if(event.type==='spell-drain-mp'){
        mp[event.actor]=event.casterMp;mp[event.target]=event.remainingMp;
        emit({frames:58,lines:[targetName+'から　ＭＰを'+japaneseDigits(event.amount),'うばった！']});

@@ -2173,6 +2173,17 @@
       if(fromReserve&&name==='せいすい'&&worldLayer(s.room)&&!s.aboard&&useFromBag()&&applyUse()){
         s.repelSteps=128;closeFieldPanel(false);fieldNotice(['せいすいを　つかった。']);return true;
       }
+      const prayer=globalThis.DQ3BattleItems;
+      if(name===prayer?.RING&&a&&target){
+        const {amount,broken}=target.hp>0?prayer.prayer(target.mp,target.maxMp,opt.battleRandom):{amount:0,broken:false};
+        if(!amount){closeFieldPanel(false);fieldNotice(['しかし　こうかが　なかった。']);return true;}
+        if(broken&&!useFromBag())return false;
+        target.mp+=amount;
+        if(!applyUse())return false;
+        closeFieldPanel(false);
+        fieldNotice([[target.name+'の MPが',fullWidth(amount)+'　かいふくした！'],...(broken?[['いのりのゆびわは','こわれた！']]:[])]);
+        return true;
+      }
       const statItems=globalThis.DQ3FieldStatItems,seed=statItems?.lookup(name);
       if(seed&&a){
         const recipient=fromReserve?target:a;
@@ -3884,7 +3895,12 @@
             const countRepel=worldLayer(s.room)&&s.repelSteps>0;
             const countSneak=extraFieldOn()&&!s.aboard&&s.sneakSteps>0;
             if(s.remuolSteps>0){s.remuolSteps--;if(!s.remuolSteps){s.remuolFade=true;if(s.room==='r2')s.edinInvisible=false;}}
-            fieldPartyVisual?.step?.(s,displayParty());changeForStep(prev);
+            fieldPartyVisual?.step?.(s,displayParty());
+            if(s.complete&&!s.aboard){
+              const party=fieldParty(), healed=party.filter(a=>a.hp>0&&a.hp<a.maxHp&&a.equipment.includes('しんぴのビキニ'));
+              if(healed.length){healed.forEach(a=>a.hp++);applyFieldParty(party);}
+            }
+            changeForStep(prev);
             if(countRepel&&s.repelSteps>0)s.repelSteps--;
             if(countSneak&&s.sneakSteps>0)s.sneakSteps--;
             if(s.remuolFade&&s.mode==='walk'){s.remuolFade=false;fieldNotice(['レムオルの　ききめが　なくなった！']);}

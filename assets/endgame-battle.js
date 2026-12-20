@@ -36,6 +36,9 @@ function createModel(cfg){
  const spellRules=typeof rule.spells?.list==='function'&&typeof rule.spells?.validate==='function'&&typeof rule.spells?.cast==='function'?rule.spells:null;
  const special=spellRules?.special;
  const liveGroups=[{...gr,members:[enemy]}];
+ const items=rule.items;
+ const prizeItem=(actor,cmd)=>typeof cmd.item==='number'&&[items?.RING,items?.REVIVAL].filter(Boolean).includes(actor.items[cmd.item]);
+ const prizeArgs=(actor,cmd)=>({actor,party,itemSlot:cmd.item,targetId:cmd.target,rng,emit:add,round:turn});
  const castArgs=(caster,cmd)=>({caster,spellId:cmd.spell,targetId:cmd.target,groupId:cmd.group,party,groups:liveGroups,rng,emit:add,round:turn});
  const isZomaHeal=(cmd)=>gr.id==='zoma'&&cmd.group===gr.id&&!cmd.target&&Object.hasOwn(zomaHealing,cmd.spell);
  const validateSpell=(caster,cmd)=>spellRules?.validate({...castArgs(caster,cmd),...(isZomaHeal(cmd)?{targetId:caster.id}:{})});
@@ -175,7 +178,10 @@ function createModel(cfg){
        if(n&&(!enemy.hp||!skillAPI.aliveToRepeat(a)||special?.immune(a,turn)))break;
        if(v.type==='attack'&&v.group===gr.id)attack(a,enemy,guard);
        if(v.type==='defend')add('defend',{actor:a.id});
-       if(v.type==='item')use(a,v.item);
+       if(v.type==='item'){
+        if(prizeItem(a,v))items.use(prizeArgs(a,v));
+        else if(typeof v.item!=='number'||v.item===114)use(a,v.item);
+       }
        if(v.type==='skill'&&skillAPI)skillAPI.executeSkill(a,v,{party,foes:[enemy],groupWithTargets:id=>id===gr.id?liveGroups[0]:null,living:list=>list.filter(x=>x.hp>0),rnd:rng,add,rules:rule,snapshot:clone,flinch,hdSand,fighterDodge,special,turn,warriorCharge,treasury:cfg.treasury});
        if(v.type==='dragon')special?.dragonBreath(a,[enemy],turn,{rng,emit:add,scheduled:true,hit:(b,n)=>suffer(a,b,n,guard,'effectDamage')});
        if(v.type==='spell'){
@@ -238,10 +244,11 @@ function create(cfg){
    ...(cfg.id==='zoma'?{victoryLines:()=>['ゾーマを　やっつけた！']}:{}),
    spellCommand:cfg.spellCommand??(typeof cfg.rules?.spells?.command==='function'?cfg.rules.spells.command:undefined),
    allowFighterSkills:true,createModel:opts=>(model=createModel(opts)),
-   itemCommand:({actor})=>actor.items.flatMap(x=>['ひかりのたま','けんじゃのいし',114].includes(x)?[{id:x,label:x===114?'ひかりのたま':x}]:[])
+   itemCommand:({actor})=>[...actor.items.flatMap(x=>['ひかりのたま','けんじゃのいし',114].includes(x)?[{id:x,label:x===114?'ひかりのたま':x}]:[]),
+     ...(cfg.rules?.items?.list?.(actor)||[]).filter(v=>[cfg.rules.items.RING,cfg.rules.items.REVIVAL].includes(v.item))]
  });
 }
-const api=Object.freeze({create,spawn,createModel,catalog,zomaHealDamage,zomaGearDamage,supportsSpells:true});
+const api=Object.freeze({create,spawn,createModel,catalog,zomaHealDamage,zomaGearDamage,supportsSpells:true,supportsItems:true});
 g.DQ3EndgameBattle=g.DQ3_ENDGAME_BATTLE=api;
 if(typeof module!=='undefined')module.exports=api;
 })(globalThis);
