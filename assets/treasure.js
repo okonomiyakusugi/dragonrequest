@@ -2,6 +2,13 @@
 (function(g){
 'use strict';
 const rows=[
+ // Both cave entrances use the same physical chests and claim flags.
+ ['r47',35,4,0x5f,'けいこぎ'],
+ ['r47',36,4,0x5f,'こんぼう'],
+ // FC Portoga castle's three barrier chests, west to east.
+ ['r113',14,18,31,88],
+ ['r113',15,18,31,'スタミナのたね'],
+ ['r113',16,18,31,'まだらくもいと'],
  ['r214',2,7,0x3f,40,0x60a1,4],
  ['r215',13,8,0x1f,'かわのぼうし',0x60a1,2],
  ['r215',16,25,0x7f,'キメラのつばさ',0x60a1,1],
@@ -68,6 +75,7 @@ const entries=rows.map(([room,x,y,open,reward,address,mask,trap])=>({
  id:room+':'+x+','+y,room,x,y,open,address,mask,...(trap?{trap}:{}),...(Number.isInteger(reward)?{gold:reward}:reward?{item:reward}:{empty:!trap})
 }));
 const bySite=new Map(entries.map(e=>[e.room+':'+e.x+','+e.y,Object.freeze(e)]));
+const caveRoom=r=>r==='r48'?'r47':r;
 const nativeKey=box=>box.room==='r202'||box.room==='r203'?'f'+box.address.toString(16):null;
 const byte=x=>Number.isInteger(x)?x&255:0;
 const restore=q=>{
@@ -87,7 +95,7 @@ function remember(flags,box){
 function edits(room,q){
  const claimed=new Set(restore(q).treasureClaims);
  if(typeof q?.treasurePending==='string')claimed.add(q.treasurePending);
- return entries.filter(e=>e.room===room&&claimed.has(e.id)&&Number.isInteger(e.open)).map(e=>[e.x,e.y,e.open]);
+ return entries.filter(e=>e.room===caveRoom(room)&&claimed.has(e.id)&&Number.isInteger(e.open)).map(e=>[e.x,e.y,e.open]);
 }
 function recipient(e,owner,items){
  if(items.length<8)return owner;
@@ -98,7 +106,7 @@ function action(q,e){
  if(e.kind==='treasureRubyNote'&&e.room==='r165'&&e.x===17&&e.y===19&&restore(q).treasureClaims.includes('r165:17,19'))
   return {flags:q,items:(e.items||[]).slice(),message:331};
  if(!['search','treasureOpen','treasureClaim','treasureGuardWin'].includes(e.kind))return null;
- const box=bySite.get(e.room+':'+e.x+','+e.y);
+ const box=bySite.get(caveRoom(e.room)+':'+e.x+','+e.y);
  if(!box)return null;
  const flags={...q,...restore(q)},items=(e.items||[]).slice(),owner=e.owner||'hero';
  const out=(message,more={})=>({flags,items,message,...more});
@@ -151,7 +159,7 @@ function action(q,e){
 
 }
 function inspect(room,x,y,q){
- const box=bySite.get(room+':'+x+','+y);
+ const box=bySite.get(caveRoom(room)+':'+x+','+y);
  return box&&!box.empty&&!box.trap&&!restore(q).treasureClaims.includes(box.id)&&q?.treasurePending!==box.id?(box.gold?'gold':'item'):null;
 }
 const api=Object.freeze({entries:Object.freeze(entries),restore,edits,action,inspect});

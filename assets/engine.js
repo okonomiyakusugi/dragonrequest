@@ -1919,7 +1919,7 @@
         partyRows:active.map(p=>({...p,slot:p.id==='hero'?-1:guild?.snapshot().roster.findIndex(a=>a.id===p.id)})),
         roomId:m?.id,roomType:m?.type,width:m?.w,height:m?.h,
         properties:m?.properties,outsideTile:m?.outside,rawTile:(x,y)=>nativeTile(x,y),
-        x:s.x,y:s.y,dir:s.dir,items:bag,reserveTradeNames,party:guild?.snapshot().party||['hero'],aboard:s.aboard,...extra,reserveAward:reserveDecision?.item};
+        x:s.x,y:s.y,dir:s.dir,items:bag,nordFacing:kind==='use'&&bagItem===quest.LETTER&&nordInFront(),reserveTradeNames,party:guild?.snapshot().party||['hero'],aboard:s.aboard,...extra,reserveAward:reserveDecision?.item};
       const bird=ramia?.action(s.quest.ramia,input);
       const merchant=globalThis.DQ3MerchantQuest,partyRows=input.partyRows;
       const market=merchant?.action(s.quest,{...input,kind:kind==='answer'&&/^merchant/.test(input.question)?input.question:kind,party:partyRows});
@@ -2092,7 +2092,12 @@
       c.fillStyle='#000';c.fillRect(x-4,top,w+8,8);
       nativeText(label,x,top);
     }
-    const fieldPaint=()=>({windowBox,text:nativeText,tile:drawTile,cursor:(x,y)=>drawTile(114,x,y),pageCounter:fieldPageCounter});
+    function fieldFrameCaption(right,top,label){
+      const w=[...label].length*8,x=right-w;
+      c.fillStyle='#000';c.fillRect(x-2,top,w+4,8);
+      nativeText(label,x,top);
+    }
+    const fieldPaint=()=>({windowBox,text:nativeText,tile:drawTile,cursor:(x,y)=>drawTile(114,x,y),pageCounter:fieldPageCounter,frameCaption:fieldFrameCaption});
     const TRAVEL_PAGE=6, travelFirst=row=>Math.floor(row/TRAVEL_PAGE)*TRAVEL_PAGE;
     const travelPageCount=count=>Math.max(1,Math.ceil(count/TRAVEL_PAGE));
     function travelNav(key,row,count){
@@ -2103,10 +2108,15 @@
     }
     function drawDestinations(rows,row,h){
       const first=travelFirst(row),shown=rows.slice(first,first+TRAVEL_PAGE);
-      h.windowBox(64,112,160,112,'どこへ');
-      h.pageCounter(208,112,first/TRAVEL_PAGE,travelPageCount(rows.length));
-      shown.forEach((n,i)=>h.text(n,80,128+i*16));
-      if(shown.length)h.cursor(72,128+(row-first)*16);
+      // Rev0A spell and wing windows both start at (64,128) and are
+      // 80 px wide. Added long landmarks expand only the page that needs it.
+      const w=Math.max(80,24+8*Math.max(0,...shown.map(n=>[...n].length)));
+      const height=16+16*Math.max(1,shown.length);
+      h.windowBox(64,128,w,height);
+      h.frameCaption?.(64+w-16,128,'どこへ');
+      h.pageCounter(64+w-16,128+height-8,first/TRAVEL_PAGE,travelPageCount(rows.length));
+      shown.forEach((n,i)=>h.text(n,80,144+i*16));
+      if(shown.length)h.cursor(72,144+(row-first)*16);
     }
     function closeFieldPanel(returnToMenu=false){
       fieldPanel=null;
@@ -3318,6 +3328,13 @@
       fieldPanel={kind:'kazave-seeds',api:{view:flow.view,input:flow.input,draw:()=>flow.draw(c,fieldPaint())}};
       flow.open();return true;
     }
+    function nordInFront(){
+      if(!['r47','r48'].includes(s.room))return false;
+      const d=D[s.dir];if(!d)return false;
+      const [dx,dy]=d,x=s.x+dx,y=s.y+dy;
+      return npcs().some(n=>n.id==='nord'&&campaign?.actorOnDisplayPlane(s.room,n,s.quest,s)!==false&&
+        (n.x===x&&n.y===y||x===39&&y===5&&s.dir==='down'&&n.x===39&&n.y===6));
+    }
     function talk(){
       const towards=D[s.dir];
       if(s.room==='r9'&&towards&&s.x+towards[0]===11&&s.y+towards[1]===2)residents?.face(regionalNight()?'r9actor0night':'r9actor0',s.dir);
@@ -3390,6 +3407,18 @@
       const n=npcs().find(n=>(n.cellX??n.x)===x&&(n.cellY??n.y)===y)
         ||npcs().find(n=>n.walk?.x===x&&n.walk?.y===y&&Math.abs(n.x-x)+Math.abs(n.y-y)<=0.55)
         ||(counter||prisonBars?npcs().find(n=>(n.cellX??n.x)===x+dx&&(n.cellY??n.y)===y+dy&&(!prisonBars||n.slot===0||n.slot===2)):null);
+      if(s.room==='r10'&&(n?.id==='r10actor2'||n?.id==='r10actor2night')){
+        residents?.face(n.id,s.dir);
+        // The visible pier bard is marked 'none' in both decoded town tables.
+        // A local, non-quest line restores interaction without assigning an
+        // unverified FC script or changing the other residents' event roles.
+        say('portoga-pier-bard',null,[['＊「うみの　むこうには','　　まだ　みぬくにが　ある。','　　わたしは　それを　うたうのさ。']]);return;
+      }
+      if(nordInFront()){
+        if(s.quest.f60b6&32){dialogue(421);return;}
+        if(s.quest.nordLead){dialogue(420);return;}
+        say('nord-greeting',null,[['＊「わしは　ホビットの　ノルド。','　　なんの　ようだね？','　　さあ　でてゆきなされ！']]);return;
+      }
       if(n?.id==='r74actor1'&&!royalSleeping&&doQuest('talk',{actorId:n.id}))return;
       const royalLine=globalThis.DQ3FirstKandata?.residentSpeech?.(s.room,n,s.quest,regionalNight());
       if(Number.isInteger(royalLine)&&dialogue(royalLine))return;
@@ -4107,7 +4136,7 @@
           heroLook;
         if(!hideFallParty&&!airborne()&&!s.aboard&&roster.length>1&&!s.remuolSteps){
           const tail=fieldPartyVisual?.view?.(s,(walk?.n||0)/16,roster)||[];
-          people.push(...tail.filter(v=>(!globalThis.DQ3Interiors||globalThis.DQ3Interiors.visible(roofView(),v))&&(s.room!=='r161'||campaign?.actorOnDisplayPlane?.(s.room,v,s.quest,s)!==false)).map(v=>({...v,key:v.id==='hero'&&v.sprite==='hero'?heroLook:v.sprite,phase:!walk&&s.mode==='walk'?Math.floor(frame/16)&1:v.phase})));
+          people.push(...tail.filter(v=>(!globalThis.DQ3Interiors||globalThis.DQ3Interiors.visible(roofView(),v))&&(!['r161','r47','r48'].includes(s.room)||campaign?.actorOnDisplayPlane?.(s.room,v,s.quest,s)!==false)).map(v=>({...v,key:v.id==='hero'&&v.sprite==='hero'?heroLook:v.sprite,phase:!walk&&s.mode==='walk'?Math.floor(frame/16)&1:v.phase})));
         }
         if(!hideFallParty&&(!s.remuolSteps||airborne()||s.aboard))people.push({key:airborne()?'ramia:flight':s.aboard?'ship':leadKey,x:px/16,y:py/16,dir:s.dir});
         people.sort((a,b)=>a.y-b.y);
