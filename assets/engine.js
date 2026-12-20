@@ -3466,7 +3466,14 @@
         if(s.quest.nordLead){dialogue(420);return;}
         say('nord-greeting',null,[['＊「わしは　ホビットの　ノルド。','　　なんの　ようだね？','　　さあ　でてゆきなされ！']]);return;
       }
-      if(n?.id==='medal-king'&&s.room==='medalWell'&&openMedalPanel('king'))return;
+      if(n?.id==='medal-king'&&s.room==='medalWell'&&medals&&!comparisonOnly&&!s.checkpoint&&!debugSession){
+        const count=Object.keys(medals.restore(s.monsterMedals).owned).length;
+        say('medal-king-greeting',yes=>{if(yes===true)openMedalPanel('king');},[
+          {lines:['＊「わしは　メダルおう。','　　メダルを　あつめた　ものに','　　けいひんを　さずけよう。'],blink:true},
+          {lines:[count?'＊「メダルは　'+fullWidth(count)+'まい　じゃな。':'＊「まだ　メダルは　ないようじゃ。','　　けいひんを　みていくかね？'],choice:true}
+        ]);
+        return;
+      }
       if(n?.id==='r74actor1'&&!royalSleeping&&doQuest('talk',{actorId:n.id}))return;
       const royalLine=globalThis.DQ3FirstKandata?.residentSpeech?.(s.room,n,s.quest,regionalNight());
       if(Number.isInteger(royalLine)&&dialogue(royalLine))return;
