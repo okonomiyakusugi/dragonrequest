@@ -80,7 +80,8 @@ const expanded=Object.freeze(Object.fromEntries([
  ['deflect','うけながし','warrior',1,2,'self','deflect',0],
  ['beast-mode','ビーストモード','monster-wrangler',8,30,'self','beast',0],
  ['hire-army','ぐんたいよび','merchant',7,1,'all','army',0],
- ['love-whip','あいのムチ','monster-wrangler',6,5,'group','loveWhip',1]
+ ['love-whip','あいのムチ','monster-wrangler',6,5,'group','loveWhip',1],
+ ['rekko-link','れっこういっせん','fighter',7,0,'enemy','rekkoLink',0]
 ].map(([id,label,job,rank,mp,target,mode,n,other={}])=>[id,Object.freeze({id,label,job,rank,mp,target,kind:'expanded',mode,n,ranks:Object.freeze({[job]:rank,...other})})])));
 const catalog=Object.freeze({...hdCatalog,...fighterCatalog,...warriorCatalog,...expanded});
 const rankFor=(s,job)=>s.ranks?.[job]??(s.id==='warrior-double'&&['hero','vocation-hero'].includes(job)?6:s.job===job?s.rank??hdRanks[s.id]:null);
@@ -95,7 +96,7 @@ const humanoidNames=new Set(['まほうつかい','げんじゅつし','エビ�
 const humanoid=t=>humanoidNames.has(t.name);
 const skillFor=(s,a)=>s?.id==='hire-army'?{...s,mp:a?.job==='merchant'&&!(a.maxMp>0)&&!(a.mp>0)?0:s.mp,gold:armyGold(a)}:s?.id==='falcon-four'&&nonmagic.has(a?.job)?{...s,mp:0,limited:true}:s?.mode==='sacrifice'?{...s,mp:a?.mp??0}:s?.kind==='expanded'&&nonmagic.has(a?.job)?{...s,mp:0}:s;
 const hdSkills=(a,{hd=true,fighter=hd}={})=>a?Object.values(catalog).filter(s=>{
- if(a.battleSpentSkills?.includes(s.id))return false;
+ if(a.battleSpentSkills?.includes(s.id)||s.id==='rekko-link'&&a.battleLinkUsed)return false;
  const ranked=s.rank!=null;
  if(ranked?!fighter:!hd&&!fighter)return false;
  if(Array.isArray(a.debugSkills))return a.debugSkills.includes(s.id);
@@ -108,9 +109,25 @@ const fighterSkills=a=>masterySkills(a).filter(s=>s.job==='fighter');
 const skillDefinitions=()=>Object.values(catalog).map(s=>({id:s.id,label:s.label,job:s.job,...(s.rank!=null?{rank:s.rank,wins:requiredWins(s)}:{})}));
 // Stances expire when the round ends and do not alter save stats.
 const skillPriority=id=>id==='great-guard'||id==='stand-in'||id==='deflect'?1.5:id==='reckless-strike'?1:id==='warrior-gust'?.5:0;
-const protectionSkills=Object.freeze(['stand-in','tailwind','great-guard','deflect','beast-mode','hire-army','love-whip']);
+const protectionSkills=Object.freeze(['stand-in','tailwind','great-guard','deflect','beast-mode','hire-army','love-whip','rekko-link']);
+const isLink=cmd=>cmd?.type==='skill'&&cmd.skill==='rekko-link';
+function canLinkPartner(a){
+ return !!a&&aliveToRepeat(a)&&!a.battleLinkUsed&&(Array.isArray(a.debugSkills)?a.debugSkills.includes('rekko-link'):
+  a.job==='sage'&&(a.masteryWins?.sage??0)>=(jobWins('sage',6)??Infinity)||a.job==='fighter'&&(a.masteryWins?.fighter??0)>=(jobWins('fighter',8)??Infinity));
+}
+function validateLinks(commands,actors,turn,special){
+ const by=new Map(commands.map(v=>[v?.actor,v]));
+ const used=new Set();
+ for(const c of commands){
+  if(!isLink(c))continue;
+  const actor=actors.find(v=>v.id===c.actor),p=actors.find(v=>v.id===c.partner);
+  if(!actor||!aliveToRepeat(actor)||actor===p||!canLinkPartner(p)||special?.immune(p,turn)||special?.dragon(p,turn)||used.has(p.id)||by.get(p.id)?.type!=='linkWait'||by.get(p.id)?.leader!==actor.id)throw new TypeError('Invalid link partner');
+  used.add(p.id);
+ }
+ for(const c of commands)if(c?.type==='linkWait'&&!used.has(c.actor))throw new TypeError('Unpaired link command');
+}
 const beastActive=(actor,turn)=>(actor.battleBeastFrom??Infinity)<=turn&&(actor.battleBeastUntil??0)>=turn;
-const beastActionCount=(actor,cmd,turn)=>beastActive(actor,turn)&&['attack','spell','skill'].includes(cmd.type)&&cmd.skill!=='beast-mode'?2:1;
+const beastActionCount=(actor,cmd,turn)=>beastActive(actor,turn)&&['attack','spell','skill'].includes(cmd.type)&&cmd.skill!=='beast-mode'&&!isLink(cmd)?2:1;
 const initiativeActor=(actor,turn)=>beastActive(actor,turn)?{...actor,agility:Math.min(255,Math.floor((actor.agility||0)*1.5))}:actor;
 const aliveToRepeat=a=>a.hp>0&&!a.battleConfused&&!Number.isInteger(a.battleSleep)&&!['dead','paralyzed','asleep','sleep','confused'].includes(a.condition);
 function deflectTarget(attacker,defender,party,foes,turn,special,rng,emit){
@@ -139,6 +156,23 @@ function executeSkill(c,op,{party,foes,groupWithTargets,living,rnd,add,rules,sna
   if(c.mp<h.mp){add('hd-skill-mp',{actor:c.id});return;}
   if(h.mode==='sacrifice'&&!party.some(a=>a.id!==c.id))return;
   if(h.gold&&!treasury?.spend(h.gold)){add('hd-skill-gold',{actor:c.id,needed:h.gold});return;}
+  if(h.mode==='rekkoLink'){
+    const partner=party.find(p=>p.id===op.partner),chosen=foes.find(t=>t.id===op.target);
+    const target=chosen?.hp>0?chosen:living(groupWithTargets(chosen?.group)?.members??[])[0];
+    if(!target||!canLinkPartner(partner)||special?.immune(partner,turn)||special?.dragon(partner,turn)||special&&!special.canAct(partner,[...party,...foes],turn)){add('link-fail',{actor:c.id,partner:op.partner});return;}
+    c.battleLinkUsed=partner.battleLinkUsed=true;
+    add('link-begin',{actor:c.id,partner:partner.id,target:target.id,name:h.label});
+    if(special?.immune(target,turn)){add('spell-special',{actor:c.id,target:target.id,kind:'iron-hit'});return;}
+    for(const [i,a] of [c,partner].entries()){
+     if(!target.hp)break;
+     const machine=target.family==='machine'&&i===1;
+     let damage=Math.floor(rules.damage(snapshot(a),snapshot(target),rnd())*(machine?3:2))+(machine?10:0);
+     if(/メタル/.test(target.name))damage=Math.min(1,damage);
+     damage=Math.min(target.hp,Math.max(0,damage));target.hp-=damage;
+     add('hd-hurt',{actor:a.id,target:target.id,damage,remainingHp:target.hp});
+     if(!target.hp)add('knockout',{actor:target.id});
+    }return;
+  }
   c.mp-=h.mp;
   if(h.id==='sure-critical'||h.limited)c.battleSpentSkills=[...(c.battleSpentSkills||[]),h.id];
   add('hd-skill',{actor:c.id,skill:h.label,skillId:h.id,remainingMp:c.mp,...(h.gold?{goldSpent:h.gold}:{})});
@@ -438,6 +472,7 @@ function fighter(v,side,base,abilities,items){
    if(Array.isArray(v.equippedSlots))o.equippedSlots=v.equippedSlots.slice();
    if(typeof v.condition==='string')o.condition=v.condition;
  }
+ if(side==='enemy'&&(v.family??base?.family)==='machine')o.family='machine';
  if(side==='enemy'&&INT(v.nativeId??base?.nativeId,0,255))o.nativeId=v.nativeId??base.nativeId;
  if(side==='enemy'&&INT(v.monsterRecordId??base?.monsterRecordId,0,255))o.monsterRecordId=v.monsterRecordId??base.monsterRecordId;
  if(side==='enemy'&&(v.regeneration??base?.regeneration)!=null){
@@ -637,9 +672,11 @@ function createBattle(cfg={}){
    const actors=living(party), usable=living(foes);
    if(!actors.length||!usable.length)throw new Error('Both sides need a conscious fighter');
    if(!Array.isArray(commands)||commands.length!==actors.length)throw new TypeError('Provide each living party member one command');
+   validateLinks(commands,actors,turn,special);
    const by=new Map(commands.map(c=>[c?.actor,c])), enemySpells=new Set();
    for(const actor of actors){
      const c=by.get(actor.id);
+     if(c?.type==='linkWait')continue;
      if(c?.type==='skill'){
        const h=(hd||fighterEnabled)&&hdSkills(actor,{hd,fighter:fighterEnabled}).find(v=>v.id===c.skill);
        if(!h||actor.mp<h.mp||!(['party','all','self'].includes(h.target)||h.target==='ally'&&actors.some(v=>v.id===c.target)||h.target==='enemy'&&usable.some(v=>v.id===c.target)||h.target==='group'&&groups.some(v=>v.id===c.target&&living(v.members).length)))throw new TypeError('Invalid skill or target for '+actor.id);
@@ -677,6 +714,7 @@ function createBattle(cfg={}){
      if(rules.reserveBeforeInitiative!==true)rules.reserveEnemy?.({foes:clone(usable),party:clone(actors),rng:rnd,turn});
      actions:for(const [c] of order){
        if(!c.hp||!living(party).length||!living(foes).length||special?.immune(c,turn)||special&&!special.canAct(c,[...party,...foes],turn))continue;
+       if(by.get(c.id)?.type==='linkWait')continue;
        if(c.side==='enemy'&&flinch.delete(c.id)){add('hd-flinch',{actor:c.id});continue;}
        if(sleepUsesTurn(c)||confusion(c,guards))continue;
        if(c.side==='enemy'){repeatEnemy(c,guards);continue;}
@@ -779,7 +817,7 @@ const observations=Object.freeze({
  slimeCrowSample:Object.freeze({fieldX:170,fieldY:224,slimeHp:Object.freeze([8,6]),crowHp:Object.freeze([8]),goldTotal:6,experienceTotal:13,heroFinalHp:3}),
  notes:'Early replay confirms candidate species and one group sample. No original zone table, encounter rate, escape odds, multi-party reward division, AI or damage formula implied.',
 });
-const api=Object.freeze({hdSkills,fighterSkills,masterySkills,skillDefinitions,executeSkill,finishSkills,stanceDamage,skillPriority,protectionSkills,coverTarget,breathTarget,deflectTarget,beastActionCount,initiativeActor,aliveToRepeat,createBattle,createEncounterSampler,provisionalRules:APPROX,observations});
+const api=Object.freeze({hdSkills,fighterSkills,masterySkills,skillDefinitions,executeSkill,finishSkills,stanceDamage,skillPriority,protectionSkills,coverTarget,breathTarget,deflectTarget,beastActionCount,initiativeActor,aliveToRepeat,canLinkPartner,validateLinks,createBattle,createEncounterSampler,provisionalRules:APPROX,observations});
 g.DQ3_WAR_RESEARCH=api;
 if(typeof module!=='undefined')module.exports=api;
 })(globalThis);
