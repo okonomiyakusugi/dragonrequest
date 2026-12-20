@@ -6,8 +6,14 @@ const p=(s)=>({room:s.room,x:s.x,y:s.y,dir:D[s.dir]?s.dir:'down'});
 const facing=(a,b)=>a.x<b.x?'right':a.x>b.x?'left':a.y<b.y?'down':a.y>b.y?'up':a.dir;
 const down=a=>a&&((Number.isFinite(a.hp)&&a.hp<=0)||a.condition==='dead'||a.status==='dead');
 const spriteFor=a=>down(a)?'coffin':!a||a.job==='hero'||a.job==='vocation-hero'?'hero':'party:'+(g.DQ3JobMastery?.sprite(a.job)||a.job)+':'+(a.sex==='female'?'female':'male');
-// Native coffin recovered after a real KO, battle exit and walking.
-const corpsePose=['AAqoAAAv/gAALV4AAC1eAAC1V4AAtVeAALVXgALVleAC1ZXgAtal4AOXtbAD5dbwA3lbcADercAAN/cAAA/8AA==',['#ffd1c7','#ffffff','#00882c']];
+// Native 16x16 coffin poses; the horizontal counterpart mirrors the side art.
+const coffinPalette=['#ffd1c7','#ffffff','#00882c'];
+const coffinPoses={
+ up:['AAKgAAAL+AAALV4AALVXgALVleACVqVgAle1YAOVlbADldWwA5VVsADlVsAA5VbAAOVWwAD6q8AA3/3AAD//AA==',coffinPalette],
+ down:['AAqoAAAv/gAALV4AAC1eAAC1V4AAtVeAALVXgALVleAC1ZXgAtal4AOXtbAD5dbwA3lbcADercAAN/cAAA/8AA==',coffinPalette],
+ left:['AAAAAAAAAAAAAAAAAAAAAAKqqAAL//6oLWVX/qWqVVbl71VW+XVWq96qq//X//1X11VVVzdVV/8P//wAAAAAAA==',coffinPalette],
+ right:['AAAAAAAAAAAAAAAAAAAAAAAqqoAqv//gv9VZeJVVqlqVVftb6pVdb//qqrfVf//X1VVV1//VVdwAP//wAAAAAA==',coffinPalette],
+};
 const order=members=>members.filter(a=>!down(a)).concat(members.filter(down));
 function create(){
  let trail=[],crewKey='';
@@ -65,7 +71,7 @@ const data=Object.create(null);
 function draw(ctx,n,x,y){
  if(!n||!ctx)return false;
  const poses=sprites[n.sprite]||sprites[n.sprite?.replace(/:female$/,':male')];
- const pose=n.sprite==='coffin'?corpsePose:(poses?.[n.dir]||poses?.down)?.[n.phase&1];
+ const pose=n.sprite==='coffin'?(coffinPoses[n.dir]||coffinPoses.down):(poses?.[n.dir]||poses?.down)?.[n.phase&1];
  if(!pose)return false;
  const [packed,palette]=pose;
  const key=packed;
