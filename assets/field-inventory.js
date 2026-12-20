@@ -20,6 +20,8 @@ const gearJob=job=>{
  return native==='thief'||native==='monster-wrangler'?'merchant':native;
 };
 const useTargets=new Set(['やくそう','どくけしそう','せかいじゅのは','まんげつそう']);
+const bagTargets=item=>useTargets.has(item)||!!g.DQ3FieldStatItems?.lookup(item);
+const gearEffects=Object.freeze({'ほしふるうでわ':'すばやさが　２ばい','いかづちのつえ':'せんとうで　ベギラマ','おうじゃのけん':'せんとうで　バギクロス', 'おうごんのつめ':'ピラミッドで　てきがふえる','ひかりのよろい':'じゅもんと　いきに　つよい','ゆうしゃのたて':'いきに　つよい','はかいのつるぎ':'のろいあり','もろはのつるぎ':'のろいあり','じごくのよろい':'のろいあり','なげきのたて':'のろいあり','ふこうのかぶと':'のろいあり','はんにゃのめん':'のろいあり'});
 function equipmentBonuses(equipment=[],job){
  job=gearJob(job);
  let attack=0,defense=0;
@@ -118,10 +120,16 @@ function create(cfg={}){
   const a=owner(),cur=mode==='equip'?choices()[row]:null;
   return cfg.equipmentExtras===true&&a&&cur&&cursedPrior(a,cur)===undefined?status(clean({...a,equippedSlots:candidateSlots(a,cur)})):null;
  };
+ const transferPreview=()=>{
+  const item=mode==='bagRecipient'?bag()[bagRow]?.item:active();
+  const dest=party[recipient];
+  const p=['recipient','bagRecipient'].includes(mode)&&dest&&(mode==='bagRecipient'||recipient!==ownerIndex)?shopPreview(item,[dest]):null;
+  return p?{...p,effect:gearEffects[item]||null}:null;
+ };
  function view(){
    return {mode,operation,owner:owner()?.id??null,ownerIndex,row,action:act,recipient,category,
     items:[...(owner()?.items||[])],...(bagEnabled()?{bag:bag().map(r=>({...r})),bagRow,ownerChoices:recipients(true),recipientChoices:recipients(mode==='recipient')}:{}),equipment:[...(owner()?.equipment||[])],equippedSlots:[...(owner()?.equippedSlots||[])],
-    party:party.map(x=>({id:x.id,name:x.name||x.id})),choices:operation==='equip'?choices():[],notice:notice?[...notice]:null,values:status(),...(cfg.equipmentExtras===true&&operation==='equip'?{preview:preview(),...(['equipConfirm','equipParts'].includes(mode)?{proposal:proposalRows(),proposalValues:status(chosenProposal()),partIndex,yesNo:mode==='equipConfirm'}: {})}: {})};
+    party:party.map(x=>({id:x.id,name:x.name||x.id})),choices:operation==='equip'?choices():[],notice:notice?[...notice]:null,transferPreview:transferPreview(),values:status(),...(cfg.equipmentExtras===true&&operation==='equip'?{preview:preview(),...(['equipConfirm','equipParts'].includes(mode)?{proposal:proposalRows(),proposalValues:status(chosenProposal()),partIndex,yesNo:mode==='equipConfirm'}: {})}: {})};
  }
  function commit(next){const output=next.map(clean);if(cfg.onCommit?.(output)===false)return false;party=output;return true;}
  function open(which='items'){
@@ -171,6 +179,13 @@ function create(cfg={}){
   all[ownerIndex]=remove(owner(),row);all[next]={...dest,items:[...dest.items,item]};
   if(!commit(all))return inform(['しかし　なにも　おこらなかった！']);
   return inform([owner().name+'は　'+item+'を',dest.name+'に　てわたした。']);
+ }
+ function useReserve(next){
+  const stack=bag()[bagRow];if(!stack)return view();
+  const result=cfg.onReserveUse?.({item:stack.item,slot:bagRow,target:party[next]?.id});
+  if(result===true){mode='closed';return view();}
+  if(result==='submenu')return view();
+  return inform(['ここでは　それは','つかえない。'],()=>{mode='bagAction';return view();});
  }
  function discard(){
   const item=active();
@@ -227,6 +242,7 @@ function create(cfg={}){
   const delta=k==='up'?-1:k==='down'?1:0,clip=(n,count)=>Math.max(0,Math.min(Math.max(0,count-1),n+delta));
   if(bagEnabled()){
    if(k==='right'&&['owner','item'].includes(mode)){bagBack=mode;mode='bag';bagRow=Math.max(0,Math.min(bagRow,bag().length-1));return view();}
+   if((k==='left'||k==='b')&&mode==='bagTarget'){mode='bagAction';return view();}
    if((k==='left'||k==='b')&&mode==='bagRecipient'){mode=bagGiveBack;return view();}
    if((k==='left'||k==='b')&&mode==='bagAction'){mode='bag';return view();}
    if(k==='left'&&mode==='bag'){mode=bagBack;return view();}
@@ -256,7 +272,7 @@ function create(cfg={}){
    if(mode==='owner')ownerIndex=clip(ownerIndex,recipients(bagEnabled()).length);
    else if(mode==='item')row=clip(row,owner().items.length);
    else if(mode==='action'||mode==='bagAction')act=clip(act,mode==='bagAction'?2:actions.length);
-   else if(mode==='recipient'||mode==='target'||mode==='bagRecipient')recipient=clip(recipient,recipients(mode==='recipient').length);
+   else if(mode==='recipient'||mode==='target'||mode==='bagRecipient'||mode==='bagTarget')recipient=clip(recipient,recipients(mode==='recipient').length);
    else if(mode==='bag')bagRow=clip(bagRow,bag().length);
    else if(mode==='equip')row=clip(row,choices().length);
    else if(mode==='equipConfirm')act=clip(act,2);
@@ -288,16 +304,17 @@ function create(cfg={}){
   else if(mode==='bag'){
    const stack=bag()[bagRow];
    if(!stack)return view();
-   if(cfg.onReserveUse&&g.DQ3ReserveBag?.isProtected(stack.item)){act=0;mode='bagAction';return view();}
+   if(cfg.onReserveUse){act=0;mode='bagAction';return view();}
    recipient=Math.min(ownerIndex,party.length-1);mode='bagRecipient';bagGiveBack='bag';
   }else if(mode==='bagAction'){
    const stack=bag()[bagRow];if(!stack){mode='bag';return view();}
    if(act===0){
-    if(cfg.onReserveUse?.({item:stack.item,slot:bagRow})===true){mode='closed';return view();}
-    return inform(['ここでは　それは','つかえない。'],()=>{mode='bag';return view();});
+    if(party.length>1&&bagTargets(stack.item)){recipient=0;mode='bagTarget';return view();}
+    return useReserve(recipient);
    }
    recipient=Math.min(ownerIndex,party.length-1);mode='bagRecipient';bagGiveBack='bagAction';
   }else if(mode==='bagRecipient')return reserveMove('withdraw',recipient);
+  else if(mode==='bagTarget')return useReserve(recipient);
   else if(mode==='target')return use(recipient);
   else if(mode==='equipConfirm')return chooseStrongest();
   else if(mode==='equipParts'&&partChanges(partIndex)){if(parts.has(partIndex))parts.delete(partIndex);else parts.add(partIndex);return view();}
@@ -323,8 +340,8 @@ function create(cfg={}){
     text(v.item,x+16,32+16*i);
    });if(rs.length)cursor(x+8,32+16*req);
   };
-  const realMode=mode==='notice'?(['bag','bagAction','bagRecipient'].includes(noticeMode)?noticeMode:operation==='equip'?'equipResult':owner()?.items.length?'action':'owner'):mode;
-  if(['bag','bagAction','bagRecipient'].includes(realMode)){
+  const realMode=mode==='notice'?(['bag','bagAction','bagRecipient','bagTarget'].includes(noticeMode)?noticeMode:operation==='equip'?'equipResult':owner()?.items.length?'action':'owner'):mode;
+  if(['bag','bagAction','bagRecipient','bagTarget'].includes(realMode)){
    const rows=bag(),first=Math.max(0,Math.min(bagRow-5,rows.length-6)),display=rows.slice(first,first+6);
    box(64,48,168,128,'ふくろ');
 
@@ -335,7 +352,8 @@ function create(cfg={}){
     text(digits(r.count).padStart(2,'　'),200,yy);
     if(first+i===bagRow)cursor(72,yy);
    });
-   if(realMode==='bagRecipient')person(0,16,'だれに',recipient,true);
+   if(realMode==='bagRecipient'||realMode==='bagTarget')person(0,16,'だれに',recipient,true);
+   if(realMode==='bagRecipient')drawTransfer(transferPreview(),{box,text});
    if(realMode==='bagAction'){
     box(152,0,72,48);text('つかう',168,16);text('わたす',168,32);cursor(160,16+16*act);
    }
@@ -382,6 +400,7 @@ function create(cfg={}){
     box(32,96,48,64,'どうする');actions.forEach((name,i)=>text(name,48,112+16*i));cursor(40,112+16*act);
    }
    if(realMode==='recipient'||realMode==='target')person(32,16,'だれに',recipient,true,realMode==='recipient');
+   if(realMode==='recipient')drawTransfer(transferPreview(),{box,text});
   }
   if(notice&&!externalNotice){box(48,144,160,80);(typed?.lines()||notice).slice(0,4).forEach((s,i)=>text(s,56,160+i*16));}
  }
@@ -404,6 +423,14 @@ function shopPreview(item,party=[]){
   return {id:a.id,name:a.name||a.id,eligible,locked,delta:eligible&&!locked?difference:null};
  });
  return rows.length?{item,stat,rows}:null;
+}
+function drawTransfer(preview,{box,text}){
+ if(!preview)return;
+ const r=preview.rows[0],stat=preview.stat==='attack'?'こうげきカ':'しゅびカ';
+ const label=!r.eligible?'そうびできない':r.locked?'のろいで　かえられない':r.delta==null?'そうびできる':stat+'　'+(r.delta===0?'かわらない':digits(Math.abs(r.delta))+(r.delta>0?'ふえる':'へる'));
+ box(24,184,208,preview.effect?48:32,'そうびしたとき');
+ text(label,40,200);
+ if(preview.effect)text(preview.effect,40,216);
 }
 function drawShopPreview(preview,{box,text,sign}){
  if(!preview)return;

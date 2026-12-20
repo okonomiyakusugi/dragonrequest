@@ -581,7 +581,7 @@
       if(id!==s.room)baharataNorthRetry=id==='r178'&&s.quest.baharataStage===3&&!s.quest.shipBattle;
       if(id==='upstairs'&&s.flags.departed){elderX=112;elderY=80;elderAge=0;elderStep=0;elderTarget=null;elderDir='left';}
       if(id==='town')s.flags.kingFarewell=false;
-      const reached=spellDestinations.find(d=>d.town===id)?.id;
+      const reached=[...spellDestinations,...lowerWingDestinations].find(d=>d.town===id)?.id;
       if(reached&&Array.isArray(s.visited)&&!s.visited.includes(reached))s.visited.push(reached);
       if(!['r12','r122'].includes(id)||!s.quest.overworldNight)assaram=null;
       if(assaram?.split&&s.room==='r122'&&id==='r12'&&assaram.stage==='inside')assaram.backtrack=true;
@@ -802,8 +802,11 @@
       const measuredDungeon=!s.aboard&&(noanielsDungeonSampler&&noanielsDungeonRules.scope(spot)?[noanielsDungeonSampler,noanielsDungeonRules]:
         upperDungeonSampler&&upperDungeonRules.scope(spot)?[upperDungeonSampler,upperDungeonRules]:standardNajimi(spot)||standardNoaniels(spot)||standardForest(spot)||standardCape(spot)||standardLower(spot));
       const sfc=globalThis.DQ3SfcAreas;
-      if(opt.sfcEncounterAreas===true&&!comparisonOnly&&!s.checkpoint&&sfc?.scope(spot)&&globalThis.DQ3DebugMonsters){
-        sfcAreaSampler??=sfc.create({rng:opt.encounterRandom??opt.battleRandom});
+      const useSfc=opt.sfcEncounterAreas===true;
+      const fullWorld=opt.worldEncounters===true&&worldLayer(spot.room);
+      if(!comparisonOnly&&!s.checkpoint&&globalThis.DQ3DebugMonsters&&
+         (useSfc&&sfc?.scope(spot)||fullWorld&&sfc?.worldScope(spot))){
+        sfcAreaSampler??=sfc.create({rng:opt.encounterRandom??opt.battleRandom,sfc:useSfc});
         const result=sfcAreaSampler.step({...spot,storyLate:s.quest.f60c5,storyBaramos:s.quest.f60cb},{forced});
         if(result.kind==='battle')encounter=result.encounter;
       }else if(s.aboard)return;
@@ -1119,7 +1122,12 @@
         if(s.aboard&&chapterTransition(s)?.boat)return false;
         if(!s.aboard&&b?.room===room&&b.x===x&&b.y===y){s.aboard=true;gainedBoarding();return true;}
         if(!s.aboard)return false;
-        if(waterAt(room,x,y)){s.quest.lowerBoat={room,x,y,dir};return false;}
+        if(waterAt(room,x,y)){
+          s.quest.lowerBoat={room,x,y,dir};
+          // The lower layer reaches the common step dispatch after its
+          // port/warp checks; do not roll again here.
+          return false;
+        }
         s.aboard=false;s.quest.lowerBoat={room,x:prev[0],y:prev[1],dir};
         return false;
       }
@@ -1678,7 +1686,7 @@
       for(const wins of Object.values(masteryRecord))noteJobs(Object.keys(wins));
       const {gold,hp,mp,experience,items,crowTrace}=d.hero;
       Object.assign(s,{gold,casinoCoins:counters?.normalize(d.casinoCoins)??0,hp,mp,experience,items,heroGrowthStats:validGrowthStats(d.hero.growthStats)?d.hero.growthStats.slice():undefined,heroSeedMods:globalThis.DQ3FieldStatItems?.restore(d.hero.seedMods),reserveBag:reserve?.restore(d.reserveBag)||[],vault:globalThis.DQ3FieldVault?.normalize(d.vault),vaultMerchantMigrated:d.vaultMerchantMigrated===true,vaultPending:cleanVaultPending(d.vaultPending),equipment:Array.isArray(d.hero.equipment)?d.hero.equipment.filter(i=>typeof i==='string'&&items.includes(i)).slice(0,8):initialEquipment.filter(i=>items.includes(i)),condition:d.hero.condition??null,equippedSlots:Array.isArray(d.hero.equippedSlots)?d.hero.equippedSlots.filter(i=>Number.isInteger(i)&&i>=0&&i<items.length):undefined,quest:quest?.restore(d.quest)||{},complete:true,
-        aboard:false,checkpoint:false,escapeAnchor:null,visited:['aliahan',...new Set((Array.isArray(d.hero.visited)?d.hero.visited:[]).filter(id=>id!=='aliahan'&&spellDestinations.some(k=>k.id===id)))],flags:{audience:true,reward:true,wake:true,stairs:true,departed:true,escorted:true,travelClothes:true,crowTrace},
+        aboard:false,checkpoint:false,escapeAnchor:null,visited:['aliahan',...new Set((Array.isArray(d.hero.visited)?d.hero.visited:[]).filter(id=>id!=='aliahan'&&[...spellDestinations,...lowerWingDestinations].some(k=>k.id===id)))],flags:{audience:true,reward:true,wake:true,stairs:true,departed:true,escorted:true,travelClothes:true,crowTrace},
         goal:'開発版の記録から再開'});
       if(s.quest.shipBattle)s.quest.shipBattle=null;
       s.quest.fieldDoors=[];
@@ -2068,6 +2076,8 @@
       const owner=typeof payload.owner==='string'?payload.owner:payload.owner?.id||payload.ownerId||'hero';
       const name=typeof payload.item==='string'?payload.item:payload.item?.name;
       if(!name)return false;
+      const fromReserve=owner==='reserve';
+      if(fromReserve&&(!addonBag||reserve.restore(s.reserveBag)[payload.slot]?.item!==name))return false;
       if(name==='キメラのつばさ')return openChimeraWing(owner,payload.slot);
       if(name===globalThis.DQ3SamanaoQuest?.BONE&&s.room==='surface'){
         const info=ghost?.bearing(s.quest,s.x,s.y);
@@ -2077,32 +2087,49 @@
         }
       }
       if(doQuest('use',{owner,item:name,itemIndex:payload.slot})){closeFieldPanel(false);return true;}
-      const rows=fieldParty(),a=rows.find(m=>m.id===owner),id=payload.targetId||payload.target?.id||payload.target||owner;
+      const rows=fieldParty(),id=payload.targetId||payload.target?.id||payload.target||(fromReserve?rows[0]?.id:owner);
+      const a=fromReserve?rows.find(m=>m.hp>0&&m.condition!=='paralyzed'):rows.find(m=>m.id===owner);
       const target=rows.find(m=>m.id===id);
+      let reserveAfter=null;
       const useFromBag=()=>{
         if(!a)return false;
+        if(fromReserve){
+          const stack=reserve.restore(s.reserveBag)[payload.slot];
+          if(stack?.item!==name)return false;
+          reserveAfter=reserve.take(s.reserveBag,name,stack.count).bag;
+          return Array.isArray(reserveAfter);
+        }
         const slot=Number.isInteger(payload.slot)&&a.items[payload.slot]===name?payload.slot:a.items.indexOf(name);
         if(slot<0)return false;
         Object.assign(a,globalThis.DQ3FieldInventory.removeBagSlot(a,slot));
         return true;
       };
+      const applyUse=()=>{if(!applyFieldParty(rows))return false;if(reserveAfter)s.reserveBag=reserveAfter;return true;};
+      if(fromReserve&&name==='せいすい'&&worldLayer(s.room)&&!s.aboard&&useFromBag()&&applyUse()){
+        s.repelSteps=128;closeFieldPanel(false);fieldNotice(['せいすいを　つかった。']);return true;
+      }
       const statItems=globalThis.DQ3FieldStatItems,seed=statItems?.lookup(name);
       if(seed&&a){
-        const slot=Number.isInteger(payload.slot)&&a.items[payload.slot]===name?payload.slot:a.items.indexOf(name);
-        if(slot<0)return false;
+        const recipient=fromReserve?target:a;
+        const slot=fromReserve?payload.slot:Number.isInteger(payload.slot)&&a.items[payload.slot]===name?payload.slot:a.items.indexOf(name);
+        if(slot<0||!recipient)return false;
         const [key,label]=seed,delta=statItems.roll(name,opt.battleRandom);
         closeFieldPanel(false);
-        fieldNotice([[a.name+'は　'+name+'を','つかった。'],[a.name+'の　'+label+'が',fullWidth(delta)+'ポイントふえた！']],()=>{
-          const team=fieldParty(),u=team.find(v=>v.id===owner);
-          if(!u||u.items[slot]!==name)return;
-          Object.assign(u,globalThis.DQ3FieldInventory.removeBagSlot(u,slot));
-          if(!applyFieldParty(team))return;
-          if(owner==='hero'){
+        fieldNotice([[a.name+'は　'+name+'を','つかった。'],[recipient.name+'の　'+label+'が',fullWidth(delta)+'ポイントふえた！']],()=>{
+          const team=fieldParty(),u=team.find(v=>v.id===recipient.id);
+          if(!u)return;
+          if(fromReserve){if(!useFromBag())return;s.reserveBag=reserveAfter;}
+          else {
+            if(u.items[slot]!==name)return;
+            Object.assign(u,globalThis.DQ3FieldInventory.removeBagSlot(u,slot));
+            if(!applyFieldParty(team))return;
+          }
+          if(u.id==='hero'){
             const mods=statItems.restore(s.heroSeedMods);
             mods[key]=((mods[key]||0)+delta)&(key==='maxHp'?65535:255);
             s.heroSeedMods=mods;
           }else if(guild){
-            const snap=guild.snapshot(),record=snap.roster.find(v=>v.id===owner);
+            const snap=guild.snapshot(),record=snap.roster.find(v=>v.id===u.id);
             if(record){
               const old=record.stats[key]??(key==='maxHp'?record.stats.hp:0);
               record.stats[key]=statItems.value(key,old,delta);
@@ -2113,7 +2140,7 @@
         });
         return true;
       }
-      if(name===quest?.BANGLE&&a){
+      if(!fromReserve&&name===quest?.BANGLE&&a){
         const slot=Number.isInteger(payload.slot)&&a.items[payload.slot]===name?payload.slot:a.items.indexOf(name);
         if(slot<0)return false;
         if(!hasBangle(a)){
@@ -2124,21 +2151,21 @@
         return true;
       }
       if(name==='やくそう'&&a&&target){
-        if(target.hp<=0){closeFieldPanel(false);fieldNotice(['しかし　こうかが　なかった。']);return true;}
+        if(target.hp<=0||fromReserve&&target.hp>=target.maxHp){closeFieldPanel(false);fieldNotice(['しかし　こうかが　なかった。']);return true;}
         if(!useFromBag())return false;
         const heal=30+Math.floor((opt.battleRandom?.()??Math.random())*10);
-        target.hp=Math.min(target.maxHp,target.hp+heal);applyFieldParty(rows);
+        target.hp=Math.min(target.maxHp,target.hp+heal);if(!applyUse())return false;
         closeFieldPanel(false);fieldNotice([a.name+'は　やくそうを　つかった。',target.name+'の　きずが　かいふくした！']);
         return true;
       }
       if(name==='きえさりそう'&&a&&s.room==='r2'){
         if(!useFromBag())return false;
-        applyFieldParty(rows);s.edinInvisible=true;
+        if(!applyUse())return false;s.edinInvisible=true;
         closeFieldPanel(false);fieldNotice([a.name+'は　きえさりそうを','つかった！']);return true;
       }
       if(name==='どくけしそう'&&a&&target?.condition==='poison'){
         if(!useFromBag())return false;
-        target.condition=null;applyFieldParty(rows);
+        target.condition=null;if(!applyUse())return false;
         closeFieldPanel(false);fieldNotice([target.name+'の　どくが　きえた！']);return true;
       }
       if((name==='まんげつそう'||name==='せかいじゅのは')&&a&&target){
@@ -2147,7 +2174,7 @@
         if(!useFromBag())return false;
         target.condition=null;
         if(name==='せかいじゅのは')target.hp=target.maxHp;
-        applyFieldParty(rows);closeFieldPanel(false);fieldNotice([target.name+(name==='せかいじゅのは'?'は　いきかえった！':'の　しびれが　きえた！')]);return true;
+        if(!applyUse())return false;closeFieldPanel(false);fieldNotice([target.name+(name==='せかいじゅのは'?'は　いきかえった！':'の　しびれが　きえた！')]);return true;
       }
       return false;
     }
@@ -2155,6 +2182,21 @@
       ['aliahan','アリアハン','town',172,219,168,220],['reeve','レーベ','r9',159,193,159,187],['romaria','ロマリア','r1',52,89,50,87],
       ['kazave','カザーブ','r20',65,39],['portoga','ポルトガ','r10',26,98,24,98],['baharata','バハラタ','r14',113,154,118,158]
     ].map(([id,name,town,x,y,dockX,dockY])=>({id,name,town,room:'surface',pos:[x,y],dir:'down',dock:Number.isInteger(dockX)&&Number.isInteger(dockY)?[dockX,dockY]:null}));
+    const lowerWingDestinations=[
+      ['ladatorm','ラダトーム','r7',62,53],['domdora','ドムドーラ','r18',44,99],
+      ['maira','マイラ','r26',123,20],['melkido','メルキド','r16',92,112],
+      ['rimuldar','リムルダール','r17',121,82]
+    ].map(([id,name,town,x,y])=>({id,name,town,room:'lower',pos:[x,y],dir:'down'}));
+    const wingSquares=new Set(['town','castle','r6','r7','r16','r17','r18','r35','r80',
+      ...(globalThis.DQ3MerchantQuest?.phases?.map(p=>p.room)||[])]);
+    function wingContext(){
+      const outside=worldLayer(s.room)||
+        ((wingSquares.has(s.room)||room().outer===true)&&
+         !roofAt(s.x,s.y)&&!luidaInside()&&!indoor());
+      const visits=s.layer==='lower'?lowerWingDestinations:spellDestinations;
+      return {canReturn:outside&&!s.aboard&&!airborne()&&!s.quest.crownKing,
+        returnDestinations:visits.filter(d=>s.visited.includes(d.id))};
+    }
     function spellContext(){
       const openSky=worldLayer(s.room)||(s.room==='town'&&!luidaInside()&&!indoor())||
         (['r1','r9','r10','r14','r20'].includes(s.room)&&!roofAt(s.x,s.y));
@@ -2177,27 +2219,37 @@
     }
     function openChimeraWing(owner,slot){
       const item='キメラのつばさ',inventory=globalThis.DQ3FieldInventory;
-      const valid=a=>a&&a.hp>0&&a.condition!=='paralyzed'&&Number.isInteger(slot)&&a.items[slot]===item;
-      if(!inventory?.removeBagSlot||!valid(fieldParty().find(m=>m.id===owner)))return false;
-      const origin=fieldPanel,ctx=spellContext();
+      const fromReserve=owner==='reserve';
+      const stack=()=>fromReserve&&addonBag?reserve.restore(s.reserveBag)[slot]:null;
+      const caster=rows=>rows.find(m=>fromReserve?m.hp>0&&m.condition!=='paralyzed':m.id===owner);
+      const valid=a=>a&&a.hp>0&&a.condition!=='paralyzed'&&Number.isInteger(slot)&&(fromReserve?stack()?.item===item:a.items[slot]===item);
+      if(!inventory?.removeBagSlot||!valid(caster(fieldParty())))return false;
+      const origin=fieldPanel,ctx=wingContext();
       if(!ctx.canReturn||!ctx.returnDestinations.length){
         fieldNotice(['しかし　なにも　おこらなかった。']);return 'submenu';
       }
       let cursor=0;
-      const view=()=>({stage:'destination',cursor,destinations:spellContext().returnDestinations.map(d=>d.name)});
+      const view=()=>({stage:'destination',cursor,destinations:wingContext().returnDestinations.map(d=>d.name)});
       fieldPanel={kind:'wing',api:{view,input(k){
         if(k==='b'){fieldPanel=origin;sound('cancel');emit();return;}
-        const c=spellContext(),ds=c.returnDestinations;
+        const c=wingContext(),ds=c.returnDestinations;
         if(k==='up'||k==='down'){
           cursor=Math.max(0,Math.min(ds.length-1,cursor+(k==='down'?1:-1)));emit();return;
         }
         if(k!=='a')return;
-        const d=ds[cursor],rows=fieldParty(),i=rows.findIndex(m=>m.id===owner),a=rows[i];
+        const d=ds[cursor],rows=fieldParty(),a=caster(rows),i=rows.indexOf(a);
         if(!c.canReturn||!d?.room||!Array.isArray(d.pos)||!valid(a)){
           fieldPanel=origin;fieldNotice(['しかし　なにも　おこらなかった。']);return;
         }
-        rows[i]=inventory.removeBagSlot(a,slot);
-        if(!applyFieldParty(rows)){
+        let committed=false;
+        if(fromReserve){
+          const next=reserve.take(s.reserveBag,item,stack()?.count);
+          if(next.ok){s.reserveBag=next.bag;committed=true;}
+        }else{
+          rows[i]=inventory.removeBagSlot(a,slot);
+          committed=applyFieldParty(rows);
+        }
+        if(!committed){
           fieldPanel=origin;fieldNotice(['しかし　なにも　おこらなかった。']);return;
         }
         closeFieldPanel(false);
@@ -2483,7 +2535,7 @@
         getParty:fieldParty,onCommit:applyFieldParty,onUse:doFieldUse,
         ...(addonBag&&kind==='items'?{
           getReserve:()=>reserve.restore(s.reserveBag),onReserveMove:moveReserve,
-          onReserveUse:({item,slot})=>inReserve(item)&&doFieldUse({item,slot,owner:'reserve'})
+          onReserveUse:({item,slot,target})=>doFieldUse({item,slot,target,owner:'reserve'})
         }:{}),
         stepBack:opt.stepBack===true,onClose:back=>closeFieldPanel(back===true),onChange:emit,onMessage:fieldNotice,
         canDiscard:({item})=>!reserve?.isProtected(item)&&![quest.KEY,quest.BALL,quest.MAGIC,quest.LETTER,shipQuest?.PEPPER,globalThis.DQ3OrbQuest?.RED,globalThis.DQ3OrbQuest?.BLUE,globalThis.DQ3LastKey?.VASE,globalThis.DQ3LastKey?.KEY].includes(item)
@@ -2595,8 +2647,15 @@
        ...(addonBag?{getReserve:()=>reserve.restore(s.reserveBag)}:{}),
        commit:({party,gold,transaction})=>{
         if(transaction?.source==='reserve'){
-          if(!addonBag||spec.kind!=='item'||transaction.kind!=='sell'||
-             gold!==Math.min(9999999,s.gold+transaction.price))return false;
+          if(!addonBag)return false;
+          if(transaction.kind==='buy'){
+            if(!Number.isSafeInteger(transaction.price)||transaction.price<0||gold!==s.gold-transaction.price||gold<0||
+               !spec.stock?.some(x=>x.item===transaction.item&&(spec.kind==='bargain'||x.price===transaction.price)))return false;
+            const next=reserve.receive(s.reserveBag,transaction.item,{allowImportant:true});
+            if(!next.ok)return false;
+            s.reserveBag=next.bag;s.gold=gold;emit();return true;
+          }
+          if(spec.kind!=='item'||transaction.kind!=='sell'||gold!==Math.min(9999999,s.gold+transaction.price))return false;
           const next=fieldShop.reserveSale(s.reserveBag,transaction);
           if(!next)return false;
           s.reserveBag=next;s.gold=gold;emit();return true;
@@ -2621,6 +2680,13 @@
       const open=()=>{s.mode='fieldPanel';fieldNotice(['＊「ここは　どうぐやだ。','なにを　かうかね？'],showStock);};
       function give(){
        const rows=fieldParty(),who=rows[carrier];
+       if(addonBag&&carrier===rows.length){
+        if(s.gold<bought[1]){fieldNotice(['おかねが　たりない。'],showStock);return;}
+        const next=reserve.receive(s.reserveBag,bought[0],{allowImportant:true});
+        if(!next.ok){fieldNotice(['ふくろには　これいじょう','はいらない。'],showStock);return;}
+        s.reserveBag=next.bag;s.gold-=bought[1];
+        fieldNotice(['＊「'+bought[0]+'だね。','どうも　ありがとう。'],showStock);return;
+       }
        if(!who||who.items.length>=8){fieldNotice(['しかし　これいじょう','ものを　もてない。'],showStock);return;}
        if(s.gold<bought[1]){fieldNotice(['おかねが　たりない。'],showStock);return;}
        who.items.push(bought[0]);applyFieldParty(rows);s.gold-=bought[1];
@@ -2630,12 +2696,12 @@
        const rows=fieldParty(),dy=k==='up'?-1:k==='down'?1:0;
        if(k==='b'){if(mode==='owner')showStock();else closeFieldPanel(false);return;}
        if(mode==='stock'&&dy)cursor=Math.max(0,Math.min(stock.length-1,cursor+dy));
-       if(mode==='owner'&&dy)carrier=Math.max(0,Math.min(rows.length-1,carrier+dy));
+       if(mode==='owner'&&dy)carrier=Math.max(0,Math.min(rows.length-1+Number(addonBag),carrier+dy));
        if(k==='a'){
         if(mode==='stock'){
          bought=stock[cursor];carrier=0;
          if(s.gold<bought[1]){fieldNotice(['おかねが　たりない。'],showStock);return;}
-         if(rows.length<=1)give();else mode='owner';
+         if(rows.length<=1&&!addonBag)give();else mode='owner';
         }else if(mode==='owner')give();
        }
        emit();
@@ -2645,7 +2711,7 @@
        h.windowBox(32,16,128,64,'どうぐ');h.windowBox(160,16,64,32);
        h.text('Ｇ'+fullWidth(s.gold),168,32);
        stock.forEach(([n,c],i)=>{h.text(n,48,32+i*16);h.text(fullWidth(c),128,32+i*16);});h.cursor(40,32+cursor*16);
-       if(mode==='owner'){h.windowBox(32,96,64,16+16*rows.length,'だれに');rows.forEach((a,i)=>h.text(a.name,48,112+i*16));h.cursor(40,112+carrier*16);}
+       if(mode==='owner'){const targets=addonBag?[...rows,{name:'ふくろ'}]:rows;h.windowBox(32,96,64,16+16*targets.length,'だれに');targets.forEach((a,i)=>h.text(a.name,48,112+i*16));h.cursor(40,112+carrier*16);}
       }
       fieldPanel={kind:'lancelShop',api:{input,draw,view:()=>({mode,cursor,carrier})}};
       open();
