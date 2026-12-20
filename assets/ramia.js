@@ -52,7 +52,7 @@ function action(saved,e){
   q.f60cf|=color.bit;q.f60d0|=pad.bit;
   return out({accepted:true,items,message:199,substitute:color.name});
  }
- const atPriestess=dir==='up'&&y===10&&(x===8||x===6);
+ const atPriestess=(dir==='up'&&y===10&&(x===8||x===6))||['r37actor0','r37actor1'].includes(e.actorId);
  if(e.kind==='talk'&&isShrine&&atPriestess){
   return born(q)?out({message:980}):full(q)?out({message:979,after:'prayerClosed'}):out({message:1609});
  }

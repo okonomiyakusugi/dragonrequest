@@ -23,9 +23,9 @@ function action(q,e){
  const items=Array.isArray(e.items)?e.items.slice():[];
  const out=(message,extra={})=>({flags,items,message,...extra});
  const r=roomName(e.room);
- const faceBoss=r==='r88'&&at(e,8,4,'up'), faceKing=isThrone(r)&&at(e,9,5,'up');
+ const faceBoss=r==='r88'&&(at(e,8,4,'up')||e.actorId==='r88actor0'), faceKing=isThrone(r)&&at(e,9,5,'up');
  if(e.kind==='talk'&&faceBoss&&!victory(flags)&&!flags.baramosBattle)
-  return out(1618,{after:'baramosStart'});
+  return out(1618,{after:'baramosStart',afterExtra:{actorId:e.actorId}});
  if(e.kind==='baramosStart'&&faceBoss&&!victory(flags)&&!flags.baramosBattle){
   flags.f60b7|=0x20;flags.baramosBattle=true;
   return out(null,{battleId:id});
