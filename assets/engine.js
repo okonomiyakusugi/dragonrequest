@@ -44,7 +44,6 @@
       credits.set(channel,count%100);return steps;
     }
 
-    const fieldMenuRows=()=>fieldSkillUsers().length?[...MENU,'とくぎ']:MENU;
     const extraFieldOn=()=>!s.quest.crownKing&&(!!debugSession||opt.hdJobs===true&&!comparisonOnly&&!s.checkpoint);
     let fieldGlow=null;
     const stealthRandom=opt.fieldSkillRandom??Math.random;
@@ -2114,9 +2113,6 @@
       },[{lines:['スライムが　こちらを　みている。','ほごしますか？'],choice:true}]);
       return true;
     }
-    function fieldSkillUsers(){
-      return extraFieldOn()?fieldParty().filter(a=>fieldSkillList(a).length):[];
-    }
     function castJobFieldSkill(id,owner){
       if(!extraFieldOn())return false;
       const rows=fieldParty(),actor=rows.find(a=>a.id===owner);
@@ -2182,63 +2178,39 @@
       if(id==='remirama'&&out.points.length)sound('confirm');
       emit();return true;
     }
-    function openJobFieldPanel(){
-      if(!fieldSkillUsers().length)return false;
-      let owner=0,choice=0,stage='owner';
-      const view=()=>{
-        const users=fieldSkillUsers(),list=fieldSkillList(users[owner]);
-        return {mode:stage,owner,choice,choices:(stage==='owner'?users.map(x=>({id:x.id,label:x.name})):list.map(x=>({id:x.id,label:x.label,mp:x.mp})))};
-      };
-      function input(k){
-        const users=fieldSkillUsers(),list=fieldSkillList(users[owner]),lim=(v,n)=>Math.max(0,Math.min(n-1,v)),d=k==='up'?-1:k==='down'?1:0;
-        if(k==='b'){
-          if(stage==='owner')closeFieldPanel(true);else stage='owner';
-          sound('cancel');
-        }else if(d){
-          const before=stage==='owner'?owner:choice;
-          if(stage==='owner')owner=lim(owner+d,users.length);else choice=lim(choice+d,list.length);
-          if(before!==(stage==='owner'?owner:choice))sound('cursor');
-        }else if(k==='a'&&users[owner]){
-          sound('confirm');
-          if(stage==='owner'){stage='skills';choice=0;}
-          else if(list[choice])castJobFieldSkill(list[choice].id,users[owner].id);
-        }
-      }
-      function draw(ctx,h){
-        const v=view(),p=stage==='owner',x=p?152:112,y=24,w=p?88:136,cursor=p?owner:choice;
-        h.windowBox(x,y,w,16+16*v.choices.length,'とくぎ');
-        v.choices.forEach((q,i)=>{
-          const at=y+16+i*16;h.text(q.label,x+16,at);
-          if(q.mp)h.text(fullWidth(q.mp),x+w-16,at);
-          if(i===cursor)h.cursor(x+8,at);
-        });
-      }
-      fieldPanel={kind:'jobField',api:{view,input,draw}};s.mode='fieldPanel';emit();return true;
-    }
     function basicSpellMenu(){
-      let owner=0,choice=0,targ=0,stage='owner';
+      let owner=0,choice=0,targ=0,stage='owner',book='spells';
       const clamp=(n,len)=>Math.min(Math.max(0,n),Math.max(0,len-1));
       const roster=()=>fieldParty();
-      const spells=()=>globalThis.DQ3FieldSpells?.list(roster()[owner])||[];
+      const spells=actor=>globalThis.DQ3FieldSpells?.list(actor)||[];
+      const skills=actor=>extraFieldOn()?fieldSkillList(actor):[];
+      const entries=actor=>book==='skills'?skills(actor):spells(actor);
       function input(k){
-        const rows=roster(),dy=k==='up'?-1:k==='down'?1:0,ss=spells();
+        const rows=roster(),member=rows[owner],dy=k==='up'?-1:k==='down'?1:0;
+        const ss=entries(member);
+        if((k==='left'||k==='right')&&stage==='list'&&(book==='skills'||skills(member).length)){
+          book=book==='skills'?'spells':'skills';choice=0;sound('cursor');emit();return;
+        }
         const ds=spellContext().returnDestinations;
         if(k==='b'){
-          if(stage==='owner')closeFieldPanel(opt.stepBack===true);
-          else if(stage==='spells'){stage='owner';choice=0;}
-          else {stage='spells';targ=0;}
+          if(stage==='owner')closeFieldPanel(true);
+          else if(stage==='list'){stage='owner';choice=0;book='spells';}
+          else {stage='list';targ=0;}
+          sound('cancel');
         }else if(dy){
           if(stage==='owner')owner=clamp(owner+dy,rows.length);
-          else if(stage==='spells')choice=clamp(choice+dy,ss.length);
+          else if(stage==='list')choice=clamp(choice+dy,ss.length);
           else targ=clamp(targ+dy,stage==='destination'?ds.length:rows.length);
         }else if(k==='a'){
-          if(stage==='owner'){
-            const why=globalThis.DQ3FieldSpells?.whyUnavailable?.(rows[owner]);
-          if(why)fieldNotice(why);
-          else if(!ss.length)fieldNotice([rows[owner].name+'は　いどうちゅうの','じゅもんを　おぼえていない。']);
-            else{stage='spells';choice=0;}
-          }else if(stage==='spells'&&ss[choice]){
-            if(rows[owner].mp<ss[choice].mp){fieldNotice(['ＭＰが　たりない！']);return;}
+          if(stage==='owner'&&member){
+            const why=globalThis.DQ3FieldSpells?.whyUnavailable?.(member),spellRows=spells(member),skillRows=skills(member);
+            const skillOnly=!spellRows.length&&skillRows.length>0&&member.hp>0&&!['dead','paralyzed','confused'].includes(member.condition);
+            if(why&&!skillOnly)fieldNotice(why);
+            else if(!spellRows.length&&!skillRows.length)fieldNotice([member.name+'は　いどうちゅうの','じゅもんを　おぼえていない。']);
+            else{stage='list';book=spellRows.length?'spells':'skills';choice=0;}
+          }else if(stage==='list'&&ss[choice]){
+            if(book==='skills'){sound('confirm');castJobFieldSkill(ss[choice].id,member.id);return;}
+            if(member.mp<ss[choice].mp){fieldNotice(['ＭＰが　たりない！']);return;}
             if(ss[choice].target==='destination'&&(spellContext().canReturn||spellContext().blockedReturnSpends)){stage='destination';targ=0;}
             else if(['ally','member','single','living','dead','single-ally'].includes(ss[choice].target)){stage='target';targ=0;}
             else castFieldSpell(rows[owner].id,ss[choice].id);
@@ -2248,18 +2220,26 @@
         emit();
       }
       function draw(ctx,h){
-        const rows=roster(),ss=spells();
+        const rows=roster(),ss=entries(rows[owner]);
         const pane=(x,y,w,title,names,cur)=>{
           h.windowBox(x,y,w,16+Math.max(1,names.length)*16,title);
           names.forEach((v,i)=>h.text(v,x+16,y+16+i*16));
-          h.cursor(x+8,y+16+cur*16);
+          if(names.length)h.cursor(x+8,y+16+cur*16);
         };
         pane(80,32,80,'じゅもん',rows.map(r=>r.name),owner);
-        if(stage!=='owner'){const first=Math.max(0,choice-8);pane(160,16,80,'じゅもん',ss.slice(first,first+9).map(r=>r.name),choice-first);}
+        if(stage!=='owner'){
+          const first=Math.max(0,choice-8);
+          if(book==='skills'){
+            const list=ss.slice(first,first+9);
+            const w=list.some(r=>r.mp)?104:88,x=248-w;
+            pane(x,16,w,'とくぎ',list.map(r=>r.label),choice-first);
+            list.forEach((r,i)=>{if(r.mp){const mp=fullWidth(r.mp);h.text(mp,x+w-8-8*mp.length,32+i*16);}});
+          }else pane(160,16,80,'じゅもん',ss.slice(first,first+9).map(r=>r.name),choice-first);
+        }
         if(stage==='target')pane(32,48,64,'だれに',rows.map(r=>r.name),targ);
         if(stage==='destination'){const first=Math.max(0,targ-5);pane(64,128,80,'どこへ',spellContext().returnDestinations.slice(first,first+6).map(r=>r.name),targ-first);}
       }
-      return {input,draw,view:()=>({stage,owner,choice,targ})};
+      return {input,draw,view:()=>({stage,owner,choice,targ,book})};
     }
     function showReserveReceipt(item,done){
       say('reserveReceived',done,[{lines:[item+'を','ふくろに　いれた。'],blink:true}]);
@@ -3040,9 +3020,9 @@
       if(s.mode==='menu'){
         if(btn==='b'){s.mode='walk';sound('cancel');emit();return;}
         if(btn==='up'&&menu>=2){menu-=2;sound('cursor');}
-        else if(btn==='down'&&menu+2<fieldMenuRows().length){menu+=2;sound('cursor');}
+        else if(btn==='down'&&menu+2<MENU.length){menu+=2;sound('cursor');}
         else if(btn==='left'&&menu%2){menu--;sound('cursor');}
-        else if(btn==='right'&&!(menu%2)&&menu+1<fieldMenuRows().length){menu++;sound('cursor');}
+        else if(btn==='right'&&!(menu%2)&&menu+1<MENU.length){menu++;sound('cursor');}
         else if(btn==='a'){
           s.mode='walk';sound('confirm');
           const royal=s.quest.crownKing&&crownCommands[menu];
@@ -3052,7 +3032,6 @@
           else if(menu===2)openFieldPanel('status');
           else if(menu===3)openFieldPanel('items');
           else if(menu===4)openFieldPanel('equip');
-          else if(menu===6)openJobFieldPanel();
           else if(menu===5){if(!isisPrayerSearch()&&!doQuest('search')){
            const script=campaign?.data.messages||{};
            const lines=[...(script[327]||[['ああああは　あしもとを　しらべた。']]),...(script[326]||[['しかし　なにも　みつからなかった！']])];
@@ -3441,13 +3420,13 @@
       if(['nativeShop','church','dama','vault'].includes(fieldPanel?.kind)){
        const v=fieldPanel.api.view(),h=fieldPaint();
        if(fieldPanel.kind==='church'){
-        windowBox(48,16,96,fieldMenuRows().length>6?80:64,'コマンド');fieldMenuRows().forEach((t,i)=>nativeText(t,64+(i%2)*40,32+Math.floor(i/2)*16));
+        windowBox(48,16,96,64,'コマンド');MENU.forEach((t,i)=>nativeText(t,64+(i%2)*40,32+Math.floor(i/2)*16));
         h.cursor(56,32);
        }
        fieldPanel.api.draw({...h,box:windowBox},{lines:panelLines(v),revealChoices:panelDone()});return;
       }
-      windowBox(48,16,96,fieldMenuRows().length>6?80:64,'コマンド');
-      fieldMenuRows().forEach((t,i)=>nativeText(t,64+(i%2)*40,32+Math.floor(i/2)*16));
+      windowBox(48,16,96,64,'コマンド');
+      MENU.forEach((t,i)=>nativeText(t,64+(i%2)*40,32+Math.floor(i/2)*16));
       if(gfx.drawTile)drawTile(114,56+(menu%2)*40,32+Math.floor(menu/2)*16);
       else tri(56+(menu%2)*40,32+Math.floor(menu/2)*16,'right');
       const rows=fieldParty(), helpers=fieldPaint();
@@ -3818,7 +3797,7 @@
       setAddons(on,{dangerRed=on}={}){
         addonBag=!!on&&!!reserve;addonDanger=!!dangerRed;
         if(['items','status'].includes(fieldPanel?.kind))closeFieldPanel(false);
-        if(menu>=fieldMenuRows().length)menu=0;
+        if(menu>=MENU.length)menu=0;
         emit();draw();return addonBag;
       },
       setEndingMuted(v){endingMuted=!!v;endingPlayer?.setMuted(endingMuted);},hasSave:()=>!comparisonOnly&&bookStore.inspect(slot??1).state==='ready',
