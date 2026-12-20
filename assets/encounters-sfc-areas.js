@@ -110,8 +110,12 @@
      if(!recipe?.every(id=>provider?.record(id)?.art))return {kind:'unhandled',recipe};
      const e=provider.field(recipe);
      if(!e)return {kind:'unhandled',recipe};
+     // The field allocator shares the comparison roster, which starts every
+     // enemy at max HP. Rev0A rolls the caterpillar's starting HP separately.
+     const groups=e.groups.map(group=>group.nativeId!==13?group:{...group,
+       members:group.members.map(member=>({...member,hp:member.maxHp-Math.floor((Math.floor(member.maxHp/4)+1)*Math.floor(rng()*256)/256)}))});
      rest=cooldown;
-     return {kind:'battle',encounter:{...e,areaLevel:z.level,zone,sfcFixed:fixed}};
+     return {kind:'battle',encounter:{...e,groups,areaLevel:z.level,zone,sfcFixed:fixed}};
    }
    return Object.freeze({step,reset(){rest=grace;}});
  }

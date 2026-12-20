@@ -4,7 +4,7 @@
  const directions={up:[0,-1],right:[1,0],down:[0,1],left:[-1,0]};
  const enter=(room,pos,dir,stair=false)=>({room:'r'+room,pos,dir,stair});
  const field=(x,y)=>({room:'surface',pos:[x,y],dir:'down'});
- const teleport={ 'r162:4,34':{room:'r147',pos:[2,4],dir:'down',stair:true,frames:744},'r147:2,4':{room:'r162',pos:[4,34],dir:'down',stair:true,frames:744} };
+ const teleport={ 'r162:4,34':{room:'r147',pos:[2,4],dir:'down',stair:true,cut:'travelDoor',frames:744},'r147:2,4':{room:'r162',pos:[4,34],dir:'down',stair:true,cut:'travelDoor',frames:744} };
  const landing={
    'r9:r110':'right','r9:r109':'right','r110:r9':'left','r109:r9':'left',
    'r151:r159':'left','r159:r151':'right','r159:r45':'left','r45:r159':'right',
@@ -58,7 +58,7 @@
    const drop=garunaDrop(room,x,y,dir);
    if(drop)return {...enter(drop[0],drop.slice(1),dir,true),frames:105};
    const door=room==='r61'&&garunaDoors[x+','+y];
-   if(door)return {...enter(61,door,'down',true),frames:835};
+   if(door)return {...enter(61,door,'down',true),cut:'travelDoor',frames:835};
    const stair=garunaStairs[room+':'+x+','+y];
    return stair?enter(stair[0],stair.slice(1,3),stair[3],true):null;
  }
@@ -273,7 +273,7 @@
    const fall=arpDrop(room,x,y,dir);if(fall)return {...enter(fall[0],fall.slice(1),dir,true),frames:105};
    if(room==='r6'&&x===28&&y===6)return null;
    const warp=shrineWarp[room+':'+x+','+y];
-   if(dir&&warp?.[0].includes(dir[0]))return {...enter(warp[1],warp[2],'down',true),frames:744};
+   if(dir&&warp?.[0].includes(dir[0]))return {...enter(warp[1],warp[2],'down',true),cut:'travelDoor',frames:744};
    const verifiedStair=townStairs[room+':'+x+','+y];
    if(verifiedStair)return dir&&verifiedStair[0].includes(dir[0])?enter(verifiedStair[1],verifiedStair[2],verifiedStair[3],true):null;
    if(newTownRooms.has(room))return null;
@@ -282,7 +282,7 @@
      'r39:18,9':[38,2,6],'r38:2,6':[39,18,9],
      'r33:20,19':[38,12,6],'r38:12,6':[33,20,19],
      'r39:10,2':[33,20,21],'r33:20,21':[39,10,2]}[room+':'+x+','+y];
-   if(shrineGate)return {room:'r'+shrineGate[0],pos:shrineGate.slice(1),dir:'down',stair:true,frames:744};
+   if(shrineGate)return {room:'r'+shrineGate[0],pos:shrineGate.slice(1),dir:'down',stair:true,cut:'travelDoor',frames:744};
    const shipStep={'r156:8,32':[157,[13,32],'left'],'r156:5,41':[157,[10,41],'left'],
      'r157:13,32':[156,[8,32],'right'],'r157:10,41':[156,[5,41],'right']}[room+':'+x+','+y];
    if(shipStep)return enter(shipStep[0],shipStep[1],shipStep[2],true);

@@ -3,11 +3,30 @@
 (function(g){'use strict';
 const rows=["EGGIIJKLLMNOOPRS999:;<==>?@AABDE","DEGGIIJKLLNOPPRS799:;<==?@AABDEG","DDEGGIIJLLMNOPRS799:<=>>?@ABDEII","BDDEGGIJKLLNOPPS699;<=>?@AADEIIJ","ABDDEGGIJKLMNPPR69:;<>>?AADEIIJJ","@AABDEGGIJLLNOPR59:;=>?@ABEIIJJK","?@@ABDDGGIJLMOPR59:<=>@ABEIJJKKL","???@ABDDEGIKLNPR49:<>?ABEIJKKLLM",">>???@ABDEGIKMOP4:;=>ABEIJKKLMMN","==>>???ABDEGJLNP3:;>@AEIKKLMMNNN","<<==>>??@ADGGJMP3:<?BEIKKMMNNNOO",";;<<<==>?@@DGGKN2:>AEJKLMNNNOOPP",";;;;;;<<==?@BGGM2:?EJLMNNOOPPPRR","::::;;;;;<<=>@GG1<EKMNOOPPRRRRRR","99999999::::;<=G1ELNOPRRRRRRSSSS","99776655443322110112233445566779","SSSSSSSSRRPONLE<1=<;::::99999999","SSSRRRPPOONMKE?:1M@>=<<<;;;;::::","RRPPPOOONMLJEA>:2NKB@?==<<<<<;;;","PPOOOONMLKJEB?<:2PMJD@@?>==<==<<","OOOONMMKKIEB@>;:3PNLJDA@@?>>====","OONMMLKKIEBA>=;:3POMKIDBA@@?>>==","NMMLKKJGEBA?><:94RPNMKIDBA@@@?>>","MLLKKJGEBB@>=<:94RPOMLJIDDBA@@@?","LLLKJGEBB@?>=;:95RRONMLJIDDBA@A@","LKJIGEDBA?>><;;95RRPNMMKJIGDBAAA","KJIGEDBA@?>=<;:96SRPONMLKJIGDDBA","JIGEDBB@??>=<;:96SRPONMMLJJIGDDB","IGEDBBA@?>=<;;:97SRRPONMLKJJIGED","GEDBBA@??>=<;;:97SRRPONNMLKJJIGE"];
 const dims=[.25,.64,.91],back=[.91,.64,.25];const roll=rows.join('');
+const gateEnvelope=[[83,0],[84,1.5],[150,4],[190,9],[214,18],[238,24],[262,33],[286,45],[310,51],[334,67],[355,76],[469,88],[494,79],[518,70],[552,50],[600,29],[624,17],[648,8],[672,6],[720,4],[744,1.5],[809,0]];
+function travelWave(t){
+ if(t<gateEnvelope[0][0])return 0;
+ for(let j=1;j<gateEnvelope.length;j++){
+  const [b,g]=gateEnvelope[j];if(t<=b){const [a,f]=gateEnvelope[j-1];return f+(g-f)*(t-a)/(b-a);}
+ }
+ return 0;
+}
 const mapCues=Object.freeze({'aliahan-in':[90,85,'town'],'aliahan-out':[77,72,'field'],'romaria-in':[96,91,'r1'],'romaria-out':[91,86,'field']});
-const arrival=(kind,reduced)=>reduced?5:kind==='all-fled'?62:kind==='defeat'?91:kind==='aliahan-castle'?104:kind==='najimi-fall'?116:mapCues[kind]?.[0]??(kind==='giagaDrop'?43:kind==='battle'?115:kind==='map-in'?93:76);
-const frames=(kind,reduced)=>kind==='all-fled'&&!reduced?71:kind==='defeat'&&!reduced?107:kind==='najimi-fall'&&!reduced?130:kind==='aliahan-castle'&&!reduced?104:kind==='giagaDrop'&&!reduced?103:arrival(kind,reduced)+(reduced?1:9);
+const arrival=(kind,reduced)=>reduced?5:kind==='travelDoor'?386:kind==='all-fled'?62:kind==='defeat'?91:kind==='aliahan-castle'?104:kind==='najimi-fall'?116:mapCues[kind]?.[0]??(kind==='giagaDrop'?43:kind==='battle'?115:kind==='map-in'?93:76);
+const frames=(kind,reduced)=>kind==='travelDoor'&&!reduced?810:kind==='all-fled'&&!reduced?71:kind==='defeat'&&!reduced?107:kind==='najimi-fall'&&!reduced?130:kind==='aliahan-castle'&&!reduced?104:kind==='giagaDrop'&&!reduced?103:arrival(kind,reduced)+(reduced?1:9);
 function plan(kind,t,reduced=false){
  const a=Math.max(0,Math.floor(t)),n=arrival(kind,reduced);
+ if(kind==='travelDoor'&&!reduced){
+  // Rev0A contact-relative raster timings measured in the Romaria shrine.
+  // The destination continues rippling after the palette has returned.
+  const phase=(a-84)*(Math.PI*2/125);
+  if(a<355){
+   const wave=travelWave(a);
+   return {scene:'old',dark:a<331?0:dims[Math.floor((a-331)/8)],wave,phase};
+  }
+  if(a<469)return {scene:'blank',dark:1};
+  return {scene:'new',dark:back[Math.floor((a-469)/8)]??0,wave:travelWave(a),phase,done:a>=810};
+ }
  if(kind==='all-fled'&&!reduced){
   if(a<11)return {scene:'old',dark:a<2?0:dims[Math.floor((a-2)/3)]};
   if(a<n)return {scene:'blank',dark:1};
@@ -42,6 +61,21 @@ function plan(kind,t,reduced=false){
  if(kind!=='battle'&&a<9)return {scene:'old',dark:dims[Math.floor(a/3)]};
  return {scene:'blank',dark:1};
 }
+function paintOld(c,old,p){
+ if(!p.wave){c.drawImage(old,0,0);return;}
+ // Shift horizontal strips of the frozen source frame. No flashing or
+ // screenshot recapture: the warp must not recursively distort itself.
+ const offset=y=>Math.round(p.wave*Math.sin(y*Math.PI/32+p.phase));
+ for(let y=0;y<240;){
+  const shift=offset(y);
+  let end=y+1;while(end<240&&offset(end)===shift)end++;
+  const rows=end-y;
+  c.drawImage(old,0,y,256,rows,shift,y,256,rows);
+  if(shift>0)c.drawImage(old,256-shift,y,shift,rows,0,y,shift,rows);
+  if(shift<0)c.drawImage(old,0,y,-shift,rows,256+shift,y,-shift,rows);
+  y=end;
+ }
+}
 function paint(c,p){
  if(p.flash){
   c.save();
@@ -61,5 +95,6 @@ function paint(c,p){
  }
 }
 const battleMusicAt=reduced=>reduced?1:36;
-const api=Object.freeze({plan,paint,arrival,frames,rows,battleMusicAt,mapCues});g.DQ3TransitionFX=api;if(typeof module!=='undefined')module.exports=api;
+const travelDoorCueAt=reduced=>reduced?1:84;
+const api=Object.freeze({plan,paintOld,paint,arrival,frames,rows,battleMusicAt,travelDoorCueAt,mapCues});g.DQ3TransitionFX=api;if(typeof module!=='undefined')module.exports=api;
 })(globalThis);

@@ -1196,8 +1196,13 @@
         if(chapter.room==='r9'&&id==='surface')s.quest.doorOpen=false;
         if(chapter.room==='r162'&&id!=='r162')s.quest.caveDoors=0;
         if(chapter.room==='r147'&&id!=='r147')s.quest.shrineDoor=0;
-        if(chapter.frames===744)s.goal='たびのとびらを　ぬける';
-        if(chapter.stair)stairScene(chapter.room,chapter.pos,chapter.dir,chapter.frames||80);
+        if(chapter.cut==='travelDoor'){
+          s.goal='たびのとびらを　ぬける';
+          bitmap(phasedBackground(source(chapter.room),chapter.room));
+          if(!fxEnabled)sound('travel-door');
+          beginScreenCut('travelDoor',()=>setScene(chapter.room,chapter.pos,chapter.dir,true));
+        }
+        else if(chapter.stair)stairScene(chapter.room,chapter.pos,chapter.dir,chapter.frames||80);
         else if(chapter.cut==='giagaDrop'){
           if(!fxEnabled)sound('giaga-drop');
           beginScreenCut('giagaDrop',()=>setScene(chapter.room,chapter.pos,chapter.dir));
@@ -1377,6 +1382,7 @@
       return !!church?.zone&&church.zoneAt(x,y)===church.zone;
     }
     function walkable(x,y){
+      if(romariaSlotAt(x,y))return false;
       const rescue=fieldRescueActor();if(rescue?.x===x&&rescue?.y===y)return false;
       if(closedAliahanCastleDoor(x,y))return false;
       if(najimiFallAt(x,y))return true;
@@ -2783,6 +2789,26 @@
       if(s.room==='r122'&&e.stage==='inside'&&s.x===7&&[1,2,4,5].includes(s.y)){assaramShow();return true;}
       return false;
     }
+    function romariaSlotAt(px,py){
+      const slot=globalThis.DQ3RomariaSlot;
+      return slot&&s.room===slot.room&&px===slot.x&&py===slot.y;
+    }
+    function openRomariaSlot(){
+      const slot=globalThis.DQ3RomariaSlot;
+      const [dx,dy]=D[s.dir];
+      if(s.quest.crownKing||!romariaSlotAt(s.x+dx,s.y+dy))return false;
+      const flow=slot.create({
+        getGold:()=>s.gold,setGold:gold=>{s.gold=gold;},cue:sound,
+        random:opt.slotRandom??Math.random,short:reducedMotion,
+        leave:()=>{s.event=null;s.page=-1;clearInputs();closeFieldPanel();}
+      });
+      clearInputs();s.mode='fieldPanel';s.event='romaria-slot';s.page=0;
+      fieldPanel={kind:'romaria-slot',api:{view:flow.view,input:flow.input,
+        tick:()=>{const before=flow.view().phase;flow.tick();if(flow.view().phase!==before)emit();},
+        draw:()=>slot.draw(c,fieldPaint(),flow.view())
+      }};
+      emit();return true;
+    }
     function openArena(kind){
       const board=globalThis.DQ3ArenaBoard,ui=globalThis.DQ3ArenaUI,venue=s.room;
       if(!['r72','r154','r135','r153'].includes(venue)||typeof board?.create!=='function'||typeof ui?.draw!=='function')return false;
@@ -2907,6 +2933,7 @@
       };
       const [dx,dy]=D[s.dir],x=s.x+dx,y=s.y+dy;
       if(tryFieldRescue(x,y))return;
+      if(openRomariaSlot())return;
       if(elderReserves(x,y)){
        const d={up:'down',down:'up',left:'right',right:'left'}[s.dir];
        if(elderX%16===0)elderDir=d;
@@ -3104,6 +3131,12 @@
             return source.map(row=>row.map(str=>str.replaceAll('{ED}',variable)));
           };
           const rows=deferNative(value);
+          // The nighttime castle-side resident runs two native text records.
+          // 1666 ends on 「ところで…」; 1413 is the actual continuation.
+          if(s.room==='r1'&&n.id==='r1actor10night'&&value===1666&&rows){
+            const continuation=script[1413]||deferNative(1413);
+            if(continuation?.length){say('npc:1666,1413',null,[...rows,...continuation]);return;}
+          }
           if(rows){
             const ask=kind==='question';
             say('npc:'+value,ask?yes=>{const answer=yes?subtype:otherwise;say('npc:'+answer,null,deferNative(answer));}:null,
@@ -3165,7 +3198,7 @@
           else if(menu===2)openFieldPanel('status');
           else if(menu===3)openFieldPanel('items');
           else if(menu===4)openFieldPanel('equip');
-          else if(menu===5){if(!isisPrayerSearch()&&!doQuest('search')){
+          else if(menu===5){if(!openRomariaSlot()&&!isisPrayerSearch()&&!doQuest('search')){
            const script=campaign?.data.messages||{};
            const lines=[...(script[327]||[['ああああは　あしもとを　しらべた。']]),...(script[326]||[['しかし　なにも　みつからなかった！']])];
            say('emptySearch',null,lines);
@@ -3242,6 +3275,7 @@
         if(q.kind==='aliahan-castle'&&q.age===(reducedMotion?1:21))sound('stairs');
         if(q.kind==='najimi-fall'&&q.age===(reducedMotion?1:16))sound('giaga-drop');
         if(q.kind==='giagaDrop'&&q.age===(reducedMotion?1:8))sound('giaga-drop');
+        if(q.kind==='travelDoor'&&q.age===transitionFx.travelDoorCueAt(reducedMotion))sound('travel-door');
         if(q.kind==='battle'&&q.age===transitionFx.battleMusicAt(reducedMotion)||q.music&&q.age===q.music[0])emit();
         if(q.age===transitionFx.arrival(q.kind,reducedMotion))q.arrive();
         if(q.age>=transitionFx.frames(q.kind,reducedMotion)){screenCut=null;q.after?.();emit();}
@@ -3547,7 +3581,7 @@
       }
     }
     function drawMenus(){
-      if(fieldPanel?.kind==='arena'){fieldPanel.api.draw();return;}
+      if(['arena','romaria-slot'].includes(fieldPanel?.kind)){fieldPanel.api.draw();return;}
       if(fieldPanel?.kind==='settings'){fieldPanel.api.draw(fieldPaint());return;}
       if(s.mode!=='menu'&&!fieldPanel&&!s.event?.startsWith('isisPrayer:')&&!crownCommandNotice())return;
       if(['nativeShop','church','dama','vault'].includes(fieldPanel?.kind)){
@@ -3587,7 +3621,7 @@
       syncPanel();
       const effect=screenCut&&transitionFx.plan(screenCut.kind,screenCut.age,reducedMotion);
       if(effect&&effect.scene!=='new'){
-        if(effect.scene==='old'&&screenCut.old)c.drawImage(screenCut.old,0,0);
+        if(effect.scene==='old'&&screenCut.old)transitionFx.paintOld(c,screenCut.old,effect);
         else {c.fillStyle='#000';c.fillRect(0,0,256,240);}
         transitionFx.paint(c,effect);return;
       }
@@ -3630,6 +3664,8 @@
           if(atlas)for(const [x,y,raw] of changes)c.drawImage(atlas,0,(raw&31)*16,16,16,x*16-camx,y*16-camy,16,16);
          }
         }
+        const slot=globalThis.DQ3RomariaSlot;
+        if(slot?.room===s.room)slot.cabinet(c,slot.x*16-camx,slot.y*16-camy);
         paintFloorFlash();
         if(fieldGlow?.room===s.room&&frame<fieldGlow.until&&Math.floor(frame/12)%2===0){
           const visible=globalThis.DQ3ThiefField?.markers(s.room,s.quest)||[];
@@ -3713,6 +3749,14 @@
         }
       }
       if(sceneLook.dark){c.fillStyle=`rgba(0,0,0,${sceneLook.dark})`;c.fillRect(0,0,256,240);}
+      if(effect&&screenCut.kind==='travelDoor'&&effect.wave){
+        // Draw the new field normally, then use a reusable untouched copy
+        // so each horizontal strip samples the correct, unwarped pixel row.
+        let dest=screenCut.travelFrame;
+        if(!dest){dest=document.createElement('canvas');dest.width=256;dest.height=240;screenCut.travelFrame=dest;}
+        dest.getContext('2d').drawImage(canvas,0,0);
+        transitionFx.paintOld(c,dest,effect);
+      }
       if(effect)transitionFx.paint(c,effect);
     }
     function update(now){
