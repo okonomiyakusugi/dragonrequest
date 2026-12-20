@@ -4,6 +4,28 @@
 const baseCommands=['attack','escape','defend','item'];
 const caption={attack:'たたかう',spell:'じゅもん',escape:'にげる',defend:'ぼうぎょ',item:'どうぐ',skill:'とくぎ'};
 const japaneseDigits=v=>String(v).replace(/[0-9]/g,n=>'０１２３４５６７８９'[Number(n)]);
+// One short line; stay inside the existing FC glyph set and two-column book.
+const spellHints=Object.freeze({
+ rura:'たたかいからにげる',hoimi:'なかまをかいふく',behoimi:'なかまをかいふく',behoim:'なかまをかいふく',
+ behoma:'なかまをぜんかい',behomalar:'ぜんいんかいふく',behomazun:'ぜんいんぜんかい',
+ zao:'なかまをいきかえす',zaoral:'なかまをいきかえす',zaorik:'いきかえしてぜんかい',
+ kiary:'どくをけす',kiarik:'まひをなおす',mahori:'ふうじをとく',magicbarrier:'じゅもんにそなえる',
+ mera:'てき１たいにほのお',merami:'てき１たいにほのお',merazoma:'てき１たいにほのお',meragaia:'てき１たいにほのお',
+ gira:'てきのくみにほのお',begirama:'てきのくみにほのお',begiragon:'てきのくみにほのお',
+ io:'てきぜんたいにばくは',iora:'てきぜんたいにばくは',ionazun:'てきぜんたいにばくは',iogrande:'てきぜんたいにばくは',
+ hyado:'てき１たいにこおり',hyadaruko:'てきのくみにこおり',mahyado:'てきのくみにこおり',
+ hyadain:'てきぜんたいにこおり',mahyadedos:'てきぜんたいにこおり',
+ bagi:'てきのくみにかぜ',bagima:'てきのくみにかぜ',bagicross:'てきのくみにかぜ',bagimucho:'てきのくみにかぜ',
+ dein:'てき１たいにいなずま',raidein:'てき１たいにいなずま',gigadein:'てきぜんたいにいなずま',
+ dolma:'てき１たいにやみ',dolcuma:'てき１たいにやみ',dolmoa:'てき１たいにやみ',dolmadon:'てき１たいにやみ',
+ sukara:'なかまのしゅびアップ',sukuruto:'ぜんいんしゅびアップ',rukani:'てきのしゅびをさげる',rukanan:'てきのしゅびをさげる',
+ piorimu:'なかまをすばやく',bomios:'てきをおそくする',baikiruto:'なかまのこうげきアップ',fubahha:'いきのダメージをへらす',
+ nifram:'てきをおいはらう',bashirura:'てきをふきとばす',zaki:'てき１たいをたおす',zaraki:'てきのくみをたおす',
+ rariho:'てきをねむらせる',rarihoma:'てきをふかくねむらす',zameha:'なかまをおこす',medapani:'てきをこんらんさせる',
+ manusa:'てきにまぼろし',mahotone:'じゅもんをふうじる',mahoutora:'てきのMPをうばう',
+ megante:'いのちとひきかえ',astron:'なかまをてつにする',mahocanta:'じゅもんをはねかえす',
+ moshas:'なかまにへんしん',doragoramu:'りゅうにへんしん',parupunte:'なにかがおこる',madante:'まりょくをはなつ'
+});
 function create(cfg={}){
  const HUD=g.DQ3_BATTLE_STATUS??(typeof module!=='undefined'?require('./battle-status.js'):null);
  const enemyArt=cfg.enemyArt??g.DQ3_ENCOUNTERS;
@@ -119,7 +141,7 @@ function create(cfg={}){
    if(!Number.isInteger(row?.mp)||row.mp<0)return null;
    const all=row.id==='madante'||row.id==='sacrifice-dance';
    const current=active(s)[actor]?.mp;
-   return {mp:[all&&Number.isInteger(current)?current:row.mp],all};
+   return {mp:[all&&Number.isInteger(current)?current:row.mp],all,...(spell&&spellHints[row.id]?{hint:spellHints[row.id]}:{})};
  };
  function state(){
    const s=model.state(),ledger=ledgerFor(s),abilityCost=mpCostView(s);return {...s,party:showGrowth(HUD?.enrich(s.party,p)??s.party),modelPhase:s.phase,phase,age,cursor,target,actor,
@@ -567,7 +589,10 @@ function create(cfg={}){
          const detail=cost.linked?(amounts.length===2?amounts.join('と'):'ふたりともぜんぶ'):
            cost.all?'ぜんぶ　'+amounts[0]:amounts[0];
          const text='MP　'+detail;
-         f(text,224-Array.from(text).length*8,224);
+         const x=224-Array.from(text).length*8;
+         f(text,x,224);
+         const room=Math.floor((x-80)/8);
+         if(cost.hint&&Array.from(cost.hint).length<=room)f(cost.hint,72,224);
        }
        rows.slice(first,first+SPELL_PAGE).forEach((label,i)=>f(cellName(label),colX(i),rowY(i)));
        if(!header&&(age%32<16||showTarget)&&rows[selected]!=null)gfx.drawTile(uiCtx,114,colX(local)-8,rowY(local));
