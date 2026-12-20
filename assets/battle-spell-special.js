@@ -222,7 +222,7 @@ function wrap(base){
   caster.mp-=s.mp;
   const meta={actor:caster.id,spell:s.id,name:s.name,cost:s.mp,remainingMp:caster.mp};
   emit('spell-cast',meta);
-  if(caster.battleDarkness){emit('spell-fail',{...meta,reason:'darkness',lines:['しかし　じゅもんは　かきけされた！']});return {...got,spent:s.mp,affected:[]};}
+  if(caster.battleDarkness||(caster.battleBlackFogUntil??0)>=q.round){emit('spell-fail',{...meta,reason:'darkness',lines:['しかし　じゅもんは　かきけされた！']});return {...got,spent:s.mp,affected:[]};}
   const target=(q.party||[]).find(a=>a.id===q.targetId);
   const baselineTarget=target&&{...target,spells:target.battleFormBase?target.battleFormBase.spells:target.spells};
   const spellIds=baselineTarget&&list(baselineTarget).map(v=>v.id);

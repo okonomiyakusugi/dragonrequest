@@ -68,7 +68,11 @@ const expanded=Object.freeze(Object.fromEntries([
  ['sacrifice-dance','メガザルダンス','jester',6,0,'party','sacrifice',0],
  ['howl-pack','とおぼえ','monster-wrangler',3,3,'all','howl',0],
  ['summon-pack','まものよび','monster-wrangler',5,8,'all','summon',0],
- ['magic-focus','まりょくかくせい','jester',8,16,'self','magicBoost',0]
+ ['magic-focus','まりょくかくせい','jester',8,16,'self','magicBoost',0],
+ ['falcon-four','ちょうはやぶさぎり','battle-master',8,16,'enemy','fixedFour',.8,{hero:8,'vocation-hero':8}],
+ ['mp-focus','せいしんとういつ','monster-wrangler',7,3,'self','mpFocus',0],
+ ['black-fog','くろいきり','monster-wrangler',8,12,'all','blackFog',0],
+ ['eerie-light','ぶきみなひかり','jester',5,6,'enemy','magicFrailty',0]
 ].map(([id,label,job,rank,mp,target,mode,n,other={}])=>[id,Object.freeze({id,label,job,rank,mp,target,kind:'expanded',mode,n,ranks:Object.freeze({[job]:rank,...other})})])));
 const catalog=Object.freeze({...hdCatalog,...fighterCatalog,...warriorCatalog,...expanded});
 const rankFor=(s,job)=>s.ranks?.[job]??(s.id==='warrior-double'&&['hero','vocation-hero'].includes(job)?6:s.job===job?s.rank??hdRanks[s.id]:null);
@@ -77,9 +81,9 @@ const jobWins=(j,r)=>g.DQ3JobMastery?.config[j]?.thresholds[r-1];
 const requiredWins=s=>g.DQ3JobMastery?.config[s.job]?.thresholds[s.rank-1]??Math.round(s.baseWins*2/3);
 // FC jobs with no natural MP still need usable physical techniques.
 const nonmagic=new Set(['warrior','fighter','merchant','jester','battle-master','superstar']);
-const skillFor=(s,a)=>s?.mode==='sacrifice'?{...s,mp:a?.mp??0}:s?.kind==='expanded'&&nonmagic.has(a?.job)?{...s,mp:0}:s;
+const skillFor=(s,a)=>s?.id==='falcon-four'&&nonmagic.has(a?.job)?{...s,mp:0,limited:true}:s?.mode==='sacrifice'?{...s,mp:a?.mp??0}:s?.kind==='expanded'&&nonmagic.has(a?.job)?{...s,mp:0}:s;
 const hdSkills=(a,{hd=true,fighter=hd}={})=>a?Object.values(catalog).filter(s=>{
- if(s.id==='sure-critical'&&a.battleSpentSkills?.includes(s.id))return false;
+ if(a.battleSpentSkills?.includes(s.id))return false;
  const ranked=s.rank!=null;
  if(ranked?!fighter:!hd&&!fighter)return false;
  if(Array.isArray(a.debugSkills))return a.debugSkills.includes(s.id);
@@ -92,11 +96,11 @@ const fighterSkills=a=>masterySkills(a).filter(s=>s.job==='fighter');
 const skillDefinitions=()=>Object.values(catalog).map(s=>({id:s.id,label:s.label,job:s.job,...(s.rank!=null?{rank:s.rank,wins:requiredWins(s)}:{})}));
 function executeSkill(c,op,{party,foes,groupWithTargets,living,rnd,add,rules,snapshot,flinch,hdSand,fighterDodge,special,turn,warriorCharge,warriorHit,warriorCritical}){
   const h=skillFor(catalog[op.skill],c), amount=(lo,hi)=>lo+Math.floor(rnd()*(hi-lo+1));
-  if(!h||h.id==='sure-critical'&&c.battleSpentSkills?.includes(h.id))return;
+  if(!h||c.battleSpentSkills?.includes(h.id))return;
   if(c.mp<h.mp){add('hd-skill-mp',{actor:c.id});return;}
   if(h.mode==='sacrifice'&&!party.some(a=>a.id!==c.id))return;
   c.mp-=h.mp;
-  if(h.id==='sure-critical')c.battleSpentSkills=[...(c.battleSpentSkills||[]),h.id];
+  if(h.id==='sure-critical'||h.limited)c.battleSpentSkills=[...(c.battleSpentSkills||[]),h.id];
   add('hd-skill',{actor:c.id,skill:h.label,skillId:h.id,remainingMp:c.mp});
   if(h.kind==='heal'){
     for(const t of living(party).filter(v=>h.target==='party'||v.id===op.target)){
@@ -180,6 +184,30 @@ function executeSkill(c,op,{party,foes,groupWithTargets,living,rnd,add,rules,sna
         delete t.battleSleep;delete t.battleConfused;
       }
       announce(t,'expanded-cleanse',affected);return;
+    }
+    if(h.mode==='mpFocus'){
+      c.battleMpFocusStart=turn+1;c.battleMpFocusEnd=Math.min(turn+6,Math.max(turn,c.battleMpFocusEnd??turn)+3);
+      announce(c,'mp-focus',true);return;
+    }
+    if(h.mode==='blackFog'){
+      for(const t of [...living(party),...living(foes)]){
+        g.DQ3BattleSpells?.removeBuffs?.(t);fighterDodge?.delete(t.id);warriorCharge?.delete(t.id);
+        for(const k of ['battleMirror','battleMagicBoostUntil','battleCritical','battleSpellFrailtyUntil','battleSpellFrailtyStages','battleMpFocusStart','battleMpFocusEnd'])delete t[k];
+        t.battleBlackFogUntil=Math.min(turn+5,Math.max(turn-1,t.battleBlackFogUntil??turn-1)+3);
+      }
+      announce(c,'black-fog',true);return;
+    }
+    if(h.mode==='magicFrailty'){
+      const t=targets[0];if(!t)return;
+      const ok=!immune(t)&&rnd()<.75;
+      if(ok){
+        t.battleSpellFrailtyStages=Math.min(2,(t.battleSpellFrailtyUntil??0)>=turn?(t.battleSpellFrailtyStages||1)+1:1);
+        t.battleSpellFrailtyUntil=Math.min(turn+6,Math.max(turn,t.battleSpellFrailtyUntil??turn)+3);
+      }
+      announce(t,'magic-frailty',ok);return;
+    }
+    if(h.mode==='fixedFour'){
+      const t=targets[0];if(t){if(immune(t))announce(t,'miss',false);else for(let i=0;i<4&&t.hp>0;i++)hit(t);}return;
     }
     if(h.mode==='multihit'){
       for(let i=0;i<4;i++){
@@ -294,6 +322,12 @@ function executeSkill(c,op,{party,foes,groupWithTargets,living,rnd,add,rules,sna
       if(h.kind!=='assassin'||!ok||t.hp)announce(t,h.kind,h.kind==='assassin'?false:ok);
     }
   }
+}
+function finishSkills(party,turn,add){
+ for(const a of party)if(a.hp>0&&Number.isInteger(a.battleMpFocusStart)&&a.battleMpFocusStart<=turn&&a.battleMpFocusEnd>=turn){
+  const n=Math.max(0,Math.min((a.maxMp??a.mp)-a.mp,Math.max(1,Math.floor((a.level??1)/10)+2)));
+  if(n){a.mp+=n;add('hd-mp-restored',{actor:a.id,amount:n,remainingMp:a.mp});}
+ }
 }
 const listTypes=Object.freeze(['attack','defend','escape']);
 const APPROX=Object.freeze({
@@ -612,7 +646,7 @@ function createBattle(cfg={}){
        if(recovered>0){foe.hp+=recovered;add('regenerate',{actor:foe.id,amount:recovered,remainingHp:foe.hp});}
      }
      for(const [id,expires] of warriorCharge)if(expires<=turn||!party.find(a=>a.id===id&&a.hp>0))warriorCharge.delete(id);
-     special?.finishRound([...party,...foes],turn,add);
+     finishSkills(party,turn,add);special?.finishRound([...party,...foes],turn,add);
      turn++;
    }
    return state();
@@ -654,7 +688,7 @@ const observations=Object.freeze({
  slimeCrowSample:Object.freeze({fieldX:170,fieldY:224,slimeHp:Object.freeze([8,6]),crowHp:Object.freeze([8]),goldTotal:6,experienceTotal:13,heroFinalHp:3}),
  notes:'Early replay confirms candidate species and one group sample. No original zone table, encounter rate, escape odds, multi-party reward division, AI or damage formula implied.',
 });
-const api=Object.freeze({hdSkills,fighterSkills,masterySkills,skillDefinitions,executeSkill,createBattle,createEncounterSampler,provisionalRules:APPROX,observations});
+const api=Object.freeze({hdSkills,fighterSkills,masterySkills,skillDefinitions,executeSkill,finishSkills,createBattle,createEncounterSampler,provisionalRules:APPROX,observations});
 g.DQ3_WAR_RESEARCH=api;
 if(typeof module!=='undefined')module.exports=api;
 })(globalThis);
