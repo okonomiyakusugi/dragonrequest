@@ -269,6 +269,7 @@ function blindMiss(actor,rng){return actor.blinded===true&&Math.floor(roll(rng)*
 function mitigateBreath(target,damage){return target?.battleBreathWard?Math.floor(damage/2):damage;}
 function removeBuffs(target){
  let done=false;
+ if(target.battleBeastUntil!=null){delete target.battleBeastFrom;delete target.battleBeastUntil;done=true;}
  for(const [k,t] of [['battleBaseDefense','defense'],['battleBaseAttack','attack'],['battleBaseAgility','agility']])if(Number.isFinite(target[k])){target[t]=target[k];delete target[k];done=true;}
  if(target.battleBreathWard){delete target.battleBreathWard;done=true;}
  if(target.battleMagicWardUntil!=null){delete target.battleMagicWardUntil;delete target.battleMagicWardStages;done=true;}

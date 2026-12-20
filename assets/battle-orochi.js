@@ -61,6 +61,7 @@ function createModel({party,groups,rng=Math.random,rules={},onFinish,fighterSkil
    const miss=roll();if(rules.dodge?.(a,b,miss)??(miss<.03)){add('dodge',{actor:a.id,target:b.id});return;}
    if(spellRules?.blindMiss?.(a,roll)){add('attack-miss',{actor:a.id,target:b.id});return;}
    const r=roll(),n=amount(rules.damage?.(a,b,r)??g.DQ3_NATIVE_RULES.physicalDamage(a.attack,b.defense,Math.floor(r*256)));
+   b=skills?.deflectTarget(a,b,heroes,[foes],turn,special,roll,add)??b;
    hurt(a,b,guardedDamage(n,b,guards),'attack',guards.has(b.id));
  }
  function foeAction(guards,slot){
@@ -101,7 +102,7 @@ function createModel({party,groups,rng=Math.random,rules={},onFinish,fighterSkil
      attempts++;add('escape-attempt',{actor:flee.id,attempt:attempts});add('escape-blocked',{actor:flee.id,allowed:false});
      const none=new Set();foeAction(none,0);foeAction(none,1);
    }else{
-     const order=[...current,foes].map((a,i)=>{const r=roll();return [a,rules.initiative?.(a,r)??(a.agility+Math.floor(r*8)),i,(special?.prioritizes(by.get(a.id))||0)+(skills?.skillPriority(by.get(a.id)?.skill)||0)];})
+     const order=[...current,foes].map((a,i)=>{const r=roll(),f=skills?.initiativeActor(a,turn)??a;return [a,rules.initiative?.(f,r)??(f.agility+Math.floor(r*8)),i,(special?.prioritizes(by.get(a.id))||0)+(skills?.skillPriority(by.get(a.id)?.skill)||0)];})
        .sort((a,b)=>b[3]-a[3]||b[1]-a[1]||a[2]-b[2]);
      for(const [actor] of order){
        if(!actor.hp||!foes.hp||!living().length||special?.immune(actor,turn))continue;
@@ -111,12 +112,16 @@ function createModel({party,groups,rng=Math.random,rules={},onFinish,fighterSkil
        if(actor===foes){foeAction(guards,0);foeAction(guards,1);}
        else {
         const chosen=by.get(actor.id);
+        const repeats=skills?.beastActionCount(actor,chosen,turn)??1;
+        for(let n=0;n<repeats;n++){
+        if(n&&(!foes.hp||!skills.aliveToRepeat(actor)||special?.immune(actor,turn)))break;
         if(chosen.type==='dragon')special?.dragonBreath(actor,[foes],turn,{rng:roll,emit:add,scheduled:true,hit:(b,n)=>hurt(actor,b,n,'effectDamage',false)});
         else if(chosen.type==='skill')skills.executeSkill(actor,chosen,{party:heroes,foes:[foes],groupWithTargets:id=>id===gr.id?spellGroups[0]:null,living:list=>list.filter(x=>x.hp>0),rnd:roll,add,rules,snapshot:copy,special,turn});
         else if(chosen.type==='defend')add('defend',{actor:actor.id});
-        else if(chosen.type==='spell')spellRules.cast(spellInput(actor,chosen));
+        else if(chosen.type==='spell'){const args=spellInput(actor,chosen);if(n&&!spellRules.validate(args)?.ok)break;spellRules.cast(args);}
         else if(chosen.type==='item')itemRules.use(itemInput(actor,chosen));
         else hit(actor,foes,guards);
+        }
        }
      }
    }
