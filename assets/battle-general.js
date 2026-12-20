@@ -1038,18 +1038,24 @@ function createBattle(cfg={}){
  };
 
  let phase='command',turn=1,attempts=0,sequence=0,events=[],award=null,delivered=false;
+ const dropKnockouts=[];
  function state(){
    return {phase,turn,attempts,ruleProvenance:rules.source,party:clone(party),
      groups:groups.map(gr=>({...gr,members:clone(gr.members),remaining:living(gr.members).length})),
      events:events.map(e=>({...e})),reward:award?{...award}:null,departure,finished:phase==='done'};
  }
- function add(type,extra={}){events.push({sequence:sequence++,turn,type,...extra});}
+ function add(type,extra={}){
+   const event={sequence:sequence++,turn,type,...extra};events.push(event);
+   if(cfg.nativeDrops&&type==='knockout')dropKnockouts.push(event);
+ }
  let departure=null;
  function result(type){
    phase=type;if(type==='victory'){
      award=g.DQ3Spectacle?.reward(groups)??{gold:0,experience:0};
      if(!g.DQ3Spectacle)for(const gr of groups){const count=gr.members.filter(u=>!u.fled&&!u.battleNoReward);award.gold+=gr.gold*count.filter(u=>!u.battleNoGold).length;award.experience+=gr.experience*count.filter(u=>!u.battleNoExp).length;}
      award=rewardWithLinks(award,party);
+     const drop=cfg.nativeDrops&&g.DQ3NativeDrops?.select(foes,dropKnockouts,()=>Math.floor((cfg.dropRng?cfg.dropRng():rnd())*256));
+     if(drop)award={...award,drop};
    }
    add(type,award??{});
  }

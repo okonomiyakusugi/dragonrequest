@@ -79,6 +79,19 @@
   const id=linesFor[key];if(!id)return null;
   return {id,pages:layoutPages(messages[id]),actor:here?.id,responses:key===7?{yes:layoutPages(messages[1287]),no:layoutPages(messages[1288])}:null};
  }
+ // Existing FC stair tile compiled into pixels so it is present on the
+ // very first room frame, even while the map atlas is loading.
+ const stairRows=["0000000000000000","2222222222222111","2000000000011101","2000000001110101","2000000111010101","2000011101022212","2001110101022212","2011010222122212","2001010222122212","2002221222122212","2002221222120002","2012221222000202","2012221200020202","2012220002020202","2000000000000002","2222222222222222"];
+ const stairPalette=['#000000','#525252','#e7d5c4'];
+ function drawStair(c,x,y){
+  for(const [dy,row] of stairRows.entries()){
+   for(let start=0;start<16;){
+    const color=row[start];let end=start+1;
+    while(end<16&&row[end]===color)end++;
+    c.fillStyle=stairPalette[color];c.fillRect(x+start,y+dy,end-start,1);start=end;
+   }
+  }
+ }
  const stairAt=room=>room===romaria?stair:null;
- root.DQ3EndorCasino=Object.freeze({rooms,transition,passable,slotAt,pokerAt,counterAt,talkAt,actors,walkPose,stairAt});
+ root.DQ3EndorCasino=Object.freeze({rooms,transition,passable,slotAt,pokerAt,counterAt,talkAt,actors,walkPose,stairAt,drawStair});
 })(globalThis);
