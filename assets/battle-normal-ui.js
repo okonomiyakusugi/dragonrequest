@@ -240,7 +240,7 @@ function create(cfg={}){
        lastSpell=cast||event.type==='item'&&event.spell?{actor:event.actor,id:event.spell,text:lines[0]}:null;
        const measuredCast=cast&&['mera','merami','merazoma','mahyado','メラ','メラミ','メラゾーマ','マヒャド'].some(v=>[event.spell,event.name,event.spellName].includes(v));
        const breath=event.type==='breath', freezingBreath=breath&&event.name==='こごえるふぶき';
-       emit({frames:cast?74:freezingBreath?60:50,spellFx:cast?'cast':null,paletteFlash:measuredCast,lines,...(breath?{attackCue:'battle-breath',noSkipUntil:freezingBreath?60:0}:{})});
+       emit({frames:cast?74:freezingBreath?60:50,spellFx:cast?'cast':null,paletteFlash:measuredCast,lines,...(cast?{attackCue:'fc-spell-cast',castTextAt:15}:{}),...(breath?{attackCue:'battle-breath',noSkipUntil:freezingBreath?60:0}:{})});
      }else if(event.type==='physical-deflect'){
        emit({frames:44,lines:[actorName+'は　こうげきを','うけながした！']});
      }else if(event.type==='breath-reflect'){
@@ -261,7 +261,7 @@ function create(cfg={}){
        const isSpell=event.type.startsWith('spell-')||lastSpell?.actor===event.actor&&lastSpell?.id===event.spell;
        const castLine=isSpell&&lastSpell?.actor===event.actor?lastSpell.text:null;
        emit({frames:58,lines:castLine?[castLine,...lines]:lines,
-         spellFx:isSpell&&!heals?'hit':null,spellTarget:isSpell&&!heals?event.target:null,meraHit:event.spell==='mera'&&!heals,flash:isSpell||heals?null:event.target,partyImpact:!heals&&event.damage>0&&before.party.some(a=>a.id===event.target)});
+         spellFx:isSpell&&!heals?'hit':null,...(isSpell&&!heals&&event.damage>0?{timedCue:'fc-spell-impact',timedCueAt:1}:{}),spellTarget:isSpell&&!heals?event.target:null,meraHit:event.spell==='mera'&&!heals,flash:isSpell||heals?null:event.target,partyImpact:!heals&&event.damage>0&&before.party.some(a=>a.id===event.target)});
      }else if(event.type==='spell-special'){
        if(Number.isFinite(event.remainingHp))hp[event.target]=event.remainingHp;
        const lines={mirror:[targetName+'のまえに','ひかりのかべが　あらわれた！'],iron:[actorName+'たちは','てつのかたまりに　なった！'],'iron-hit':['しかし　こうかが　なかった！'],'iron-end':['アストロンの　ききめがなくなった！'],morph:[actorName+'は　'+targetName+'に','へんしんした！'],dragon:[actorName+'は','おおきな　りゅうに　すがたをかえた！'],smash:[targetName+'は　くだけちった！'],sacrifice:[actorName+'は','ちからつき　いきたえた。'],reflected:[targetName+'は　じゅもんを','はねかえした！'],terror:[targetName+'は　にげだした！'],leave:[targetName+'は　さっていった。'],seal:['あたりは　くらやみに','おおわれた！'],critical:['すばらしい　こうげきりょくが','そなわった！'],time:['じかんが　とまった！'],surprise:['ふいを　ついた！'],order:['からだが　いれかわった！'],echo:['しかし　やまびこと　なって','かえってきた！'],nothing:['しかし　なにも　おこらなかった！']}[event.kind];
@@ -299,12 +299,20 @@ function create(cfg={}){
        if(before.party.some(q=>q.id===event.actor))conditions[event.actor]='dead';
        emit({frames:47,lines:[actorName+'は　たおれた！']});
      }
-     else if(event.type==='hd-skill'){mp[event.actor]=event.remainingMp;emit({frames:47,lines:[actorName+'は　'+confirmedName(event.skill)+'を','つかった！',...(event.goldSpent?[japaneseDigits(event.goldSpent)+'ゴールドを　しはらった！']:[])],...(['fire','parabreath','ice'].includes(event.skillId)?{attackCue:'battle-breath'}:['clear-wave','clear-ripple'].includes(event.skillId)?{attackCue:'battle-freezing-wave'}:{})});}
+     else if(event.type==='hd-skill'){
+       mp[event.actor]=event.remainingMp;
+       const label=confirmedName(event.skill);
+       const slash=/(?:ぎり|きり|斬り|斬撃|れっこういっせん|ぶんまわし)/u.test(label);
+       const attackCue=['fire','parabreath','ice'].includes(event.skillId)?'battle-breath':
+        ['clear-wave','clear-ripple'].includes(event.skillId)?'battle-freezing-wave':
+        slash?(partyIds.has(event.actor)?'party-attack':'enemy-attack'):null;
+       emit({frames:47,attackCue,lines:[actorName+'は　'+label+'を','つかった！',...(event.goldSpent?[japaneseDigits(event.goldSpent)+'ゴールドを　しはらった！']:[])]});
+     }
      else if(event.type==='hd-skill-gold')emit({frames:47,lines:[actorName+'は　ゴールドがたりない！']});
      else if(event.type==='hd-skill-mp')emit({frames:47,lines:[actorName+'は　ＭＰがたりない！']});
      else if(event.type==='hd-mp-restored'){mp[event.actor]=event.remainingMp;emit({frames:47,lines:[actorName+'の　ＭＰが',japaneseDigits(event.amount)+'かいふく！']});}
      else if(event.type==='hd-heal'){hp[event.target]=event.remainingHp;emit({frames:47,lines:[targetName+'の　ＨＰが',' '+japaneseDigits(event.amount)+'かいふく！']});}
-     else if(event.type==='hd-hurt'){hp[event.target]=event.remainingHp;const partyImpact=before.party.some(q=>q.id===event.target)&&event.damage>0;emit({frames:47,attackCue:partyImpact?'party-impact':'enemy-impact',partyImpact,flash:event.target,lines:[targetName+'に　'+japaneseDigits(event.damage)+'のダメージ！']});}
+     else if(event.type==='hd-hurt'){hp[event.target]=event.remainingHp;const partyImpact=before.party.some(q=>q.id===event.target)&&event.damage>0;emit({frames:47,attackCue:event.damage>0?(partyImpact?'party-impact':'enemy-impact'):null,partyImpact,flash:event.damage>0?event.target:null,lines:[targetName+'に　'+japaneseDigits(event.damage)+'のダメージ！']});}
      else if(event.type==='hd-skill-effect'){
        const effects={sand:'は　まぼろしに　つつまれた！',flinch:'は　ひるんだ！',biglick:'は　ひるんで　しゅびカがさがった！',blade:'の　こうげきカが　さがった！',sleep:'は　ねむってしまった！',paralysis:'は　まひした！',paraHit:'は　まひした！','fighter-evade':'は　すばやく　みをかわす！','warrior-focus':'は　きあいを　ためた！','expanded-cleanse':'は　しょうきに　もどった！','expanded-confuse':'は　こんらんした！','magic-focus':'の　まりょくが　たかまった！',dispel:'の　ほじょこうかが　きえた！','deflect':'は　うけながす　かまえをとった！','beast-mode':'は　やせいのちからを　ときはなった！','stand-in':'は　なかまのまえに　たちはだかった！','tailwind':'の　まわりに　かぜが　ふきはじめた！','great-guard':'は　かたく　みをまもった！','mp-focus':'は　せいしんを　とういつした！','black-fog':'の　くろいきりが　ひろがった！','magic-frailty':'は　じゅもんに　よわくなった！'};
        emit({frames:47,lines:[targetName+(event.ok?effects[event.kind]||'に　きいた！':event.kind==='miss'?'には　あたらなかった！':'には　きかなかった。')]});
@@ -312,7 +320,7 @@ function create(cfg={}){
      else if(event.type==='hd-flinch')emit({frames:47,lines:[actorName+'は　うごけない！']});
      else if(event.type==='link-begin'){
        for(const id of event.emptiedMp??[])mp[id]=0;
-       emit({frames:60,...(event.skill==='wave-link'?{attackCue:'battle-freezing-wave'}:['medroa-link','cross-burst','mera-hurricane','dark-dein','minadein-link','jigodein','ice-barrage'].includes(event.skill)?{spellFx:'cast'}:{}),lines:event.partner3?['４にんの　れんけい！',event.name+'！']:event.partner2?['３にんの　れんけい！',event.name+'！']:[actorName+'と　'+who(event.partner)+'の　れんけい！',event.name+'！']});
+       emit({frames:60,...(event.skill==='wave-link'?{attackCue:'battle-freezing-wave'}:['medroa-link','cross-burst','mera-hurricane','dark-dein','minadein-link','jigodein','ice-barrage'].includes(event.skill)?{spellFx:'cast',attackCue:'fc-spell-cast',castTextAt:15}:{}),lines:event.partner3?['４にんの　れんけい！',event.name+'！']:event.partner2?['３にんの　れんけい！',event.name+'！']:[actorName+'と　'+who(event.partner)+'の　れんけい！',event.name+'！']});
      }
      else if(event.type==='shadow-lure')emit({frames:38,lines:[actorName+'が　てきを','ひきつけた！']});
      else if(event.type==='holy-prayer-ready')emit({frames:48,lines:['しゅびりょくと　かいふくりょくが','あがった！']});
@@ -751,7 +759,7 @@ function create(cfg={}){
        if((phase==='result'||phase==='growthPrompt'||phase==='levelUp'&&age>=growthWait())&&age%32<16)gfx.drawTile(uiCtx,115,128,208);
      }
      const rowsShown=box?.attackTextAt!==undefined?age<box.attackTextAt?0:age<box.damageTextAt?1:3:preHit?1:3;
-     (box?.spellFx==='cast'&&age<18?[]:rows.slice(0,rowsShown)).forEach((str,i)=>f(str,40,160+i*16));
+     (box?.spellFx==='cast'&&age<(box.castTextAt??18)?[]:rows.slice(0,rowsShown)).forEach((str,i)=>f(str,40,160+i*16));
      if(phase==='result'&&v.rewardLedger){
        const q=v.rewardLedger,rows=q.rows,y=80;
        const digitsAt=(v,y)=>{const n=japaneseDigits(v);f(n,176-Array.from(n).length*8,y);};

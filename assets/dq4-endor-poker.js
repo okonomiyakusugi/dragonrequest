@@ -79,11 +79,21 @@ function create(opt={}){
   const init=Math.floor(rng()*53);
   const deck=Array.from({length:53},(_,i)=>(init+52-i)%53);
   let coins=Math.max(0,Math.min(cap,Math.trunc(opt.coins||0))),previousBet=Math.max(1,Math.min(10,Math.trunc(opt.previousBet||1))),bet=0;
-  let phase='welcome',payout=0,hand=[],holds=[],selected=0,deal=false,yes=true,handResult=null,round=0,indices=[],picked=null,show=false,outcome=null;
+  let phase=opt.skipWelcome?(coins?'wager':'poor'):'welcome',payout=0,collected=0,hand=[],holds=[],selected=0,deal=false,yes=true,handResult=null,round=0,indices=[],picked=null,show=false,outcome=null;
+  if(opt.skipWelcome)bet=Math.min(previousBet,coins);
   const stats={hands:Array(9).fill(0),top:0,topTake:0,totalBet:0,totalTake:0};
-  const snapshot=()=>({phase,coins,bet,payout,hand:hand.map((id,i)=>phase==='double-pick'&&i>0?null:card(id)),holds:holds.slice(),selected,deal,yes,handResult,round,picked,show,outcome,stats:{...stats,hands:stats.hands.slice()}});
-  function chooseWager(){phase=coins?'wager':'poor';bet=Math.min(previousBet,coins);yes=true;}
-  function collect(){stats.totalTake+=payout;stats.top=Math.max(stats.top,payout);stats.topTake=Math.max(stats.topTake,payout);coins=Math.min(cap,coins+payout);phase='replay';yes=true;}
+  const snapshot=()=>({phase,coins,bet,payout,collected,hand:hand.map((id,i)=>phase==='double-pick'&&i>0?null:card(id)),holds:holds.slice(),selected,deal,yes,handResult,round,picked,show,outcome,stats:{...stats,hands:stats.hands.slice()}});
+  function chooseWager(){
+    phase=coins?'wager':'poor';bet=Math.min(previousBet,coins);
+    hand=[];holds=[];selected=0;deal=false;yes=true;handResult=null;round=0;
+    indices=[];picked=null;show=false;outcome=null;payout=0;collected=0;
+  }
+  function collect(){
+    const before=coins;
+    coins=Math.min(cap,coins+payout);collected=coins-before;
+    stats.totalTake+=payout;stats.top=Math.max(stats.top,payout);stats.topTake=Math.max(stats.topTake,payout);
+    payout=0;phase='replay';yes=true;
+  }
   function newDouble(){
     shuffle(deck,rng);hand=doubleDeck(deck,round,indices,rng);
     selected=1;picked=null;show=false;phase=hand[0]===JOKER?'round-loss':'double-pick';
@@ -98,6 +108,7 @@ function create(opt={}){
     if(phase==='welcome'){if(key==='a')chooseWager();else if(key==='b')phase='exit';return snapshot();}
     if(phase==='poor'){if(key==='a'||key==='b')phase='exit';return snapshot();}
     if(phase==='wager'){
+      if(key==='b'&&opt.allowWagerCancel){phase='exit';return snapshot();}
       if(key==='up'&&bet<coins){bet=Math.min(10,bet+1);if(bet===10)acceptBet();}
       if(key==='down')bet=Math.max(1,bet-1);
       if(key==='a')acceptBet();
@@ -120,7 +131,7 @@ function create(opt={}){
       else if(key==='a'||key==='b'){
         if(phase==='replay'){if(yes)chooseWager();else phase='exit';}
         else if(!yes)collect();
-        else {if(!round)indices=Array.from({length:3},()=>Math.floor(rng()*8));newDouble();}
+        else {if(!indices.length)indices=Array.from({length:3},()=>Math.floor(rng()*8));newDouble();}
       }
     }else if(phase==='double-pick'){
       if(key==='left')selected=Math.max(1,selected-1);

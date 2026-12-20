@@ -1,7 +1,7 @@
 ((root)=>{
  'use strict';
  const room='r72', x=10,y=14;
- const MAX=0xffffff;
+ const MAX=999999;
  const native=root.DQ4FCSlot;
  const MAX_BET=5;
  function create({getGold,setGold,leave,cue=()=>{},random=Math.random,short=false,machine=0}){
@@ -32,11 +32,11 @@
    if(key==='b'&&!stake){cue('confirm');leave();return;}
    if(key==='up'){
     const gold=getGold();
-    if(!gold){note='ゴールドが　たりない。';return;}
+    if(!gold){note='コインが　たりない。';return;}
     setGold(gold-1);stake++;note='';cue('confirm');
     if(stake===MAX_BET||gold===1)start();
    }else if(key==='a'){
-    if(!stake){note=getGold()?'うえで　ゴールドを　いれよう。':'ゴールドが　たりない。';return;}
+    if(!stake){note=getGold()?'うえで　コインを　いれよう。':'コインが　たりない。';return;}
     start();
    }
   }
@@ -110,8 +110,7 @@
     const lamp=v.wins.includes(i)?2:i<v.stake?1:0;
     ctx.drawImage(img,112+lamp*8,240,8,8,24,lampY[i],8,8);
    }
-   // In this port the displayed and wagered balance is ordinary DQIII gold.
-   tile(ctx,'#5b0000',52,157,32,12);t('G',68,161);
+   // Original cabinet COIN display, using the book’s casino wallet.
    const amount=String(v.gold).padStart(6,' ').slice(-8);
    if(amount.length<=6)Array.from(amount).forEach((ch,i)=>{
     if(ch!==' ')ctx.drawImage(img,136+Number(ch)*8,240,8,8,88+i*8,160,8,8);
@@ -124,17 +123,17 @@
    h.windowBox(24,177,208,44);
    if(v.phase==='spin')t('リールが　まわっている…',40,192);
    else if(v.phase==='result'){
-    t((v.gain?wide(v.gain)+' G！　':'')+'もういちど？',40,188);
+    t((v.gain?wide(v.gain)+'まい！　':'')+'もういちど？',40,188);
     t('はい　　　いいえ',64,204);h.cursor(v.choice?104:56,204);
    }else{
-    t(v.note||'うえで　いれる　　いま '+wide(v.stake)+' G',40,188);
+    t(v.note||'うえで　いれる　　いま '+wide(v.stake)+'まい',40,188);
     t('A：まわす　　B：やめる',40,204);
    }
    return;
   }
   tile(ctx,'#141436',0,0,256,240);
   h.windowBox(16,8,224,32,'スロット');
-  t('しょじきん',32,24);t(wide(v.gold)+' G',104,24);
+  t('コイン',32,24);t(wide(v.gold)+'まい',104,24);
   h.windowBox(16,48,136,96);
   h.windowBox(160,48,80,96,'はいとう');
   native.award.slice().reverse().forEach((n,i)=>{
@@ -152,12 +151,12 @@
   h.windowBox(16,152,224,72);
   if(v.phase==='spin')t('リールが　まわっている…',32,168);
   else if(v.phase==='result'){
-   t(v.gain?wide(v.gain)+' G　てにいれた！':'はずれ。',32,168);
+   t(v.gain?wide(v.gain)+'まい　てにいれた！':'はずれ。',32,168);
    t('もういちど　あそびますか？',32,184);
    t('はい　　　いいえ',56,200);h.cursor(v.choice?96:48,200);
   }else{
-   t(v.note||'かけきん　'+wide(v.stake)+' G　（さいだい５ G）',32,165);
-   t('うえ：ゴールドを　いれる',32,183);
+   t(v.note||'かけきん　'+wide(v.stake)+'まい　（さいだい５まい）',32,165);
+   t('うえ：コインを　いれる',32,183);
    t('A：まわす　　 B：やめる',32,200);
   }
  }

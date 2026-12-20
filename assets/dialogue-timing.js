@@ -31,7 +31,12 @@ function create(options={}){
  let sheet=null;
  function plan(){
   if(!sheet)return {visible:0,finished:true,completion:0};
-  const {age,delay,needed,overlap,instant,framesPerGlyph}=sheet;
+  const {age,delay,needed,overlap,instant,framesPerGlyph,stops}=sheet;
+  if(stops){
+   const finish=stops.at(-1)??0, passed=Math.max(0,age-delay);
+   let lo=0,hi=stops.length;while(lo<hi){const mid=(lo+hi)>>1;if(stops[mid]<=passed)lo=mid+1;else hi=mid;}
+   return {visible:Math.min(needed,overlap+lo),finished:age>=delay+finish,completion:delay+finish};
+  }
   const finishedAt=delay+(instant?0:Math.ceil(Math.max(0,needed-overlap)*framesPerGlyph-1e-9));
   const newCount=instant&&age>=delay?Infinity:Math.floor(Math.max(0,age-delay)/framesPerGlyph+1e-9);
   return {visible:Math.min(needed,overlap+newCount),finished:age>=finishedAt,completion:finishedAt};
@@ -54,9 +59,21 @@ function create(options={}){
   const needed=opts.budget==null?actual:count(nonNegative(opts.budget,actual));
   const slotWidth=Number.isInteger(opts.slotWidth)&&opts.slotWidth>0?opts.slotWidth:0;
   const overlap=Math.min(needed,slotWidth?match*slotWidth:parts.slice(0,match).reduce((n,r)=>n+r.length,0));
-  sheet={id,target:next,parts,age:0,overlap,needed,delay:count(nonNegative(opts.delay)),
+  const instant=opts.instant==null?alwaysInstant:!!opts.instant;
+  let stops=null;
+  if(opts.nativePrint&&!instant){
+   const tokens=opts.rawRows?.length?null:parts.flat();stops=[];let t=0;
+   for(let i=overlap;i<needed;i++){
+    const top=opts.rawRows?.[Math.floor(i/(slotWidth||18))],col=i%(slotWidth||18);
+    const above=top?.slice(col*2,col*2+2);
+    const accent=opts.rawRows?.length?['6a','6b','6c','6d'].includes(above):/[\u3099\u309a]/u.test((tokens[i]||'').normalize('NFD'));
+    t+=accent?2:1;
+    stops.push(t);
+   }
+  }
+  sheet={id,target:next,parts,age:0,overlap,needed,stops,delay:count(nonNegative(opts.delay)),
    autoAfter:opts.autoAfter==null?null:count(nonNegative(opts.autoAfter,0)),
-   framesPerGlyph:positive(opts.framesPerGlyph,speed),instant:opts.instant==null?alwaysInstant:!!opts.instant};
+   framesPerGlyph:positive(opts.framesPerGlyph,speed),instant};
   return true;
  }
  function tick(n=1){if(sheet)sheet.age+=count(nonNegative(n,0));return visibleCount();}
