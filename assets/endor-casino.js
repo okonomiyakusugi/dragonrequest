@@ -45,17 +45,26 @@
   if(d==='right'&&py===8&&(px===26||px===27))return 'exchange';
   return null;
  };
- // Earliest coherent room snapshot in JP FC Chapter 5. Patrol direction
- // along the same open floor is approximated where only samples exist.
+ // Native Chapter 5 starting poses; only these five actors wander.
+ // Stagger attempted steps at the observed 128/64-frame cadence. The
+ // direction orders are local routes, not a copy of the original RNG.
  const roster=[
-  [6,16,3,'up'],[7,4,12,'down',[3,11,5,13]],[8,8,10,'down'],
-  [9,12,3,'down',[11,2,14,5]],[10,19,11,'down'],[11,18,13,'up'],
-  [12,23,13,'down'],[13,15,7,'down',[14,6,17,8]],[14,28,8,'left'],
-  [15,24,2,'down'],[16,21,6,'down',[20,5,23,7]],[17,19,3,'up',[18,3,21,4]]
+  [6,16,3,'up'],[7,4,12,'down'],[8,8,10,'down'],[9,12,3,'down'],
+  [10,19,11,'down'],[11,18,13,'up'],[12,23,13,'down'],[13,15,7,'down'],
+  [14,28,8,'left'],[15,24,2,'down'],[16,21,6,'down'],[17,19,3,'up']
  ];
- const actors=room=>room===casino?roster.map(([id,x,y,dir,bounds],i)=>({
+ const patrol={
+  7:{bounds:[1,7,6,14],interval:128,delay:-65,order:['left','up','left','down','right','right','up','down']},
+  9:{bounds:[10,2,14,3],interval:128,delay:-49,order:['right','up','left','left','down','right','up','right']},
+  13:{bounds:[14,3,18,8],interval:128,delay:-33,order:['up','left','up','right','right','down','left','down']},
+  16:{bounds:[20,4,26,10],interval:128,delay:-17,order:['right','down','right','up','left','down','left','up']},
+  17:{bounds:[19,3,24,4],interval:64,delay:-1,order:['down','right','right','right','right','right','left','left','left','left','left','up']}
+ };
+ const facingIndex=Object.freeze({up:0,right:1,down:2,left:3});
+ const walkPose=(dir,phase)=>16*(2*(facingIndex[dir]??2)+(phase===1?1:0));
+ const actors=room=>room===casino?roster.map(([id,x,y,dir])=>({
   id:'endor-actor-'+id,sprite:'endor-actor-'+id,endorSprite:id-6,x,y,dir,solid:true,
-  ...(bounds?{wander:true,bounds,interval:128,delay:36+i*7}:{}),zone:'chapter'
+  ...(patrol[id]?{wander:true,...patrol[id]}:{}),zone:'chapter'
  })): [];
  const messages={"1152":[["＊「ここん　とうざいの　モンスターたちが","わざを　きそいあう　てにあせにぎる","かくとうじょうは　こちら！"],["どのモンスターが　かつか？","ズバりあてて　ガッポりもうけましょう！"]],"1286":[["＊「どうだ？　もうかってるか？"]],"1287":[["＊「よーし　それなら　つよきで　いくんだ。","かってるときは　つよき　だぜ！"]],"1288":[["＊「つきは　そのうち　やってくるさ。","ここは　たえて　がんばれよ！"]],"1597":[["＊「ようこそ　カジノへ。"],["ここでは　コインしか　つかえません。","つきあたりの　キャッシャーで","コインを　かってくださいね"]],"1598":[["＊「やったー！","ダブルアップで　８まいが　１６まい！","もう　やみつきだぜ！"]],"1599":[["＊「きょうは　どうも","ついてないわねえ"]],"1600":[["＊「コインが　たまったら","みぎの　こうかんじょで　しなものに","かえることができます。"]],"1601":[["＊「いくら　かったところで","コインは　おかねには　もどらない。"],["むりをせず","あまった　おかねで　たのしむのが","りこうな　やりかた　だろう"]],"1602":[["＊「おお！　きょうの　かせぎが","ぜんぶパーです。とほほ……。"]],"2323":[["マーニャ「はなしかけないで！","きが　ちるでしょ！"],["マーニャ「まけたぶんを　とりもどして","いもうとのミネアを","びっくりさせてやるんだから！"]]};
  const layoutPages=pages=>pages.flatMap(lines=>{
@@ -71,5 +80,5 @@
   return {id,pages:layoutPages(messages[id]),actor:here?.id,responses:key===7?{yes:layoutPages(messages[1287]),no:layoutPages(messages[1288])}:null};
  }
  const stairAt=room=>room===romaria?stair:null;
- root.DQ3EndorCasino=Object.freeze({rooms,transition,passable,slotAt,pokerAt,counterAt,talkAt,actors,stairAt});
+ root.DQ3EndorCasino=Object.freeze({rooms,transition,passable,slotAt,pokerAt,counterAt,talkAt,actors,walkPose,stairAt});
 })(globalThis);

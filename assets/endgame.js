@@ -47,6 +47,7 @@ function action(q,e){
  if(!e)return null;
  const flags={...q,...restore(q)}, owner=e.owner??'hero';
  const bags=new Map(Object.entries(e.partyBags||{}).filter(([,a])=>Array.isArray(a)).map(([id,a])=>[id,a.slice()]));
+ if(Array.isArray(e.reserveTradeNames)&&e.reserveTradeNames.length)bags.set('reserve',e.reserveTradeNames.slice());
  const initial=Array.isArray(e.items)?e.items:[];
  bags.set(owner,initial.slice());
  const items=bags.get(owner), changes=new Set();

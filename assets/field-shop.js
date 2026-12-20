@@ -6,6 +6,16 @@ const keyed=new Map(catalog.filter(r=>r.item).map(r=>[r.item.normalize('NFC'),r]
 const aliases={'いなずまのけん':'いなづまのけん','オりハルコン':'オリハルコン','どくけしそう':'どくけしそう','ラーのかがみ':'ラーのかがみ','とうぞくのカギ':'とうぞくのかぎ','まほうのカギ':'まほうのかぎ','さいごのカギ':'さいごのかぎ','こしょう':'くろこしょう','ぎんのたてごと':'ぎんのたてごと'};
 const lookupItem=item=>keyed.get(aliases[item]||item?.normalize?.('NFC'));
 const salePrice=item=>{const p=lookupItem(item)?.price;return p>0?Math.max(1,Math.floor(p*3/4)):0;};
+const RESERVE='@reserve', RESERVE_PAGE=6;
+function reserveSale(raw,tx){
+ const reserve=g.DQ3ReserveBag,item=lookupItem(tx?.item);
+ if(!reserve||!item||reserve.isProtected(tx.item)||reserve.isProtected(item.item)||
+    !Number.isSafeInteger(tx.slot)||tx.slot<0||salePrice(tx.item)<=0||tx.price!==salePrice(tx.item))return null;
+ const rows=reserve.restore(raw),r=rows[tx.slot];
+ if(!r||r.item!==tx.item||r.count!==tx.count)return null;
+ if(--r.count===0)rows.splice(tx.slot,1);
+ return rows;
+}
 function stock(index){return(stockIds[index]||[]).map(id=>({...catalog[id]}));}
 const shops={
  'samanao-weapon':{id:'samanao-weapon',room:'r94',kind:'weapon',stockIndex:13,actor:[2,6],stand:[2,7],exactUp:true},
@@ -64,8 +74,17 @@ function create(cfg={}){
  const wp=()=>def?.kind==='weapon';
  const timedShop=()=>['lancel-item-shop','su-item'].includes(def?.id);
  const who=id=>party().find(p=>p.id===id);
+ const hasReserve=()=>def?.kind==='item'&&typeof cfg.getReserve==='function'&&typeof cfg.commit==='function'&&!!g.DQ3ReserveBag;
+ const stacks=()=>hasReserve()?g.DQ3ReserveBag.restore(cfg.getReserve()):[];
+ const sellers=()=>[...party(),...(hasReserve()?[{id:RESERVE,name:'ふくろ'}]:[])];
+ const ownReserve=()=>ownerId===RESERVE;
+ const reservePage=()=>Math.floor(cursor/RESERVE_PAGE);
+ function backToSellers(){
+  const i=sellers().findIndex(x=>x.id===ownerId);
+  sellStart();cursor=Math.max(0,i);cfg.onChange?.(view());return view();
+ }
  function goto(next,id,ctx={}){
-  phase=next;cursor=0;elapsed=0;if(id!=null){messageId=id;dialogue=lines(id,ctx);}else{messageId=null;dialogue=[];}
+  phase=next;cursor=0;elapsed=0;if(id!=null){messageId=id;dialogue=id==='reserveEmpty'?['＊「ふくろには　なにも','　　はいっていませんが。']:lines(id,ctx);}else{messageId=null;dialogue=[];}
   const out=view();if(id!=null)cfg.onMessage?.(dialogue.slice(),out);cfg.onChange?.(out);return out;
  }
  function open(shop){
@@ -83,14 +102,15 @@ function create(cfg={}){
   if(confirmPhases.has(phase))return ['はい','いいえ'];
   if(phase==='itemGreeting')return ['かいにきた','うりにきた'];
   if(phase==='buyList'||phase==='bargainList')return def.stock.map(x=>x.item);
-  if(phase==='buyWho'||phase==='sellWho')return party().map(x=>x.name||'ゆうしゃ');
-  if(phase==='sellList')return who(ownerId)?.items||[];
+  if(phase==='buyWho'||phase==='sellWho')return (phase==='sellWho'?sellers():party()).map(x=>x.name||'ゆうしゃ');
+  if(phase==='sellList')return ownReserve()?stacks().map(x=>x.item):who(ownerId)?.items||[];
   return [];
  }
  const gearPreview=()=>['buyList','bargainList'].includes(phase)?g.DQ3FieldInventory?.shopPreview(def.stock[cursor]?.item,party()):null;
  function view(){return {shop:def?.id||null,kind:def?.kind||null,phase,cursor,ownerId,stocked,
   active:active(),gold:gold(),messageId,lines:dialogue.slice(),choices:choices().slice(),
   stock:def?.stock.map(x=>({...x,price:def.kind==='bargain'?x.price*(16>>haggle):x.price}))||[],pending:pending?{...pending}:null,lastTransaction:lastTransaction?{...lastTransaction}:null,
+  reservePage:ownReserve()&&phase==='sellList'?reservePage():null,
   preview:gearPreview(),yesNo:confirmPhases.has(phase),elapsed,native566:timedShop()&&messageId===566};}
  function commit(p,newGold,change){
    if(!Number.isSafeInteger(newGold)||newGold<0||p.some(a=>a.items.length>capacity))return false;
@@ -124,21 +144,34 @@ function create(cfg={}){
  }
  function sellStart(){
   stocked=false;pending=null;
-  if(party().length===1)return sellOwner(party()[0].id);
+  const opts=sellers();if(opts.length===1)return sellOwner(opts[0].id);
   return goto('sellWho',567);
  }
- function sellOwner(id){ownerId=id;const p=who(id);
+ function sellOwner(id){ownerId=id;
+  if(ownReserve())return stacks().length?goto('sellList',569):goto('noReserveItems','reserveEmpty');
+  const p=who(id);
   if(!p?.items.length)return goto('noItems',568,{name:p?.name||'ゆうしゃ'});
   return goto('sellList',569);
  }
  function quote(){
-  const item=who(ownerId)?.items[cursor];if(!item)return moreSell();
+  const stack=ownReserve()?stacks()[cursor]:null;
+  const item=ownReserve()?stack?.item:who(ownerId)?.items[cursor];if(!item)return moreSell();
+  if(stack){
+   const tx={kind:'sell',source:'reserve',item,price:salePrice(item),slot:cursor,count:stack.count};
+   if(!reserveSale(stacks(),tx))return goto('cannotSell',570);
+   pending=tx;return goto('sellConfirm',571,{item,cost:tx.price});
+  }
   // The single quest ore cannot be bought by ordinary merchants; the Mayra smith can.
   const price=lookupItem(item)?.id===94&&def.id!=='maira-items'?0:salePrice(item);if(!price)return goto('cannotSell',570);
   pending={kind:'sell',item,price,slot:cursor};
   return goto('sellConfirm',571,{item,cost:price});
  }
  function sell(){
+  if(ownReserve()){
+   if(pending?.source!=='reserve'||!reserveSale(stacks(),pending))return moreSell();
+   if(!commit(party(),Math.min(9999999,gold()+pending.price),{...pending,ownerId}))return moreSell();
+   return goto('sold',572);
+  }
   const rows=party(),p=rows.find(a=>a.id===ownerId);
   if(!p||!pending||p.items[pending.slot]!==pending.item)return moreSell();
   p.items.splice(pending.slot,1);p.equippedSlots=p.equippedSlots.filter(i=>i!==pending.slot).map(i=>i>pending.slot?i-1:i);
@@ -173,7 +206,7 @@ function create(cfg={}){
        pending=null;ownerId=null;list();cursor=Math.max(0,i);cfg.onChange?.(view());return view();
      }
      if(phase==='buyList'){stocked=false;return goto(wp()?'weaponGreeting':'itemGreeting',wp()?542:556);}
-     if(phase==='sellList'&&party().length>1){const i=party().findIndex(x=>x.id===ownerId);sellStart();cursor=Math.max(0,i);cfg.onChange?.(view());return view();}
+     if(phase==='sellList'&&sellers().length>1)return backToSellers();
    }
    switch(phase){
      case 'bargainIntro':if(!yes)return goto('bargainIntro',1513);stocked=true;return goto('bargainList',null);
@@ -193,9 +226,12 @@ function create(cfg={}){
      case 'fullOther':return yes?goto('buyWho',wp()?546:560):moreBuy();
      case 'equipConfirm':return yes?buy():party().length>1?goto('buyWho',wp()?546:560):moreBuy();
      case 'moreBuy':return yes?list():bye();
-     case 'sellWho':return a?sellOwner(party()[cursor]?.id):goto('itemGreeting',556);
-     case 'sellList':return a?quote():goto('itemGreeting',556);
-     case 'sellConfirm':return yes?sell():goto('declineSell',573);
+     case 'sellWho':return a?sellOwner(sellers()[cursor]?.id):goto('itemGreeting',556);
+     case 'sellList':return a?quote():ownReserve()?backToSellers():goto('itemGreeting',556);
+     case 'noReserveItems':return backToSellers();
+     case 'sellConfirm':
+       if(!a&&ownReserve()){const i=pending?.slot||0;pending=null;goto('sellList',569);cursor=Math.min(i,Math.max(0,stacks().length-1));cfg.onChange?.(view());return view();}
+       return yes?sell():goto('declineSell',573);
      case 'sold':case 'declineSell':case 'cannotSell':return moreSell(); case 'noItems':return bye();
      case 'moreSell':return yes?sellStart():bye();
      case 'farewell':return close();
@@ -216,6 +252,14 @@ function create(cfg={}){
   g.DQ3FieldInventory?.drawShopPreview(gearPreview(),{box,text,sign:helpers.sign});
   if(confirmPhases.has(phase)){box(160,48,48,48);choices().forEach((v,i)=>text(v,176,64+i*16));tri(168,64+cursor*16);}
   if(phase==='itemGreeting'){box(160,48,64,48);choices().forEach((v,i)=>text(v,176,64+i*16));tri(168,64+cursor*16);}
+  if(phase==='sellList'&&ownReserve()){
+    const all=stacks(),page=reservePage(),start=page*RESERVE_PAGE,rows=all.slice(start,start+RESERVE_PAGE);
+    box(40,16,120,16+16*rows.length);
+    rows.forEach((r,i)=>{const y=32+16*i,n=number(r.count);text(r.item,56,y);text(n,152-8*n.length,y);});
+    if(rows.length)tri(48,32+16*(cursor-start));
+    if(all.length>RESERVE_PAGE)text(number(page+1)+'／'+number(Math.ceil(all.length/RESERVE_PAGE)),176,64);
+    return view();
+  }
   if(phase==='buyWho'||phase==='sellWho'||phase==='sellList'){const opts=choices(),x=phase==='sellList'?144:72,y=phase==='sellList'?16:48;
     box(x,y,phase==='sellList'?104:88,16+16*opts.length);opts.forEach((v,i)=>text(v,x+16,y+16+i*16));if(opts.length)tri(x+8,y+16+cursor*16);}
   return view();
@@ -223,6 +267,6 @@ function create(cfg={}){
  if(cfg.shop)open(cfg.shop);
  return Object.freeze({open,input,draw,view,state:view,snapshot:view,active,close,tick});
 }
-const api=Object.freeze({create,shops,lookup,catalog,stock,salePrice,capacity});
+const api=Object.freeze({create,shops,lookup,catalog,stock,salePrice,reserveSale,capacity});
 g.DQ3FieldShop=g.DQ3_FIELD_SHOP=api;if(typeof module!=='undefined')module.exports=api;
 })(globalThis);

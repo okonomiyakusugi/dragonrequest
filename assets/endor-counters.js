@@ -4,7 +4,7 @@
  const prizes=Object.freeze([
   {item:'まほうのせいすい',price:30},{item:'いのりのゆびわ',price:500},
   {item:'ほほえみのつえ',price:1000},{item:'ラーのかがみ',price:2500},
-  {item:'ほしふるうでわ',price:4000},{item:'はぐれメタルのたて',price:50000}
+  {item:'ほしふるうでわ',price:4000},{item:'はぐメタのたて',price:50000}
  ].map(Object.freeze));
  const normalize=v=>Number.isSafeInteger(v)?Math.max(0,Math.min(MAX,v)):0;
  function quote(q){
@@ -42,12 +42,12 @@
    if(phase==='confirm'){
     if(key==='up'||key==='left')yes=true;
     else if(key==='down'||key==='right')yes=false;
-    else if(key==='b'||key==='a'&&!yes){phase='pick';sound('confirm');}
+    else if(key==='b'||key==='a'&&!yes){if(kind==='buy'){digits.fill(0);col=5;}phase='pick';sound('confirm');}
     else if(key==='a'){sound('confirm');action();}
     return;
    }
    if(key==='b'){sound('confirm');leave();return;}
-   if(key==='a'){if(kind==='buy'&&qty()===0)error('なんまい　かうか　きめてね。');else {phase='confirm';yes=true;}sound('confirm');return;}
+   if(key==='a'){if(kind==='buy'&&qty()===0){sound('confirm');leave();return;}phase='confirm';yes=true;sound('confirm');return;}
    if(kind==='buy'){
     if(key==='left'||key==='right')col=Math.max(0,Math.min(5,col+(key==='left'?-1:1)));
     else if(key==='up'||key==='down')digits[col]=(digits[col]+(key==='up'?1:9))%10;
@@ -57,27 +57,58 @@
   }
   return {view,input};
  }
- function draw(c,h,v){
+ function drawCoinSeller(c,h,v){
   const t=(s,x,y)=>h.text(s,x,y,true);
-  h.windowBox(24,16,208,48,v.kind==='buy'?'コインうりば':'けいひん');
-  t('G　　'+wide(v.gold),40,32);t('コイン　'+wide(v.coins),40,48);
-  if(v.kind==='buy'){
-   h.windowBox(40,80,176,64);
-   t('なんまい　かいますか？',56,96);
-   t(v.digits.map(wide).join(' '),72,120);
-   h.cursor(72+16*v.col,104);
-   t(wide(v.price??0)+'G',152,136);
+  // FC IV coin entry retains the town command panel over the room.
+  h.windowBox(32,16,96,80,'コマンド');
+  const menu=[['はなす','じゅもん'],['つよさ','どうぐ'],['そうび','さくせん'],['とびら','しらべる']];
+  menu.forEach(([left,right],i)=>{t(left,48,32+16*i);t(right,88,32+16*i);});
+  h.windowBox(160,16,64,32);
+  t('G',168,32);
+  const gold=wide(v.gold);
+  t(gold,216-gold.length*8,32);
+  h.windowBox(144,48,80,32);
+  t('C',152,64);
+  const selecting=v.phase==='pick';
+  const digits=(selecting?v.digits:String(v.coins).padStart(6,'0').split('')).map(wide);
+  const frame=h.frame??Math.floor((globalThis.performance?.now?.()??0)*.06);
+  if(selecting&&!(Math.floor(frame/16)%2))digits[v.col]='＊';
+  t(digits.join(''),168,64);
+  h.windowBox(32,144,192,80);
+  if(v.phase==='confirm'){
+   t('＊「'+wide(v.quantity)+'まいですね。',40,152);
+   const price=wide(v.price);
+   if(price.length>6){
+    t('＊「それなら',40,168);
+    t('　'+price+'ゴールドに',40,184);
+   }else t('＊「それなら　'+price+'ゴールドに',40,168);
+   t('なりますが　いいですか？',48,price.length>6?200:184);
+   h.windowBox(160,48,48,48);
+   t('はい',176,64);t('いいえ',176,80);
+   h.cursor(168,v.yes?64:80);
+  }else if(v.phase==='notice'){
+   const rows=Array.from(v.note);
+   for(let i=0;i<rows.length;i+=20)t(rows.slice(i,i+20).join(''),40,160+i/20*16);
   }else{
-   h.windowBox(24,64,208,104);
-   prizes.forEach((p,i)=>{
-    const y=80+i*14;
-    t(p.item,48,y);const cost=wide(p.price);t(cost,216-8*cost.length,y);
-    if(i===v.itemAt)h.cursor(40,y);
-   });
+   t('　'+wide(v.coins)+'まい　コインがあります。',40,160);
+   t('＊「１まい'+wide(TOKEN_RATE)+'ゴールドに　なりますが',40,176);
+   t('なんまい　おもとめになりますか？',48,192);
   }
+ }
+ function draw(c,h,v){
+  if(v.kind==='buy'){drawCoinSeller(c,h,v);return;}
+  const t=(s,x,y)=>h.text(s,x,y,true);
+  h.windowBox(24,16,208,48,'けいひん');
+  t('G　　'+wide(v.gold),40,32);t('コイン　'+wide(v.coins),40,48);
+  h.windowBox(24,64,208,104);
+  prizes.forEach((p,i)=>{
+   const y=80+i*14;
+   t(p.item,48,y);const cost=wide(p.price);t(cost,216-8*cost.length,y);
+   if(i===v.itemAt)h.cursor(40,y);
+  });
   h.windowBox(24,176,208,48);
   if(v.phase==='confirm'){
-   t(v.kind==='buy'?wide(v.price)+'G　で　よろしい？':'このけいひんで　よろしい？',40,188);
+   t('このけいひんで　よろしい？',40,188);
    t('はい　　　いいえ',72,204);h.cursor(v.yes?64:120,204);
   }else if(v.phase==='notice')t(v.note,40,192);
   else t('A：けってい　　B：もどる',40,192);

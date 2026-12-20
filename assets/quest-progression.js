@@ -20,7 +20,7 @@ function action(q,e){
  if((e.kind==='talk'||e.kind==='elfExchange')&&here(132,24,7,'up')){
   const roster=(e.partyRows||[]).slice().sort((a,b)=>a.slot-b.slot);
   if(awake||roster.some(p=>p.items?.includes(powder)))return e.kind==='talk'?make(1546):null;
-  const carrier=roster.find(p=>p.items?.includes(ruby));
+  const carrier=roster.find(p=>p.items?.includes(ruby))||(e.owner==='reserve'&&items.includes(ruby)?{id:e.owner,items}:null);
   if(e.kind==='talk')return carrier?make([1543,1544,1545],{after:'elfExchange'}):make(1543);
   if(!carrier)return null;
   const bag=carrier.items.slice();bag[bag.indexOf(ruby)]=powder;
