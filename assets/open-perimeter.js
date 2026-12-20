@@ -2,7 +2,7 @@
 // original movement; named doors/portals/ship routes still take priority.
 (function(g){'use strict';
 const sites=Object.freeze({
- castle:['town',15,9,'ud','left'],
+ castle:['town',15,9,'udr','left'],
  r10:['surface',25,97,'ulr','down'],
  r14:['surface',113,153,'udlr','down'],
  r2:['surface',18,43,'udlr','down'],
