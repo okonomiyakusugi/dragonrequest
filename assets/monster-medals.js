@@ -1,0 +1,108 @@
+/* One collectible per species. Reward milestones are cumulative, never spend medals. */
+(function(g){
+'use strict';
+const bossNames=['カンダタ','やまたのおろち','ボストロール','バラモス','キングヒドラ','バラモスブロス','バラモスゾンビ','ゾーマ','しんりゅう','ダークドレアム'];
+const key=name=>typeof name==='string'?name.normalize('NFC').replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60)).replace(/[\s　・]/g,''):'';
+const bossKeys=new Set(bossNames.map(key));
+const prizes=Object.freeze([
+ [2,'とげのむち'],[3,'かわのドレス'],[5,'ガーターベルト'],[8,'やいばのブーメラン'],[12,'シルバートレイ'],[15,'いのりのゆびわ'],
+ [20,'ちからのゆびわ'],[23,'インテリめがね'],[27,'はやてのリング'],[30,'ふっかつのつえ'],[35,'パワーベルト'],[40,'はやてのベスト'],
+ [50,'ドラゴンテイル'],[60,'しのびのふく'],[65,'ほのおのブーメラン'],[70,'しっぷうのバンダナ'],[75,'バスターウィップ'],
+ [80,'ドラゴンクロウ'],[85,'せいぎのそろばん'],[90,'ドラゴンローブ'],[95,'しんぴのビキニ'],[100,'めがみのたて'],[105,'グリンガムのむち'],[110,'そうてんのトーガ']
+].map(Object.freeze));
+function catalog(){
+ const found=new Map();
+ for(const [id,r] of (g.DQ3DebugMonsterFacts||[]).entries()){
+   const name=r?.[0],k=key(name);if(!k||k==='おるてが'||found.has(k))continue;
+   found.set(k,{key:k,name,id});
+ }
+ return found;
+}
+function restore(src){
+ const clean=rows=>Object.fromEntries(Object.entries(rows&&typeof rows==='object'?rows:{}).slice(0,256)
+   .filter(([k,v])=>/^[ぁ-ゖーa-z0-9-]{1,36}$/u.test(k)&&typeof v==='string'&&v.length>0&&v.length<=24));
+ const seen=clean(src?.seen),owned=clean(src?.owned);
+ return {seen:{...seen,...owned},owned,claimed:[...new Set((Array.isArray(src?.claimed)?src.claimed:[]).filter(n=>prizes.some(([i])=>i===n)))]};
+}
+function plan(before,groups,story,rng=Math.random){
+ const saved=restore(before),names=catalog(),seen=new Map(),earned=[];
+ for(const gr of groups||[])for(const enemy of gr?.members||[]){
+   if(enemy.hp>0||enemy.fled||enemy.battleSpectacle||(!story&&enemy.battleNoReward))continue;
+   const name=gr.name||enemy.name,k=key(name);
+   if(!k||seen.has(k)||k==='おるてが'||!/^[ぁ-ゖーa-z0-9-]{1,36}$/u.test(k))continue;
+   const known=names.get(k);
+   // Some story battles use older native ID numbering. Names are stable.
+   const boss=bossKeys.has(k)||!!story&& !/こぶん|みならい/.test(k);
+   const canonical=known?.name||name;
+   seen.set(k,canonical);
+   if(!Object.hasOwn(saved.owned,k)&&(boss||rng()<.25))earned.push({key:k,name:canonical});
+ }
+ return {seen:Object.fromEntries(seen),earned};
+}
+function apply(before,out){
+ const a=restore(before);
+ if(!out)return a;
+ return restore({seen:{...a.seen,...out.seen},owned:{...a.owned,...Object.fromEntries(out.earned.map(v=>[v.key,v.name]))},claimed:a.claimed});
+}
+function bookRows(data){
+ const q=restore(data),all=catalog();
+ for(const [k,name] of Object.entries(q.seen))if(!all.has(k))all.set(k,{key:k,name});
+ return [...all.values()].map(r=>({...r,seen:Object.hasOwn(q.seen,r.key),owned:Object.hasOwn(q.owned,r.key)}));
+}
+const digits=n=>String(n).replace(/[0-9]/g,d=>'０１２３４５６７８９'[+d]);
+const PAGE=6;
+function panel({getData,onClose,onClaim,kind='book',onSound=()=>{}}){
+ let row=0,note='',cache=null,last=null;
+ const rowsFor=()=>{
+   const data=getData();
+   if(cache&&data===last)return cache;
+   last=data;
+   const q=restore(data),book=bookRows(q),owned=Object.keys(q.owned).length;
+   const rows=kind==='book'?book:prizes.map(([n,item])=>({n,item,claimed:q.claimed.includes(n),ready:owned>=n}));
+   return cache={rows,owned,total:book.length};
+ };
+ const status=()=>{
+   const {rows,owned,total}=rowsFor();
+   const pages=Math.max(1,Math.ceil(rows.length/PAGE)),page=Math.min(pages-1,Math.floor(row/PAGE));
+   return {kind,row,page,pages,rows:rows.slice(page*PAGE,(page+1)*PAGE),count:rows.length,owned,total,note};
+ };
+ function input(k){
+   const v=status();
+   if(k==='b'){onSound('cancel');onClose();return;}
+   if(k==='right'||k==='left')row=((v.page+v.pages+(k==='right'?1:-1))%v.pages)*PAGE;
+   else if(k==='up'||k==='down')row=Math.max(v.page*PAGE,Math.min(v.count-1,(v.page+1)*PAGE-1,row+(k==='down'?1:-1)));
+   else if(k==='a'&&kind==='king'){
+     const r=v.rows[row-v.page*PAGE];if(!r)return;
+     if(r.claimed)note='もう　わたしたぞ。';
+     else if(!r.ready)note='メダルが　たりぬようじゃ。';
+     else if(onClaim(r.n,r.item)){note=r.item+'を　もらった！';onSound('confirm');}
+     else note='にもつに　あきを　つくるのじゃ。';
+     return;
+   }else return;
+   note='';if(row!==v.row)onSound('cursor');
+ }
+ function draw(_ctx,h){
+   const v=status(),first=v.page*PAGE;
+   h.windowBox(24,56,208,152,kind==='book'?'モンスターずかん':'メダルおう');
+   h.pageCounter?.(216,56,v.page,v.pages);
+   h.text(kind==='book'?'かいしゅうりつ '+digits(v.total?Math.floor(v.owned*100/v.total):0)+'％':'あつめたメダル '+digits(v.owned)+'まい',40,72);
+   if(kind==='book')h.text(digits(v.owned)+'／'+digits(v.total),168,88);
+   else h.text('まいすう　けいひん',40,88);
+   v.rows.forEach((r,i)=>{
+     const y=104+i*16;
+     if(kind==='book'){
+       h.text(r.seen?r.name:'？？？？？？',48,y);
+       if(r.owned)h.text('あり',184,y);
+     }else {
+       h.text(digits(r.n).padStart(3,'　'),48,y);
+       h.text(r.item,80,y);
+       if(r.claimed)h.text('すみ',200,y);
+     }
+     if(i+first===v.row)h.cursor(32,y);
+   });
+   if(v.note){h.windowBox(16,208,224,32);h.text(v.note,32,224);}
+ }
+ return {input,draw,view:status};
+}
+g.DQ3MonsterMedals=Object.freeze({key,prizes,restore,plan,apply,bookRows,panel});
+})(globalThis);
