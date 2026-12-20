@@ -15,7 +15,7 @@
   let onStateChange=null;
   // Nominal mix trims only; decoded native waveforms/timings stay unchanged.
   const mixMusic=Object.freeze({endorCasino:0.72,victory:1.35,'level-up':0.53});
-  const mixEffect=Object.freeze({'slot-jackpot':.56,'fc-spell-cast':.66,'fc-spell-impact':.72,'travel-door':.68,'rura-flight':.23,'battle-breath':0.72,'battle-freezing-wave':0.46,confirm:1.45,'enemy-attack':0.25,'party-attack':0.25,
+  const mixEffect=Object.freeze({'slot-jackpot':.56,'fc-spell-cast':.66,'fc-spell-impact':.72,'travel-door':.68,'rura-flight':.62,'battle-breath':0.72,'battle-freezing-wave':0.46,confirm:1.45,'enemy-attack':0.25,'party-attack':0.25,
     'enemy-impact':0.19,'party-impact':0.19,'party-dodge':0.25,'party-miss':0.25});
   const volumes={bgm:1,se:1};
   let ctx, output, bgmBus, seBus, selection = 'silent', music, enabled = false, muted = false, epoch = 0;
@@ -50,17 +50,37 @@
   }
   function buffer(name) {
     if(name==='rura-flight'){
-      // Both travel methods use this flight-only cue. The captured WAV ends
-      // during a sustained tone; release the last 120ms to silence rather
-      // than ending it abruptly. BGM changes do not affect the SE bus.
+      // The flight capture reaches its cutoff after 32 frames, still in
+      // a rising high pulse (the very last millisecond is already faded).
+      // Preserve its body then reconstruct the missing release from the
+      // final pulse. Do not fade out the captured body's last 120 ms.
       decoded[name]??=buffer('rura-warp').then(travel=>{
         const rate=travel.sampleRate, source=travel.getChannelData(0);
-        const clip=ctx.createBuffer(1,source.length,rate), out=clip.getChannelData(0);
-        out.set(source);
-        const tail=Math.min(source.length,Math.round(rate*.12));
+        const cut=source.length-Math.round(rate*.0015);
+        const minPeriod=Math.round(rate/1410), maxPeriod=Math.round(rate/1170);
+        if(cut<maxPeriod*5)return travel;
+        let period=minPeriod, error=Infinity;
+        for(let p=minPeriod;p<=maxPeriod;p++){
+          let score=0;
+          for(let i=1;i<=maxPeriod*3;i++){
+            const d=source[cut-i]-source[cut-i-p];
+            score+=d*d;
+          }
+          if(score<error){period=p;error=score;}
+        }
+        const tail=Math.round(rate*.42), bridge=Math.round(rate*.004);
+        const clip=ctx.createBuffer(1,cut+tail,rate), out=clip.getChannelData(0);
+        out.set(source.subarray(0,cut));
+        const cycle=source.subarray(cut-period,cut);
+        let phase=0;
         for(let j=0;j<tail;j++){
-          const gain=tail>1?(1+Math.cos(Math.PI*j/(tail-1)))/2:0;
-          out[out.length-tail+j]*=gain;
+          const i=Math.floor(phase), mix=phase-i, t=j/(tail-1);
+          const pulse=cycle[i]*(1-mix)+cycle[(i+1)%period]*mix;
+          const release=Math.max(0,(t-.38)/.62);
+          const envelope=.88*(1+Math.cos(Math.PI*release))/2;
+          const start=Math.min(1,j/bridge);
+          out[cut+j]=source[cut-1]*(1-start)+pulse*envelope*start;
+          phase=(phase+1+.18*t)%period;
         }
         return clip;
       }).catch(error=>{delete decoded[name];throw error;});

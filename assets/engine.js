@@ -152,7 +152,7 @@
       const n=s.quest.fieldClock??(s.quest.overworldNight?151:0);
       return n===0&&surfaceDawnPending?'predawn':n<=60?'normal':n<=120?'bright':n<=150?'night':n<=180?'midnight':'predawn';
     };
-    const nativeColorNight=(id=s.room)=>aliahanNight(id)||regionalNight(id)||(id==='r86'&&s.quest.overworldNight===true)||
+    const nativeColorNight=(id=s.room)=>aliahanNight(id)||regionalNight(id)||((id==='r150'||id==='r86')&&s.quest.overworldNight===true)||
       (id==='surface'&&['night','midnight','predawn'].includes(surfacePhase()));
     const nightBackgroundNames=new Set(['town-image','town-interiorImage','luida-town','castle-image','king-image','legacy-town-atlas','legacy-castle-atlas','legacy-king-atlas','r86-atlas']);
     for(const id of regionalNightRooms)nightBackgroundNames.add(id+'-atlas');
@@ -162,6 +162,10 @@
         const phase=surfacePhase();
         return phase==='normal'?url:url.replace(/\.png$/,'-'+phase+'.png');
       }
+      // The oasis and Isis town use byte-identical daytime tiles, so the
+      // established Isis night atlas aligns with every oasis tile as well.
+      if(id==='r150'&&nativeColorNight(id)&&url.endsWith('/r150-atlas.png'))
+        return url.replace(/r150-atlas\.png$/,'r80-atlas-night.png');
       return nativeColorNight(id)?url.replace(/([^/]+)\.png$/, (full,name)=>nightBackgroundNames.has(name)?name+'-night.png':full):url;
     };
     const source=id=>{const r=maps[id];return r&&(r.image||r.bg||r.background);};
@@ -1239,7 +1243,7 @@
           if(!fxEnabled)sound('giaga-drop');
           beginScreenCut('giagaDrop',()=>setScene(chapter.room,chapter.pos,chapter.dir));
         }
-        else if(chapter.perimeter||worldLayer(id)!==worldLayer(chapter.room))crossMap(chapter.room,chapter.pos,chapter.dir,chapter.silentMapEntry===true);
+        else if(chapter.mapEntry||chapter.perimeter||worldLayer(id)!==worldLayer(chapter.room))crossMap(chapter.room,chapter.pos,chapter.dir,chapter.silentMapEntry===true);
         else setScene(chapter.room,chapter.pos,chapter.dir);
         return;
       }
@@ -1390,8 +1394,6 @@
       if(campaign?.rooms[code])return campaign.tile(code,x,y,q);
       const changed=globalThis.DQ3FieldKeys?.edits(code,q)?.find(v=>v[0]===x&&v[1]===y);
       if(changed)return changed[2];
-      const gate=s.complete?globalThis.DQ3OpenPerimeter?.claimed(code,x,y):undefined;
-      if(gate!==undefined)return gate;
       const v=maps[code]?.tileIDs?.[y]?.slice(x*2,(x+1)*2);
       return v?.length===2?parseInt(v,16):nativeData(code)?.outside??null;
     }
@@ -1417,6 +1419,8 @@
       const church=globalThis.DQ3Interiors?.view(maps.town,'town',27,11);
       return !!church?.zone&&church.zoneAt(x,y)===church.zone;
     }
+    const openGroundExit=(x,y,dir=s.dir)=>!luidaInside()&&!indoor()&&!roofView()?.zone&&
+      globalThis.DQ3OpenPerimeter?.transition({...s,x,y,dir,airborne:airborne()},(id,i,j,q)=>nativeTile(i,j,id,q));
     function walkable(x,y){
       if(romariaSlotAt(x,y))return false;
       if(endor?.rooms[s.room])return endor.passable(s.room,x,y);
@@ -1424,7 +1428,7 @@
       const rescue=fieldRescueActor();if(rescue?.x===x&&rescue?.y===y)return false;
       if(closedAliahanCastleDoor(x,y))return false;
       if(najimiFallAt(x,y))return true;
-      if(globalThis.DQ3OpenPerimeter?.transition({...s,x,y,airborne:airborne()},(id,i,j,q)=>nativeTile(i,j,id,q)))return true;
+      if(openGroundExit(x,y))return true;
       const b=liveBoat();
       if(s.room==='surface'&&x===162&&y===58&&(s.quest.f60b6&4))return true;
       if(s.room==='r2'&&x===14&&y===36&&s.y>=37&&!s.edinInvisible&&!s.remuolSteps)return false;
@@ -1492,7 +1496,7 @@
         // Use the native collision table in the registration room and in the
         // hero’s home after the opening, not the observed walk mask.
         const useRoomTable=nativeRoomWalk();
-        const edge=useRoomTable||nativeChurchWalk(x,y)||globalThis.DQ3OpenPerimeter?.transition({...s,x,y,dir})?undefined:room().edges?.[s.x+','+s.y]?.[dir];
+        const edge=useRoomTable||nativeChurchWalk(x,y)||openGroundExit(x,y,dir)?undefined:room().edges?.[s.x+','+s.y]?.[dir];
         const returnFloor=!useRoomTable&&s.room==='upstairs'&&s.flags.departed&&(x===8&&y===8||x===9&&y===7);
         const behindMother=s.room==='upstairs'&&!s.flags.stairs&&x===7&&y===8;
         const occupant=elderReserves(x,y)||serviceCounter(x,y)||residents?.block(x,y,residentVisible)||npcs().some(n=>n.solid!==false&&n.x===x&&n.y===y);
@@ -1720,10 +1724,8 @@
       const queen=origin==='isis',name=guild?.snapshot().hero?.name||'ああああ';
       const dismiss=()=>{
         if(queen){say('npc:1729',null,[{lines:['＊「たびのぶじを　いのっていますわ。'],blink:true}]);return;}
-        if(origin==='romaria'){
-          const raw=campaign?.data.messages?.[1719];
-          if(raw?.length){say('npc:1719',null,raw.map(lines=>({lines:lines.map(line=>line.replaceAll('{F5}',name)),blink:true})));return;}
-        }
+        // Continuing a recorded book is not the crown commission conversation.
+        // Keep the one-time request on the king's normal interaction path.
         say('npc:1712',null,[{lines:['＊「では　ゆくがよい！',name+'よ！'],blink:true,wait:true}]);
       };
       const xp=()=>say(queen?'npc:1726':'npc:1709',dismiss,fieldParty().map(member=>{
@@ -2196,14 +2198,14 @@
     }
     const spellDestinations=[
       ['aliahan','アリアハン','town',172,219,168,220],['reeve','レーベ','r9',159,193,159,187],['romaria','ロマリア','r1',52,89,50,87],
-      ['kazave','カザーブ','r20',65,39],['portoga','ポルトガ','r10',26,98,24,98],['baharata','バハラタ','r14',113,154,118,158]
+      ['kazave','カザーブ','r20',65,39],['assaram','アッサラーム','r12',86,111],['portoga','ポルトガ','r10',26,98,24,98],['baharata','バハラタ','r14',113,154,118,158]
     ].map(([id,name,town,x,y,dockX,dockY])=>({id,name,town,room:'surface',pos:[x,y],dir:'down',dock:Number.isInteger(dockX)&&Number.isInteger(dockY)?[dockX,dockY]:null}));
     const lowerWingDestinations=[
       ['ladatorm','ラダトーム','r7',62,53],['domdora','ドムドーラ','r18',44,99],
       ['maira','マイラ','r26',123,20],['melkido','メルキド','r16',92,112],
       ['rimuldar','リムルダール','r17',121,82]
     ].map(([id,name,town,x,y])=>({id,name,town,room:'lower',pos:[x,y],dir:'down'}));
-    const wingSquares=new Set(['town','castle','r6','r7','r16','r17','r18','r35','r80',
+    const wingSquares=new Set(['town','castle','r6','r7','r12','r16','r17','r18','r35','r80',
       ...(globalThis.DQ3MerchantQuest?.phases?.map(p=>p.room)||[])]);
     function wingContext(){
       const outside=worldLayer(s.room)||
@@ -2215,7 +2217,7 @@
     }
     function spellContext(){
       const openSky=worldLayer(s.room)||(s.room==='town'&&!luidaInside()&&!indoor())||
-        (['r1','r9','r10','r14','r20'].includes(s.room)&&!roofAt(s.x,s.y));
+        (['r1','r9','r10','r12','r14','r20'].includes(s.room)&&!roofAt(s.x,s.y));
       const dungeon=['r45','r62','r228','r229','r230','r231','r46','r163','r164','r165','r47','r48','r52','r59','r60','r151','r152','r159','r160','r161','r162','r178','r207','r208','r209','r210','r211','r212','r213','r214','r215','r216','r237','r8','r57','r167','r64','r239','r240','r241','r242','r200','r201','r202','r203'].includes(s.room);
       const sealing=['r197','r195','r56'].includes(s.room);
       const escapeBlocked=sealing||['r204','r7','r146','r147','r83'].includes(s.room)||worldLayer(s.room)&&!s.aboard;
@@ -3929,8 +3931,7 @@
         }
         else if(bg)c.drawImage(bg,bx,by);
         if(!campaign?.rooms[s.room]){
-         const changes=[...(globalThis.DQ3FieldKeys?.edits(s.room,s.quest)||[]),
-           ...(s.complete&&!luidaInside()&&!indoor()&&!roofView()?.zone?globalThis.DQ3OpenPerimeter?.edits(s.room)||[]:[])];
+         const changes=globalThis.DQ3FieldKeys?.edits(s.room,s.quest)||[];
          if(changes.length){
           const atlas=paletteBitmap(nativeData()?.image,true).usable?.image;
           if(atlas)for(const [x,y,raw] of changes)c.drawImage(atlas,0,(raw&31)*16,16,16,x*16-camx,y*16-camy,16,16);
