@@ -2802,10 +2802,11 @@
         random:opt.slotRandom??Math.random,short:reducedMotion,
         leave:()=>{s.event=null;s.page=-1;clearInputs();closeFieldPanel();}
       });
+      const art=bitmap('./assets/dq4-fc-slot-art.png');
       clearInputs();s.mode='fieldPanel';s.event='romaria-slot';s.page=0;
       fieldPanel={kind:'romaria-slot',api:{view:flow.view,input:flow.input,
         tick:()=>{const before=flow.view().phase;flow.tick();if(flow.view().phase!==before)emit();},
-        draw:()=>slot.draw(c,fieldPaint(),flow.view())
+        draw:()=>slot.draw(c,{...fieldPaint(),art:art?.state==='ready'?art.image:null},flow.view())
       }};
       emit();return true;
     }
