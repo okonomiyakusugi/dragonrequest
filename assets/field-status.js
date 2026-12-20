@@ -14,6 +14,23 @@ function members(party=[]){
   return {...p,name:title(p),stats};
  });
 }
+// FC strength has four gear rows. Accessories still live in the
+// inventory and are kept in equipped/stat calculations, not this panel.
+function equipmentLines(equipped=[]){
+ const rows=Array(4).fill(null);
+ for(const item of equipped){
+  const name=typeof item==='string'?item:item?.name;
+  if(!name)continue;
+  let slot=g.DQ3FieldInventory?.iteminfo?.(name)?.[0];
+  if(!Number.isInteger(slot)){
+   const native=g.DQ3FieldShop?.catalog?.find(row=>row.item===name)?.id;
+   if(!Number.isInteger(native)||native<0||native>70)continue;
+   slot=native<32?0:native<56?1:native<63?2:3;
+  }
+  if(slot>=0&&slot<4&&!rows[slot])rows[slot]=name;
+ }
+ return rows.filter(Boolean);
+}
 function drawHud(ctx,api,party){
  const p=members(party), n=p.length;if(!n)return;
  const w=width(n),x=224-w,y=160;
@@ -220,19 +237,19 @@ function create(cfg={}){
    tile(0x89,128,208);tile(0x67,136,208);tile(0x74,144,208);
    t(fmt(s.exp,7),152,208);
    w(...box.equipment);
-   (a.equipment||[]).slice(0,4).forEach((item,i)=>{
+   equipmentLines(a.equipment).forEach((item,i)=>{
     const y=160+i*16;
     // $61 combines the equipped indicator with the left frame. Replace that
     // border tile; don't insert it as a text character inside the window.
     tile(0x61,32,y);
-    t(Array.from(typeof item==='string'?item:item?.name||'').slice(0,7).join(''),48,y,true);
+    t(Array.from(item).slice(0,7).join(''),48,y,true);
    });
   }
   if(phase==='notice'){w(48,144,160,80);(Array.isArray(error)?error:[error]).forEach((line,i)=>t(line,56,160+16*i));}
  }
  return Object.freeze({input,open,view,draw,close});
 }
-const api=Object.freeze({create,drawHud,labels,members,width});
+const api=Object.freeze({create,drawHud,labels,members,width,equipmentLines});
 g.DQ3FieldStatus=api;
 if(typeof module!=='undefined')module.exports=api;
 })(globalThis);
