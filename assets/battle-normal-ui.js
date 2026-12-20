@@ -36,7 +36,7 @@ function create(cfg={}){
  const canCover=s=>active(s)[actor]?.job==='warrior'&&coverTargets(s).length>0;
  const hdBook=(s=model.state())=>(hd||fighterEnabled)?g.DQ3_WAR_RESEARCH.hdSkills(active(s)[actor],{hd,fighter:fighterEnabled}):[];
  const skillRows=(s=model.state())=>[...(skills&&canCover(s)?[{id:'cover',label:'かばう'}]:[]),...hdBook(s)];
- let chosenSkill=null,skillRow=0;
+ let chosenSkill=null,skillRow=0,skillHeader=false;
  const hdTargets=(s=model.state())=>chosenSkill?.target==='ally'?s.party.filter(v=>v.hp>0):chosenSkill?.target==='group'?visibleGroups(s):visibleGroups(s).flatMap(gr=>gr.members.filter(v=>v.hp>0)).map(v=>({...v,name:who(v.id)}));
  const dualAbility=s=>skillRows(s).length>0&&spellbook(s).length>0;
  const canRun=()=>(skills||hdBook().length>0)&&actor===0&&cfg.canEscape!==false;
@@ -56,10 +56,35 @@ function create(cfg={}){
  const weaponGroups=(s=model.state())=>itemAction===1?visibleGroups(s):itemModule.toolGroups(s.groups,e.id);
  const spellView=()=>['spells','spellTarget'].includes(phase);
  const SPELL_ROWS=4,SPELL_COLS=2,SPELL_PAGE=SPELL_ROWS*SPELL_COLS;
- const spellPage=()=>Math.floor(spellRow/SPELL_PAGE)*SPELL_PAGE;
+ const pageIndex=row=>Math.floor(row/SPELL_PAGE);
+ const pageStart=row=>pageIndex(row)*SPELL_PAGE;
+ const spellPage=()=>pageStart(spellRow);
+ const pageStep=(row,dir,count)=>{
+   const pages=Math.max(1,Math.ceil(count/SPELL_PAGE));
+   return ((pageIndex(row)+dir+pages)%pages)*SPELL_PAGE;
+ };
+ const confirmedName=name=>name==='裂鋼一閃撃'||name==='れっこういっせんげき'?'れっこういっせん':String(name??'');
+ const cellName=name=>Array.from(confirmedName(name)).slice(0,9).join('');
+ function moveList(k,row,header,count){
+   if(!count)return [0,false];
+   const hasPages=count>SPELL_PAGE;
+   if(k==='down'&&header)return [row,false];
+   if(k==='up'&&hasPages&&row%SPELL_ROWS===0)return [row,true];
+   if(k==='up'||k==='down')return [Math.max(0,Math.min(count-1,row+(k==='up'?-1:1))),header];
+   if(k!=='left'&&k!=='right')return [row,header];
+   const right=k==='right';
+   if(header)return [pageStep(row,right?1:-1,count),header];
+   const base=pageStart(row),inPage=row-base,offset=inPage%SPELL_ROWS,other=base+offset+(right?SPELL_ROWS:0);
+   const inRight=inPage>=SPELL_ROWS;
+   if(hasPages&&(right?(inRight||other>=count):!inRight)){
+     const moved=pageStep(row,right?1:-1,count);
+     return [Math.min(count-1,moved+offset+(right?0:SPELL_ROWS)),header];
+   }
+   return [other<count?other:row,header];
+ }
  const announce=id=>{if(id)cfg.onSound?.(id);};
  const acknowledge=()=>{phase='done';model.acknowledge();};
- const choose=()=>{phase='command';cursor=target=actor=age=spellRow=noSpellMp=0;spellHeader=false;abilitySide='spell';pending=[];};
+ const choose=()=>{phase='command';cursor=target=actor=age=spellRow=noSpellMp=0;spellHeader=skillHeader=false;skillRow=0;abilitySide='spell';pending=[];};
  const advance=()=>{action++;age=0;if(action>=messages.length){box=null;
    const s=model.state();
    if(s.phase==='command'&&model.canAutoRound?.()){
@@ -77,7 +102,7 @@ function create(cfg={}){
      ...(phase==='itemGroup'?{itemTargets:weaponGroups(s).map(v=>({id:v.id,label:v.name}))}:{}),
      ...(phase==='itemTarget'?{itemTargets:itemTargets(s).map(v=>({id:v.id,label:v.name}))}:{}),
      ...((skills||hd)&&phase==='runMenu'?{runOptions:['にげる']}:{}),
-     ...(skillView()?{skillOptions:phase==='skills'?skillRows(s).map(v=>v.label):phase==='hdTarget'?hdTargets(s).map(v=>v.name):phase==='hdNoMp'?['ＭＰがたりない']:coverTargets(s).map(v=>v.name)}:{}),
+     ...(skillView()?{skillRow,skillHeader,skillPage:pageIndex(skillRow),skillOptions:phase==='skills'?skillRows(s).map(v=>confirmedName(v.label)):phase==='hdTarget'?hdTargets(s).map(v=>v.name):phase==='hdNoMp'?['ＭＰがたりない']:coverTargets(s).map(v=>v.name)}:{}),
      ...(spellCommand||skills||hd||fighterEnabled?{commandOptions:commands(s).map(v=>caption[v]),...((skills||hd||fighterEnabled)?{commandLabels:commands(s).map(v=>abilityLabel(s,v)),canRun:canRun()}: {}),...(spellView()?{spellChoices:choiceSpells.map(v=>({...v})),spellRow,spellHeader,spellPage:Math.floor(spellRow/SPELL_PAGE),noSpellMp:!!noSpellMp}:{}),...(phase==='spellTarget'?{spellTargets:spellTargets(s).map(a=>({id:a.id,label:a.name})),...(hasSpellTargetSides()?{spellTargetHeader,spellEnemyTarget}:{})}:{} )}:{}),
      encounter:e.id,evidence:e.evidence,step:e.step??null,
      ...(ledger?{rewardLedger:ledger}:{}),...(phase==='levelUp'?{levelUp:growthLog.at(-1),levelUpLines:growthLog.slice(-3),levelUpIndex:growthIndex}:{}),
@@ -177,7 +202,7 @@ function create(cfg={}){
        if(before.party.some(q=>q.id===event.actor))conditions[event.actor]='dead';
        emit({frames:47,lines:[actorName+'は　たおれた！']});
      }
-     else if(event.type==='hd-skill'){mp[event.actor]=event.remainingMp;emit({frames:47,lines:[actorName+'は　'+event.skill+'を','つかった！'],...(['fire','parabreath','ice'].includes(event.skillId)?{attackCue:'battle-breath'}:['clear-wave','clear-ripple'].includes(event.skillId)?{attackCue:'battle-freezing-wave'}:{})});}
+     else if(event.type==='hd-skill'){mp[event.actor]=event.remainingMp;emit({frames:47,lines:[actorName+'は　'+confirmedName(event.skill)+'を','つかった！'],...(['fire','parabreath','ice'].includes(event.skillId)?{attackCue:'battle-breath'}:['clear-wave','clear-ripple'].includes(event.skillId)?{attackCue:'battle-freezing-wave'}:{})});}
      else if(event.type==='hd-skill-mp')emit({frames:47,lines:[actorName+'は　ＭＰがたりない！']});
      else if(event.type==='hd-heal'){hp[event.target]=event.remainingHp;emit({frames:47,lines:[targetName+'の　ＨＰが',' '+japaneseDigits(event.amount)+'かいふく！']});}
      else if(event.type==='hd-hurt'){hp[event.target]=event.remainingHp;const partyImpact=before.party.some(q=>q.id===event.target)&&event.damage>0;emit({frames:47,attackCue:partyImpact?'party-impact':'enemy-impact',partyImpact,flash:event.target,lines:[targetName+'に　'+japaneseDigits(event.damage)+'のダメージ！']});}
@@ -215,7 +240,7 @@ function create(cfg={}){
     const accepted=
       phase==='command'&&!!commands(model.state())[cursor]||
       phase==='target'&&!!visibleGroups()[target]||
-      phase==='runMenu'&&canRun()||phase==='skills'||
+      phase==='runMenu'&&canRun()||phase==='skills'&&(skillHeader||!!skillRows()[skillRow])||
       phase==='coverTarget'&&!!coverTargets()[target]||phase==='hdTarget'&&!!hdTargets()[target]||
       phase==='spells'&&(spellHeader||!!choiceSpells[spellRow])||
       phase==='spellTarget'&&(spellTargetHeader||!!spellTargets(model.state())[target])||
@@ -244,7 +269,7 @@ function create(cfg={}){
        if(selected==='attack'){phase='target';target=age=0;}
        else if(selected==='escape')record('escape');
        else if(selected==='defend')record('defend');
-       else if(selected==='skill'){phase='skills';skillRow=target=age=0;}
+       else if(selected==='skill'){phase='skills';skillRow=target=age=0;skillHeader=false;}
        else if(selected==='spell'){
          choiceSpells=spellbook(model.state());
          if(choiceSpells.length){phase='spells';target=age=spellRow=noSpellMp=0;spellHeader=false;}
@@ -261,11 +286,13 @@ function create(cfg={}){
      if(k==='up'||k==='down')target=Math.max(0,Math.min(visibleGroups().length-1,target+(k==='up'?-1:1)));
      if(k==='a')record('attack',visibleGroups()[target].id);
    }else if(phase==='skills'){
-     if(k==='b'){phase='command';target=age=0;}
+     if(k==='b'){phase='command';target=age=0;skillHeader=false;return state();}
      const rows=skillRows();
-     if(k==='up'||k==='down')target=Math.max(0,Math.min(rows.length-1,target+(k==='up'?-1:1)));
-     if(k==='a'&&rows[target]){
-       chosenSkill=rows[target];skillRow=target;
+     [skillRow,skillHeader]=moveList(k,skillRow,skillHeader,rows.length);
+     if(k==='a'&&skillHeader){skillRow=pageStep(skillRow,1,rows.length);target=skillRow;return state();}
+     target=skillRow;
+     if(k==='a'&&rows[skillRow]){
+       chosenSkill=rows[skillRow];
        if(chosenSkill.id==='cover'){phase='coverTarget';target=age=0;}
        else if(active()[actor].mp<chosenSkill.mp){phase='hdNoMp';age=0;}
        else if(['party','all','self'].includes(chosenSkill.target))record('skill',undefined,chosenSkill.id);
@@ -273,51 +300,23 @@ function create(cfg={}){
      }
    }else if(phase==='hdNoMp'){
      if(k==='a'||k==='b'){phase='skills';target=skillRow;age=0;}
-   }else if(phase==='hdTarget'){
-     const rows=hdTargets();
-     if(k==='b'){phase='skills';target=skillRow;age=0;}
+   }else if(phase==='hdTarget'||phase==='coverTarget'){
+     if(k==='b'){phase='skills';target=skillRow;age=0;return state();}
+     const rows=phase==='coverTarget'?coverTargets():hdTargets();
      if(k==='up'||k==='down')target=Math.max(0,Math.min(rows.length-1,target+(k==='up'?-1:1)));
-     if(k==='a'&&rows[target])record('skill',undefined,chosenSkill.id,rows[target].id);
-   }else if(phase==='coverTarget'){
-     const rows=coverTargets();
-     if(k==='b'){phase='skills';target=age=0;}
-     if(k==='up'||k==='down')target=Math.max(0,Math.min(rows.length-1,target+(k==='up'?-1:1)));
-     if(k==='a'&&rows[target])record('cover',undefined,undefined,rows[target].id);
+     if(k==='a'&&rows[target]){
+       if(phase==='coverTarget')record('cover',undefined,undefined,rows[target].id);
+       else record('skill',undefined,chosenSkill.id,rows[target].id);
+     }
    }else if(phase==='spells'){
      if(k==='b'){
        if(noSpellMp){noSpellMp=0;age=0;return state();}
        phase='command';age=noSpellMp=0;return state();
      }
-     const hasPages=choiceSpells.length>SPELL_PAGE;
-     const changePage=dir=>{
-       const pages=Math.ceil(choiceSpells.length/SPELL_PAGE);
-       const page=(Math.floor(spellRow/SPELL_PAGE)+dir+pages)%pages;
-       spellRow=page*SPELL_PAGE;
-     };
-     if(k==='up'||k==='down'){
-       if(k==='down'&&spellHeader)spellHeader=false;
-       else if(k==='up'&&hasPages&&spellRow%SPELL_ROWS===0)spellHeader=true;
-       else if(!spellHeader)spellRow=Math.max(0,Math.min(choiceSpells.length-1,spellRow+(k==='up'?-1:1)));
-       noSpellMp=0;
-     }
-     if(k==='left'||k==='right'){
-       if(spellHeader)changePage(k==='right'?1:-1);
-       else{
-         const base=spellPage(),inPage=spellRow-base;
-         const right=k==='right', row=inPage%SPELL_ROWS;
-         const next=row+(right?SPELL_ROWS:0)+base;
-         const onRight=inPage>=SPELL_ROWS;
-         if(hasPages&&(right?(onRight||next>=choiceSpells.length):!onRight)){
-           changePage(right?1:-1);
-           const targetRow=spellRow+row+(right?0:SPELL_ROWS);
-           const end=Math.min(spellRow+SPELL_PAGE,choiceSpells.length)-1;
-           spellRow=Math.min(end,targetRow);
-         }else if(next<choiceSpells.length)spellRow=next;
-       }
-       noSpellMp=0;
-     }
+     [spellRow,spellHeader]=moveList(k,spellRow,spellHeader,choiceSpells.length);
+     if(['up','down','left','right'].includes(k))noSpellMp=0;
      if(k==='a'){
-       if(spellHeader){changePage(1);return state();}
+       if(spellHeader){spellRow=pageStep(spellRow,1,choiceSpells.length);return state();}
        const sel=choiceSpells[spellRow];
        if(!sel||sel.enabled===false){noSpellMp=42;return state();}
        if(['enemyGroup','group','enemy','member','ally'].includes(sel.target)){phase='spellTarget';target=age=0;spellEnemyTarget=spellTargetHeader=false;}
@@ -487,22 +486,41 @@ function create(cfg={}){
      };
      if(phase==='target')drawGroups(groups,true);
      if(phase==='runMenu'){win(96,144,80,32);f('にげる',112,160);if(age%32<16)gfx.drawTile(uiCtx,114,104,160);return v;}
-     if(skillView()){const rows=v.skillOptions??[],first=phase==='hdNoMp'?0:Math.floor(target/4)*4,page=rows.slice(first,first+4);
-      win(96,144,128,16+16*page.length);
-      page.forEach((name,i)=>f(name,112,160+i*16));
-      if(rows.length>4)f(japaneseDigits(first/4+1)+'／'+japaneseDigits(Math.ceil(rows.length/4)),184,144);
-      if(phase!=='hdNoMp'&&age%32<16)gfx.drawTile(uiCtx,114,104,160+(target-first)*16);}
-     if(spellView()){
-       const first=spellPage(), local=spellRow-first;
+     // Spells and skills share identical one-line cells, cursor, and page tab.
+     function drawAbilityList(rows,selected,header,showTarget=false){
+       const first=pageStart(selected), local=selected-first;
        const colX=i=>72+Math.floor(i/SPELL_ROWS)*88,rowY=i=>160+(i%SPELL_ROWS)*16;
        win(56,144,184,80,title);
-       choiceSpells.slice(first,first+SPELL_PAGE).forEach((row,i)=>f(Array.from(row.label??row.name).slice(0,9).join(''),colX(i),rowY(i)));
-       if(!spellHeader&&(age%32<16||phase==='spellTarget'))gfx.drawTile(uiCtx,114,colX(local)-8,rowY(local));
-       if(choiceSpells.length>SPELL_PAGE){
+       rows.slice(first,first+SPELL_PAGE).forEach((label,i)=>f(cellName(label),colX(i),rowY(i)));
+       if(!header&&(age%32<16||showTarget)&&rows[selected]!=null)gfx.drawTile(uiCtx,114,colX(local)-8,rowY(local));
+       if(rows.length>SPELL_PAGE){
          uiCtx.fillStyle='#000';uiCtx.fillRect(64,144,24,8);f('→',72,144);
-         if(spellHeader&&age%32<16)gfx.drawTile(uiCtx,114,64,144);
-         f(japaneseDigits(Math.floor(first/SPELL_PAGE)+1)+'／'+japaneseDigits(Math.ceil(choiceSpells.length/SPELL_PAGE)),192,144);
+         if(header&&age%32<16)gfx.drawTile(uiCtx,114,64,144);
+         const counter=japaneseDigits(pageIndex(selected)+1)+'／'+japaneseDigits(Math.ceil(rows.length/SPELL_PAGE));
+         const width=Array.from(counter).length*8, x=224-width;
+         // Paint the label's backing over the border before placing the glyphs.
+         uiCtx.fillStyle='#000';uiCtx.fillRect(x-4,144,width+8,8);
+         Array.from(counter).forEach((c,i)=>{
+           const at=x+8*i;
+           if(c!=='／')f(c,at,144);
+           else {uiCtx.fillStyle='#fff';for(let j=0;j<6;j++)uiCtx.fillRect(at+6-j,145+j,1,1);}
+         });
        }
+     }
+     if(skillView()){
+       drawAbilityList(skillRows().map(r=>r.label),skillRow,skillHeader,phase==='hdTarget'||phase==='coverTarget');
+       if(phase==='hdNoMp'){win(104,192,120,32);f('MPが　たりない！',112,208);}
+       if(phase==='hdTarget'||phase==='coverTarget'){
+         const rows=phase==='coverTarget'?coverTargets():hdTargets();
+         const start=Math.floor(target/4)*4,page=rows.slice(start,start+4);
+         win(96,144,128,16+16*page.length);
+         page.forEach((row,i)=>f(Array.from(row.name).slice(0,13).join(''),112,160+i*16));
+         if(age%32<16)gfx.drawTile(uiCtx,114,104,160+(target-start)*16);
+       }
+       return v;
+     }
+     if(spellView()){
+       drawAbilityList(choiceSpells.map(row=>row.label??row.name),spellRow,spellHeader,phase==='spellTarget');
        if(noSpellMp){win(104,192,120,32);f('MPが　たりない！',112,208);}
        if(phase==='spellTarget'){
          const rows=spellTargets(v);
