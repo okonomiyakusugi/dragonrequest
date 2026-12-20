@@ -161,7 +161,8 @@ function cast(input={}){
  const notify=(type,u,value={})=>emit(type,{...meta,target:u?.id,...value});
  const affected=[];let notifiedFailure=false;
  for(let u of rows){
-  if(!u)continue;
+  if(!u||foeRows.length&&dead(u))continue;
+  if(foeRows.length&&args.coverTarget)u=args.coverTarget(u);
   if(args.spellWard){
    const redirect=args.spellWard({id:s.id,caster,target:u,round:args.round});
    if(redirect.reflected)notify('spell-special',u,{kind:'reflected',reflectedTo:redirect.target?.id});

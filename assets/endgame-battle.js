@@ -32,7 +32,7 @@ function zomaGearDamage(target,tag,raw){
 function createModel(cfg){
  const rule={...rulesDefault,...cfg.rules},rng=cfg.rng||Math.random;
  const debugEnabled=cfg.debugSkillsEnabled===true,fighterEnabled=cfg.fighterSkills===true,skillAPI=(debugEnabled||fighterEnabled)?g.DQ3_WAR_RESEARCH:null,flinch=new Set(),hdSand=new Set(),fighterDodge=new Map(),warriorCharge=new Map();
- const party=cfg.party.map(clone),gr=cfg.groups[0],enemy={...catalog[gr.id],...gr.members[0]};
+ const party=cfg.party.map(clone),gr=cfg.groups[0],enemy={...catalog[gr.id],...gr.members[0],side:'enemy'};
  const spellRules=typeof rule.spells?.list==='function'&&typeof rule.spells?.validate==='function'&&typeof rule.spells?.cast==='function'?rule.spells:null;
  const special=spellRules?.special;
  const liveGroups=[{...gr,members:[enemy]}];
@@ -46,6 +46,7 @@ function createModel(cfg){
  const state=()=>({phase,turn,attempts,party:party.map(clone),groups:[{...gr,members:[{...enemy}],remaining:enemy.hp>0?1:0}],
    events:events.map(v=>({...v})),reward:reward&&{...reward},finished:phase==='done',lightRemoved});
  const add=(type,value={})=>events.push({sequence:sequence++,turn,type,...value});
+ const shield=(actor,target)=>skillAPI?.coverTarget(actor,target,party,turn,special,add)??target;
  function suffer(a,b,raw,guards,tag='attack'){
    if(special?.immune(b,turn)){add('spell-special',{actor:a.id,target:b.id,kind:'iron-hit'});return;}
    const base=Math.max(0,Math.trunc(guards.has(b.id)?rule.defend(raw):raw));
@@ -54,7 +55,7 @@ function createModel(cfg){
    add(tag,{actor:a.id,target:b.id,damage:d,remainingHp:b.hp});
    if(!b.hp){if(b!==enemy)b.condition='dead';add('knockout',{actor:b.id});}
  }
- const attack=(a,b,guards)=>{const charged=a!==enemy&&warriorCharge.get(a.id)===turn;if(charged)warriorCharge.delete(a.id);if(a===enemy&&(fighterDodge.get(b.id)??0)>=turn&&rng()<.5){add('dodge',{actor:a.id,target:b.id});return;}if(!charged&&(spellRules?.blindMiss?.(a,rng)||hdSand.has(a.id)&&rng()<.625)){add('attack-miss',{actor:a.id,target:b.id});return;}suffer(a,b,rule.damage(a,b,rng())*(charged?2:1),guards);};
+ const attack=(a,b,guards)=>{b=shield(a,b);const charged=a!==enemy&&warriorCharge.get(a.id)===turn;if(charged)warriorCharge.delete(a.id);if(a===enemy&&(fighterDodge.get(b.id)??0)>=turn&&rng()<.5){add('dodge',{actor:a.id,target:b.id});return;}if(!charged&&(spellRules?.blindMiss?.(a,rng)||hdSand.has(a.id)&&rng()<.625)){add('attack-miss',{actor:a.id,target:b.id});return;}suffer(a,b,rule.damage(a,b,rng())*(charged?2:1),guards);};
  const range=(minimum,maximum)=>minimum+Math.floor(rng()*(maximum-minimum+1));
  const pick=a=>a[Math.floor(rng()*a.length)];
  const spells={flame:['breath','ほのお',30,40],strongFlame:['breath','はげしいほのお',70,90],
@@ -64,19 +65,27 @@ function createModel(cfg){
    if(skillAPI&&(enemy.condition==='paralyzed'||flinch.delete(enemy.id))){add('hd-flinch',{actor:enemy.id});return;}
    const type=gr.id;
    const count=type==='baramos-zombie'?1:type==='baramos-bros'?range(1,2):2;
-   for(let n=0;n<count&&living().length;n++){
+   for(let n=0;n<count&&enemy.hp&&living().length;n++){
     const action=type==='king-hydra'?pick(['hit','hit','hit','hit','hit','flame','flame','flame']):
       type==='baramos-bros'?pick(['blast','blast','blast','blast','hit','hit','strongFlame','strongFlame']):
       type==='zoma'?(lightRemoved?pick(['hit','hit','hit','wave','wave','chill','freeze','ice']):['freeze','ice','freeze','hit','wave'][script++%5]):'hit';
     if(action==='hit'){attack(enemy,pick(living()),guards);continue;}
     if(action==='wave'){
-     for(const target of party){spellRules?.removeBuffs?.(target);if(target.battleFormBase)special?.clearForm(target);}
+     for(const target of party){spellRules?.removeBuffs?.(target);delete target.battleTailwindUntil;if(target.battleFormBase)special?.clearForm(target);}
      add('effect',{lines:['ゾーマは　いてつくはどうを　はなった！','からだをおおっていた　まほうが','かきけされた！']});continue;
     }
     const [tag,name,lo,hi]=spells[action];
     if(tag==='spell'&&(enemy.battleSeal||(enemy.battleBlackFogUntil??0)>=turn)){add('spell-fail',{actor:enemy.id,reason:'sealed'});continue;}
     add(tag,{actor:ekey,name,...(tag==='breath'?{lines:[' '+enemy.name+'は　'+name+'を　はいた！'].map(v=>v.trimStart())}:{})});
-    for(const member of living()){
+    for(const original of living()){
+     if(!enemy.hp)break;
+     if(!original.hp)continue;
+     const member=shield(enemy,original);
+     if(tag==='breath'&&skillAPI){
+      const target=skillAPI.breathTarget(enemy,member,turn,spellRules,add);if(!target)continue;
+      const rolled=range(lo,hi),raw=type==='zoma'&&target!==enemy?zomaGearDamage(target,tag,rolled):rolled;
+      suffer(enemy,target,spellRules?.mitigateBreath?.(target,raw)??raw,guards,'effectDamage');continue;
+     }
      const ward=special?.ward({id:action==='ice'?'mahyado':'ionazun',caster:enemy,target:member,kind:tag,round:turn});
      if(ward?.reflected)add('spell-special',{actor:enemy.id,target:member.id,kind:'reflected'});
      const target=ward?.target||member;

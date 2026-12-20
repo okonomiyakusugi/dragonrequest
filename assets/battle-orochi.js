@@ -21,14 +21,15 @@ function drawEnemy(ctx,id,x,y){
 // as strike/strike, breath/breath, and the two mixed orders. Exact RNG/weights,
 // breath endpoint distribution, and party resistances are not established.
 const evidence='FC Rev 0A：通常打撃・ほのお・毎ラウンド2回行動・戦闘画像を確認。選択率、乱数列、耐性と行動順は暫定。';
-function createModel({party,groups,rng=Math.random,rules={},onFinish}){
+function createModel({party,groups,rng=Math.random,rules={},onFinish,fighterSkills=false}){
  const gr=groups?.[0],orig=gr?.members?.[0];
  if(!orig||gr.id!=='orochi'||groups.length!==1||gr.members.length!==1||!Array.isArray(party)||!party.length||party.length>4)
    throw new TypeError('Orochi expects one enemy and a party of one to four');
  const foes={...gr,...orig,side:'enemy'};
  delete foes.members;
  const spellRules=rules.spells?.list&&rules.spells?.validate&&rules.spells?.cast?rules.spells:null;
- const special=spellRules?.special;
+ const special=spellRules?.special,skills=fighterSkills?g.DQ3_WAR_RESEARCH:null;
+ const usable=a=>skills?.hdSkills(a,{fighter:true}).filter(v=>skills.protectionSkills.includes(v.id))??[];
  const itemRules=rules.items?.list&&rules.items?.validate&&rules.items?.use?rules.items:null;
  const heroes=party.map(h=>({...h,side:'party',maxHp:h.maxHp??h.hp,mp:h.mp||0,
   ...(Array.isArray(h.items)?{items:h.items.slice()}:{}),
@@ -44,17 +45,19 @@ function createModel({party,groups,rng=Math.random,rules={},onFinish}){
  const state=()=>({phase,turn,attempts,ruleProvenance:evidence,party:heroes.map(copy),
    groups:[{...gr,remaining:+(foes.hp>0),members:[{...foes}]}],events:events.map(x=>({...x})),reward:reward&&{...reward},finished:phase==='done'});
  const add=(type,x={})=>events.push({type,sequence:sequence++,turn,...x});
+ const shield=(actor,target)=>skills?.coverTarget(actor,target,heroes,turn,special,add)??target;
  const roll=()=>{const v=rng();if(!Number.isFinite(v)||v<0||v>=1)throw new RangeError('Roll outside [0,1)');return v;};
  function amount(n){if(!Number.isFinite(n)||n<0)throw new RangeError('Invalid Orochi damage');return Math.floor(n);}
  function hurt(a,b,n,type,guarded){
    if(special?.immune(b,turn)){add('spell-special',{actor:a.id,target:b.id,kind:'iron-hit'});return;}
-   const damage=amount(n);b.hp=Math.max(0,b.hp-damage);
+   const damage=amount(skills?.stanceDamage(b,n,turn)??n);b.hp=Math.max(0,b.hp-damage);
    add(type,{actor:a.id,target:b.id,damage,remainingHp:b.hp,defended:guarded});
    if(!b.hp){b.condition='dead';add('knockout',{actor:b.id,target:b.id});}
  }
  const guardedDamage=(n,b,guards)=>guards.has(b.id)?(rules.defend?.(n)??Math.floor(n/2)):n;
  function hit(a,b,guards){
    if(!b?.hp)return;
+   b=shield(a,b);
    const miss=roll();if(rules.dodge?.(a,b,miss)??(miss<.03)){add('dodge',{actor:a.id,target:b.id});return;}
    if(spellRules?.blindMiss?.(a,roll)){add('attack-miss',{actor:a.id,target:b.id});return;}
    const r=roll(),n=amount(rules.damage?.(a,b,r)??g.DQ3_NATIVE_RULES.physicalDamage(a.attack,b.defense,Math.floor(r*256)));
@@ -66,7 +69,11 @@ function createModel({party,groups,rng=Math.random,rules={},onFinish}){
    if(move==='attack'){hit(foes,targets[Math.floor(roll()*targets.length)],guards);return;}
    if(move!=='breath')throw new TypeError('Unknown Orochi action');
    add('breath',{actor:foes.id,name:'ほのお'});
-   for(const target of targets){
+   for(const original of targets){
+     if(!foes.hp)break;
+     if(!original.hp)continue;
+     const protectedTarget=shield(foes,original);
+     const target=skills?skills.breathTarget(foes,protectedTarget,turn,spellRules,add):protectedTarget;if(!target)continue;
      const r=roll(),n=amount(rules.spellDamage?.({name:'ほのお',actor:foes,target,kind:'breath'},r)??(30+Math.floor(r*10)));
      hurt(foes,target,guardedDamage(spellRules?.mitigateBreath?.(target,n)??n,target,guards),'effectDamage',guards.has(target.id));
    }
@@ -81,6 +88,7 @@ function createModel({party,groups,rng=Math.random,rules={},onFinish}){
      const a=current.find(a=>a.id===c?.actor);
      if(!a||by.has(c.actor))throw new TypeError('Invalid Orochi command');
      const valid=c.type==='dragon'?special?.dragon(a,turn):c.type==='spell'?spellRules?.validate(spellInput(a,c))?.ok:
+      c.type==='skill'?usable(a).some(v=>v.id===c.skill&&a.mp>=v.mp):
       c.type==='item'?itemRules?.validate(itemInput(a,c))?.ok:
       c.type==='attack'?c.group===gr.id:c.type==='defend'||c.type==='escape';
      if(!valid)throw new TypeError('Invalid Orochi command');
@@ -93,7 +101,7 @@ function createModel({party,groups,rng=Math.random,rules={},onFinish}){
      attempts++;add('escape-attempt',{actor:flee.id,attempt:attempts});add('escape-blocked',{actor:flee.id,allowed:false});
      const none=new Set();foeAction(none,0);foeAction(none,1);
    }else{
-     const order=[...current,foes].map((a,i)=>{const r=roll();return [a,rules.initiative?.(a,r)??(a.agility+Math.floor(r*8)),i,special?.prioritizes(by.get(a.id))||0];})
+     const order=[...current,foes].map((a,i)=>{const r=roll();return [a,rules.initiative?.(a,r)??(a.agility+Math.floor(r*8)),i,(special?.prioritizes(by.get(a.id))||0)+(skills?.skillPriority(by.get(a.id)?.skill)||0)];})
        .sort((a,b)=>b[3]-a[3]||b[1]-a[1]||a[2]-b[2]);
      for(const [actor] of order){
        if(!actor.hp||!foes.hp||!living().length||special?.immune(actor,turn))continue;
@@ -104,6 +112,7 @@ function createModel({party,groups,rng=Math.random,rules={},onFinish}){
        else {
         const chosen=by.get(actor.id);
         if(chosen.type==='dragon')special?.dragonBreath(actor,[foes],turn,{rng:roll,emit:add,scheduled:true,hit:(b,n)=>hurt(actor,b,n,'effectDamage',false)});
+        else if(chosen.type==='skill')skills.executeSkill(actor,chosen,{party:heroes,foes:[foes],groupWithTargets:id=>id===gr.id?spellGroups[0]:null,living:list=>list.filter(x=>x.hp>0),rnd:roll,add,rules,snapshot:copy,special,turn});
         else if(chosen.type==='defend')add('defend',{actor:actor.id});
         else if(chosen.type==='spell')spellRules.cast(spellInput(actor,chosen));
         else if(chosen.type==='item')itemRules.use(itemInput(actor,chosen));
@@ -136,7 +145,7 @@ function create(cfg={}){
  const encounter=spawn(cfg.id);if(!encounter)throw new RangeError('Unknown native Orochi formation');
  if(!g.DQ3_NORMAL_BATTLE||!g.DQ3_NATIVE_RULES)throw new Error('Load normal battle and native physical rules first');
  const rules=g.DQ3_NATIVE_RULES.create({overrides:cfg.rules||{}});
- return g.DQ3_NORMAL_BATTLE.create({...cfg,encounter,enemyArt:{art,drawEnemy},canEscape:false,nativeMiss:true,createModel,
+ return g.DQ3_NORMAL_BATTLE.create({...cfg,encounter,enemyArt:{art,drawEnemy},canEscape:false,nativeMiss:true,createModel,allowFighterSkills:true,allowedSkills:g.DQ3_WAR_RESEARCH?.protectionSkills,
    ...(rules.spells?{spellCommand:({actor})=>rules.spells.list(actor)}:{}),
    ...(rules.items?{itemCommand:({actor})=>rules.items.list(actor)}:{}),
    rules});

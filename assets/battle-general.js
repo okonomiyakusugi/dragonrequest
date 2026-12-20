@@ -74,7 +74,9 @@ const expanded=Object.freeze(Object.fromEntries([
  ['black-fog','くろいきり','monster-wrangler',8,12,'all','blackFog',0],
  ['eerie-light','ぶきみなひかり','jester',5,6,'enemy','magicFrailty',0],
  ['reckless-strike','すてみ','fighter',5,9,'enemy','reckless',2,{paladin:4}],
- ['great-guard','だいぼうぎょ','hero',4,2,'self','greatGuard',0,{'vocation-hero':4}]
+ ['great-guard','だいぼうぎょ','hero',4,2,'self','greatGuard',0,{'vocation-hero':4}],
+ ['stand-in','におうだち','warrior',5,4,'self','standIn',0,{paladin:5}],
+ ['tailwind','おいかぜ','thief',7,8,'self','tailwind',0]
 ].map(([id,label,job,rank,mp,target,mode,n,other={}])=>[id,Object.freeze({id,label,job,rank,mp,target,kind:'expanded',mode,n,ranks:Object.freeze({[job]:rank,...other})})])));
 const catalog=Object.freeze({...hdCatalog,...fighterCatalog,...warriorCatalog,...expanded});
 const rankFor=(s,job)=>s.ranks?.[job]??(s.id==='warrior-double'&&['hero','vocation-hero'].includes(job)?6:s.job===job?s.rank??hdRanks[s.id]:null);
@@ -97,7 +99,20 @@ const masterySkills=a=>hdSkills(a,{hd:false,fighter:true}).filter(s=>!hdRanks[s.
 const fighterSkills=a=>masterySkills(a).filter(s=>s.job==='fighter');
 const skillDefinitions=()=>Object.values(catalog).map(s=>({id:s.id,label:s.label,job:s.job,...(s.rank!=null?{rank:s.rank,wins:requiredWins(s)}:{})}));
 // Stances expire when the round ends and do not alter save stats.
-const skillPriority=id=>id==='great-guard'?1.5:id==='reckless-strike'?1:id==='warrior-gust'?.5:0;
+const skillPriority=id=>id==='great-guard'||id==='stand-in'?1.5:id==='reckless-strike'?1:id==='warrior-gust'?.5:0;
+const protectionSkills=Object.freeze(['stand-in','tailwind','great-guard']);
+function coverTarget(caster,target,party,turn,special,emit){
+ if(!target?.hp||caster.side!=='enemy'||!party.includes(target)||target.battleStandIn===turn)return target;
+ const who=party.find(a=>a.battleStandIn===turn&&a.hp>0&&!a.battleConfused&&!a.battleSleep&&!['dead','asleep','sleep','paralyzed','confused'].includes(a.condition)&&!special?.immune(a,turn));
+ if(!who)return target;
+ emit('cover-hit',{actor:who.id,target:target.id});return who;
+}
+function breathTarget(caster,target,round,spells,emit){
+ const ward=spells?.special?.ward({id:'breath',kind:'breath',caster,target,round});
+ if(ward?.reflected)emit('breath-reflect',{actor:target.id,target:caster.id});
+ if(ward?.blocked){emit('spell-special',{actor:caster.id,target:ward.target?.id??target.id,kind:'iron-hit'});return null;}
+ return ward?.target??target;
+}
 const stanceDamage=(target,damage,turn)=>target.battleGreatGuard===turn?Math.floor(damage/10):target.battleReckless===turn?Math.min(65535,damage*2):damage;
 function executeSkill(c,op,{party,foes,groupWithTargets,living,rnd,add,rules,snapshot,flinch,hdSand,fighterDodge,special,turn,warriorCharge,warriorHit,warriorCritical}){
   const h=skillFor(catalog[op.skill],c), amount=(lo,hi)=>lo+Math.floor(rnd()*(hi-lo+1));
@@ -138,6 +153,8 @@ function executeSkill(c,op,{party,foes,groupWithTargets,living,rnd,add,rules,sna
       if(focus)warriorCharge?.delete(c.id);
       return warriorHit?warriorHit(c,t,scale,focus):harm(t,impact(t,scale*(focus?2:1)));
     };
+    if(h.mode==='standIn'){c.battleStandIn=turn;announce(c,'stand-in',true);return;}
+    if(h.mode==='tailwind'){c.battleTailwindUntil=Math.min(turn+6,Math.max(turn,c.battleTailwindUntil??turn)+3);announce(c,'tailwind',true);return;}
     if(h.mode==='greatGuard'){c.battleGreatGuard=turn;announce(c,'great-guard',true);return;}
     if(h.mode==='reckless'){
       c.battleReckless=turn;
@@ -158,7 +175,7 @@ function executeSkill(c,op,{party,foes,groupWithTargets,living,rnd,add,rules,sna
         if(immune(t)){announce(t,'miss',false);continue;}
         const changed=g.DQ3BattleSpells?.removeBuffs?.(t)===true;
         const dodge=fighterDodge?.delete(t.id)===true,charge=warriorCharge?.delete(t.id)===true;
-        let masked=false;for(const k of ['battleMirror','battleMagicBoostUntil','battleCritical'])if(Object.hasOwn(t,k)){delete t[k];masked=true;}
+        let masked=false;for(const k of ['battleMirror','battleTailwindUntil','battleMagicBoostUntil','battleCritical'])if(Object.hasOwn(t,k)){delete t[k];masked=true;}
         announce(t,'dispel',changed||dodge||charge||masked);
       }
       return;
@@ -203,7 +220,7 @@ function executeSkill(c,op,{party,foes,groupWithTargets,living,rnd,add,rules,sna
     if(h.mode==='blackFog'){
       for(const t of [...living(party),...living(foes)]){
         g.DQ3BattleSpells?.removeBuffs?.(t);fighterDodge?.delete(t.id);warriorCharge?.delete(t.id);
-        for(const k of ['battleMirror','battleMagicBoostUntil','battleCritical','battleSpellFrailtyUntil','battleSpellFrailtyStages','battleMpFocusStart','battleMpFocusEnd'])delete t[k];
+        for(const k of ['battleMirror','battleTailwindUntil','battleMagicBoostUntil','battleCritical','battleSpellFrailtyUntil','battleSpellFrailtyStages','battleMpFocusStart','battleMpFocusEnd'])delete t[k];
         t.battleBlackFogUntil=Math.min(turn+5,Math.max(turn-1,t.battleBlackFogUntil??turn-1)+3);
       }
       announce(c,'black-fog',true);return;
@@ -483,6 +500,7 @@ function createBattle(cfg={}){
  }
  function combat(attacker,actor,guards,special=false,estimate=null,poison=false){
    if(!actor?.hp)return;
+   actor=coverTarget(attacker,actor,party,turn,spellRules?.special,add);
    if(skills&&attacker.side==='enemy'&&actor.side==='party'&&!spellRules?.special?.immune(actor,turn)&&covers.has(actor.id)){
      const guard=covers.get(actor.id);covers.delete(actor.id);
      if(guard.hp>0&&!Number.isInteger(guard.battleSleep)&&!guard.battleConfused&&!['asleep','sleep','paralyzed','confused'].includes(guard.condition)&&!spellRules?.special?.immune(guard,turn)&&
@@ -544,9 +562,21 @@ function createBattle(cfg={}){
        combat(actor,target,guards,choice.type==='critical'||Math.floor(rnd()*256)<choice.threshold);
        return;
      }
+     if(choice?.type==='breath'&&Array.isArray(choice.power)&&choice.power.length===2&&choice.power.every(v=>INT(v,0,999))&&choice.power[0]<=choice.power[1]){
+       add('breath',{actor:actor.id,name:choice.name??'ほのお'});
+       for(const u of living(party)){
+        if(!actor.hp)break;
+        if(!u.hp)continue;
+        const v=breathTarget(actor,coverTarget(actor,u,party,turn,special,add),turn,spellRules,add);if(!v)continue;
+        const n=choice.power[0]+Math.floor(rnd()*(choice.power[1]-choice.power[0]+1));
+        const d=stanceDamage(v,spellRules?.mitigateBreath?.(v,n)??n,turn);
+        v.hp=Math.max(0,v.hp-d);add('effectDamage',{actor:actor.id,target:v.id,damage:d,remainingHp:v.hp});
+        if(!v.hp){v.condition='dead';add('knockout',{actor:v.id});}
+       }return;
+     }
      if(choice?.type==='spell'&&spellRules){
        const input={caster:actor,spellId:choice.id,targetId:choice.target,groupId:'party',
-         party:foes,groups:[{id:'party',members:party}],rng:rnd,emit:add,round:turn,enemyPower:choice.power,guardedTargets:guards};
+         party:foes,groups:[{id:'party',members:party}],rng:rnd,emit:add,round:turn,enemyPower:choice.power,guardedTargets:guards,coverTarget:t=>coverTarget(actor,t,party,turn,special,add)};
        if(spellRules.validate(input)?.ok){spellRules.cast(input);return;}
      }
    }
@@ -703,7 +733,7 @@ const observations=Object.freeze({
  slimeCrowSample:Object.freeze({fieldX:170,fieldY:224,slimeHp:Object.freeze([8,6]),crowHp:Object.freeze([8]),goldTotal:6,experienceTotal:13,heroFinalHp:3}),
  notes:'Early replay confirms candidate species and one group sample. No original zone table, encounter rate, escape odds, multi-party reward division, AI or damage formula implied.',
 });
-const api=Object.freeze({hdSkills,fighterSkills,masterySkills,skillDefinitions,executeSkill,finishSkills,stanceDamage,skillPriority,createBattle,createEncounterSampler,provisionalRules:APPROX,observations});
+const api=Object.freeze({hdSkills,fighterSkills,masterySkills,skillDefinitions,executeSkill,finishSkills,stanceDamage,skillPriority,protectionSkills,coverTarget,breathTarget,createBattle,createEncounterSampler,provisionalRules:APPROX,observations});
 g.DQ3_WAR_RESEARCH=api;
 if(typeof module!=='undefined')module.exports=api;
 })(globalThis);
