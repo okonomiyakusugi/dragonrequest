@@ -2,7 +2,7 @@
 (()=>{'use strict';
 const H='hero',M='mage',C='cleric',S='sage';
 const core={
- hoimi:['ホイミ',3,'member','heal',30,39,{[H]:5,[C]:1,[S]:2}],
+ hoimi:['ホイミ',3,'member','heal',30,39,{[H]:4,[C]:1,[S]:2}],
  rura:['ルーラ',8,'destination','return',0,0,{[H]:8,[M]:14,[S]:14}],
  relemith:['リレミト',8,'none','escape',0,0,{[H]:16,[M]:11,[S]:11}],
  toheros:['トヘロス',4,'none','repel',127,127,{[H]:22}],

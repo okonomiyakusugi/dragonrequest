@@ -354,6 +354,20 @@
       const combat=core&&(globalThis.DQ3SpecialSpells?.wrap(core)||core);
       return [...new Set([...(globalThis.DQ3FieldSpells?.list(a)||[]),...(combat?.list(a)||[])].map(x=>x.name))];
     };
+    // Build the base book from the current class and level, before inserting
+    // mastery spells. Saved or carried spells must not mask the level table.
+    const levelBooks=new Map();
+    function nativeSpellBook(row,saved=row.spells){
+      const key=row.job+':'+row.level;
+      let byLevel=[];
+      if(!(row.jobChanged&&row.level<=1)){
+        if(!levelBooks.has(key))levelBooks.set(key,knownSpellLabels({...row,spells:undefined}));
+        byLevel=levelBooks.get(key);
+      }
+      const supplied=[...(saved||[]),...(row.retainedSpells||[])];
+      const retained=supplied.length?knownSpellLabels({...row,spells:supplied}):[];
+      return [...new Set([...byLevel,...retained])];
+    }
     const getKnownSpells=id=>knownSpellLabels(fieldParty().find(a=>a.id===id));
     function getKnownSkills(id){
       const a=fieldParty().find(p=>p.id===id);
@@ -374,7 +388,7 @@
     function masteryBook(row,fc){
       const rules=globalThis.DQ3MasterySpells,wins=row.masteryWins;
       if(!masteryLive()||!rules||!(Object.hasOwn(rules.tables,row.job)||Object.hasOwn(rules.supplement||{},row.job)||Object.keys(wins||{}).length||row.careerSpells?.length))return fc;
-      return rules.book(row,fc??knownSpellLabels(row));
+      return rules.book(row,fc??nativeSpellBook(row));
     }
     function fieldParty(){
       const v=guild?.snapshot(),h=v?.hero,c=heroCap();
@@ -392,7 +406,7 @@
         if(id==='hero'){
           const row={...hero,...status,experience:status.exp,masteryWins:{...masteryRecord[id]},
             ...(career?{jobChanged:true,careerGrowthJob:'hero',retainedSpells:career.retainedSpells,careerSpells:career.careerSpells,vocationLicenses:career.vocationLicenses}:{})};
-          const fc=career?[...new Set([...career.retainedSpells,...knownSpellLabels({...row,spells:undefined})])]:row.spells;
+          const fc=nativeSpellBook(row,h?.spells);
           return {...row,spells:debugActor('hero')?.spells??masteryBook(row,fc)};
         }
         const a=v.roster.find(x=>x.id===id), stats={...a.stats};
@@ -401,7 +415,7 @@
           const native=calc(a.equipment||[],a.job);stats.attack=Math.max(0,(stats.str??stats.attack??0)+native.attack);
           stats.defense=Math.floor((stats.agi||0)/2)+native.defense;
         }
-        const spells=a.jobChanged?[...new Set([...(a.retainedSpells||[]),...(a.level>1?knownSpellLabels({...a,...stats,spells:undefined}):[])])]:a.spells;
+        const spells=nativeSpellBook({...a,...stats});
         const masteryWins={...masteryRecord[id]};
         const masterySpells=masteryBook({...a,...stats,masteryWins},spells);
         return {...a,masteryWins,spells:debugActor(id)?.spells??masterySpells,stats,...stats,cursed:cursedGear(),maxHp:stats.maxHp??stats.hp??8,hp:stats.hp??stats.maxHp??8,mp:stats.mp??0,
@@ -908,7 +922,11 @@
            experience:Math.min(levels?.maxExp??9999999,(experienceById.get(a.id)??0)+(a.hp>0?perMember:0))}));
          const growth=[];
          const stats=[['ちから',0],['すばやさ',1],['たいりょく',2],['うんのよさ',4],['かしこさ',3],['さいだいHP',5],['さいだいMP',6]];
-         const knownAt=(v,n)=>new Set(masteryLive()&&globalThis.DQ3MasterySpells&&['mage','cleric'].includes(v.job)?v.spells||[]:v.jobChanged?[...(v.retainedSpells||[]),...(n>1?knownSpellLabels({...v,level:n,spells:undefined}):[])]:knownSpellLabels({...v,level:n,...(masteryLive()&&globalThis.DQ3MasterySpells&&(v.masteryWins?.mage>0||v.masteryWins?.cleric>0)?{spells:team?.roster.find(x=>x.id===v.id)?.spells}:null)}));
+         const knownAt=(v,n)=>{
+          const saved=(v.id==='hero'?team?.hero:team?.roster.find(x=>x.id===v.id))?.spells;
+          const row={...v,level:n,spells:saved};
+          return new Set(debugActor(v.id)?knownSpellLabels(v):masteryBook(row,nativeSpellBook(row)));
+         };
          if(levels)for(const r of rows){
           const member=memberById.get(r.id);if(!member||!r.alive)continue;
           const growthJob=member.careerGrowthJob||member.job;
@@ -935,7 +953,10 @@
          if(!story&&masteryLive())for(const row of party){
           const member=memberById.get(row.id);
           if(!member||row.hp<=0||row.condition==='dead')continue;
-          for(const name of globalThis.DQ3MasterySpells?.newlyLearned(member)||[])growth.push({line:member.name+'は　'+name+'をおぼえた！'});
+          const known=knownAt(member,records.get(row.id)?.to??member.level);
+          for(const name of globalThis.DQ3MasterySpells?.newlyLearned(member)||[]){
+           if(!known.has(name)){growth.push({id:row.id,spell:name,line:member.name+'は　'+name+'をおぼえた！'});known.add(name);}
+          }
           const list=a=>[...masterySkillBook(a),...(extraFieldOn()?fieldSkillList(a):[])];
           const before=new Set(list(member).map(x=>x.id));
           const wins=(member.masteryWins?.[member.job]||0)+1;
@@ -2372,8 +2393,8 @@
           const visible=fieldParty().find(a=>a.id===id);
           if(!visible)return false;
           const saved=isHero?{...visible,spells:undefined,careerGrowthJob:'hero'}:snap.roster[i];
-          const fcRow=mastery&&globalThis.DQ3MasterySpells?{...visible,spells:saved.spells}:visible;
-          const fcLearned=fcRow.jobChanged?Array.from(new Set([...(saved.retainedSpells||[]),...(fcRow.level>1||isHero?knownSpellLabels(fcRow):[])])):knownSpellLabels(fcRow);
+          const fcRow={...visible,spells:saved.spells};
+          const fcLearned=nativeSpellBook(fcRow);
           const learned=mastery?(globalThis.DQ3MasterySpells?.rows(visible)||[]):[];
           const changed=dama.promote(saved,job,fcLearned,(opt.hdJobs===true||mastery)&&!comparisonOnly&&!s.checkpoint,{enabled:mastery,wins:visible.masteryWins,learned});
           if(!changed.ok)return false;

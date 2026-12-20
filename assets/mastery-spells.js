@@ -1,4 +1,4 @@
-/* Optional GameWith DQ6 reference progression. No FC list or saved spell edits. */
+/* Optional DQ6-style mastery spells; add to the FC level book, never replace it. */
 ((g)=>{'use strict';
 const freeze=rows=>Object.freeze(rows.map(Object.freeze));
 const SPELLS=Object.freeze({
@@ -42,8 +42,7 @@ function rows(actor,{includeUnsupported=false,known}={}){
 }
 function book(actor,fc=[],opts){
  if(!actor)return [];
- const keep=Object.hasOwn(SPELLS,actor.job)?actor.retainedSpells||[]:fc;
- return [...new Set([...keep,...(actor.careerSpells||[]),...rows(actor,opts)])];
+ return [...new Set([...fc,...(actor.retainedSpells||[]),...(actor.careerSpells||[]),...rows(actor,opts)])];
 }
 function newlyLearned(actor,opts){
  if(!actor||!Object.hasOwn(SPELLS,actor.job)&&!Object.hasOwn(SUPPLEMENT,actor.job))return [];
