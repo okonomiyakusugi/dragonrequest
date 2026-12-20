@@ -360,7 +360,8 @@
       const a=fieldParty().find(p=>p.id===id);
       if(!a)return [];
       const hd=opt.hdJobs===true&&!comparisonOnly&&!s.checkpoint;
-      const learned=globalThis.DQ3_WAR_RESEARCH?.hdSkills(a,{hd,fighter:masteryLive()})||[];
+      const debug=debugActor(id);
+      const learned=globalThis.DQ3_WAR_RESEARCH?.hdSkills(debug?{...a,debugSkills:debug.skills}:a,{hd:hd||!!debug,fighter:masteryLive()||!!debug})||[];
       const travel=extraFieldOn()?fieldSkillList(a):[];
       const cover=opt.skillsEnabled===true&&!comparisonOnly&&!s.checkpoint&&a.job==='warrior'?['かばう']:[];
       return [...new Set([...cover,...[...learned,...travel].map(s=>s.label)])];
@@ -2304,7 +2305,7 @@
       let api=null;
       if(kind==='status')api=globalThis.DQ3FieldStatus?.create({
         getParty:fieldParty,getGold:()=>s.gold,onReorder:reorderFieldParty,stepBack:opt.stepBack===true,onClose:back=>closeFieldPanel(back===true),onChange:emit,
-        ...(addonBag?{onBagSort:packReserve}:{}),...(preferences.mantan?{onAutoHeal:healPartyFully}:{}),...(canSettings?{onSettings:openSettings,getKnownSpells,getKnownSkills}:{}),...(masteryLive()?{getMasteryRows:masteryRows}:{})});
+        ...(addonBag?{onBagSort:packReserve}:{}),...(preferences.mantan?{onAutoHeal:healPartyFully}:{}),...(canSettings?{onSettings:openSettings}:{}),...(canSettings||debugSession?{getKnownSpells,getKnownSkills}:{}),...(masteryLive()||debugSession?.party.some(x=>x.masterAll)?{getMasteryRows:masteryRows}:{})});
       else if(kind==='spell')api=basicSpellMenu();
       else api=globalThis.DQ3FieldInventory?.create({fastText:opt.fastText,equipmentExtras:preferences.equip&&!s.checkpoint,
         getParty:fieldParty,onCommit:applyFieldParty,onUse:doFieldUse,
@@ -3685,6 +3686,7 @@
       const base=debugBase(id),rows=debugParty(id),p=debugSandbox.party(partyOverrides,rows.map(x=>x.id));
       if(!p||!startResearchCheckpoint(base))return false;
       debugSession={id,flags:{...flags},party:p,...(monsterTest?{recipe:recipe.slice()}: {})};
+      for(const entry of p)if(entry.masterAll)masteryRecord[entry.id]=debugSandbox.masteryWins();
       s.quest=quest.restore(debugSandbox.patch(s.quest,flags));
       if(p.length){
        const team=guild.snapshot();
@@ -3693,8 +3695,9 @@
         const retained=(target.items||[]).filter(i=>!(target.equipment||[]).includes(i)).slice(0,8-a.equipment.length);
         target.items=[...retained,...a.equipment];target.equipment=[...a.equipment];
         target.equippedSlots=a.equipment.map((_,j)=>retained.length+j);
-        const x=debugXP(a.job,a.level),[str,agi,vit,int,luck,hp,mp]=levels.sample(a.job,a.level);
-        if(a.id==='hero'){s.experience=x;s.hp=hp;s.mp=mp;}
+        const x=debugXP(a.job,a.level),[str,agi,vit,int,luck,hp,baseMp]=levels.sample(a.job,a.level);
+        const mp=a.masterAll?Math.max(255,baseMp):baseMp;
+        if(a.id==='hero'){s.experience=x;s.hp=hp;s.mp=mp;s.heroGrowthStats=[str,agi,vit,int,luck,hp,mp];}
         else Object.assign(target,{job:a.job,level:a.level,spells:a.spells,stats:{...target.stats,str,agi,vit,int,luck,hp,mp,maxHp:hp,maxMp:mp,attack:str,defense:Math.floor(agi/2),exp:x}});
        }
        setGuild(team);s.checkpointKit=true;

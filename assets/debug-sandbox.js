@@ -33,21 +33,29 @@ function catalog(){
   equipment:gear.map(id=>({id,label:id})),spells,
   skills,unavailableSkills:[{id:'cover',label:'かばう（通常戦のみ。デバッグでは設定できません）'}]};
 }
+function masteryWins(){
+ return Object.fromEntries(Object.entries(g.DQ3JobMastery?.config||{}).map(([id,v])=>[id,v.thresholds[7]]));
+}
 function party(overrides,ids){
  if(!Array.isArray(overrides)||overrides.length>ids.length)return null;
  const defs=catalog(),sets=Object.fromEntries(Object.entries(defs).map(([k,v])=>[k,new Set(v.map(x=>x.id))]));
  const seen=new Set(),out=[];
  for(const r of overrides){
   if(!plain(r)||!ids.includes(r.id)||seen.has(r.id)||!sets.jobs.has(r.job)||!Number.isInteger(r.level)||r.level<1||r.level>99||r.id!=='hero'&&r.job==='hero')return null;
-  const x={id:r.id,job:r.job,level:r.level};seen.add(r.id);
-  for(const [key,max] of [['equipment',4],['spells',80],['skills',defs.skills.length]]){
+  if(Object.hasOwn(r,'masterAll')&&typeof r.masterAll!=='boolean')return null;
+  const x={id:r.id,job:r.job,level:r.level,masterAll:r.masterAll===true};seen.add(r.id);
+  for(const [key,max] of [['equipment',4],['spells',defs.spells.length],['skills',defs.skills.length]]){
    if(!Array.isArray(r[key])||r[key].length>max||new Set(r[key]).size!==r[key].length||r[key].some(y=>!sets[key].has(y)))return null;x[key]=r[key].slice();
   }
   const items=x.equipment.map(i=>g.DQ3FieldInventory?.iteminfo(i)?.[0]);
   if(new Set(items).size!==items.length||x.equipment.some(i=>!g.DQ3FieldInventory?.canEquip(i,r.job)))return null;
+  if(x.masterAll){
+   x.spells=defs.spells.map(q=>q.id);
+   x.skills=defs.skills.map(q=>q.id);
+  }
   out.push(x);
  }
  return out;
 }
-g.DQ3DebugSandbox=Object.freeze({list,patch,catalog,party});
+g.DQ3DebugSandbox=Object.freeze({list,patch,catalog,party,masteryWins});
 })(globalThis);

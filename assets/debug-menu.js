@@ -68,7 +68,7 @@ function mount({game,canvas,initial,onPause,onChange,doc=document}){
   const ids=monsterFields.map(s=>s.value).filter(Boolean);
   return ids.length&&ids.every(id=>monsterById.has(id))?ids.map(Number):null;
  }
- const itemFields=[['equipment','そうび',4],['spells','おぼえた　じゅもん',80],['skills','おぼえた　とくぎ',20]];
+ const itemFields=[['equipment','そうび',4],['spells','おぼえた　じゅもん',80],['skills','おぼえた　とくぎ',180]];
  const validId=id=>(typeof id==='string'&&id.length>0&&id.length<=60&&id!=='__proto__'&&id!=='constructor'&&id!=='prototype')||Number.isInteger(id)&&id>=0&&id<=65535;
  const optionRows=rows=>Array.isArray(rows)?rows.filter(q=>q&&validId(q.id)&&typeof q.label==='string'&&q.label.length>0&&q.label.length<=100).slice(0,180):[];
  function knownValue(items,id){return items.some(x=>x.id===id);}
@@ -79,7 +79,7 @@ function mount({game,canvas,initial,onPause,onChange,doc=document}){
   for(const r of (Array.isArray(rows)?rows.slice(0,4):[])){
    const jobs=jobOptions.filter(x=>r?.id==='hero'||x.id!=='hero');
    if(!r||!validId(r.id)||typeof r.name!=='string'||!knownValue(jobs,r.job)||!Number.isInteger(r.level)||r.level<1||r.level>99)continue;
-   const base={id:r.id,job:r.job,level:r.level};
+   const base={id:r.id,job:r.job,level:r.level,masterAll:false};
    for(const [k,,limit] of itemFields)base[k]=[...new Set(Array.isArray(r[k])?r[k].filter(v=>knownValue(optionRows(c[k]),v)):[])].slice(0,limit);
    const v=saved.find(q=>q.id===r.id)||base;
    const group=doc.createElement('fieldset'),legend=doc.createElement('legend');legend.textContent=r.name.slice(0,32);group.append(legend);
@@ -88,6 +88,10 @@ function mount({game,canvas,initial,onPause,onChange,doc=document}){
    const job=doc.createElement('select'), jl=doc.createElement('label');
    for(const [i,j] of jobs.entries()){const op=doc.createElement('option');op.value=String(i);op.textContent=j.label;job.append(op);}
    job.value=String(jobs.findIndex(j=>j.id===v.job));jl.append(doc.createTextNode('しょくぎょう '),job);group.append(jl);
+   const all=doc.createElement('input'),allLabel=doc.createElement('label'),allNote=doc.createElement('small'),abilityDetails=[];
+   all.type='checkbox';all.checked=v.masterAll===true;
+   allLabel.append(all,doc.createTextNode(' 全職業 ★8（じゅもん・とくぎも全開放）'));group.append(allLabel);
+   allNote.textContent='デバッグ限定。レベル・職業・装備はそのまま、MPは最低255。';group.append(allNote);
    const buckets={};
    for(const [k,name,limit] of itemFields){
     const options=optionRows(c[k]),sub=doc.createElement('details'),heading=doc.createElement('summary');heading.textContent=name;sub.append(heading);
@@ -95,19 +99,26 @@ function mount({game,canvas,initial,onPause,onChange,doc=document}){
     if(k==='skills')for(const opt of optionRows(c.unavailableSkills)){
       const note=doc.createElement('p');note.textContent=opt.label;sub.append(note);
     }
-    group.append(sub);
+    group.append(sub);if(k!=='equipment')abilityDetails.push(sub);
    }
-   partyFields.push({base,level,job,jobs,buckets});partyRoot.append(group);
+   const sync=()=>{for(const section of abilityDetails)section.hidden=all.checked;};
+   all.addEventListener('change',sync);sync();
+   partyFields.push({base,level,job,jobs,buckets,all,sync});partyRoot.append(group);
+  }
+  if(partyFields.length>1){
+   const action=doc.createElement('button');action.type='button';action.textContent='全員を 全職業★8 にする';
+   action.addEventListener('click',()=>{for(const row of partyFields){row.all.checked=true;row.sync();}});
+   partyRoot.prepend(action);
   }
  }
  function partyValues(){
   const out=[];
-  for(const {base,level,job,jobs,buckets} of partyFields){
+  for(const {base,level,job,jobs,buckets,all} of partyFields){
    const lv=Number(level.value),j=jobs[+job.value]?.id;
    if(!Number.isInteger(lv)||lv<1||lv>99||!validId(j))return null;
-   const v={id:base.id,job:j,level:lv};
+   const v={id:base.id,job:j,level:lv,masterAll:all.checked};
    for(const [k,,limit] of itemFields){v[k]=buckets[k].filter(x=>x.input.checked).map(x=>x.id);if(v[k].length>limit)return null;}
-   const same=v.job===base.job&&v.level===base.level&&itemFields.every(([k])=>v[k].length===base[k].length&&v[k].every(x=>base[k].includes(x)));
+   const same=!v.masterAll&&v.job===base.job&&v.level===base.level&&itemFields.every(([k])=>v[k].length===base[k].length&&v[k].every(x=>base[k].includes(x)));
    if(!same)out.push(v);
   }
   return out;
