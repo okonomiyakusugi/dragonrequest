@@ -883,7 +883,8 @@ function create({readGold,commitGold,loadCard,exposedLevel,allocateMatch,maxGold
   if(phase!=='field')return false;
   if(kind==='prediction'){show('predictionText',1667);return true;}
   if(kind!=='ticket')return false;
-  ticket=ledger.open();show('offer',ticket.id);return true;
+  // A new paid bout must not inherit a previous match’s final sound cue.
+  combatCue=null;ticket=ledger.open();show('offer',ticket.id);return true;
  }
  function pageStep(p){
   if(page+1<pages[id]){page++;return true;}
