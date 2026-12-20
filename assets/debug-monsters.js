@@ -5,7 +5,7 @@ const rowsToRecord=(table,mp,art,id)=>{
  const r=table[id], n=mp.get(id);
  if(!r||!n)return null;
  const [name,maxHP,attack,defense,agility,experience,gold]=r;
- return {id,name,maxHP,attack,defense,agility,experience,gold,level:n.level,mp:n.mp,unlimitedMp:n.unlimitedMp,art:art.has(id)};
+ return {id,name,maxHP,attack,defense,agility,experience,gold,level:n.level,mp:n.mp,unlimitedMp:n.unlimitedMp,art:art.has(id),spriteWidth:art.get(id)?.w??0};
 };
 let artCache=null;
 function measuredArt(){
@@ -51,6 +51,9 @@ function build(recipe,field=false){
  if(!valid_recipe(recipe,field))return null;
  const facts=catalog();if(facts.length!==COUNT||facts.some(r=>!r))return null;
  const original=measuredArt(), byId=new Map();
+ const nativeSpan=field?recipe.reduce((n,id)=>n+(original.get(id)?.w??Infinity)+8,-8):0;
+ if(field&&nativeSpan>248)return null;
+ let fieldX=Math.floor((256-nativeSpan)/2);
  recipe.forEach(id=>byId.set(id,(byId.get(id)||0)+1));
  const art=Object.create(null), positions=Object.create(null), groups=[];
  const width=Math.floor(228/recipe.length), height=60;
@@ -59,7 +62,7 @@ function build(recipe,field=false){
  for(const [id,count] of byId){
   const row=facts[id], name='debug-enemy-'+id;
   const source=original.get(id);
-  const scale=source?Math.min(1,(width-8)/source.w,height/source.rows.length):1;
+  const scale=source&&!field?Math.min(1,(width-8)/source.w,height/source.rows.length):1;
   const w=source?Math.max(1,Math.floor(source.w*scale)):20,h=source?Math.max(1,Math.floor(source.rows.length*scale)):20;
   art[name]={w,h,baseY:136-h};
   const data=[];
@@ -74,7 +77,8 @@ function build(recipe,field=false){
   pixels.set(name,data);
   const members=Array.from({length:count},(_,j)=>{
    const key=name+':'+j;
-   positions[key]=[14+i++*width+Math.floor((width-w)/2),136-h];
+   positions[key]=[field?fieldX:14+i++*width+Math.floor((width-w)/2),136-h];
+   if(field)fieldX+=w+8;
    return {id:key,nativeId:id,maxHp:row.maxHP,hp:row.maxHP,mp:row.mp,maxMp:row.mp};
   });
   groups.push({...row,id:name,nativeId:id,members});

@@ -97,13 +97,23 @@
  function fcFormation(world,byte,art){
    const basis=g.DQ3NativeEncounters, hasArt=id=>art[id]?.art===true;
    const limit=Symbol(), {id,context}=world;
-   let raw;
-   try{let left=512;raw=basis.formation(id,context,()=>{if(--left<0)throw limit;return byte();});}
-   catch(e){if(e!==limit)throw e;}
-   const recipe=raw?.flatMap(({id,count})=>hasArt(id)?Array(Math.min(count,8)).fill(id):[]).slice(0,8)??[];
-   if(recipe.length)return recipe;
-   // Fall back only within this profile when the selected species cannot be
-   // drawn, including an exhausted draw. Never substitute from another area.
+   // The FC table sampler proposes raw groups. Apply the same full-size
+   // battle-width guard as the native comparison path before the field
+   // renderer can shrink sprites. Never turn an oversized raw draw into a
+   // different multi-group formation by truncating its list.
+   for(let attempt=0;attempt<3;attempt++){
+     let raw;
+     try{let left=512;raw=basis.formation(id,context,()=>{if(--left<0)throw limit;return byte();});}
+     catch(e){if(e!==limit)throw e;break;}
+     if(!raw?.length)continue;
+     const count=raw.reduce((sum,row)=>sum+row.count,0);
+     if(count>8||raw.some(row=>!hasArt(row.id)))continue;
+     const width=raw.reduce((sum,row)=>sum+row.count*(art[row.id].spriteWidth+8),-8);
+     if(width>248)continue;
+     return raw.flatMap(({id,count})=>Array(count).fill(id));
+   }
+   // Keep this cell playable even when none of the raw proposals fit or
+   // artwork is missing. Fall back only to a supported local species.
    const slots=basis.possible(id,context).map(r=>({...r,ids:r.ids.filter(hasArt)})).filter(r=>r.ids.length);
    const weight=slots.reduce((sum,r)=>sum+r.weight,0);
    let roll=Math.floor(byte()*weight/256);
@@ -137,13 +147,19 @@
        }
        if(!recipe?.every(id=>catalog[id]?.art))return {kind:'unhandled',recipe};
      }
-     const e=recipe?.length?provider.field(recipe):null;
+     let e=recipe?.length?provider.field(recipe):null;
+     if(!e&&z&&recipe?.length>1){
+       // No reduced sprites even for a named roster. If a provisional
+       // count overflows, keep the regional species and use a solo draw.
+       fixed=false;recipe=[recipe[0]];
+       e=provider.field(recipe);
+     }
      if(!e)return {kind:'unhandled',recipe};
      const groups=e.groups.map(group=>!world&&group.nativeId!==13?group:{...group,
        members:group.members.map(member=>({...member,hp:member.maxHp-Math.floor((Math.floor(member.maxHp/4)+1)*byte()/256)}))});
      const areaLevel=z?.level??g.DQ3_ENEMY_NATIVE_STATS?.maxLevel(recipe);
      rest=cooldown;
-     const evidence=world?'FC Rev 0Aの地帯・抽選表を使用。未収録画像の敵は対象外。':e.evidence;
+     const evidence=world?'FC Rev 0Aの地帯・抽選表を使用。描画できる編成のみ採用。':e.evidence;
      return {kind:'battle',encounter:{...e,...(world?{id:zone+'-'+recipe.join('-'),nativeFieldProfile:world.id}:{}),groups,areaLevel,zone,evidence,sfcFixed:fixed}};
    }
    return Object.freeze({step,reset(){rest=grace;}});
