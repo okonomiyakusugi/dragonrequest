@@ -206,6 +206,7 @@
     const held=new Map(), stairSources=new Set(), inputs=[];
     let lateCut=null,olivia=null,endingPlayer=null,endingMuted=true;
     let innWallet=false;
+    let baharataNorthRetry=false;
     let residents=null, stairsCut=null, restCut=null, sealCut=null, itemPanel=null, fieldPanel=null, chapterCut=null, rescuePose=null, rockMove=null, innCut=null;
     const timing=globalThis.DQ3DialogueTiming;
     const mainReveal=timing?.create({instant:opt.fastText}), panelReveal=timing?.create({instant:opt.fastText});
@@ -335,7 +336,13 @@
         if(row)base=base.filter(a=>a.slot!==1).concat({...row,x:6,y:15,dir:'down',turn:false,wander:false});
       }
       const rows=base.filter(v=>!layout.hideSlots?.includes(v.slot)&&!layout.hide?.some(p=>p[0]===v.x&&p[1]===v.y))
-        .map(v=>{const pos=s.room==='r15'&&v.slot===0&&(s.quest.f60ba&1)?[15,3]:layout.placeSlots?.[v.slot];return pos?{...v,x:pos[0],y:pos[1]}:v;});
+        .map(v=>{
+         const pos=s.room==='r15'&&v.slot===0&&(s.quest.f60ba&1)?[15,3]:layout.placeSlots?.[v.slot];
+         // After a wipe the party approaches the waiting scene from the north.
+         // Leave both story sprites visible; only clear the east passage on the retry.
+         const yieldPassage=s.room==='r178'&&baharataNorthRetry&&s.quest.baharataStage===3&&[4,8].includes(v.slot);
+         return pos?{...v,x:pos[0],y:pos[1],...(yieldPassage?{solid:false}:{})}:v;
+        });
       if(s.room==='r14'&&layout.gupta?.[0]===5){
        const g=(actorRows.r14||[]).find(v=>v.x===11&&v.y===26);
        if(g)rows.push({...g,id:'gupta-merchant',x:5,y:24,dir:'up',turn:false,wander:false});
@@ -555,6 +562,7 @@
       if(s.room==='r54'&&!['r54','r188','r189'].includes(id))s.quest.blueDoor=false;
       if((id==='r208'&&s.room!=='r207')||(s.room==='r208'&&id!=='r207'&&id!=='r208'))s.quest.goldenClawStair=false;
       if(s.room==='r178'&&id!=='r178'){s.quest.bahDoor2=0;rescuePose=null;}
+      if(id!==s.room)baharataNorthRetry=id==='r178'&&s.quest.baharataStage===3&&!s.quest.shipBattle;
       if(id==='upstairs'&&s.flags.departed){elderX=112;elderY=80;elderAge=0;elderStep=0;elderTarget=null;elderDir='left';}
       if(id==='town')s.flags.kingFarewell=false;
       const reached=spellDestinations.find(d=>d.town===id)?.id;
