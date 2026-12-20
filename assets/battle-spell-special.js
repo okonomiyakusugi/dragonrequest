@@ -23,7 +23,7 @@ function manual(actor,all,round){return !dragon(actor,round)&&canAct(actor,all,r
 
 function ward({id,caster,target,round,kind='spell',reflected=false}){
  if(!target)return {blocked:true,reason:'missing-target'};
- if(immune(target,round))return {blocked:true,reason:'astron',target};
+ if(immune(target,round)||caster?.side!==target.side&&g.DQ3_LINK_SUPPORT?.immune(target,round))return {blocked:true,reason:'astron',target};
  if(kind==='breath'&&!reflected&&caster&&caster.id!==target.id&&(target.battleTailwindUntil??0)>=(round??1)){
   delete target.battleTailwindUntil;
   return {target:caster,reflected:true,blocked:immune(caster,round),reason:immune(caster,round)?'astron':undefined};
@@ -218,29 +218,29 @@ function clearForm(a){
   delete a.battleFormBase;
  }
 }
-function clear(a){g.DQ3BattleSpells?.clearHeroDance(a);g.DQ3BattleSpells?.clearPolkaDefense(a);delete a.battlePolka;delete a.battleHolyPrayerUntil;delete a.battleLambdaUntil;for(const k of ['battleMirror','battleTailwindUntil','battleStandIn','battleDeflect','battleLinkUsed','battleRoulette','battleLinkDampen','battleBeastFrom','battleBeastUntil','battleIronUntil','battleTimeUntil','battleTimeFrom','battleSurprisedAt','battleCritical','battleDarkness','battleSeal','battleSleep','battleConfused','blinded'])delete a[k];clearForm(a);}
+function clear(a){delete a.linkSupport;delete a.linkTurn;g.DQ3BattleSpells?.clearHeroDance(a);g.DQ3BattleSpells?.clearPolkaDefense(a);delete a.battlePolka;delete a.battleHolyPrayerUntil;delete a.battleLambdaUntil;for(const k of ['battleMirror','battleTailwindUntil','battleStandIn','battleDeflect','battleLinkUsed','battleRoulette','battleLinkDampen','battleBeastFrom','battleBeastUntil','battleIronUntil','battleTimeUntil','battleTimeFrom','battleSurprisedAt','battleCritical','battleDarkness','battleSeal','battleSleep','battleConfused','blinded'])delete a[k];clearForm(a);}
 const rows=Object.freeze(entries.map(([id,name,mp,target,effect,_a,_b,level])=>Object.freeze({id,name,label:name,mp,target,effect,level})));
 function wrap(base){
  const byId=Object.fromEntries(rows.map(v=>[v.id,v]));
  const book=a=>rows.filter(x=>Array.isArray(a?.spells)?a.spells.some(v=>v===x.id||v===x.name):(x.level[g.DQ3JobMastery?.spellBase(a?.job)||a?.job]??Infinity)<=Number(a?.level||0));
  const absent=x=>!x||x.hp<=0||x.battleSeal||['dead','asleep','sleep','paralyzed','confused','silenced'].includes(x.condition);
- function list(actor){
-  const choices=[...base.list(actor),...book(actor).map(s=>({...s,enabled:!absent(actor)&&(actor.mp??0)>=s.mp}))];
+ function list(actor,round=actor?.linkTurn){
+  const choices=[...base.list(actor,round),...book(actor).map(s=>{const mp=g.DQ3_LINK_SUPPORT?.mpCost(actor,s.mp,round)??s.mp;return {...s,mp,enabled:!absent(actor)&&(actor.mp??0)>=mp};})];
   return base.sortBook?.(choices,actor)??choices;
  }
  function validate(q){
-  const s=byId[q.spellId];if(!s)return base.validate(q);
+  const raw=byId[q.spellId];if(!raw)return base.validate(q);
+  const s={...raw,mp:g.DQ3_LINK_SUPPORT?.mpCost(q.caster,raw.mp,q.round??q.caster?.linkTurn)??raw.mp};
   if(absent(q.caster))return {ok:false,reason:'caster',spell:s};
   if(s.target==='allEnemies'&&!(q.groups||[]).some(gr=>gr.members.some(a=>a.hp>0)))return {ok:false,reason:'missing-target',spell:s};
   if(s.target==='member'&&!(q.party||[]).some(a=>a.id===q.targetId))return {ok:false,reason:'missing-target',spell:s};
-  if(!book(q.caster).includes(s))return {ok:false,reason:'not-learned',spell:s};
+  if(!book(q.caster).includes(raw))return {ok:false,reason:'not-learned',spell:s};
   return !Number.isInteger(q.caster.mp)||q.caster.mp<s.mp?{ok:false,reason:'mp',spell:s}:{ok:true,spell:s};
  }
  function cast(q){
-  const s=byId[q.spellId];
-  if(!s)return base.cast({...q,spellWard:ward});
-  const got=validate(q),caster=q.caster,emit=q.emit??(()=>{});
-  if(!got.ok){emit('spell-fail',{actor:caster?.id,spell:s.id,reason:got.reason});return {...got,spent:0};}
+  if(!byId[q.spellId])return base.cast({...q,spellWard:ward});
+  const got=validate(q),s=got.spell,caster=q.caster,emit=q.emit??(()=>{});
+  if(!got.ok){emit('spell-fail',{actor:caster?.id,spell:q.spellId,reason:got.reason});return {...got,spent:0};}
   if(!Number.isInteger(q.round))return {ok:false,reason:'round-required',spent:0};
   caster.mp-=s.mp;
   const meta={actor:caster.id,spell:s.id,name:s.name,cost:s.mp,remainingMp:caster.mp};
@@ -251,7 +251,7 @@ function wrap(base){
   const spellIds=baselineTarget&&list(baselineTarget).map(v=>v.id);
   return {...got,spent:s.mp,...resolve({s,caster,party:q.party||[],target,spellIds,groups:q.groups,round:q.round,rng:q.rng,emit,meta,parupunteSpecial:q.parupunteSpecial})};
  }
- return {...base,list,command:({actor,party})=>list(typeof actor==='string'?party.find(v=>v.id===actor):actor),validate,cast,special:api};
+ return {...base,list,command:({actor,party,round})=>list(typeof actor==='string'?party.find(v=>v.id===actor):actor,round),validate,cast,special:api};
 }
 const api=Object.freeze({entries:Object.freeze(entries.map(Object.freeze)),immune,ward,resolve,finishRound,clear,clearForm,prioritizes,wrap,dragon,completeCommands,dragonBreath,sacrificeClass,parupunteSelector,parupunteTable,timeStopped,canAct,manual,scaleFlame});
 g.DQ3SpecialSpells=api;if(typeof module!=='undefined')module.exports=api;

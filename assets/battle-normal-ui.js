@@ -72,7 +72,7 @@ function create(cfg={}){
  const model=(cfg.createModel??g.DQ3_WAR_RESEARCH.createBattle)({party:p,groups:e?.groups,encounterId:e.id,rng:cfg.rng,treasury:cfg.treasury,rules:cfg.rules,skillsEnabled:skills,hdJobs:hd,fighterSkills:fighterEnabled,debugSkillsEnabled:cfg.allowDebugSkills===true,
    canEscape:cfg.canEscape,nativeAllFled:cfg.nativeAllFled===true,allowBattleReturn:cfg.allowBattleReturn,onFinish:out=>cfg.onFinish?.({...out,encounter:e.id})});
  const spellModule=!cfg.createModel&&typeof cfg.rules?.spells?.list==='function'&&typeof cfg.rules.spells.validate==='function'&&typeof cfg.rules.spells.cast==='function'?cfg.rules.spells:null;
- const spellCommand=cfg.createModel?cfg.spellCommand:spellModule&&(cfg.spellCommand??(({actor})=>spellModule.list(actor)));
+ const spellCommand=cfg.createModel?cfg.spellCommand:spellModule&&(cfg.spellCommand??(({actor,state})=>spellModule.list(actor,state?.turn)));
  const itemModule=!cfg.createModel&&['list','targets','validate','use'].every(k=>typeof cfg.rules?.items?.[k]==='function')?cfg.rules.items:null;
  const itemCommand=cfg.createModel?cfg.itemCommand:(itemModule?(({actor})=>itemModule.list(actor,{groups:model.state().groups,encounterId:e.id})):cfg.itemCommand);
  let age=0, phase='appearance',cursor=0, target=0, actor=0, pending=[], messages=[], box=null, action=0, choiceItems=[], choiceSpells=[], spellRow=0, noSpellMp=0, itemRow=0,itemAction=0,spellHeader=false,spellEnemyTarget=false,spellTargetHeader=false,abilitySide='spell';
@@ -83,7 +83,7 @@ function create(cfg={}){
    growthLog.push(row.line);
  }
  const showGrowth=rows=>shownGrowthLevels.size?rows.map(a=>shownGrowthLevels.has(a.id)?{...a,level:shownGrowthLevels.get(a.id)}:a):rows;
- const subjects={};
+ const subjects={};let currentSpectacle=null;
  for(const u of p)subjects[u.id]=u.name;
  for(const gr of e.groups)gr.members.forEach((m,j)=>subjects[m.id]=gr.name+(gr.members.length>1?'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[j]:''));
  const visibleGroups=(s=model.state())=>s.groups.filter(gr=>gr.remaining>0);
@@ -96,17 +96,23 @@ function create(cfg={}){
  const canCover=s=>active(s)[actor]?.job==='warrior'&&coverTargets(s).length>0;
  const isLinkSkill=id=>g.DQ3_WAR_RESEARCH.isLinkSkill(id);
  const reserved=id=>pending.some(x=>g.DQ3_WAR_RESEARCH.linkIds(x).includes(id));
- const linkPartners=(s=model.state(),id=chosenSkill?.id,first=null)=>{
+ const linkPartners=(s=model.state(),id=chosenSkill?.id,selected=[])=>{
    const api=g.DQ3_WAR_RESEARCH, list=active(s), lead=list[actor];
    const pool=list.slice(actor+1).filter(v=>api.canLinkPartner(v,id,lead)&&api.linkAffordable(v,id)&&!reserved(v.id)&&!cfg.rules?.spells?.special?.immune(v,s.turn));
-   if(api.linkCrewSize(id)!==3)return pool;
-   if(first)return pool.filter(v=>v.id!==first&&api.distinctLinkRoles(id,[lead,pool.find(a=>a.id===first),v]));
-   return pool.filter(v=>pool.some(other=>other!==v&&api.distinctLinkRoles(id,[lead,v,other])));
+   const crew=selected.map(v=>pool.find(a=>a.id===v));
+   const needed=api.linkCrewSize(id)-1;
+   if(crew.some(v=>!v)||crew.length>=needed)return [];
+   function complete(picked,rest){
+     if(picked.length===needed)return api.distinctLinkRoles(id,[lead,...picked]);
+     return rest.some(v=>complete([...picked,v],rest.filter(w=>w!==v)));
+   }
+   const remaining=pool.filter(v=>!selected.includes(v.id));
+   return remaining.filter(v=>complete([...crew,v],remaining.filter(w=>w!==v)));
  };
- const hdBook=(s=model.state())=>(hd||fighterEnabled)?g.DQ3_WAR_RESEARCH.hdSkills(active(s)[actor],{hd,fighter:fighterEnabled}).filter(v=>(!cfg.allowedSkills||cfg.allowedSkills.includes(v.id))&&(!isLinkSkill(v.id)||g.DQ3_WAR_RESEARCH.aliveToRepeat(active(s)[actor])&&g.DQ3_WAR_RESEARCH.linkAffordable(active(s)[actor],v.id)&&linkPartners(s,v.id).length>0)):[];
+ const hdBook=(s=model.state())=>(hd||fighterEnabled)?g.DQ3_WAR_RESEARCH.hdSkills(active(s)[actor],{hd,fighter:fighterEnabled}).filter(v=>(!cfg.allowedSkills||cfg.allowedSkills.includes(v.id))&&(v.id!=='spectacle-show'||!cfg.createModel&&!s.groups.some(gr=>gr.members.some(m=>m.battleSpectacle||[101,111].some(id=>id===m.nativeId||id===m.monsterRecordId)||Math.max(m.nativeId??0,m.monsterRecordId??0)>=129)))&&(!isLinkSkill(v.id)||g.DQ3_WAR_RESEARCH.aliveToRepeat(active(s)[actor])&&g.DQ3_WAR_RESEARCH.linkAffordable(active(s)[actor],v.id)&&linkPartners(s,v.id).length>0)):[];
  const skillRows=(s=model.state())=>[...(skills&&canCover(s)?[{id:'cover',label:'かばう'}]:[]),...hdBook(s)];
- let chosenSkill=null,skillRow=0,skillHeader=false,chosenPartner=null,choosingThird=false;
- const currentLinkPartners=(s=model.state())=>linkPartners(s,chosenSkill?.id,choosingThird?chosenPartner:null);
+ let chosenSkill=null,skillRow=0,skillHeader=false,chosenPartners=[];
+ const currentLinkPartners=(s=model.state())=>linkPartners(s,chosenSkill?.id,chosenPartners);
  const hdTargets=(s=model.state())=>chosenSkill?.target==='ally'?s.party.filter(v=>v.hp>0):chosenSkill?.target==='group'?visibleGroups(s):visibleGroups(s).flatMap(gr=>gr.members.filter(v=>v.hp>0)).map(v=>({...v,name:who(v.id)}));
  const dualAbility=s=>skillRows(s).length>0&&spellbook(s).length>0;
  const canRun=()=>(skills||hdBook().length>0)&&actor===0&&cfg.canEscape!==false;
@@ -202,7 +208,8 @@ function create(cfg={}){
    const hp=Object.fromEntries([...before.party,...before.groups.flatMap(r=>r.members)].map(f=>[f.id,f.hp]));
    const mp=Object.fromEntries(before.party.map(f=>[f.id,f.mp]));
    const conditions=Object.fromEntries(before.party.map(f=>[f.id,f.condition??null]));
-   const emit=o=>out.push({...o,hp:{...hp},mp:{...mp},conditions:{...conditions}});
+   let spectacle=currentSpectacle;
+   const emit=o=>out.push({...o,spectacle,hp:{...hp},mp:{...mp},conditions:{...conditions}});
    let lastSpell=null;
    const measuredCrow=cfg.nativeCrowCadence===true&&before.party.length===1&&e.groups.length===1&&e.groups[0].name==='おおがらす'&&e.groups[0].members.length===3;
    const partyIds=new Set(before.party.map(v=>v.id)),crowIds=new Set(e.groups[0].members.map(v=>v.id));
@@ -305,7 +312,7 @@ function create(cfg={}){
      else if(event.type==='hd-flinch')emit({frames:47,lines:[actorName+'は　うごけない！']});
      else if(event.type==='link-begin'){
        for(const id of event.emptiedMp??[])mp[id]=0;
-       emit({frames:60,...(event.skill==='wave-link'?{attackCue:'battle-freezing-wave'}:['medroa-link','cross-burst','mera-hurricane','dark-dein'].includes(event.skill)?{spellFx:'cast'}:{}),lines:event.partner2?['３にんの　れんけい！',event.name+'！']:[actorName+'と　'+who(event.partner)+'の　れんけい！',event.name+'！']});
+       emit({frames:60,...(event.skill==='wave-link'?{attackCue:'battle-freezing-wave'}:['medroa-link','cross-burst','mera-hurricane','dark-dein','minadein-link','jigodein','ice-barrage'].includes(event.skill)?{spellFx:'cast'}:{}),lines:event.partner3?['４にんの　れんけい！',event.name+'！']:event.partner2?['３にんの　れんけい！',event.name+'！']:[actorName+'と　'+who(event.partner)+'の　れんけい！',event.name+'！']});
      }
      else if(event.type==='shadow-lure')emit({frames:38,lines:[actorName+'が　てきを','ひきつけた！']});
      else if(event.type==='holy-prayer-ready')emit({frames:48,lines:['しゅびりょくと　かいふくりょくが','あがった！']});
@@ -319,8 +326,24 @@ function create(cfg={}){
      else if(event.type==='roulette-ready')emit({frames:48,lines:['このたたかいに　かてば','けいけんちと　ゴールドが２ばい！']});
      else if(event.type==='hero-dance-end')emit({frames:43,lines:[actorName+'の　こうげきりょくが','もとに　もどった！']});
      else if(event.type==='link-dampen')emit({frames:43,lines:[targetName+'の　つよめるちからが','かきけされた！']});
-     else if(event.type==='link-field')emit({frames:43,lines:['てきのあしもとに　ひのじんが　ひろがった！']});
-     else if(event.type==='link-field-hit')emit({frames:43,lines:['ひのじんが　もえあがった！']});
+     else if(event.type==='link-field')emit({frames:43,lines:[event.elemental?'まほうじんが　ひろがった！':'てきのあしもとに　ひのじんが　ひろがった！']});
+     else if(event.type==='link-field-hit')emit({frames:43,lines:[event.elemental?'まほうじんが　ばくはつした！':'ひのじんが　もえあがった！']});
+     else if(event.type==='link-support')emit({frames:43,lines:[event.targets?.length?'れんけいの　ちからが　やどった！':'しかし　こうかが　なかった。']});
+     else if(event.type==='link-hp'){hp[event.target]=event.remainingHp;emit({frames:43,lines:[targetName+'は　つかれはてた！']});}
+     else if(event.type==='link-poison')emit({frames:43,lines:[targetName+'は　もうどくに　なった！']});
+     else if(event.type==='link-stolen')emit({frames:43,lines:[event.item+'を　ぬすみだした！']});
+     else if(event.type==='spectacle-transform'){
+       const updates=event.updates??[];
+       spectacle=g.DQ3Spectacle?.layout(updates);
+       const seen=new Map();
+       for(const a of updates){
+        const i=seen.get(a.name)??0;seen.set(a.name,i+1);
+        subjects[a.id]=a.name+(updates.filter(x=>x.name===a.name).length>1?'ABCDEFGH'[i]:'');
+        hp[a.id]=a.hp;
+       }
+       emit({frames:68,spellFx:'cast',lines:[event.backfire?'まものが　あばれだした！':'まものが　へんしんした！']});
+       currentSpectacle=spectacle;
+     }
      else if(event.type==='link-fail')emit({frames:48,lines:['しかし　れんけいできなかった！']});
      else if(event.type==='cover-ready')emit({frames:47,lines:[actorName+'は　'+targetName+'を','かばう　かまえを　とった！']});
      else if(event.type==='cover-hit')emit({frames:47,lines:[actorName+'が　'+targetName+'を　かばった！']});
@@ -336,8 +359,8 @@ function create(cfg={}){
    }
    return out;
  }
- function record(c,group,item,abilityTarget,itemEquip=false,partner=null,partner2=null){
-   const s=model.state(), a=active(s);pending.push({actor:a[actor].id,type:c,group,...(c==='item'?{item,target:abilityTarget,...(itemEquip?{itemEquip:true}:{})}:c==='spell'?{spell:item,target:abilityTarget}:c==='cover'?{target:abilityTarget}:c==='skill'?{skill:item,target:abilityTarget,...(partner?{partner}:{}),...(partner2?{partner2}:{})}:{})});
+ function record(c,group,item,abilityTarget,itemEquip=false,partner=null,partner2=null,partner3=null){
+   const s=model.state(), a=active(s);pending.push({actor:a[actor].id,type:c,group,...(c==='item'?{item,target:abilityTarget,...(itemEquip?{itemEquip:true}:{})}:c==='spell'?{spell:item,target:abilityTarget}:c==='cover'?{target:abilityTarget}:c==='skill'?{skill:item,target:abilityTarget,...(partner?{partner}:{}),...(partner2?{partner2}:{}),...(partner3?{partner3}:{})}:{})});
    if(c==='escape'){
      // Solo case verified; party escape commits the round provisionally.
      for(let i=actor+1;i<a.length;i++)if(!reserved(a[i].id))pending.push({actor:a[i].id,type:'defend'});
@@ -407,7 +430,7 @@ function create(cfg={}){
      if(k==='a'&&rows[skillRow]){
        chosenSkill=rows[skillRow];
        if(chosenSkill.id==='cover'){phase='coverTarget';target=age=0;}
-       else if(isLinkSkill(chosenSkill.id)){phase='linkPartner';chosenPartner=null;choosingThird=false;target=age=0;}
+       else if(isLinkSkill(chosenSkill.id)){phase='linkPartner';chosenPartners=[];target=age=0;}
        else if(active()[actor].mp<chosenSkill.mp){phase='hdNoMp';age=0;}
        else if(chosenSkill.gold&&(cfg.treasury?.balance()??0)<chosenSkill.gold){phase='hdNoGold';age=0;}
        else if(['party','all','self'].includes(chosenSkill.target))record('skill',undefined,chosenSkill.id);
@@ -417,28 +440,30 @@ function create(cfg={}){
      if(k==='a'||k==='b'){phase='skills';target=skillRow;age=0;}
    }else if(phase==='linkPartner'){
      if(k==='b'){
-       if(choosingThird){choosingThird=false;chosenPartner=null;target=age=0;return state();}
+       if(chosenPartners.length){const previous=chosenPartners.pop();target=Math.max(0,currentLinkPartners().findIndex(v=>v.id===previous));age=0;return state();}
        phase='skills';target=skillRow;age=0;return state();
      }
      const rows=currentLinkPartners();
      if(k==='up'||k==='down')target=Math.max(0,Math.min(rows.length-1,target+(k==='up'?-1:1)));
      if(k==='a'&&rows[target]){
-       if(g.DQ3_WAR_RESEARCH.linkCrewSize(chosenSkill.id)===3){
-         if(choosingThird){record('skill',undefined,chosenSkill.id,undefined,false,chosenPartner,rows[target].id);choosingThird=false;}
-         else{chosenPartner=rows[target].id;choosingThird=true;target=age=0;}
-         return state();
-       }
-       chosenPartner=rows[target].id;
-       if(['party','all','self'].includes(chosenSkill.target))record('skill',undefined,chosenSkill.id,undefined,false,chosenPartner);
+       chosenPartners.push(rows[target].id);
+       if(chosenPartners.length+1<g.DQ3_WAR_RESEARCH.linkCrewSize(chosenSkill.id)){target=age=0;return state();}
+       if(['party','all','self'].includes(chosenSkill.target))record('skill',undefined,chosenSkill.id,undefined,false,...chosenPartners);
        else{phase='hdTarget';target=age=0;}
      }
    }else if(phase==='hdTarget'||phase==='coverTarget'){
-     if(k==='b'){phase=isLinkSkill(chosenSkill?.id)?'linkPartner':'skills';target=phase==='skills'?skillRow:0;age=0;return state();}
+     if(k==='b'){
+       if(isLinkSkill(chosenSkill?.id)){
+         phase='linkPartner';const previous=chosenPartners.pop();
+         target=Math.max(0,currentLinkPartners().findIndex(v=>v.id===previous));
+       }else{phase='skills';target=skillRow;}
+       age=0;return state();
+     }
      const rows=phase==='coverTarget'?coverTargets():hdTargets();
      if(k==='up'||k==='down')target=Math.max(0,Math.min(rows.length-1,target+(k==='up'?-1:1)));
      if(k==='a'&&rows[target]){
        if(phase==='coverTarget')record('cover',undefined,undefined,rows[target].id);
-       else record('skill',undefined,chosenSkill.id,rows[target].id,false,isLinkSkill(chosenSkill.id)?chosenPartner:null);
+       else record('skill',undefined,chosenSkill.id,rows[target].id,false,...(isLinkSkill(chosenSkill.id)?chosenPartners:[]));
      }
    }else if(phase==='spells'){
      if(k==='b'){
@@ -597,7 +622,12 @@ function create(cfg={}){
      const blink=e.id==='zoma'?zomaBlink>=0&&zomaBlink<68&&zomaBlink%17<10:fxAge>=0&&fxAge<28&&fxAge%7<4;
      if(box?.flash===u.id&&!reduced&&blink)continue;
      if(spellHit&&box.meraHit&&!reduced&&meraBlink>=0&&meraBlink<28&&meraBlink%7<4)continue;
-     enemyArt.drawEnemy(spellHit?hitContext:castContext,id,x,y);
+     const paint=spellHit?hitContext:castContext;
+     const display=(phase==='action'?box?.spectacle:currentSpectacle)?.find(entry=>entry.id===u.id);
+     if(display){
+       if(display.scale===1)display.source.draw(paint,display.x,display.y);
+       else {paint.save();paint.translate(display.x,display.y);paint.scale(display.scale,display.scale);display.source.draw(paint,0,0);paint.restore();}
+     }else enemyArt.drawEnemy(paint,id,x,y);
    }
    if(e.id!=='zoma')showHud();
    if(phase==='command'||phase==='target'||phase==='runMenu'||itemView()||spellView()||skillView()){

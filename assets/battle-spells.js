@@ -71,27 +71,29 @@ const dead=u=>hp(u)<=0||u?.condition==='dead';
 const unable=u=>dead(u)||u?.battleSeal===true||['paralyzed','sleep','asleep','confused','silenced'].includes(u?.condition)||u?.spellSilenced===true;
 const living=rows=>rows.filter(u=>!dead(u));
 const spellCost=(s,caster)=>s.effect==='allMpDamage'?Math.max(1,Math.floor(Number(caster.mp)||0)):s.mp;
-function list(actor){
+function list(actor,round=actor?.linkTurn){
  if(!actor)return [];
  const job=globalThis.DQ3JobMastery?.spellBase(actor.job)||actor.job;
  const planned=Array.isArray(actor.spells)?new Set(actor.spells.map(lookup).filter(Boolean).map(v=>v.id)):null;
  return Object.values(catalog).filter(s=>planned?planned.has(s.id):(s.level[job]??Infinity)<=Math.max(1,Number(actor.level)||1))
  .sort((a,b)=>rank(actor.battleSpellJob??actor.job,a.name)-rank(actor.battleSpellJob??actor.job,b.name)||(a.level[job]??999)-(b.level[job]??999))
- .map(s=>{const mp=spellCost(s,actor);return {...s,mp,enabled:!unable(actor)&&(Number(actor.mp)||0)>=mp};});
+ .map(s=>{const mp=s.effect==='allMpDamage'?spellCost(s,actor):(globalThis.DQ3_LINK_SUPPORT?.mpCost(actor,spellCost(s,actor),round)??spellCost(s,actor));return {...s,mp,enabled:!unable(actor)&&(Number(actor.mp)||0)>=mp};});
 }
 const sortBook=(rows,actor)=>rows.sort((a,b)=>rank(actor?.battleSpellJob??actor?.job,a.name)-rank(actor?.battleSpellJob??actor?.job,b.name));
-function command({party=[],actor}){return list(typeof actor==='string'?party.find(x=>x.id===actor):actor);}
+function command({party=[],actor,round}){return list(typeof actor==='string'?party.find(x=>x.id===actor):actor,round);}
 function normalize(input={}){
  const {party=[],groups=[],command={}}=input;
  const caster=input.caster??input.actor;
  return {...input,party,groups,caster:typeof caster==='string'?party.find(x=>x.id===caster):caster,
   spellId:input.spellId??input.spell?.id??input.spell??command.spell,targetId:input.targetId??command.target,groupId:input.groupId??command.group};
 }
+const echoToken=Symbol("linkSpellEcho");
 function validate(input){
- const {caster,party,groups,spellId,targetId,groupId}=normalize(input);
+ const {caster,party,groups,spellId,targetId,groupId,round,linkEcho}=normalize(input);
  const fail=(reason,spell)=>({ok:false,reason,spell});
  if(!caster||unable(caster))return fail('caster');
- const spell=list(caster).find(s=>s.id===lookup(spellId)?.id);
+ let spell=list(caster,round).find(s=>s.id===lookup(spellId)?.id);
+ if(linkEcho===echoToken&&spell)spell={...spell,mp:0};
  if(!spell)return fail('not-learned');
  if((Number(caster.mp)||0)<spell.mp)return fail('mp',spell);
  if(spell.target==='member'){
@@ -169,6 +171,10 @@ function cast(input={}){
    if(redirect.blocked){notify('spell-special',redirect.target||u,{kind:'iron-hit'});notifiedFailure=true;continue;}
    if(redirect.target)u=redirect.target;
   }
+  const support=globalThis.DQ3_LINK_SUPPORT;
+  if((foeRows.includes(u)||u===caster&&foeRows.length)&&support?.immune(u,args.round??1)){
+   notify('spell-fail',u,{reason:'resisted'});notifiedFailure=true;continue;
+  }
   const specialFoe=['zoma','king-hydra','baramos-bros','baramos-zombie','baramos','orochi','boss-troll'].some(id=>u.id?.startsWith(id+':'));
   const bossProtection=specialFoe&&['banish','death','confuse','sleep','seal','blind'].includes(s.element);
   const resisted=()=>args.nativeResistance?.(u,s.element,rng)
@@ -186,11 +192,11 @@ function cast(input={}){
    const power=caster.side==='enemy'&&Array.isArray(span)&&span.length===2&&span.every(Number.isInteger)&&span[0]>=0&&span[1]>=span[0]&&span[1]<=999?{min:span[0],max:span[1]}:s;
    const rolled=eff==='allMpDamage'?s.mp*2:amount(power,rng);
    const powered=eff!=='allMpDamage'&&(caster.battleMagicBoostUntil??0)>=(args.round??1)?rolled*2:rolled;
-   const turn=args.round??1,fieldBonus=s.element==='fire'&&(u.battleFireLink?.until??0)>=turn?1.25:1;
-   const base=mitigateMagic(u,powered*fieldBonus,turn);
+   const turn=args.round??1,fieldBonus=(s.element==='fire'&&(u.battleFireLink?.until??0)>=turn||(u.battleElementField?.until??0)>=turn&&u.battleElementField.elements.includes(s.element))?1.25:1;
+   const base=mitigateMagic(u,(eff==='allMpDamage'?powered:(support?.spellDamage(caster,powered,turn)??powered))*fieldBonus,turn);
    const d=globalThis.DQ3_WAR_RESEARCH?.stanceDamage(u,base,turn)??base;u.hp=Math.max(0,hp(u)-d);
    notify('spell-damage',u,{damage:d,amount:d,remainingHp:u.hp});
-   if(!u.hp){u.condition='dead';emit('knockout',{actor:u.id,spell:s.id});}
+   if(!u.hp){u.condition='dead';emit('knockout',{actor:u.id,spell:s.id});if(support?.onKnockout(u,turn))notify('spell-status',u,{condition:'revived',status:'revived',remainingHp:u.hp});}
    affected.push(u.id);continue;
   }
   if(eff==='heal'||eff==='fullHeal'){
@@ -252,7 +258,11 @@ function cast(input={}){
   if(stat&&delta){notify('spell-buff',u,{stat,amount:delta,delta});affected.push(u.id);}
  }
  if(!affected.length&&!notifiedFailure&&rows.every(v=>!v?.resistances?.[s.element]))notify('spell-fail',null,{reason:'no-effect'});
- return {ok:true,spell:s,spent:s.mp,affected};
+ if(args.linkEcho!==echoToken&&eff!=='allMpDamage'&&(eff.includes('Damage')||eff==='heal'||eff==='fullHeal')&&globalThis.DQ3_LINK_SUPPORT?.extraSpell(caster,args.round??1)){
+  const again=cast({...args,linkEcho:echoToken,emit:(type,x)=>{if(type!=='spell-no-target')emit(type,x);}});
+  affected.push(...(again.affected??[]));
+ }
+ return {ok:true,spell:s,spent:s.mp,affected:[...new Set(affected)]};
 }
 function mitigateMagic(u,damage,turn=1){
  const vulnerable=(u?.battleSpellFrailtyUntil??0)>=turn?1+.25*(u.battleSpellFrailtyStages||1):1;
@@ -293,8 +303,8 @@ function clearPolkaDefense(target){
  target.defense=Math.max(0,target.defense-mark.gain);delete target.battlePolkaDefense;return true;
 }
 function removeBuffs(target){
- let done=target.battlePolka!=null||target.battlePolkaDefense!=null||target.battleHolyPrayerUntil!=null||target.battleLambdaUntil!=null;
- delete target.battleLambdaUntil;
+ let done=target.linkSupport!=null||target.battlePolka!=null||target.battlePolkaDefense!=null||target.battleHolyPrayerUntil!=null||target.battleLambdaUntil!=null;
+ delete target.battleLambdaUntil;delete target.linkSupport;delete target.linkTurn;
  delete target.battleHolyPrayerUntil;
  delete target.battleHeroDance;delete target.battlePolka;delete target.battlePolkaDefense;
  if(target.battleBeastUntil!=null){delete target.battleBeastFrom;delete target.battleBeastUntil;done=true;}
