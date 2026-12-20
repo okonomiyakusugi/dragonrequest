@@ -81,7 +81,9 @@ const expanded=Object.freeze(Object.fromEntries([
  ['beast-mode','ビーストモード','monster-wrangler',8,30,'self','beast',0],
  ['hire-army','ぐんたいよび','merchant',7,1,'all','army',0],
  ['love-whip','あいのムチ','monster-wrangler',6,5,'group','loveWhip',1],
- ['rekko-link','れっこういっせん','fighter',7,0,'enemy','rekkoLink',0]
+ ['rekko-link','れっこういっせん','fighter',7,0,'enemy','rekkoLink',0],
+ ['gospel-link','ゴスペルソング','hero',7,0,'party','gospelLink',0,{'vocation-hero':7}],
+ ['fire-link','かえんじん','thief',6,0,'all','fireLink',0]
 ].map(([id,label,job,rank,mp,target,mode,n,other={}])=>[id,Object.freeze({id,label,job,rank,mp,target,kind:'expanded',mode,n,ranks:Object.freeze({[job]:rank,...other})})])));
 const catalog=Object.freeze({...hdCatalog,...fighterCatalog,...warriorCatalog,...expanded});
 const rankFor=(s,job)=>s.ranks?.[job]??(s.id==='warrior-double'&&['hero','vocation-hero'].includes(job)?6:s.job===job?s.rank??hdRanks[s.id]:null);
@@ -96,7 +98,7 @@ const humanoidNames=new Set(['まほうつかい','げんじゅつし','エビ�
 const humanoid=t=>humanoidNames.has(t.name);
 const skillFor=(s,a)=>s?.id==='hire-army'?{...s,mp:a?.job==='merchant'&&!(a.maxMp>0)&&!(a.mp>0)?0:s.mp,gold:armyGold(a)}:s?.id==='falcon-four'&&nonmagic.has(a?.job)?{...s,mp:0,limited:true}:s?.mode==='sacrifice'?{...s,mp:a?.mp??0}:s?.kind==='expanded'&&nonmagic.has(a?.job)?{...s,mp:0}:s;
 const hdSkills=(a,{hd=true,fighter=hd}={})=>a?Object.values(catalog).filter(s=>{
- if(a.battleSpentSkills?.includes(s.id)||s.id==='rekko-link'&&a.battleLinkUsed)return false;
+ if(a.battleSpentSkills?.includes(s.id)||isLinkSkill(s.id)&&a.battleLinkUsed)return false;
  const ranked=s.rank!=null;
  if(ranked?!fighter:!hd&&!fighter)return false;
  if(Array.isArray(a.debugSkills))return a.debugSkills.includes(s.id);
@@ -109,11 +111,13 @@ const fighterSkills=a=>masterySkills(a).filter(s=>s.job==='fighter');
 const skillDefinitions=()=>Object.values(catalog).map(s=>({id:s.id,label:s.label,job:s.job,...(s.rank!=null?{rank:s.rank,wins:requiredWins(s)}:{})}));
 // Stances expire when the round ends and do not alter save stats.
 const skillPriority=id=>id==='great-guard'||id==='stand-in'||id==='deflect'?1.5:id==='reckless-strike'?1:id==='warrior-gust'?.5:0;
-const protectionSkills=Object.freeze(['stand-in','tailwind','great-guard','deflect','beast-mode','hire-army','love-whip','rekko-link']);
-const isLink=cmd=>cmd?.type==='skill'&&cmd.skill==='rekko-link';
-function canLinkPartner(a){
- return !!a&&aliveToRepeat(a)&&!a.battleLinkUsed&&(Array.isArray(a.debugSkills)?a.debugSkills.includes('rekko-link'):
-  a.job==='sage'&&(a.masteryWins?.sage??0)>=(jobWins('sage',6)??Infinity)||a.job==='fighter'&&(a.masteryWins?.fighter??0)>=(jobWins('fighter',8)??Infinity));
+const protectionSkills=Object.freeze(['stand-in','tailwind','great-guard','deflect','beast-mode','hire-army','love-whip','rekko-link','gospel-link','fire-link']);
+const partners=Object.freeze({'rekko-link':{sage:6,fighter:8},'gospel-link':{cleric:6,sage:6},'fire-link':{hero:4,'vocation-hero':4}});
+const isLinkSkill=id=>Object.hasOwn(partners,id);
+const isLink=cmd=>cmd?.type==='skill'&&isLinkSkill(cmd.skill);
+function canLinkPartner(a,id='rekko-link'){
+ return !!a&&isLinkSkill(id)&&aliveToRepeat(a)&&!a.battleLinkUsed&&(Array.isArray(a.debugSkills)?a.debugSkills.includes(id):
+  (a.masteryWins?.[a.job]??0)>=(jobWins(a.job,partners[id][a.job])??Infinity));
 }
 function validateLinks(commands,actors,turn,special){
  const by=new Map(commands.map(v=>[v?.actor,v]));
@@ -121,7 +125,7 @@ function validateLinks(commands,actors,turn,special){
  for(const c of commands){
   if(!isLink(c))continue;
   const actor=actors.find(v=>v.id===c.actor),p=actors.find(v=>v.id===c.partner);
-  if(!actor||!aliveToRepeat(actor)||actor===p||!canLinkPartner(p)||special?.immune(p,turn)||special?.dragon(p,turn)||used.has(p.id)||by.get(p.id)?.type!=='linkWait'||by.get(p.id)?.leader!==actor.id)throw new TypeError('Invalid link partner');
+  if(!actor||!aliveToRepeat(actor)||actor===p||!canLinkPartner(p,c.skill)||special?.immune(p,turn)||special?.dragon(p,turn)||used.has(p.id)||by.get(p.id)?.type!=='linkWait'||by.get(p.id)?.leader!==actor.id)throw new TypeError('Invalid link partner');
   used.add(p.id);
  }
  for(const c of commands)if(c?.type==='linkWait'&&!used.has(c.actor))throw new TypeError('Unpaired link command');
@@ -156,12 +160,30 @@ function executeSkill(c,op,{party,foes,groupWithTargets,living,rnd,add,rules,sna
   if(c.mp<h.mp){add('hd-skill-mp',{actor:c.id});return;}
   if(h.mode==='sacrifice'&&!party.some(a=>a.id!==c.id))return;
   if(h.gold&&!treasury?.spend(h.gold)){add('hd-skill-gold',{actor:c.id,needed:h.gold});return;}
-  if(h.mode==='rekkoLink'){
+  if(isLinkSkill(h.id)){
     const partner=party.find(p=>p.id===op.partner),chosen=foes.find(t=>t.id===op.target);
     const target=chosen?.hp>0?chosen:living(groupWithTargets(chosen?.group)?.members??[])[0];
-    if(!target||!canLinkPartner(partner)||special?.immune(partner,turn)||special?.dragon(partner,turn)||special&&!special.canAct(partner,[...party,...foes],turn)){add('link-fail',{actor:c.id,partner:op.partner});return;}
+    if(h.target==='enemy'&&!target||!canLinkPartner(partner,h.id)||special?.immune(partner,turn)||special?.dragon(partner,turn)||special&&!special.canAct(partner,[...party,...foes],turn)){add('link-fail',{actor:c.id,partner:op.partner});return;}
     c.battleLinkUsed=partner.battleLinkUsed=true;
-    add('link-begin',{actor:c.id,partner:partner.id,target:target.id,name:h.label});
+    add('link-begin',{actor:c.id,partner:partner.id,target:target?.id,name:h.label});
+    if(h.mode==='gospelLink'){
+     for(const recipient of living(party)){
+      if(special?.immune(recipient,turn))continue;
+      const gain=Math.min(recipient.maxHp-recipient.hp,Math.floor(recipient.maxHp*.4));
+      if(gain>0){recipient.hp+=gain;add('hd-heal',{actor:c.id,target:recipient.id,amount:gain,remainingHp:recipient.hp});}
+      const old=recipient.condition;let dirty=false;
+      if(['poison','paralyzed','sleep','asleep','confused','silenced','blind'].includes(old)){recipient.condition='normal';dirty=true;}
+      for(const k of ['battleSleep','battleConfused','battleSeal','spellSilenced','blinded','battleSpellFrailtyUntil','battleSpellFrailtyStages'])if(Object.hasOwn(recipient,k)){delete recipient[k];dirty=true;}
+      if(dirty)add('spell-status',{actor:c.id,target:recipient.id,condition:'normal',status:'cured',previous:old});
+     }return;
+    }
+    if(h.mode==='fireLink'){
+     const base=Math.min(110,12+Math.floor(((c.level??1)+(partner.level??1))*.65));
+     for(const t of living(foes))if(!special?.immune(t,turn)){
+      const old=t.battleFireLink;t.battleFireLink={until:Math.max(turn+2,old?.until??0),power:Math.max(base,old?.power??0),actor:c.id};
+     }
+     add('link-field',{actor:c.id});return;
+    }
     if(special?.immune(target,turn)){add('spell-special',{actor:c.id,target:target.id,kind:'iron-hit'});return;}
     for(const [i,a] of [c,partner].entries()){
      if(!target.hp)break;
@@ -419,6 +441,18 @@ function executeSkill(c,op,{party,foes,groupWithTargets,living,rnd,add,rules,sna
       if(h.kind!=='assassin'||!ok||t.hp)announce(t,h.kind,h.kind==='assassin'?false:ok);
     }
   }
+}
+function finishFireLink(foes,turn,add,special){
+ let announced=false;
+ for(const t of foes){
+  const field=t.battleFireLink;if(!field||field.until<turn||!t.hp||special?.immune(t,turn))continue;
+  const scale=[1,.8,.45,0][Math.min(3,Math.max(0,t.resistances?.fire??0))]??1;
+  const damage=Math.min(t.hp,Math.floor(/メタル/.test(t.name)?0:field.power*scale));
+  if(!damage)continue;
+  if(!announced){add('link-field-hit',{actor:field.actor});announced=true;}
+  t.hp-=damage;add('hd-hurt',{actor:field.actor,target:t.id,damage,remainingHp:t.hp});
+  if(!t.hp){t.condition='dead';add('knockout',{actor:t.id});}
+ }
 }
 function finishSkills(party,turn,add){
  for(const a of party)if(a.hp>0&&Number.isInteger(a.battleMpFocusStart)&&a.battleMpFocusStart<=turn&&a.battleMpFocusEnd>=turn){
@@ -764,6 +798,7 @@ function createBattle(cfg={}){
        }
      }
    }
+   if(living(party).length)finishFireLink(foes,turn,add,special);
    if(!living(party).length)result('defeated');
    else if(!living(foes).length)result(cfg.nativeAllFled&&foes.every(f=>voluntarilyFled.has(f.id))?'enemies-fled':'victory');
    else {
@@ -817,7 +852,7 @@ const observations=Object.freeze({
  slimeCrowSample:Object.freeze({fieldX:170,fieldY:224,slimeHp:Object.freeze([8,6]),crowHp:Object.freeze([8]),goldTotal:6,experienceTotal:13,heroFinalHp:3}),
  notes:'Early replay confirms candidate species and one group sample. No original zone table, encounter rate, escape odds, multi-party reward division, AI or damage formula implied.',
 });
-const api=Object.freeze({hdSkills,fighterSkills,masterySkills,skillDefinitions,executeSkill,finishSkills,stanceDamage,skillPriority,protectionSkills,coverTarget,breathTarget,deflectTarget,beastActionCount,initiativeActor,aliveToRepeat,canLinkPartner,validateLinks,createBattle,createEncounterSampler,provisionalRules:APPROX,observations});
+const api=Object.freeze({hdSkills,fighterSkills,masterySkills,skillDefinitions,executeSkill,finishSkills,stanceDamage,skillPriority,protectionSkills,coverTarget,breathTarget,deflectTarget,beastActionCount,initiativeActor,aliveToRepeat,canLinkPartner,isLinkSkill,validateLinks,finishFireLink,createBattle,createEncounterSampler,provisionalRules:APPROX,observations});
 g.DQ3_WAR_RESEARCH=api;
 if(typeof module!=='undefined')module.exports=api;
 })(globalThis);
