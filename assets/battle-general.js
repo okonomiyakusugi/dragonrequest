@@ -96,7 +96,8 @@ const expanded=Object.freeze(Object.fromEntries([
  ['super-roulette','スーパールーレット','hero',7,0,'party','superRoulette',0,{'vocation-hero':7,thief:7,fighter:7}],
  ['fairy-polka','ようせいのポルカ','hero',8,0,'party','fairyPolka',0,{'vocation-hero':8,cleric:8,fighter:8}],
  ['shadow-link','シャドウアタック','thief',3,0,'enemy','shadowLink',0,{hero:3,'vocation-hero':3}],
- ['mera-hurricane','メラハリケーン','hero',4,0,'group','meraHurricane',0,{'vocation-hero':4,dancer:4,jester:5,superstar:3}]
+ ['mera-hurricane','メラハリケーン','hero',4,0,'group','meraHurricane',0,{'vocation-hero':4,dancer:4,jester:5,superstar:3}],
+ ['rose-hurricane','ローズハリケーン','hero',7,0,'all','roseHurricane',0,{'vocation-hero':7,sage:7,dancer:7,superstar:6}]
 ].map(([id,label,job,rank,mp,target,mode,n,other={}])=>[id,Object.freeze({id,label,job,rank,mp,target,kind:'expanded',mode,n,ranks:Object.freeze({[job]:rank,...other})})])));
 const catalog=Object.freeze({...hdCatalog,...fighterCatalog,...warriorCatalog,...expanded});
 const rankFor=(s,job)=>s.ranks?.[job]??(s.id==='warrior-double'&&['hero','vocation-hero'].includes(job)?6:s.job===job?s.rank??hdRanks[s.id]:null);
@@ -124,17 +125,17 @@ const fighterSkills=a=>masterySkills(a).filter(s=>s.job==='fighter');
 const skillDefinitions=()=>Object.values(catalog).map(s=>({id:s.id,label:s.label,job:s.job,...(s.rank!=null?{rank:s.rank,wins:requiredWins(s)}:{})}));
 // Stances expire when the round ends and do not alter save stats.
 const skillPriority=id=>id==='great-guard'||id==='stand-in'||id==='deflect'?1.5:id==='lullaby-link'?1.25:id==='reckless-strike'?1:id==='warrior-gust'?.5:0;
-const protectionSkills=Object.freeze(['stand-in','tailwind','great-guard','deflect','beast-mode','hire-army','love-whip','rekko-link','gospel-link','fire-link','metal-link','wave-link','medroa-link','sleep-link','gospel-sword','cross-burst','lullaby-link','swift-link','hero-dance','super-roulette','fairy-polka','shadow-link','mera-hurricane']);
-const partners=Object.freeze({'rekko-link':{sage:6,fighter:8},'gospel-link':{cleric:6,sage:6},'fire-link':{hero:4,'vocation-hero':4},'metal-link':{hero:7,'vocation-hero':7},'wave-link':{hero:6,'vocation-hero':6},'medroa-link':{sage:8,hero:8,'vocation-hero':8},'sleep-link':{hero:6,'vocation-hero':6,warrior:8},'gospel-sword':{mage:6,sage:6},'cross-burst':{cleric:8,sage:8},'lullaby-link':{hero:6,'vocation-hero':6},'swift-link':{thief:7,hero:7,'vocation-hero':7},'hero-dance':{hero:6,'vocation-hero':6,dancer:6,jester:7,superstar:5},'super-roulette':{hero:7,'vocation-hero':7,thief:7,fighter:7},'fairy-polka':{hero:8,'vocation-hero':8,cleric:8,fighter:8},'shadow-link':{thief:3,hero:3,'vocation-hero':3},'mera-hurricane':{hero:4,'vocation-hero':4,dancer:4,jester:5,superstar:3}});
+const protectionSkills=Object.freeze(['stand-in','tailwind','great-guard','deflect','beast-mode','hire-army','love-whip','rekko-link','gospel-link','fire-link','metal-link','wave-link','medroa-link','sleep-link','gospel-sword','cross-burst','lullaby-link','swift-link','hero-dance','super-roulette','fairy-polka','shadow-link','mera-hurricane','rose-hurricane']);
+const partners=Object.freeze({'rekko-link':{sage:6,fighter:8},'gospel-link':{cleric:6,sage:6},'fire-link':{hero:4,'vocation-hero':4},'metal-link':{hero:7,'vocation-hero':7},'wave-link':{hero:6,'vocation-hero':6},'medroa-link':{sage:8,hero:8,'vocation-hero':8},'sleep-link':{hero:6,'vocation-hero':6,warrior:8},'gospel-sword':{mage:6,sage:6},'cross-burst':{cleric:8,sage:8},'lullaby-link':{hero:6,'vocation-hero':6},'swift-link':{thief:7,hero:7,'vocation-hero':7},'hero-dance':{hero:6,'vocation-hero':6,dancer:6,jester:7,superstar:5},'super-roulette':{hero:7,'vocation-hero':7,thief:7,fighter:7},'fairy-polka':{hero:8,'vocation-hero':8,cleric:8,fighter:8},'shadow-link':{thief:3,hero:3,'vocation-hero':3},'mera-hurricane':{hero:4,'vocation-hero':4,dancer:4,jester:5,superstar:3},'rose-hurricane':{hero:7,'vocation-hero':7,sage:7,dancer:7,superstar:6}});
 const linkHero=a=>['hero','vocation-hero'].includes(a?.job);
 const linkPerformer=a=>['dancer','jester','superstar'].includes(a?.job);
 const isLinkSkill=id=>Object.hasOwn(partners,id);
-const linkCrewSize=id=>['super-roulette','fairy-polka'].includes(id)?3:2;
+const linkCrewSize=id=>['super-roulette','fairy-polka','rose-hurricane'].includes(id)?3:2;
 const linkIds=c=>[c?.partner,c?.partner2].filter(Boolean);
 const distinctLinkRoles=(id,list)=>{
  if(linkCrewSize(id)!==3)return true;
- const roles=list.map(a=>linkHero(a)?'hero':a?.job);
- const needed=id==='fairy-polka'?['hero','cleric','fighter']:['hero','thief','fighter'];
+ const roles=list.map(a=>linkHero(a)?'hero':id==='rose-hurricane'&&['dancer','superstar'].includes(a?.job)?'performer':a?.job);
+ const needed=id==='rose-hurricane'?['hero','sage','performer']:id==='fairy-polka'?['hero','cleric','fighter']:['hero','thief','fighter'];
  return roles.every(role=>needed.includes(role))&&new Set(roles).size===roles.length;
 };
 const rewardWithLinks=(award,party)=>party.some(a=>a.battleRoulette)?{...award,experience:award.experience*2,gold:award.gold*2}:award;
@@ -224,6 +225,21 @@ function executeSkill(c,op,{party,foes,groupWithTargets,living,rnd,add,rules,sna
       const chance=lastBoss?0:metalLinkFoe(target)?.85:[.95,.82,.6,0][tier];
       if(chance>0&&rnd()<chance){target.battleSleep=4;add('spell-status',{actor:c.id,target:target.id,condition:'sleep',status:'sleep'});}
       else add('spell-fail',{actor:c.id,target:target.id,reason:'resisted'});
+     }return;
+    }
+    if(h.mode==='roseHurricane'){
+     const performer=[c,...crew].find(a=>['dancer','superstar'].includes(a.job));
+     const tier=(t,key)=>Math.min(3,Math.max(0,Math.trunc(t.resistances?.[key])||0));
+     for(const t of living(foes)){
+      if(special?.immune(t,turn)){add('spell-special',{actor:performer.id,target:t.id,kind:'iron-hit'});continue;}
+      const scale=metalLinkFoe(t)?0:[1,.8,.45,0][tier(t,'wind')];
+      if(!scale){add('spell-fail',{actor:performer.id,target:t.id,reason:'resisted'});continue;}
+      const hit=linkedDamage(performer,t,stanceDamage(t,2*scale*rules.damage(snapshot(performer),snapshot(t),rnd()),turn));
+      const boss=/^(?:zoma|baramos(?:-bros|-zombie)?|king-hydra|orochi|boss-troll)(?::|$)/.test(t.id);
+      if(hit&&t.hp&&!boss&&!t.battleConfused&&rnd()<[.75,.5,.25,0][tier(t,'confuse')]){
+       t.battleConfused=true;
+       add('spell-status',{actor:performer.id,target:t.id,condition:'confused',status:'confused'});
+      }
      }return;
     }
     if(h.mode==='meraHurricane'){
