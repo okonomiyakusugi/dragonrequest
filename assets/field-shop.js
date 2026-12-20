@@ -87,10 +87,11 @@ function create(cfg={}){
   if(phase==='sellList')return who(ownerId)?.items||[];
   return [];
  }
+ const gearPreview=()=>['buyList','bargainList'].includes(phase)?g.DQ3FieldInventory?.shopPreview(def.stock[cursor]?.item,party()):null;
  function view(){return {shop:def?.id||null,kind:def?.kind||null,phase,cursor,ownerId,stocked,
   active:active(),gold:gold(),messageId,lines:dialogue.slice(),choices:choices().slice(),
   stock:def?.stock.map(x=>({...x,price:def.kind==='bargain'?x.price*(16>>haggle):x.price}))||[],pending:pending?{...pending}:null,lastTransaction:lastTransaction?{...lastTransaction}:null,
-  yesNo:confirmPhases.has(phase),elapsed,native566:timedShop()&&messageId===566};}
+  preview:gearPreview(),yesNo:confirmPhases.has(phase),elapsed,native566:timedShop()&&messageId===566};}
  function commit(p,newGold,change){
    if(!Number.isSafeInteger(newGold)||newGold<0||p.some(a=>a.items.length>capacity))return false;
    if(cfg.commit?.({party:p.map(clean),gold:newGold,transaction:change})===false)return false;
@@ -212,6 +213,7 @@ function create(cfg={}){
    def.stock.forEach((r,i)=>{const y=32+i*16,n=number(def.kind==='bargain'?r.price*(16>>haggle):r.price);text(r.item,48,y);text(n,152-n.length*8,y);});if(phase==='buyList'||phase==='bargainList')tri(40,32+cursor*16);}
   box(48,144,160,80);(presentation.lines||dialogue).slice(-4).forEach((l,i)=>text(l,56,160+i*16));
   if(!revealed)return view();
+  g.DQ3FieldInventory?.drawShopPreview(gearPreview(),{box,text,sign:helpers.sign});
   if(confirmPhases.has(phase)){box(160,48,48,48);choices().forEach((v,i)=>text(v,176,64+i*16));tri(168,64+cursor*16);}
   if(phase==='itemGreeting'){box(160,48,64,48);choices().forEach((v,i)=>text(v,176,64+i*16));tri(168,64+cursor*16);}
   if(phase==='buyWho'||phase==='sellWho'||phase==='sellList'){const opts=choices(),x=phase==='sellList'?144:72,y=phase==='sellList'?16:48;
