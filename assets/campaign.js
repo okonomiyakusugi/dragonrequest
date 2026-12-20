@@ -167,6 +167,18 @@
   'r31:11,9':['url',36,[14,8]],'r36:14,8':['r',31,[11,9]],
   'r28:11,12':['l',151,[12,1]],'r151:12,1':['url',28,[11,12]]
  };
+ // Open sky on the Pyramid summit is a drop, not a solid wall. Use
+ // the room's fall attribute, including its sky fill just beyond the map.
+ // Other maps can share this attribute but have their own drop destinations.
+ const pyramidDropDirections={up:[0,-1],right:[1,0],down:[0,1],left:[-1,0]};
+ function pyramidDrop(room,x,y,dir,q){
+   if(room!=='r213'||!pyramidDropDirections[dir])return null;
+   const m=data.rooms[room], [dx,dy]=pyramidDropDirections[dir], px=x-dx, py=y-dy;
+   if(px<0||py<0||px>=m.w||py>=m.h)return null;
+   const from=tile(room,px,py,q),to=tile(room,x,y,q);
+   if((m.properties[from&31]&0x80)||(m.properties[from&31]&15)===7||(m.properties[to&31]&15)!==7)return null;
+   return {...field(34+dx,117+dy),dir,cut:'giagaDrop'};
+ }
  function out(room,x,y,dir){
   if(room==='r228'&&x===0&&y===13&&dir==='left')return {...field(202,101),dir:'left'};
   if(room==='r62'&&y===44&&x===13)return field(203,101);
@@ -214,6 +226,7 @@
   return null;
  }
  function allows(room,x,y,q,dir){
+  if(pyramidDrop(room,x,y,dir,q))return true;
   const tower=globalThis.DQ3FirstKandata;
   if(tower?.boundary(room,x,y,dir,q))return true;
   if(room==='r236'&&y>=7&&y<=8&&(x===-1&&dir==='left'||x===14&&dir==='right'))return true;
@@ -230,6 +243,7 @@
  }
  function transition(s){
    const {room,x,y,dir}=s;
+   const pyramid=pyramidDrop(room,x,y,dir,s.quest);if(pyramid)return pyramid;
    const tower=globalThis.DQ3FirstKandata?.boundary(room,x,y,dir,s.quest);
    if(tower)return tower;
    const reeve=globalThis.DQ3Reeve?.transition(s);
