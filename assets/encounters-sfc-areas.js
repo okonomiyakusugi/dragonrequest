@@ -22,6 +22,7 @@
  const rockCave=area(39,[90,100,116,99,94,105],116);
  const fiendCave=area(57,[122,103,121,123,119],123);
  const fieldZones=Object.freeze({
+   'romaria':area(7,[12,11,7,13,15,27],14),
    'upper-sea':area(23,[63,65,64,69,66],66),
    'upper-sea-dama-sue-tedon':area(21,[40,67,64,65],73),
    'upper-sea-volcano':area(29,[85,65,67,73,69,68],85),
@@ -69,6 +70,9 @@
    if(Object.hasOwn(zones,loc.room))return loc.room;
    if(loc.room!=='surface'||!Number.isInteger(loc.x)||!Number.isInteger(loc.y)||![1,2,3,4,5,6,7].includes(loc.terrain))return null;
    const {x,y}=loc;
+   // Same settlement envelope as the existing local FC comparison.
+   // Species follow the SFC list; it is not a measured SFC encounter grid.
+   if((x>=49&&x<=55&&y>=87&&y<=94)||(x===48&&y>=91&&y<=94))return 'romaria';
    // Bounded FC coordinates near the settlement (113/114,153). SFC
    // roster names are the reference; grid boundary is provisional.
    if(x>=110&&x<=121&&y>=149&&y<=152)return 'baharata-north';
@@ -99,7 +103,7 @@
        const id=pool[Math.floor(rng()*pool.length)];
        const monster=provider?.record(id);
        if(!monster?.art)return {kind:'unhandled',id};
-       const count=monster.maxHP<=24?1+Math.floor(rng()*3):1+Math.floor(rng()*2);
+       const count=zone==='romaria'&&id===27?1:monster.maxHP<=24?1+Math.floor(rng()*3):1+Math.floor(rng()*2);
        recipe=Array(count).fill(id);
      }
      // An unresolved art slot is terminal; no silent substitution or reroll.
