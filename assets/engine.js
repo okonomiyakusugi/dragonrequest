@@ -113,7 +113,7 @@
     const nativeSampler=opt.encounters!==false&&opt.nativeEncounters===true?nativeEncounterRules?.create({rng:opt.encounterRandom??opt.battleRandom}):null;
     const quest=globalThis.DQ3Quest,ramia=globalThis.DQ3Ramia,ghost=globalThis.DQ3GhostField;
     const lowerWorld=globalThis.DQ3World?.lower;
-    const endor=globalThis.DQ3EndorCasino;
+    const endor=globalThis.DQ3EndorCasino,counters=globalThis.DQ3EndorCounters;
     const maps={...(lowerWorld?{lower:{name:"アレフガルド",w:lowerWorld.w,h:lowerWorld.h,pad:0,image:"./assets/surface-atlas.png"}}:{}),...(raw.rooms||raw),...(campaign?.rooms||{}),...(endor?.rooms||{}),...(ext?{surface:ext.surfaceMap}:{})};
     const gfx=opt.gfx||globalThis.DQ3GFX||globalThis.DQ3_GFX||{};
     const text=opt.text||globalThis.DQ3_TEXT||{};
@@ -225,7 +225,7 @@
       const v=['nativeShop','church','dama','vault'].includes(fieldPanel?.kind)?fieldPanel.api.view():s.mode==='guild'?guild?.view():s.mode==='registration'?registration?.view():shop?.state();
       if(!v||!panelReveal){panelReveal?.clear();return v;}
       const key=JSON.stringify([s.mode,v.mode??v.phase,v.messageId,v.page??0,v.lines]);
-      panelReveal.sync(key,v.lines,{carry:s.mode==='shop'||s.mode==='registration'});
+      panelReveal.sync(key,v.lines,{carry:s.mode==='shop'||s.mode==='registration',nativePrint:true});
       return v;
     }
     // The original pulse cue belongs to newly revealed quoted speech.
@@ -618,11 +618,11 @@
     const syncMain=()=>{
       if(!dlg){mainReveal?.clear();return;}
       const p=dlg.pages[s.page];
-      if(p.cue)sound(p.cue);
+      if(p.cue&&!(p.cueAt>0))sound(p.cue);
       // Captured throne pages retain 2/1/1 preceding rows when scrolling.
       const retain=!!p.carry||(s.event==='king'&&[3,6,9].includes(s.page));
       dlg.voiceCarry=dlg.pages.slice(0,s.page).reduce((voice,prior)=>speakMode(prior.lines,voice),!!p.voiceCarry);
-      mainReveal?.sync(p,p.lines,{budget:p.rows?.length?maxChars(p):null,carry:retain,slotWidth:p.rows?.length?18:0});
+      mainReveal?.sync(p,p.lines,{budget:p.rows?.length?maxChars(p):null,carry:retain,slotWidth:p.rows?.length?18:0,nativePrint:s.event!=='story',rawRows:p.rows});
     };
     const visibleChars=()=>opt.fastText?Infinity:mainReveal?.visibleCount()??Math.floor(dlg.age/1.35);
     // Rev 0A original capture moves from first narration to mother on black,
@@ -678,7 +678,7 @@
     }
     function advance(answer,manual=false){
       const p=dlg.pages[s.page];
-      if(!readyDialogue())return;
+      if(!readyDialogue()||p.cueAt>dlg.age)return;
       if(s.event==='king'&&s.page===7&&!s.flags.reward){
         s.gold+=50;s.items.push('たびびとのふく','こんぼう','こんぼう','ひのきのぼう');s.flags.reward=true;
       }
@@ -1518,7 +1518,7 @@
           if(target.state!=='ready'&&target.state!=='empty')return false;
           expectedBookRaw=target.raw??null;
         }
-        const data={version:1,origin,discoveredJobs:[...discoveredJobs],...(s.heroCareer?{heroCareer:s.heroCareer}:{}),...(Object.keys(masteryRecord).length?{masteryRecord}:{}),...(s.fieldRescue?.length?{fieldRescue:globalThis.DQ3FieldRescue.restore(s.fieldRescue)}:{}),...(s.sneakSteps>0?{sneakSteps:boundedSneak(s.sneakSteps)}:{}),...(s.rotoTitle?{rotoTitle:true}:{}),quest:s.quest,party:snapshot,reserveBag:reserve?.restore(s.reserveBag)||[],vault:globalThis.DQ3FieldVault?.normalize(s.vault),vaultMerchantMigrated:s.vaultMerchantMigrated===true,vaultPending:s.vaultPending?.slice(),hero:{
+        const data={version:1,origin,casinoCoins:counters?.normalize(s.casinoCoins)??0,discoveredJobs:[...discoveredJobs],...(s.heroCareer?{heroCareer:s.heroCareer}:{}),...(Object.keys(masteryRecord).length?{masteryRecord}:{}),...(s.fieldRescue?.length?{fieldRescue:globalThis.DQ3FieldRescue.restore(s.fieldRescue)}:{}),...(s.sneakSteps>0?{sneakSteps:boundedSneak(s.sneakSteps)}:{}),...(s.rotoTitle?{rotoTitle:true}:{}),quest:s.quest,party:snapshot,reserveBag:reserve?.restore(s.reserveBag)||[],vault:globalThis.DQ3FieldVault?.normalize(s.vault),vaultMerchantMigrated:s.vaultMerchantMigrated===true,vaultPending:s.vaultPending?.slice(),hero:{
           gold:s.gold,hp:s.hp,mp:s.mp,experience:s.experience,items:[...s.items],equipment:[...s.equipment],equippedSlots:s.equippedSlots,condition:s.condition,seedMods:globalThis.DQ3FieldStatItems?.restore(s.heroSeedMods),growthStats:validGrowthStats(s.heroGrowthStats)?s.heroGrowthStats.slice():undefined,visited:s.visited?.slice(),crowTrace:s.flags.crowTrace===true
         }};
         if(!bookStore.write(slot,data,expectedBookRaw))return false;
@@ -1656,7 +1656,7 @@
       masteryRecord=jobMastery?.restore(d.masteryRecord,['hero',...guild.snapshot().roster.map(x=>x.id)])??Object.create(null);
       for(const wins of Object.values(masteryRecord))noteJobs(Object.keys(wins));
       const {gold,hp,mp,experience,items,crowTrace}=d.hero;
-      Object.assign(s,{gold,hp,mp,experience,items,heroGrowthStats:validGrowthStats(d.hero.growthStats)?d.hero.growthStats.slice():undefined,heroSeedMods:globalThis.DQ3FieldStatItems?.restore(d.hero.seedMods),reserveBag:reserve?.restore(d.reserveBag)||[],vault:globalThis.DQ3FieldVault?.normalize(d.vault),vaultMerchantMigrated:d.vaultMerchantMigrated===true,vaultPending:cleanVaultPending(d.vaultPending),equipment:Array.isArray(d.hero.equipment)?d.hero.equipment.filter(i=>typeof i==='string'&&items.includes(i)).slice(0,8):initialEquipment.filter(i=>items.includes(i)),condition:d.hero.condition??null,equippedSlots:Array.isArray(d.hero.equippedSlots)?d.hero.equippedSlots.filter(i=>Number.isInteger(i)&&i>=0&&i<items.length):undefined,quest:quest?.restore(d.quest)||{},complete:true,
+      Object.assign(s,{gold,casinoCoins:counters?.normalize(d.casinoCoins)??0,hp,mp,experience,items,heroGrowthStats:validGrowthStats(d.hero.growthStats)?d.hero.growthStats.slice():undefined,heroSeedMods:globalThis.DQ3FieldStatItems?.restore(d.hero.seedMods),reserveBag:reserve?.restore(d.reserveBag)||[],vault:globalThis.DQ3FieldVault?.normalize(d.vault),vaultMerchantMigrated:d.vaultMerchantMigrated===true,vaultPending:cleanVaultPending(d.vaultPending),equipment:Array.isArray(d.hero.equipment)?d.hero.equipment.filter(i=>typeof i==='string'&&items.includes(i)).slice(0,8):initialEquipment.filter(i=>items.includes(i)),condition:d.hero.condition??null,equippedSlots:Array.isArray(d.hero.equippedSlots)?d.hero.equippedSlots.filter(i=>Number.isInteger(i)&&i>=0&&i<items.length):undefined,quest:quest?.restore(d.quest)||{},complete:true,
         aboard:false,checkpoint:false,escapeAnchor:null,visited:['aliahan',...new Set((Array.isArray(d.hero.visited)?d.hero.visited:[]).filter(id=>id!=='aliahan'&&spellDestinations.some(k=>k.id===id)))],flags:{audience:true,reward:true,wake:true,stairs:true,departed:true,escorted:true,travelClothes:true,crowTrace},
         goal:'開発版の記録から再開'});
       if(s.quest.shipBattle)s.quest.shipBattle=null;
@@ -1983,8 +1983,9 @@
       if(!dlg)s.mode=returnToMenu?'menu':'walk';
       emit();
     }
-    function fieldNotice(lines,after){
+    function fieldNotice(lines,after,cue){
       const pages=Array.isArray(lines[0])?lines.map(p=>({lines:p,blink:true})):[{lines,blink:true}];
+      if(cue)pages[0]={...pages[0],cue,cueAt:18};
       say('fieldNotice',()=>{
        after?.();if(fieldPanel&&!dlg){s.mode='fieldPanel';emit();}
       },pages);
@@ -2144,9 +2145,9 @@
       if(r.ok||r.cost>0)applyFieldParty(r.party);
       closeFieldPanel(false);
       const successfulRura=spellId==='rura'&&r.ok&&r.transition?.type==='return'&&!!r.transition.to?.room&&Array.isArray(r.transition.to.pos);
-      if(successfulRura)sound('rura-cast');
+      const castCue=r.spell?'fc-spell-cast':null;
       if(r.ok&&['r197','r195','r56'].includes(s.room)&&['door','time','invisible'].includes(r.stepEffect?.type)){
-       fieldNotice([...(r.lines||[]),'しかし　じゅもんは　かきけされた！']);return true;
+       fieldNotice([...(r.lines||[]),'しかし　じゅもんは　かきけされた！'],undefined,castCue);return true;
       }
       fieldNotice(r.lines?.length?r.lines:['しかし　なにもおこらなかった。'],()=>{
        if(r.ok&&r.stepEffect?.type==='repel'){s.repelSteps=r.stepEffect.steps||0;emit();}
@@ -2186,7 +2187,7 @@
         fieldNotice(lines?.length?lines:['しかし　なにも　おこらなかった！']);
        }
        if(r.ok&&r.transition)applyFieldWarp(r.transition.to,r.transition.type,successfulRura);
-      });
+      },castCue);
       return true;
     }
     const whistle=Object.freeze({id:'whistle',label:'くちぶえ',mp:0});
@@ -2808,7 +2809,7 @@
       if(s.quest.crownKing||!cabinet)return false;
       const flow=slot.create({
         machine:cabinet.machine,
-        getGold:()=>s.gold,setGold:gold=>{s.gold=gold;},cue:sound,
+        getGold:()=>counters?.normalize(s.casinoCoins)??0,setGold:coins=>{s.casinoCoins=counters?.normalize(coins)??0;},cue:sound,
         random:opt.slotRandom??Math.random,short:reducedMotion,
         leave:()=>{s.event=null;s.page=-1;clearInputs();closeFieldPanel();}
       });
@@ -2826,7 +2827,7 @@
       const table=bitmap('./assets/dq4-fc-poker-table.png'),cards=bitmap('./assets/dq4-fc-poker-cards.png');
       say('endor-poker-offer',yes=>{
         if(!yes)return;
-        const flow=ui.create({gold:s.gold,update:g=>{s.gold=g;},sound,rng:opt.pokerRandom,
+        const flow=ui.create({coins:counters?.normalize(s.casinoCoins)??0,unit:'コイン',maxCoins:counters?.MAX??999999,update:coins=>{s.casinoCoins=counters?.normalize(coins)??0;},sound,rng:opt.pokerRandom,
          leave:()=>{s.event=null;s.page=-1;clearInputs();closeFieldPanel();}
         });
         flow.input('a');
@@ -2837,6 +2838,30 @@
         emit();
       },[{lines:['＊「ここは　ポーカーのテーブルです。','　おたのしみに　なりますか？'],choice:true}]);
       return true;
+    }
+    function receiveCasinoPrize(item){
+      const rows=fieldParty();
+      const own=rows.find(r=>r.items.length<8);
+      if(own){own.items=[...own.items,item];return applyFieldParty(rows);}
+      if(addonBag&&reserve){
+        const r=reserve.receive(s.reserveBag,item);
+        if(r.ok){s.reserveBag=r.bag;return true;}
+      }
+      return false;
+    }
+    function tryEndorCounter(x,y){
+      const kind=endor?.counterAt?.(s.room,s.x,s.y,s.dir,x,y);
+      if(!kind||!counters)return false;
+      clearInputs();s.mode='fieldPanel';s.event='endor-'+kind;s.page=0;
+      const flow=counters.create({kind,get:()=>({gold:s.gold,coins:s.casinoCoins}),
+        set:({gold,coins})=>{s.gold=gold;s.casinoCoins=counters.normalize(coins);},
+        receive:receiveCasinoPrize,sound,
+        leave:()=>{s.event=null;s.page=-1;clearInputs();closeFieldPanel();}
+      });
+      fieldPanel={kind:'endor-counter',api:{view:flow.view,input:flow.input,
+       draw:()=>counters.draw(c,fieldPaint(),flow.view())
+      }};
+      emit();return true;
     }
     function openArena(kind){
       const board=globalThis.DQ3ArenaBoard,ui=globalThis.DQ3ArenaUI,venue=s.room;
@@ -2963,7 +2988,7 @@
       const [dx,dy]=D[s.dir],x=s.x+dx,y=s.y+dy;
       if(tryFieldRescue(x,y))return;
       if(openRomariaSlot())return;
-      if(tryEndorPoker(x,y))return;
+      if(tryEndorCounter(x,y)||tryEndorPoker(x,y))return;
       const casinoLines=endor?.talkAt(s.room,s.x,s.y,s.dir,x,y);
       if(casinoLines?.length){say('endor-resident',null,casinoLines);return;}
       if(elderReserves(x,y)){
@@ -3413,6 +3438,7 @@
       }
       if(dlg) {
         dlg.age++;
+        const queuedCue=dlg.pages[s.page];if(queuedCue?.cueAt===dlg.age&&queuedCue.cue)sound(queuedCue.cue);
         if(!innWallet&&s.event==='innOffer'&&dlg.pages[s.page]?.choice&&(mainReveal?.remainingFrames?.()??(readyDialogue()?0:Infinity))<=4){innWallet=true;emit();}
         revealWithSpeech(mainReveal,s.event!=='story'&&introVisual().text&&((s.quest.f60b7||0)&32)===0,dlg.voiceCarry,dlg.pages[s.page]?.rows);
         if(s.event==='assaram:reveal'&&dlg.age===16){assaram.stage='shown';assaram.father={x:7,y:3,dir:'right'};s.x=8;s.y=3;s.dir='left';fieldPartyVisual?.reset?.(s,displayParty());emit();}
@@ -3613,7 +3639,7 @@
       }
     }
     function drawMenus(){
-      if(['arena','romaria-slot','endor-poker'].includes(fieldPanel?.kind)){fieldPanel.api.draw();return;}
+      if(['arena','romaria-slot','endor-poker','endor-counter'].includes(fieldPanel?.kind)){fieldPanel.api.draw();return;}
       if(fieldPanel?.kind==='settings'){fieldPanel.api.draw(fieldPaint());return;}
       if(s.mode!=='menu'&&!fieldPanel&&!s.event?.startsWith('isisPrayer:')&&!crownCommandNotice())return;
       if(['nativeShop','church','dama','vault'].includes(fieldPanel?.kind)){
@@ -3738,7 +3764,10 @@
           if(n.hidden||!n.key||!Number.isFinite(n.x)||!Number.isFinite(n.y))continue;
           let x=n.x*16-camx,y=n.y*16-camy-4;
           if(x>=-16&&x<256&&y>=-16&&y<240){
-            if(n.key==='endor-poker-dealer'){const a=bitmap('./assets/dq4-endor-dealer.png');if(a?.state==='ready')c.drawImage(a.image,x,y);}
+            if(['endor-poker-dealer','endor-coin-seller','endor-prize-clerk'].includes(n.key)){
+              const local={'endor-poker-dealer':'dealer','endor-coin-seller':'coins','endor-prize-clerk':'prizes'}[n.key];
+              const a=bitmap('./assets/dq4-endor-'+local+'.png');if(a?.state==='ready')c.drawImage(a.image,x,y);
+            }
             else if(n.key==='field-rescue-slime')globalThis.DQ3FieldRescue.draw(c,x,y);
             else if(n.key.startsWith('ramia:'))globalThis.DQ3RamiaArt?.draw(c,n.key.slice(6),n.dir||'down',n.phase??phase,x,y);
             else if(n.key==='ghostShip')globalThis.DQ3Boat?.draw(c,'down',phase,x,y,['','#d8dcfa','#f6f6ff','#6a5293']);
@@ -3824,7 +3853,7 @@
       innWallet=false;
       dlg=walk=sequence=townCut=battle=guild=registration=shop=stairsCut=restCut=sealCut=itemPanel=fieldPanel=chapterCut=rescuePose=rockMove=innCut=lateCut=olivia=null;mainReveal?.clear();panelReveal?.clear();
       clearInputs();encounterSampler?.reset();midSampler?.reset();sfcAreaSampler?.reset();frame=menu=elderAge=elderStep=0;elderX=112;elderY=80;elderTarget=null;elderDir='left';
-      s={goldenClawsResearch:opt.goldenClawsResearch===true,room:'upstairs',x:4,y:6,dir:'down',mode:'walk',event:null,page:-1,goal:'おかあさんの　はなしをきく',quest:quest?.restore()||{},complete:false,aboard:false,checkpoint:false,visited:['aliahan'],gold:0,hp:15,mp:6,experience:0,items:initialEquipment.slice(),equipment:initialEquipment.slice(),reserveBag:[],vault:{gold:0,items:[]},vaultPending:[],vaultMerchantMigrated:false,condition:null,flags:{},referenceFrame:null};
+      s={goldenClawsResearch:opt.goldenClawsResearch===true,room:'upstairs',x:4,y:6,dir:'down',mode:'walk',event:null,page:-1,goal:'おかあさんの　はなしをきく',quest:quest?.restore()||{},complete:false,aboard:false,checkpoint:false,visited:['aliahan'],gold:0,casinoCoins:0,hp:15,mp:6,experience:0,items:initialEquipment.slice(),equipment:initialEquipment.slice(),reserveBag:[],vault:{gold:0,items:[]},vaultPending:[],vaultMerchantMigrated:false,condition:null,flags:{},referenceFrame:null};
       if(heroName!=='ああああ'||starters)setGuild({hero:{name:heroName},...(starters?{roster:starters}:{})});
       setScene(maps.upstairs?'upstairs':Object.keys(maps)[0],[4,6],'left');
       if(!opt.skipIntro){

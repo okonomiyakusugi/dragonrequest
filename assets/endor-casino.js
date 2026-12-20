@@ -39,8 +39,18 @@
  }
  const slotAt=(room,x,y)=>room===casino&&x>=16&&x<=20&&y===2?{machine:x-16}:null;
  const pokerAt=(room,px,py,d,x,y)=>room===casino&&d==='up'&&px===19&&py===13&&x===19&&y===12;
- const actors=room=>room===casino?[{id:'endor-poker-dealer',sprite:'endor-poker-dealer',x:19,y:11,dir:'down',solid:true}]:[];
+ const counterAt=(room,px,py,d,x,y)=>{
+  if(room!==casino)return null;
+  if(d==='up'&&px===24&&(py===4||py===3))return 'buy';
+  if(d==='right'&&py===8&&(px===26||px===27))return 'exchange';
+  return null;
+ };
+ const actors=room=>room===casino?[
+  {id:'endor-poker-dealer',sprite:'endor-poker-dealer',x:19,y:11,dir:'down',solid:true},
+  {id:'endor-coin-seller',sprite:'endor-coin-seller',x:24,y:2,dir:'down',solid:true},
+  {id:'endor-prize-clerk',sprite:'endor-prize-clerk',x:28,y:8,dir:'left',solid:true}
+ ]:[];
  const talkAt=()=>null;
  const stairAt=room=>room===romaria?stair:null;
- root.DQ3EndorCasino=Object.freeze({rooms,transition,passable,slotAt,pokerAt,talkAt,actors,stairAt});
+ root.DQ3EndorCasino=Object.freeze({rooms,transition,passable,slotAt,pokerAt,counterAt,talkAt,actors,stairAt});
 })(globalThis);

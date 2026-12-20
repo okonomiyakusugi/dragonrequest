@@ -9,9 +9,9 @@
   spade:['0001000','0011100','0111110','1111111','1101011','0001000','0011100']
  };
  const wide=n=>String(n).replace(/[0-9]/g,c=>String.fromCharCode(0xff10+Number(c)));
- function create({gold,update,leave,sound,rng}){
-  const model=root.DQ4EndorPoker.create({coins:gold,maxCoins:0xffffff,random:rng});
-  const state=()=>model.state();
+ function create({gold,coins=gold,maxCoins=0xffffff,unit='Ｇ',update,leave,sound=()=>{},rng,skipWelcome=false,allowWagerCancel=true}){
+  const model=root.DQ4EndorPoker.create({coins,maxCoins,random:rng,skipWelcome,allowWagerCancel});
+  const state=()=>({...model.state(),unit,allowWagerCancel});
   function input(key){
    const before=model.state(),after=model.input(key);
    if(before.coins!==after.coins)update(after.coins);
@@ -48,38 +48,41 @@
  }
  function draw(c,h,v){
   const t=(s,x,y)=>h.text(s,x,y,true);
-  const yesno=y=>{t('はい　　　いいえ',72,y);h.cursor(v.yes?64:120,y);};
-  if(h.table)c.drawImage(h.table,0,0);else rect(c,'#143a29',0,0,256,240);
-  h.windowBox(16,8,224,32,'ポーカー');
-  t('しょじきん　'+wide(v.coins)+' G',32,24);
+  const unit=v.unit||'Ｇ',amount=n=>wide(n)+' '+unit;
+  const yesno=y=>{t('はい',72,y);t('いいえ',144,y);h.cursor(v.yes?64:136,y);};
+  if(h.table)c.drawImage(h.table,0,0);else rect(c,'#006700',8,8,240,224);
+  h.windowBox(16,8,224,40,'ポーカー');
+  t('しょじきん　'+amount(v.coins),32,24);
   if(!W.includes(v.phase))return;
-  if(v.hand.length){
+  if(v.phase==='wager')t('かけきん　'+amount(v.bet),32,48);
+  if(v.phase==='double-pick'||v.phase==='double-offer')t('はいとう　'+amount(v.payout),32,48);
+  if(v.hand.length||v.phase==='wager'){
    for(let i=0;i<5;i++){
     const x=16+48*i;
     const card=v.hand[i],id=card?.id??53;
-    if(h.cards)c.drawImage(h.cards,id%9*40,Math.floor(id/9)*56,40,56,x,72,40,56);
-    else drawCard(c,h,card,x+4,72);
-    if(v.phase==='hold'&&v.holds[i])t('のこす',x+8,128);
+    if(h.cards)c.drawImage(h.cards,id%9*40,Math.floor(id/9)*56,40,56,x,80,40,56);
+    else drawCard(c,h,card,x+4,80);
+    if(v.phase==='hold')t(v.holds[i]?'のこす':'かえる',x+8,144);
    }
-   if(v.phase==='hold'&&!v.deal||v.phase==='double-pick'){
-    h.cursor(32+48*v.selected,58);
-   }
+   if(v.phase==='hold'&&!v.deal||v.phase==='double-pick')h.cursor(32+48*v.selected,64);
+   if(v.picked!=null&&v.phase!=='double-pick'&&v.phase!=='wager')h.cursor(32+48*v.picked,64);
    if(v.phase==='hold'){
-    t('くばる',104,136);if(v.deal)h.cursor(96,136);
+    t('くばる',112,160);
+    if(v.deal)h.cursor(96,160);
    }
   }
-  h.windowBox(16,152,224,72);
+  h.windowBox(16,176,224,56);
   switch(v.phase){
-   case 'welcome':t('ポーカーを　あそびますか？',32,168);t('A：あそぶ　　B：やめる',32,192);break;
-   case 'poor':t('ゴールドが　たりない。',32,168);break;
-   case 'wager':t('かけきん　'+wide(v.bet)+' G',32,168);t('うえ・したで　えらぶ　Aできめる',32,192);break;
-   case 'hold':t('のこす　カードを　えらぼう。',32,168);t('したで　くばる　を　えらべます。',32,192);break;
-   case 'win':t((v.round?'かった！':v.handResult?.label||'あたり！'),32,168);t(wide(v.payout)+' G',32,192);break;
-   case 'double-offer':t('ダブルアップしますか？',32,168);yesno(192);break;
-   case 'double-pick':t('ひだりより　つよい　カードは？',32,168);t('はいとう　'+wide(v.payout)+' G',32,192);break;
-   case 'round-tie':t('ひきわけ。　もういちど！',32,168);break;
-   case 'round-loss':t('ざんねん。　はずれです。',32,168);break;
-   case 'replay':t('もういちど　あそびますか？',32,168);yesno(192);break;
+   case 'welcome':t('ポーカーを　あそびますか？',32,184);t('A：あそぶ　　B：やめる',32,200);break;
+   case 'poor':t(unit==='Ｇ'?'ゴールドが　たりない。':'コインが　ありません。',32,184);t('また　おこしください。',32,200);break;
+   case 'wager':t('かけきんを　きめてください！',32,184);t(v.allowWagerCancel?'うえ・した　A：きめる　B：もどる':'うえ・したで　１～１０',32,200);break;
+   case 'hold':t('のこす　カードを　えらんで',32,184);t('きまったら　くばるを　おす。',32,200);break;
+   case 'win':t((v.round?'かった！':v.handResult?.label||'あたり！'),32,184);t(amount(v.payout)+'　あたりました。',32,200);break;
+   case 'double-offer':t('ダブルアップに　ちょうせん？',32,184);t('せいこう：'+amount(v.payout*2),32,200);yesno(216);break;
+   case 'double-pick':t('ひだりより　つよい　カードを',32,184);t('４まいから　えらんでください。',32,200);break;
+   case 'round-tie':t('ひきわけです！',32,184);t('もういちど……。',32,200);break;
+   case 'round-loss':t('ざんねんでした！',32,184);break;
+   case 'replay':t('もういちど　ポーカーに',32,184);t('ちょうせんしますか？',32,200);yesno(216);break;
   }
  }
  root.DQ3EndorPokerUI=Object.freeze({create,draw});
