@@ -9,7 +9,7 @@ function create(cfg={}){
  const enemyArt=cfg.enemyArt??g.DQ3_ENCOUNTERS;
  if(!g.DQ3_WAR_RESEARCH||!enemyArt)throw new Error('Load battle-general.js and enemy art first');
  const e=cfg.encounter, p=cfg.party,skills=cfg.skillsEnabled===true&&!cfg.createModel,hd=cfg.hdJobs===true&&(!cfg.createModel||cfg.allowDebugSkills===true),fighterEnabled=(typeof cfg.fighterSkills==='boolean'?cfg.fighterSkills:hd)&&(!cfg.createModel||cfg.allowDebugSkills===true||cfg.allowFighterSkills===true);
- const model=(cfg.createModel??g.DQ3_WAR_RESEARCH.createBattle)({party:p,groups:e?.groups,encounterId:e.id,rng:cfg.rng,rules:cfg.rules,skillsEnabled:skills,hdJobs:hd,fighterSkills:fighterEnabled,debugSkillsEnabled:cfg.allowDebugSkills===true,
+ const model=(cfg.createModel??g.DQ3_WAR_RESEARCH.createBattle)({party:p,groups:e?.groups,encounterId:e.id,rng:cfg.rng,treasury:cfg.treasury,rules:cfg.rules,skillsEnabled:skills,hdJobs:hd,fighterSkills:fighterEnabled,debugSkillsEnabled:cfg.allowDebugSkills===true,
    canEscape:cfg.canEscape,nativeAllFled:cfg.nativeAllFled===true,allowBattleReturn:cfg.allowBattleReturn,onFinish:out=>cfg.onFinish?.({...out,encounter:e.id})});
  const spellModule=!cfg.createModel&&typeof cfg.rules?.spells?.list==='function'&&typeof cfg.rules.spells.validate==='function'&&typeof cfg.rules.spells.cast==='function'?cfg.rules.spells:null;
  const spellCommand=cfg.createModel?cfg.spellCommand:spellModule&&(cfg.spellCommand??(({actor})=>spellModule.list(actor)));
@@ -47,7 +47,7 @@ function create(cfg={}){
    return [...rows,'defend','item'];
  };
  const abilityLabel=(s,which)=>caption[which]+(dualAbility(s)&&['spell','skill'].includes(which)?' ▶':'');
- const skillView=()=>['skills','coverTarget','hdTarget','hdNoMp'].includes(phase);
+ const skillView=()=>['skills','coverTarget','hdTarget','hdNoMp','hdNoGold'].includes(phase);
  const hasSpellTargetSides=()=>cfg.allowSpellEnemyTarget?.(choiceSpells[spellRow])===true;
  const allySpellTarget=()=>!spellEnemyTarget&&['member','ally'].includes(choiceSpells[spellRow]?.target);
  const spellTargets=(s)=>allySpellTarget()?s.party:visibleGroups(s);
@@ -102,7 +102,7 @@ function create(cfg={}){
      ...(phase==='itemGroup'?{itemTargets:weaponGroups(s).map(v=>({id:v.id,label:v.name}))}:{}),
      ...(phase==='itemTarget'?{itemTargets:itemTargets(s).map(v=>({id:v.id,label:v.name}))}:{}),
      ...((skills||hd)&&phase==='runMenu'?{runOptions:['にげる']}:{}),
-     ...(skillView()?{skillRow,skillHeader,skillPage:pageIndex(skillRow),skillOptions:phase==='skills'?skillRows(s).map(v=>confirmedName(v.label)):phase==='hdTarget'?hdTargets(s).map(v=>v.name):phase==='hdNoMp'?['ＭＰがたりない']:coverTargets(s).map(v=>v.name)}:{}),
+     ...(skillView()?{skillRow,skillHeader,skillPage:pageIndex(skillRow),skillOptions:phase==='skills'?skillRows(s).map(v=>confirmedName(v.label)):phase==='hdTarget'?hdTargets(s).map(v=>v.name):phase==='hdNoMp'?['ＭＰがたりない']:phase==='hdNoGold'?['ゴールドがたりない']:coverTargets(s).map(v=>v.name)}:{}),
      ...(spellCommand||skills||hd||fighterEnabled?{commandOptions:commands(s).map(v=>caption[v]),...((skills||hd||fighterEnabled)?{commandLabels:commands(s).map(v=>abilityLabel(s,v)),canRun:canRun()}: {}),...(spellView()?{spellChoices:choiceSpells.map(v=>({...v})),spellRow,spellHeader,spellPage:Math.floor(spellRow/SPELL_PAGE),noSpellMp:!!noSpellMp}:{}),...(phase==='spellTarget'?{spellTargets:spellTargets(s).map(a=>({id:a.id,label:a.name})),...(hasSpellTargetSides()?{spellTargetHeader,spellEnemyTarget}:{})}:{} )}:{}),
      encounter:e.id,evidence:e.evidence,step:e.step??null,
      ...(ledger?{rewardLedger:ledger}:{}),...(phase==='levelUp'?{levelUp:growthLog.at(-1),levelUpLines:growthLog.slice(-3),levelUpIndex:growthIndex}:{}),
@@ -206,7 +206,8 @@ function create(cfg={}){
        if(before.party.some(q=>q.id===event.actor))conditions[event.actor]='dead';
        emit({frames:47,lines:[actorName+'は　たおれた！']});
      }
-     else if(event.type==='hd-skill'){mp[event.actor]=event.remainingMp;emit({frames:47,lines:[actorName+'は　'+confirmedName(event.skill)+'を','つかった！'],...(['fire','parabreath','ice'].includes(event.skillId)?{attackCue:'battle-breath'}:['clear-wave','clear-ripple'].includes(event.skillId)?{attackCue:'battle-freezing-wave'}:{})});}
+     else if(event.type==='hd-skill'){mp[event.actor]=event.remainingMp;emit({frames:47,lines:[actorName+'は　'+confirmedName(event.skill)+'を','つかった！',...(event.goldSpent?[japaneseDigits(event.goldSpent)+'ゴールドを　しはらった！']:[])],...(['fire','parabreath','ice'].includes(event.skillId)?{attackCue:'battle-breath'}:['clear-wave','clear-ripple'].includes(event.skillId)?{attackCue:'battle-freezing-wave'}:{})});}
+     else if(event.type==='hd-skill-gold')emit({frames:47,lines:[actorName+'は　ゴールドがたりない！']});
      else if(event.type==='hd-skill-mp')emit({frames:47,lines:[actorName+'は　ＭＰがたりない！']});
      else if(event.type==='hd-mp-restored'){mp[event.actor]=event.remainingMp;emit({frames:47,lines:[actorName+'の　ＭＰが',japaneseDigits(event.amount)+'かいふく！']});}
      else if(event.type==='hd-heal'){hp[event.target]=event.remainingHp;emit({frames:47,lines:[targetName+'の　ＨＰが',' '+japaneseDigits(event.amount)+'かいふく！']});}
@@ -300,10 +301,11 @@ function create(cfg={}){
        chosenSkill=rows[skillRow];
        if(chosenSkill.id==='cover'){phase='coverTarget';target=age=0;}
        else if(active()[actor].mp<chosenSkill.mp){phase='hdNoMp';age=0;}
+       else if(chosenSkill.gold&&(cfg.treasury?.balance()??0)<chosenSkill.gold){phase='hdNoGold';age=0;}
        else if(['party','all','self'].includes(chosenSkill.target))record('skill',undefined,chosenSkill.id);
        else{phase='hdTarget';target=age=0;}
      }
-   }else if(phase==='hdNoMp'){
+   }else if(phase==='hdNoMp'||phase==='hdNoGold'){
      if(k==='a'||k==='b'){phase='skills';target=skillRow;age=0;}
    }else if(phase==='hdTarget'||phase==='coverTarget'){
      if(k==='b'){phase='skills';target=skillRow;age=0;return state();}
@@ -515,6 +517,7 @@ function create(cfg={}){
      if(skillView()){
        drawAbilityList(skillRows().map(r=>r.label),skillRow,skillHeader,phase==='hdTarget'||phase==='coverTarget');
        if(phase==='hdNoMp'){win(104,192,120,32);f('MPが　たりない！',112,208);}
+       if(phase==='hdNoGold'){win(64,176,176,48);f('ゴールドが　たりない！',72,192);f(japaneseDigits(chosenSkill.gold)+'ゴールド　ひつよう',72,208);}
        if(phase==='hdTarget'||phase==='coverTarget'){
          const rows=phase==='coverTarget'?coverTargets():hdTargets();
          const start=Math.floor(target/4)*4,page=rows.slice(start,start+4);

@@ -173,7 +173,7 @@ function createModel(cfg){
        if(v.type==='attack'&&v.group===gr.id)attack(a,enemy,guard);
        if(v.type==='defend')add('defend',{actor:a.id});
        if(v.type==='item')use(a,v.item);
-       if(v.type==='skill'&&skillAPI)skillAPI.executeSkill(a,v,{party,foes:[enemy],groupWithTargets:id=>id===gr.id?liveGroups[0]:null,living:list=>list.filter(x=>x.hp>0),rnd:rng,add,rules:rule,snapshot:clone,flinch,hdSand,fighterDodge,special,turn,warriorCharge});
+       if(v.type==='skill'&&skillAPI)skillAPI.executeSkill(a,v,{party,foes:[enemy],groupWithTargets:id=>id===gr.id?liveGroups[0]:null,living:list=>list.filter(x=>x.hp>0),rnd:rng,add,rules:rule,snapshot:clone,flinch,hdSand,fighterDodge,special,turn,warriorCharge,treasury:cfg.treasury});
        if(v.type==='dragon')special?.dragonBreath(a,[enemy],turn,{rng,emit:add,scheduled:true,hit:(b,n)=>suffer(a,b,n,guard,'effectDamage')});
        if(v.type==='spell'){
         if(n&&!validateSpell(a,v)?.ok)break;

@@ -78,7 +78,9 @@ const expanded=Object.freeze(Object.fromEntries([
  ['stand-in','におうだち','warrior',5,4,'self','standIn',0,{paladin:5}],
  ['tailwind','おいかぜ','thief',7,8,'self','tailwind',0],
  ['deflect','うけながし','warrior',1,2,'self','deflect',0],
- ['beast-mode','ビーストモード','monster-wrangler',8,30,'self','beast',0]
+ ['beast-mode','ビーストモード','monster-wrangler',8,30,'self','beast',0],
+ ['hire-army','ぐんたいよび','merchant',7,1,'all','army',0],
+ ['love-whip','あいのムチ','monster-wrangler',6,5,'group','loveWhip',1]
 ].map(([id,label,job,rank,mp,target,mode,n,other={}])=>[id,Object.freeze({id,label,job,rank,mp,target,kind:'expanded',mode,n,ranks:Object.freeze({[job]:rank,...other})})])));
 const catalog=Object.freeze({...hdCatalog,...fighterCatalog,...warriorCatalog,...expanded});
 const rankFor=(s,job)=>s.ranks?.[job]??(s.id==='warrior-double'&&['hero','vocation-hero'].includes(job)?6:s.job===job?s.rank??hdRanks[s.id]:null);
@@ -87,7 +89,11 @@ const jobWins=(j,r)=>g.DQ3JobMastery?.config[j]?.thresholds[r-1];
 const requiredWins=s=>g.DQ3JobMastery?.config[s.job]?.thresholds[s.rank-1]??Math.round(s.baseWins*2/3);
 // FC jobs with no natural MP still need usable physical techniques.
 const nonmagic=new Set(['warrior','fighter','merchant','jester','battle-master','superstar']);
-const skillFor=(s,a)=>s?.id==='falcon-four'&&nonmagic.has(a?.job)?{...s,mp:0,limited:true}:s?.mode==='sacrifice'?{...s,mp:a?.mp??0}:s?.kind==='expanded'&&nonmagic.has(a?.job)?{...s,mp:0}:s;
+const armyGold=a=>50*Math.min(99,Math.max(1,Math.trunc(a?.level)||1));
+// Match native battle names to verified HD-2D humanoid counterparts; other enemies get the base multiplier.
+const humanoidNames=new Set(['まほうつかい','げんじゅつし','エビルマージ','エリミネーター','カンダタ','カンダタこぶん','カンダタのこぶん']);
+const humanoid=t=>humanoidNames.has(t.name);
+const skillFor=(s,a)=>s?.id==='hire-army'?{...s,mp:a?.job==='merchant'&&!(a.maxMp>0)&&!(a.mp>0)?0:s.mp,gold:armyGold(a)}:s?.id==='falcon-four'&&nonmagic.has(a?.job)?{...s,mp:0,limited:true}:s?.mode==='sacrifice'?{...s,mp:a?.mp??0}:s?.kind==='expanded'&&nonmagic.has(a?.job)?{...s,mp:0}:s;
 const hdSkills=(a,{hd=true,fighter=hd}={})=>a?Object.values(catalog).filter(s=>{
  if(a.battleSpentSkills?.includes(s.id))return false;
  const ranked=s.rank!=null;
@@ -102,7 +108,7 @@ const fighterSkills=a=>masterySkills(a).filter(s=>s.job==='fighter');
 const skillDefinitions=()=>Object.values(catalog).map(s=>({id:s.id,label:s.label,job:s.job,...(s.rank!=null?{rank:s.rank,wins:requiredWins(s)}:{})}));
 // Stances expire when the round ends and do not alter save stats.
 const skillPriority=id=>id==='great-guard'||id==='stand-in'||id==='deflect'?1.5:id==='reckless-strike'?1:id==='warrior-gust'?.5:0;
-const protectionSkills=Object.freeze(['stand-in','tailwind','great-guard','deflect','beast-mode']);
+const protectionSkills=Object.freeze(['stand-in','tailwind','great-guard','deflect','beast-mode','hire-army','love-whip']);
 const beastActive=(actor,turn)=>(actor.battleBeastFrom??Infinity)<=turn&&(actor.battleBeastUntil??0)>=turn;
 const beastActionCount=(actor,cmd,turn)=>beastActive(actor,turn)&&['attack','spell','skill'].includes(cmd.type)&&cmd.skill!=='beast-mode'?2:1;
 const initiativeActor=(actor,turn)=>beastActive(actor,turn)?{...actor,agility:Math.min(255,Math.floor((actor.agility||0)*1.5))}:actor;
@@ -127,14 +133,15 @@ function breathTarget(caster,target,round,spells,emit){
  return ward?.target??target;
 }
 const stanceDamage=(target,damage,turn)=>target.battleGreatGuard===turn?Math.floor(damage/10):target.battleReckless===turn?Math.min(65535,damage*2):damage;
-function executeSkill(c,op,{party,foes,groupWithTargets,living,rnd,add,rules,snapshot,flinch,hdSand,fighterDodge,special,turn,warriorCharge,warriorHit,warriorCritical}){
+function executeSkill(c,op,{party,foes,groupWithTargets,living,rnd,add,rules,snapshot,flinch,hdSand,fighterDodge,special,turn,warriorCharge,warriorHit,warriorCritical,treasury}){
   const h=skillFor(catalog[op.skill],c), amount=(lo,hi)=>lo+Math.floor(rnd()*(hi-lo+1));
   if(!h||c.battleSpentSkills?.includes(h.id))return;
   if(c.mp<h.mp){add('hd-skill-mp',{actor:c.id});return;}
   if(h.mode==='sacrifice'&&!party.some(a=>a.id!==c.id))return;
+  if(h.gold&&!treasury?.spend(h.gold)){add('hd-skill-gold',{actor:c.id,needed:h.gold});return;}
   c.mp-=h.mp;
   if(h.id==='sure-critical'||h.limited)c.battleSpentSkills=[...(c.battleSpentSkills||[]),h.id];
-  add('hd-skill',{actor:c.id,skill:h.label,skillId:h.id,remainingMp:c.mp});
+  add('hd-skill',{actor:c.id,skill:h.label,skillId:h.id,remainingMp:c.mp,...(h.gold?{goldSpent:h.gold}:{})});
   if(h.kind==='heal'){
     for(const t of living(party).filter(v=>h.target==='party'||v.id===op.target)){
       const gain=Math.min(t.maxHp-t.hp,amount(h.min,h.max));
@@ -255,6 +262,15 @@ function executeSkill(c,op,{party,foes,groupWithTargets,living,rnd,add,rules,sna
     if(h.mode==='fixedFour'){
       const t=targets[0];if(t){if(immune(t))announce(t,'miss',false);else for(let i=0;i<4&&t.hp>0;i++)hit(t);}return;
     }
+    if(h.mode==='army'){
+      const lv=armyGold(c)/50;
+      for(let i=0;i<4;i++){
+        const pool=living(foes);if(!pool.length)break;
+        const t=pool[Math.floor(rnd()*pool.length)];
+        if(immune(t))announce(t,'miss',false);
+        else harm(t,amount(Math.floor(lv*1.6),Math.floor(lv*2.2)));
+      }return;
+    }
     if(h.mode==='multihit'){
       for(let i=0;i<4;i++){
         const candidates=living(foes);if(!candidates.length)break;
@@ -272,6 +288,7 @@ function executeSkill(c,op,{party,foes,groupWithTargets,living,rnd,add,rules,sna
       else if(h.mode==='lunar')hit(t,Math.max(.7,h.n-(targets.length-1)*.25));
       else if(h.mode==='hypnos')hit(t,(t.battleConfused||Number.isInteger(t.battleSleep)||/^(sleep|asleep|confused)$/.test(t.condition||''))?3:1);
       else if(h.mode==='confuseHit'){const before=t.hp;hit(t);if(t.hp>0&&t.hp<before){const ok=rnd()<.33;if(ok)t.battleConfused=true;announce(t,'expanded-confuse',ok);}}
+      else if(h.mode==='loveWhip')hit(t,humanoid(t)?1.6:1);
       else if(h.mode==='power')hit(t);
     }
     return;
@@ -675,7 +692,7 @@ function createBattle(cfg={}){
        for(let n=0;n<repeats;n++){
        if(n&&(!aliveToRepeat(c)||!living(foes).length||special?.immune(c,turn)))break;
        if(op.type==='skill'){
-         executeSkill(c,op,{party,foes,groupWithTargets,living,rnd,add,rules,snapshot,flinch,hdSand,fighterDodge,special,turn,warriorCharge,warriorHit:(a,t,scale,focus)=>doWarriorHit(a,t,guards,scale,focus),warriorCritical:(a,t)=>landCritical(a,t,guards)});
+         executeSkill(c,op,{party,foes,groupWithTargets,living,rnd,add,rules,snapshot,flinch,hdSand,fighterDodge,special,turn,warriorCharge,treasury:cfg.treasury,warriorHit:(a,t,scale,focus)=>doWarriorHit(a,t,guards,scale,focus),warriorCritical:(a,t)=>landCritical(a,t,guards)});
          continue;
        }
        if(op.type==='cover'){
