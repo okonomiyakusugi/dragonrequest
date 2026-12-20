@@ -11,6 +11,11 @@ const SPELLS=Object.freeze({
   ['ザキ','スクルト'],['バギマ'],['ザラキ','ベホマ'],['ザオラル']
  ])
 });
+const SUPPLEMENT=Object.freeze({
+ hero:freeze([[],[],['デイン','ライデイン'],['ギガデイン']]),
+ 'vocation-hero':freeze([['アストロン'],[],['デイン','ライデイン'],['ギガデイン']]),
+ cleric:freeze([[],[],[],[],['ベホイム']]),sage:freeze([[],[],[],[],['ベホイム']])
+});
 function rank(job,wins){return g.DQ3JobMastery?.info(job,wins)?.rank??1;}
 function rows(actor,{includeUnsupported=false,known}={}){
  if(!actor)return [];
@@ -24,6 +29,11 @@ function rows(actor,{includeUnsupported=false,known}={}){
    if(includeUnsupported||defined(name))names.push(name);
   }
  }
+ for(const [job,rows] of Object.entries(SUPPLEMENT)){
+  const wins=actor.masteryWins?.[job]??0;
+  if(actor.job!==job&&!(wins>0))continue;
+  for(const name of rows.slice(0,rank(job,wins)).flat())if(includeUnsupported||defined(name))names.push(name);
+ }
  return [...new Set(names)];
 }
 function book(actor,fc=[],opts){
@@ -32,10 +42,10 @@ function book(actor,fc=[],opts){
  return [...new Set([...keep,...(actor.careerSpells||[]),...rows(actor,opts)])];
 }
 function newlyLearned(actor,opts){
- if(!actor||!Object.hasOwn(SPELLS,actor.job))return [];
+ if(!actor||!Object.hasOwn(SPELLS,actor.job)&&!Object.hasOwn(SUPPLEMENT,actor.job))return [];
  const before=new Set(rows(actor,opts)),job=actor.job;
  return rows({...actor,masteryWins:{...actor.masteryWins,[job]:(actor.masteryWins?.[job]??0)+1}},opts).filter(name=>!before.has(name)&&!actor.retainedSpells?.includes(name)&&!actor.careerSpells?.includes(name));
 }
-const api=Object.freeze({tables:SPELLS,rows,book,newlyLearned});
+const api=Object.freeze({tables:SPELLS,supplement:SUPPLEMENT,rows,book,newlyLearned});
 g.DQ3MasterySpells=api;if(typeof module!=='undefined')module.exports=api;
 })(globalThis);

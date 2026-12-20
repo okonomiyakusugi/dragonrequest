@@ -31,7 +31,7 @@ function zomaGearDamage(target,tag,raw){
 }
 function createModel(cfg){
  const rule={...rulesDefault,...cfg.rules},rng=cfg.rng||Math.random;
- const debugEnabled=cfg.debugSkillsEnabled===true,fighterEnabled=cfg.fighterSkills===true,skillAPI=(debugEnabled||fighterEnabled)?g.DQ3_WAR_RESEARCH:null,flinch=new Set(),hdSand=new Set(),fighterDodge=new Map();
+ const debugEnabled=cfg.debugSkillsEnabled===true,fighterEnabled=cfg.fighterSkills===true,skillAPI=(debugEnabled||fighterEnabled)?g.DQ3_WAR_RESEARCH:null,flinch=new Set(),hdSand=new Set(),fighterDodge=new Map(),warriorCharge=new Map();
  const party=cfg.party.map(clone),gr=cfg.groups[0],enemy={...catalog[gr.id],...gr.members[0]};
  const spellRules=typeof rule.spells?.list==='function'&&typeof rule.spells?.validate==='function'&&typeof rule.spells?.cast==='function'?rule.spells:null;
  const special=spellRules?.special;
@@ -53,7 +53,7 @@ function createModel(cfg){
    add(tag,{actor:a.id,target:b.id,damage:d,remainingHp:b.hp});
    if(!b.hp){if(b!==enemy)b.condition='dead';add('knockout',{actor:b.id});}
  }
- const attack=(a,b,guards)=>{if(a===enemy&&(fighterDodge.get(b.id)??0)>=turn&&rng()<.5){add('dodge',{actor:a.id,target:b.id});return;}if(spellRules?.blindMiss?.(a,rng)||hdSand.has(a.id)&&rng()<.625){add('attack-miss',{actor:a.id,target:b.id});return;}suffer(a,b,rule.damage(a,b,rng()),guards);};
+ const attack=(a,b,guards)=>{const charged=a!==enemy&&warriorCharge.get(a.id)===turn;if(charged)warriorCharge.delete(a.id);if(a===enemy&&(fighterDodge.get(b.id)??0)>=turn&&rng()<.5){add('dodge',{actor:a.id,target:b.id});return;}if(!charged&&(spellRules?.blindMiss?.(a,rng)||hdSand.has(a.id)&&rng()<.625)){add('attack-miss',{actor:a.id,target:b.id});return;}suffer(a,b,rule.damage(a,b,rng())*(charged?2:1),guards);};
  const range=(minimum,maximum)=>minimum+Math.floor(rng()*(maximum-minimum+1));
  const pick=a=>a[Math.floor(rng()*a.length)];
  const spells={flame:['breath','ほのお',30,40],strongFlame:['breath','はげしいほのお',70,90],
@@ -146,7 +146,7 @@ function createModel(cfg){
      attempts++;add('escape-attempt',{actor:escape.id});add('escape-blocked');
      takeTurn(new Set());
    }else{
-     const order=[...p,enemy].map(x=>[x,rule.initiative(x,rng()),special?.prioritizes(moves.get(x.id))||0]).sort((a,b)=>b[2]-a[2]||b[1]-a[1]);
+     const order=[...p,enemy].map(x=>[x,rule.initiative(x,rng()),(special?.prioritizes(moves.get(x.id))||0)+(moves.get(x.id)?.skill==='warrior-gust'?.5:0)]).sort((a,b)=>b[2]-a[2]||b[1]-a[1]);
      for(const [a] of order){
        if(!a.hp||!enemy.hp||!living().length||special?.immune(a,turn))continue;
        if(spellRules?.losesTurn?.(a,{rng,emit:add}))continue;
@@ -157,7 +157,7 @@ function createModel(cfg){
        if(v.type==='attack'&&v.group===gr.id)attack(a,enemy,guard);
        if(v.type==='defend')add('defend',{actor:a.id});
        if(v.type==='item')use(a,v.item);
-       if(v.type==='skill'&&skillAPI)skillAPI.executeSkill(a,v,{party,foes:[enemy],groupWithTargets:id=>id===gr.id?liveGroups[0]:null,living:list=>list.filter(x=>x.hp>0),rnd:rng,add,rules:rule,snapshot:clone,flinch,hdSand,fighterDodge,special,turn});
+       if(v.type==='skill'&&skillAPI)skillAPI.executeSkill(a,v,{party,foes:[enemy],groupWithTargets:id=>id===gr.id?liveGroups[0]:null,living:list=>list.filter(x=>x.hp>0),rnd:rng,add,rules:rule,snapshot:clone,flinch,hdSand,fighterDodge,special,turn,warriorCharge});
        if(v.type==='dragon')special?.dragonBreath(a,[enemy],turn,{rng,emit:add,scheduled:true,hit:(b,n)=>suffer(a,b,n,guard,'effectDamage')});
        if(v.type==='spell'){if(isZomaHeal(v))healingZoma(a,v);else spellRules.cast(castArgs(a,v));}
      }
@@ -167,6 +167,7 @@ function createModel(cfg){
    else{
      const amount=Math.min(enemy.regen,enemy.maxHp-enemy.hp);
      if(amount>0){enemy.hp+=amount;add('regenerate',{actor:ekey,amount,remainingHp:enemy.hp});}
+     for(const [id,end] of warriorCharge)if(end<=turn||!party.some(a=>a.id===id&&a.hp>0))warriorCharge.delete(id);
      special?.finishRound([...party,enemy],turn,add);turn++;
    }
    return state();

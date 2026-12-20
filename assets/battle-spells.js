@@ -6,6 +6,8 @@ const m=(m,s=m)=>({[M]:m,[S]:s}),c=(c,s=c)=>({[C]:c,[S]:s});
 const entries=[
  ['rura','ルーラ',8,'self','battleReturn',0,0,{[H]:8,...m(14)}],
  ['hoimi','ホイミ',3,'member','heal',30,39,{[H]:4,...c(1,2)}],
+ ['behoim','ベホイム',7,'member','heal',164,184,{}],
+ ['dein','デイン',6,'enemyGroup','singleDamage',40,50,{},'lightning'],
  ['behoimi','ベホイミ',5,'member','heal',75,94,{[H]:29,...c(14)}],
  ['behoma','ベホマ',7,'member','fullHeal',0,0,{[H]:33,...c(30)}],
  ['behomalar','ベホマラー',18,'party','heal',75,94,c(34)],

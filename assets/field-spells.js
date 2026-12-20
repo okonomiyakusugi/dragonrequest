@@ -6,6 +6,7 @@ const core={
  rura:['ルーラ',8,'destination','return',0,0,{[H]:8,[M]:14,[S]:14}],
  relemith:['リレミト',8,'none','escape',0,0,{[H]:16,[M]:11,[S]:11}],
  toheros:['トヘロス',4,'none','repel',127,127,{[H]:22}],
+ behoim:['ベホイム',7,'member','heal',164,184,{}],
  behoimi:['ベホイミ',5,'member','heal',75,94,{[H]:31,[C]:15,[S]:15}],
  behoma:['ベホマ',7,'member','healAllHP',0,0,{[H]:35,[C]:31,[S]:31}],
  zaoral:['ザオラル',10,'member','revivePartial',0,0,{[H]:37,[C]:25,[S]:25}],

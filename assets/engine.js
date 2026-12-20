@@ -373,7 +373,7 @@
     }
     function masteryBook(row,fc){
       const rules=globalThis.DQ3MasterySpells,wins=row.masteryWins;
-      if(!masteryLive()||!rules||!(['mage','cleric'].includes(row.job)||wins?.mage>0||wins?.cleric>0||row.careerSpells?.length))return fc;
+      if(!masteryLive()||!rules||!(Object.hasOwn(rules.tables,row.job)||Object.hasOwn(rules.supplement||{},row.job)||Object.keys(wins||{}).length||row.careerSpells?.length))return fc;
       return rules.book(row,fc??knownSpellLabels(row));
     }
     function fieldParty(){
@@ -927,10 +927,10 @@
           const member=memberById.get(row.id);
           if(!member||row.hp<=0||row.condition==='dead')continue;
           for(const name of globalThis.DQ3MasterySpells?.newlyLearned(member)||[])growth.push({line:member.name+'は　'+name+'をおぼえた！'});
-          if(!['fighter','warrior'].includes(member.job))continue;
-          const before=new Set(masterySkillBook(member).map(x=>x.id));
+          const list=a=>[...masterySkillBook(a),...(extraFieldOn()?fieldSkillList(a):[])];
+          const before=new Set(list(member).map(x=>x.id));
           const wins=(member.masteryWins?.[member.job]||0)+1;
-          for(const skill of masterySkillBook({...member,masteryWins:{...member.masteryWins,[member.job]:wins}})){
+          for(const skill of list({...member,masteryWins:{...member.masteryWins,[member.job]:wins}})){
            if(!before.has(skill.id))growth.push({line:member.name+'は　'+skill.label+'をおぼえた！'});
           }
          }
@@ -2065,7 +2065,8 @@
     }
     const fieldSkillList=actor=>{
       if(debugActor(actor?.id))actor={...actor,debugSkills:debugActor(actor.id).skills};
-      return [...(globalThis.DQ3ThiefField?.skills(actor)||[]),...(globalThis.DQ3FieldRescue?.skills(actor)||[])];
+      const opts={mastery:masteryLive()};
+      return [...(globalThis.DQ3ThiefField?.skills(actor,opts)||[]),...(globalThis.DQ3FieldRescue?.skills(actor,opts)||[])];
     };
     const rescueScope=()=>({enabled:extraFieldOn(),room:s.room,x:s.x,y:s.y,dir:s.dir,doorOpen:s.room==='r69'&&(nativeTile(8,5)&31)===8});
     const fieldRescueActor=()=>globalThis.DQ3FieldRescue?.actor(rescueScope(),s.fieldRescue);
@@ -2096,7 +2097,7 @@
         fieldNotice(!report?.known?['このばしょの　けはいは','まだ　しらべられない。']:report.count?['まものの　けはいが','あと　'+fullWidth(report.count)+'ひき　する。']:['ほごできる　まものは','もう　のこっていない。']);
         return true;
       }
-      const out=globalThis.DQ3ThiefField?.use(id,{actor,room:s.room,quest:s.quest});
+      const out=globalThis.DQ3ThiefField?.use(id,{actor,room:s.room,quest:s.quest,mastery:masteryLive()});
       if(!out?.ok){
         fieldNotice(out?.reason==='mp'?['ＭＰが　たりない！']:out?.reason==='unmapped'?['このばしょの　たからは','まだ　しらべられない。']:['しかし　なにも　おこらなかった！']);
         return false;
