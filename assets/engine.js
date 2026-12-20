@@ -508,6 +508,7 @@
       c.putImageData(img,0,0);
     }
     const setScene=(id,pos,dir='down',stairs=false)=>{
+      if(id!==s.room)digs=0;
       // A retained palette is only for continuous drawing within one visit
       // (field clock changes). Re-entry must wait for the destination phase.
       if(!maps[id])return false;
@@ -873,7 +874,7 @@
       const memberById=new Map(currentParty.map(a=>[a.id,a]));
       const share=(party,reward)=>{const n=party.filter(a=>a.hp>0).length;return n?Math.floor(reward.experience/n):0;};
       const formation=currentParty.map(a=>({id:a.id,name:a.name,hp:a.hp,maxHp:Math.max(a.hp,a.maxHp||1),mp:a.mp||0,
-        side:'party',job:a.job,level:a.level,spells:a.spells,masteryWins:a.masteryWins,debugSkills:debugActor(a.id)?.skills,items:a.items?.slice()||[],equippedSlots:(a.equippedSlots??((a.items?.includes('おうじゃのけん')||a.items?.includes('いかづちのつえ'))?globalThis.DQ3FieldInventory?.canonicalBag(a)?.equippedSlots:undefined))?.slice(),condition:a.condition??a.status??null,maxMp:a.maxMp,attack:a.attack??a.stats?.attack??5,defense:a.defense??a.stats?.defense??5,agility:a.agi??a.stats?.agi??4,native07c:a.int??a.stats?.int??0,nativeLuck:a.luck??a.stats?.luck??0}));
+        side:'party',job:a.job,level:a.level,spells:a.spells,protectedCount:s.fieldRescue?.length??0,masteryWins:a.masteryWins,debugSkills:debugActor(a.id)?.skills,items:a.items?.slice()||[],equippedSlots:(a.equippedSlots??((a.items?.includes('おうじゃのけん')||a.items?.includes('いかづちのつえ'))?globalThis.DQ3FieldInventory?.canonicalBag(a)?.equippedSlots:undefined))?.slice(),condition:a.condition??a.status??null,maxMp:a.maxMp,attack:a.attack??a.stats?.attack??5,defense:a.defense??a.stats?.defense??5,agility:a.agi??a.stats?.agi??4,native07c:a.int??a.stats?.int??0,nativeLuck:a.luck??a.stats?.luck??0}));
       if(!formation.some(p=>p.hp)){if(story)doQuest('battleFinish',{battleId:story,outcome:'defeated'});return false;}
       const controller=story?storyControllers().find(a=>a?.spawn?.(story)):globalThis.DQ3_NORMAL_BATTLE;
       const canCast=!story||controller?.supportsSpells===true;
@@ -2072,11 +2073,23 @@
       return true;
     }
     const whistle=Object.freeze({id:'whistle',label:'くちぶえ',mp:0});
+    const merchantField=Object.freeze([Object.freeze({id:'dig',label:'あなほり',mp:0,rank:3}),Object.freeze({id:'shout',label:'おおごえ',mp:15,rank:7})]);
+    let digs=0,shoutReuse=0;
+    const travelRandom=opt.fieldSkillRandom??Math.random;
+    const openTravelService=()=>{
+      const i=Math.floor(travelRandom()*3);
+      if(i===0){const stock=globalThis.DQ3FieldShop?.stock(23)||[];
+        return openNativeShop({id:'travel-merchant',kind:'item',stock});
+      }
+      if(i===1){inn(10);return true;}
+      return openChurch(true);
+    };
     const fieldSkillList=actor=>{
       if(debugActor(actor?.id))actor={...actor,debugSkills:debugActor(actor.id).skills};
       const opts={mastery:masteryLive()};
       const canWhistle=actor?.hp>0&&(actor.debugSkills?.includes(whistle.id)||opts.mastery&&actor.job==='jester'&&jobMastery.info('jester',actor.masteryWins?.jester)?.rank>=2);
-      return [...(globalThis.DQ3ThiefField?.skills(actor,opts)||[]),...(globalThis.DQ3FieldRescue?.skills(actor,opts)||[]),...(canWhistle?[whistle]:[])];
+      const merchant=actor?.hp>0?merchantField.filter(v=>actor.debugSkills?.includes(v.id)||opts.mastery&&actor.job==='merchant'&&(jobMastery.info('merchant',actor.masteryWins?.merchant)?.rank??1)>=v.rank):[];
+      return [...(globalThis.DQ3ThiefField?.skills(actor,opts)||[]),...(globalThis.DQ3FieldRescue?.skills(actor,opts)||[]),...(canWhistle?[whistle]:[]),...merchant];
     };
     const rescueScope=()=>({enabled:extraFieldOn(),room:s.room,x:s.x,y:s.y,dir:s.dir,doorOpen:s.room==='r69'&&(nativeTile(8,5)&31)===8});
     const fieldRescueActor=()=>globalThis.DQ3FieldRescue?.actor(rescueScope(),s.fieldRescue);
@@ -2100,6 +2113,36 @@
       if(!extraFieldOn())return false;
       const rows=fieldParty(),actor=rows.find(a=>a.id===owner);
       if(actor&&debugActor(owner))actor.debugSkills=debugActor(owner).skills;
+      if(id==='dig'||id==='shout'){
+        const move=fieldSkillList(actor).find(v=>v.id===id);if(!move)return false;
+        const blocked=s.aboard||airborne()||s.checkpoint;
+        const land=worldLayer(s.room),terrain=land?fieldTile(s.room,s.x,s.y):nativeTile(s.x,s.y);
+        if(blocked||id==='shout'&&(!land||!terrain)){fieldNotice(['ここでは　つかえない！']);return false;}
+        if(id==='shout'){
+          const free=actor.maxMp===0;
+          if(free&&shoutReuse>0){fieldNotice(['まだ　こえが','かれている！']);return false;}
+          if(!free&&actor.mp<move.mp){fieldNotice(['ＭＰが　たりない！']);return false;}
+          actor.mp-=free?0:move.mp;
+          if(!applyFieldParty(rows))return false;
+          if(free)shoutReuse=48;
+          closeFieldPanel(false);return openTravelService();
+        }
+        closeFieldPanel(false);
+        const roll=digs++<5?travelRandom():1;
+        if(roll>=.125){fieldNotice(['しかし　なにも','みつからなかった。']);return true;}
+        if(roll<.04){
+          const inv=globalThis.DQ3FieldInventory;
+          const item=travelRandom()<.7?'やくそう':'どくけしそう';
+          if(inv?.canReceive?.(actor,item)!==false&&actor.items.length<8){
+            actor.items.push(item);
+            if(applyFieldParty(rows)){fieldNotice([item+'を　ほりあてた！']);return true;}
+          }
+        }
+        const coins=1+Math.floor(travelRandom()*14);
+        s.gold=Math.min(9999999,s.gold+coins);
+        fieldNotice([fullWidth(coins)+'ゴールドを','ほりあてた！']);
+        return true;
+      }
       if(id==='whistle'){
         if(!fieldSkillList(actor).some(v=>v.id===id)||s.aboard||airborne()||s.checkpoint)return false;
         closeFieldPanel(false);
@@ -2355,9 +2398,9 @@
       });
       fieldPanel={kind:'dama',api};s.mode='fieldPanel';api.open();return true;
     }
-    function openChurch(){
+    function openChurch(travel=false){
       const church=globalThis.DQ3Church;
-      if(!church?.matches(s.room,s.x,s.y,s.dir))return false;
+      if(!church||!travel&&!church.matches(s.room,s.x,s.y,s.dir))return false;
       const api=church.create({
         getParty:fieldParty,getGold:()=>s.gold,getNight:()=>s.quest.overworldNight,
         commit:({party,gold})=>{if(!applyFieldParty(party))return false;s.gold=gold;return true;},
@@ -3204,6 +3247,7 @@
             if(q.tag==='wakeWalk'&&q.index===q.hd.length){q.actor.phase=0;q.hold=14;}
           }
           const prev=[s.x,s.y],{forced,flight,land,olivia:drift}=walk;s.x=walk.x;s.y=walk.y;walk=null;rockMove=null;
+          if(shoutReuse>0&&!flight&&!s.aboard)shoutReuse--;
           if(drift){s.quest.boat={room:'surface',x:s.x,y:s.y,dir:s.dir};if(olivia&&++olivia.i>=olivia.push.length){olivia=null;s.goal='ふねは　おしもどされた';clearInputs();}}
           else if(flight){if(land)toggleFlight();}
           else if(!forced){
@@ -3570,6 +3614,7 @@
       clock=now;loop=requestAnimationFrame(update);
     }
     function reset(heroName='ああああ',starters=null){
+      digs=0;shoutReuse=0;
       assaram=null;arenaVisit=null;fieldGlow=null;debugSession=null;masteryRecord=Object.create(null);travelerOffer=null;travelerVisit=0;
       ++bookSession;
       screenCut=null;
