@@ -1,6 +1,7 @@
 /* Exact recovered local geometry; only selected verified entrances are enabled. */
 (() => {
  const data=globalThis.DQ3_CHAPTER_DATA||{rooms:{},portals:{}};
+ const hidden=globalThis.DQ3HiddenCave;hidden?.install(data);
  // Optional HD-2D-inspired medal king extension, built with existing FC tiles.
  const medalWellId='medalWell',medalWellAt=[28,38],medalWellLadder=[3,3];
  if(data.rooms.r113){
@@ -109,6 +110,8 @@
  function tile(room,x,y,q){
    const m=data.rooms[room];if(!m)return null;
    if(x<0||y<0||x>=m.w||y>=m.h)return m.outside;
+   if(hidden?.isRoom(room)&&hidden.opened({room,x,y,quest:q})&&hidden.chest({room,x,y})&&
+      [0x12,0x1c].includes(getGrid(m)[y*m.w+x]&31))return 0x1f;
    const changed=[...(globalThis.DQ3FirstKandata?.edits(room,q)||[]),...(globalThis.DQ3Treasure?.edits(room,q)||[]),...(globalThis.DQ3GoldenClawRoute?.edits(room,q)||[]),...(globalThis.DQ3SamanaoQuest?.edits(room,q)||[]),...(globalThis.DQ3PurpleOrb?.edits(room,q)||[]),...(globalThis.DQ3GreenSilver?.edits(room,q)||[]),...(globalThis.DQ3Endgame?.edits?.(room,q)||[]),...(globalThis.DQ3LowerRoute?.edits(room,q)||[]),...(globalThis.DQ3Quest?.edits(room,q)||[]),...(globalThis.DQ3OrbQuest?.edits(room,q)||[]),...(globalThis.DQ3LastKey?.edits(room,q)||[]),...(globalThis.DQ3FieldKeys?.edits(room,q)||[])].find(p=>p[0]===x&&p[1]===y);
    return changed?.[2]??getGrid(m)[y*m.w+x];
  }
@@ -403,6 +406,7 @@
  // Multi-level indoor Rev0A maps hide every other high-three-bit class.
  const mixedDisplayPlanes=new Set(['r29','r95','r52','r54','r161','r47','r48',medalWellId]);
  function actorOnDisplayPlane(r,actor,q,source){
+   if(hidden?.isRoom(r))return hidden.at(r,actor.cellX??Math.round(actor.x),actor.cellY??Math.round(actor.y));
    if(!mixedDisplayPlanes.has(r)||!Number.isInteger(source?.x)||!Number.isInteger(source?.y))return true;
    const x=actor.cellX??Math.round(actor.x),y=actor.cellY??Math.round(actor.y);
    return ((tile(r,x,y,q)^tile(r,source.x,source.y,q))&0xE0)===0;
@@ -417,6 +421,7 @@
    for(let y=top;y<=top+15;y++)for(let x=left;x<=left+16;x++){
      // These maps use tile 31 for a chest, not for the out-of-bounds fill.
      if((r==='r69'||r==='r47'||r==='r48')&&(x<0||y<0||x>=m.w||y>=m.h))continue;
+     if(hidden?.isRoom(r)&&!hidden.at(r,x,y))continue;
      const raw=tile(r,x,y,q);
      if(plane!==null&&(raw&0xE0)!==plane)continue;
      const i=inter?inter.tile(view,raw,x,y):(m.outer&&raw&32?32:raw&31);

@@ -79,7 +79,7 @@ const watching=arena?.kind==='arena'&&(
  (arena.phase==='transition'&&arena.frame>=138)||
  ['appearance','battle','result','leaveText','leaveConfirm','leaveReply'].includes(arena.phase)
 );
-const areaTrack=watching?'battle':s.airborne?'ramia':place==='r156'||place==='r157'?place:s.aboard?'sea':(scene==='surface'||scene==='lower')?'field':s.event==='story'||(s.event==='wake'&&s.page===0)?'silent':scene;
+const areaTrack=watching?'battle':s.airborne?'ramia':place==='zenithKeep'?'castle':globalThis.DQ3HiddenCave?.isDungeon(place)?'cave':place==='r156'||place==='r157'?place:s.aboard?'sea':(scene==='surface'||scene==='lower')?'field':s.event==='story'||(s.event==='wake'&&s.page===0)?'silent':scene;
 const track=s.mode==='ending'?'silent':s.innMusic?'inn-rest':s.mapMusic?s.mapMusic:s.battleTransitionMusic&&s.mode!=='battle'?'battle':s.mode==='battle'?
  (s.battleMusicCue==='defeat'?'defeat':s.battleMusicCue==='victory'?'victory':s.battleMusicCue==='level-up'?'level-up':s.battleMusicCue==='area'?areaTrack:(s.encounter?.encounter==='zoma'?'zoma':'battle')):areaTrack;if(soundOn)useSound(()=>audio?.scene(track));}
 function useSound(fn){try{const p=fn?.();p?.catch?.(()=>{});}catch{}}
