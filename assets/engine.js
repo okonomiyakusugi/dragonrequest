@@ -3551,17 +3551,46 @@
             }
             return delta;
           },
+          experience:n=>{
+            const member=actor();
+            if(!member||member.hp<=0||!levels)return ['けいけんちは　ふえなかった。'];
+            const key=member.careerGrowthJob||member.job;
+            const xp=Math.min(levels.maxExp,(member.experience??0)+n),from=member.level,to=levels.levelFor(key,xp);
+            const team=guild?.snapshot(),rec=team?.roster?.find(v=>v.id===actorId);
+            const base=member.id==='hero'?heroCap().slice():growthFields.map((k,i)=>rec?.stats?.[k]??levels.sample(key,from)[i]);
+            const cur=base.slice(),messages=[fullWidth(xp-(member.experience??0))+'の　けいけんちを','てにいれた！'];
+            for(let level=from+1;level<=to;level++){
+              const m=levels.roll?.(key,level-1,cur.slice(),growthByte);
+              const steps=validGrowthStats(m)?m:levels.gain(key,level-1,level);
+              const gains=globalThis.DQ3FieldStatus?.medalGrowth(steps,member.equipment,growthByte)??steps;
+              gains.forEach((x,i)=>{cur[i]=Math.max(cur[i],Math.min((i<5?255:65535),cur[i]+x));});
+            }
+            if(member.id==='hero'){s.experience=xp;if(to>from){s.heroGrowthStats=cur;delete s.heroSeedMods;}}
+            else if(rec){
+              rec.stats.exp=xp;
+              if(to>from){
+                growthFields.forEach((k,i)=>{rec.stats[k]=cur[i];});
+                rec.level=to;rec.stats.attack=(rec.stats.attack??base[0])+cur[0]-base[0];
+                rec.stats.defense=(rec.stats.defense??(base[1]>>1))+(cur[1]>>1)-(base[1]>>1);
+              }
+              setGuild(team);
+            }
+            if(to>from)messages.push(member.name+'は','レベル'+fullWidth(to)+'に　なった！');
+            return messages;
+          },
           fight:(kind,finish)=>{
             const e=globalThis.DQ3DebugMonsters, level=actor().level;
             const pools={g:[0,1,2,4,6],search:[0,3,5,7],f:level<14?[8,10,11,14]:[17,19,25,29],h:level<18?[16,17,20,24]:[35,43,48,54],
               battle:level<16?[16,17,24,28]:level<28?[40,47,54,58]:[74,83,89,92]};
             const random=opt.pachisiRandom??Math.random;
             const pool=pools[kind]??pools.g;
-            let id=pool[Math.min(pool.length-1,Math.floor(random()*pool.length))];
-            if(kind==='dog'||kind==='merman')id=kind==='dog'?22:65;
-            if(kind==='mimic')id=e?.catalog()?.find(row=>row.name==='ミミック')?.id??99;
-            const count=(kind==='dog'||kind==='merman')?2:1;
-            const encounter=e?.field(Array(count).fill(id))??e?.make(Array(count).fill(id));
+            const simple=kind==='mimic'?['ミミック']:Array.isArray(kind)?kind:null;
+            const norm=globalThis.DQ3MonsterMedals?.key;
+            const catalog=simple?e?.debugCatalog()??[]:[];
+            const ids=simple&&norm?simple.map(name=>catalog.find(row=>norm(row.name)===norm(name))?.id):
+                [pool[Math.min(pool.length-1,Math.floor(random()*pool.length))]];
+            if(ids.some(id=>!Number.isInteger(id)))return false;
+            const encounter=e?.field(ids)??e?.make(ids);
             if(!encounter)return false;
             beginScreenCut('battle',()=>{
               fieldPanel=null;
