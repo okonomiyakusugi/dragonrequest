@@ -94,7 +94,7 @@ const imageFor=f=>{
  return titleImages.get(f);
 };
 const defaultPhase=()=>launchPhase!=='play';
-function showLaunch(phase){launchPhase=phase;bootCanvas.dataset.phase=phase;bootCanvas.hidden=phase==='play';get('restart').hidden=phase!=='play';launchLabels();}
+function showLaunch(phase){launchPhase=phase;if(phase!=='books')useSound(()=>audio?.scene('silent'));bootCanvas.dataset.phase=phase;bootCanvas.hidden=phase==='play';get('restart').hidden=phase!=='play';launchLabels();}
 function title(){
  const epoch=++titleEpoch;showLaunch('title');game?.pause(true);
  const started=performance.now();titleFrames.forEach(([,frame])=>imageFor(frame));
@@ -118,6 +118,8 @@ function chooseBook(slot,kind,name){
 function describeBooks(){
  const state=bookScreen?.getState?.();
  if(launchPhase!=='books')return;
+ const music=options.get('bookBgm')!=='0'&&['commands','slots','copyTo','confirm'].includes(state?.phase);
+ useSound(()=>audio?.scene(music?'bookSelect':'silent'));
  if(!state){status.textContent='十字キーで選ぶ　Aで決定　Bで戻る';return;}
  const page=state.phase==='name'||state.mode==='name'?'なまえを　いれてください':Number.isInteger(state.slot)?'ぼうけんのしょ '+state.slot:'ぼうけんのしょ';
  const msg=page+(state.phase==='name'?'。十字キーで選ぶ、Aで決定、Bで冒険の書へ戻る。「もどる」で下線を戻す。':'。十字キーで選ぶ、Aで決定、Bで戻る。');
@@ -366,11 +368,12 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)releasePad(
    title();
   }
   window.DQ3_PLAY=game;show(game.state());
-  const s=document.createElement('script');s.src='./assets/audio.js?v=1.0.181';s.async=true;
+  const s=document.createElement('script');s.src='./assets/audio.js?v=1.0.209';s.async=true;
   s.onload=()=>{
    audio=window.DQ3Audio;
    if(audio){
     updateVolumes(audioPreference);soundButton.disabled=false;
+    if(launchPhase==='books')describeBooks();
     audio.onState?.(state=>{
      if(soundOn&&soundStatus==='on'&&state!=='running')paintSound('retry');
     });

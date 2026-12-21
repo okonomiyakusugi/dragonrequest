@@ -25,7 +25,7 @@
  ];
  const door=[25,14], stair=[6,16];
  const rooms=Object.freeze({[casino]:{name:'エンドールの　カジノ',w:31,h:19,pad:0,spawn:[25,14],
-  image:'./assets/dq4-endor-casino.png',tileIDs:tiles}});
+  image:'./assets/dq3-endor-casino.png',tileIDs:tiles}});
  const equal=(pos,x,y)=>pos[0]===x&&pos[1]===y;
  const tile=(x,y)=>Number.isInteger(x)&&x>=0&&x<31&&Number.isInteger(y)&&y>=0&&y<19?parseInt(tiles[y].slice(x*2,x*2+2),16):-1;
  function passable(room,x,y){
