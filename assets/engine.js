@@ -1049,7 +1049,7 @@
         return true;
       }};
       const rules={...(usesNativePhysical?globalThis.DQ3_NATIVE_RULES?.create()||{}:{}),...(spells?{spells}:{}),...(useHerbs?{items:globalThis.DQ3BattleItems}:{}),...observedHunterFly?.rules,...observedNajimi?.rules,...observedForest,...observedAnt,...mage,
-        ...(observedHunterFly&&observedAnt?{enemyAction:q=>observedAnt.enemyAction(q)??observedHunterFly.rules.enemyAction(q)}:{}),...zomaMimic?.rules,...observedVampire,...observedHoimiSlime,...((story===ice?.fightId||story===ice?.trialFightId||encounter?.id?.startsWith('ice-'))?ice.rules:story===tower?.fightId||encounter?.id?.startsWith('tower-')?tower.rules:{}),...(story?opt.storyBattleRules:{})};
+        ...(observedHunterFly&&observedAnt?{enemyAction:q=>observedAnt.enemyAction(q)??observedHunterFly.rules.enemyAction(q)}:{}),...zomaMimic?.rules,...observedVampire,...observedHoimiSlime,...((story===ice?.fightId||story===ice?.trialFightId||story===ice?.dreamFightId||encounter?.id?.startsWith('ice-'))?ice.rules:story===tower?.fightId||encounter?.id?.startsWith('tower-')?tower.rules:{}),...(story?opt.storyBattleRules:{})};
       battle=controller.create({
         treasury,id:story,encounter,party:formation,onSound:sound,allowDebugSkills:!!debugSession,fighterSkills:!!debugSession||masteryLive()&&!zomaMimic,hdJobs:!!debugSession||opt.hdJobs===true&&!comparisonOnly&&!s.checkpoint&&!zomaMimic,skillsEnabled:opt.skillsEnabled===true&&!comparisonOnly&&!s.checkpoint&&!zomaMimic,nativeVictoryAudio:!story,nativeAllFled:!story,nativeDrops:!story&&!debugSession&&!zomaMimic&&!comparisonOnly&&!s.checkpoint,dropRng:opt.dropRandom,nativeDefeatAudio:!story&&!comparisonOnly&&!s.checkpoint,rng:opt.battleRandom,
         nativeCrowCadence:!story&&!comparisonOnly&&!s.checkpoint&&s.room==='surface'&&encounter.id==='crows-788'&&
@@ -1132,6 +1132,15 @@
                 s.quest.iceSwordPending?'＊「ルビスのけんを　さずけよう。':s.quest.iceSwordTaken?'＊「みごとだ　ゆうしゃよ。':'＊「２５ターンいないに　たおせ。'
               ]]);
             }
+          }else if(story===ice?.dreamFightId){
+            if(r.outcome==='victory'){
+              if(!s.quest.dreamBest||r.turn<s.quest.dreamBest)s.quest.dreamBest=r.turn;
+              const after=s.quest.dreamZomaDone?null:finishDarkDream;
+              say('dark-dream-win',after,[[
+                fullWidth(r.turn)+'ターンで　たおした！',
+                'ドレアム「みごとだ。',after?'　　おまえたちに　ちからを　かそう。」':'　　また　うでを　あげたようだな。」'
+              ]]);
+            }
           }else if(story===ice?.trialFightId){
             if(r.outcome==='victory'){
               const record=!s.quest.trialBest||r.turn<s.quest.trialBest;
@@ -1139,6 +1148,7 @@
               say('grandragon-trial-result',null,[
                 {lines:[fullWidth(r.turn)+'ターンで　しれんを　こえた！',
                         ...(record?['さいこうきろくを　こうしんした！']:[])],cue:'chest-open'},
+                ['おくの　たびのとびらが','しずかに　ひらいた。'],
                 ['＊「みごと。わしの　ぜんりょくを','　　こえたのは　おまえたちだ。」']
               ]);
             }
@@ -1283,6 +1293,9 @@
       if(id==='r8'&&globalThis.DQ3Endgame?.statueAdvance)s.quest.f60c4=globalThis.DQ3Endgame.statueAdvance(s.quest,s);
       if(id==='r56'&&x===5&&y===2&&s.quest.f60c5===128&&!s.quest.lateEscaped&&doQuest('escapeCave'))return;
       const chapter=chapterTransition(s);
+      if(ice?.atDreamGate(s)&&!chapter){
+        say('dark-dream-sealed',null,[['このさきへ　すすむには','グランドラゴーンを　たおせ。']]);return;
+      }
       if(ice?.atTrialGate(s)&&!chapter){
         say('grandragon-trial-sealed',null,[['とびらは　かたく　とざされている。','かすかに　ゆめの　かおりがする。']]);return;
       }
@@ -3934,6 +3947,14 @@
         ]);
       },[{lines:['＊「もしかして　それは……。','　　そのけんを','　　みせてくれないか？」'],choice:true}]);
     }
+    function finishDarkDream(){
+      if(!s.quest.dreamBest||s.quest.dreamZomaDone)return;
+      say('dark-dream-duel',()=>{
+        s.quest.dreamZomaDone=true;
+        s.goal='ドレアムは　ゾーマを　たおした';
+        say('dark-dream-epilogue',null,[['ゾーマの　やみは　きえさった。','なかまたちは　しずかに　みおくった。']]);
+      },ice.duelPages);
+    }
     function talk(){
       const towards=D[s.dir];
       if(s.room==='r9'&&towards&&s.x+towards[0]===11&&s.y+towards[1]===2)residents?.face(regionalNight()?'r9actor0night':'r9actor0',s.dir);
@@ -3976,6 +3997,13 @@
       if(s.room==='r96'&&s.x===2&&s.y===4&&s.dir==='up'&&dialogue(1596))return;
       if(s.room==='mysteryShrine'&&x===2&&y===1&&openChurch(true))return;
       if(s.room==='ice01'&&x===19&&y===8||s.room==='ice04'&&x===15&&y===5){iceGateNotice(ice.gates[s.room]);return;}
+      if(s.room===ice?.dream.id&&x===ice.dream.actor.x&&y===ice.dream.actor.y&&s.rotoTitle&&!s.checkpoint&&s.quest.elfDreamForged&&s.quest.trialBest){
+        if(s.quest.dreamBest&&!s.quest.dreamZomaDone){finishDarkDream();return;}
+        say('dark-dream-challenge',yes=>{if(yes)startStoryBattle(ice.dreamFightId);},[
+          ['＊「わたしは　ダークドレアム。','　　そこまで　すすんだなら','　　おまえたちの　ちからを　みせよ。」'],
+          {lines:[...(s.quest.dreamBest?['さいこうきろく　'+fullWidth(s.quest.dreamBest)+'ターン']:[]),'　　いどんで　くるか？'],choice:true}
+        ]);return;
+      }
       if(s.room===ice?.trial.id&&x===ice.trial.actor.x&&y===ice.trial.actor.y&&s.quest.elfDreamForged&&s.rotoTitle&&!s.checkpoint){
         say('grandragon-trial-challenge',yes=>{if(yes)startStoryBattle(ice.trialFightId);},[
           {lines:['＊「こんどは　わしも','　　ちからを　おさえぬぞ。」']},
@@ -4839,6 +4867,7 @@
               }
             }
             else if(n.key==='shinryu-field')tower?.fieldSprite(c,x,y);
+            else if(n.key==='dark-dream-field')ice?.drawDream(c,x-7,y-9,30);
             else if(n.key==='grandragon-field')tower?.drawArt(c,globalThis.DQ3GbcMedalArt?.preview(ice.name),x-6,y-7,28);
             else if(n.key==='field-rescue-slime')globalThis.DQ3FieldRescue.draw(c,x,y);
             else if(n.key.startsWith('ramia:'))globalThis.DQ3RamiaArt?.draw(c,n.key.slice(6),n.dir||'down',n.phase??phase,x,y);
@@ -4852,7 +4881,11 @@
       const fieldDeath=statusRows.some(r=>globalThis.DQ3PartyField?.down(r));
       fieldInk=addonDanger&&globalThis.DQ3_BATTLE_STATUS?.danger?.(statusRows)?'#f84c48':fieldDeath?'#f7b400':nativeColorNight()?'#3cabff':null;
       drawMenus();drawItems();drawGuild();drawRegistration();if(shop)shop.draw(c,gfx,{lines:panelLines(shop.state()),revealChoices:panelDone()});
-      if(dlg&&sceneLook.text){drawTravelerStatus();message();}
+      if(dlg&&sceneLook.text){
+        if(s.event==='dark-dream-duel')ice?.drawDuel(c,s.page,dlg.age);
+        else drawTravelerStatus();
+        message();
+      }
       if(innWallet&&sceneLook.world){const amount=fullWidth(s.gold),width=Math.max(64,24+8*amount.length);windowBox(224-width,16,width,32);nativeText('G',232-width,32);nativeText(amount,216-8*amount.length,32);}
       fieldInk=null;
       if(sealCut&&sealCut.age>420&&sealCut.age<475){
