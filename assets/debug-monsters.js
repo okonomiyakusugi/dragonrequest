@@ -31,7 +31,11 @@ function measuredArt(){
  for(const [id,r] of Object.entries(g.DQ3ArenaArt||{}))add(+id,r);
  for(const [id,r] of Object.entries(g.DQ3NativeEncounters?.art||{}))if(+id!==3)add(+id,r);
  for(const [id,key] of [[129,'king-hydra'],[130,'baramos-bros'],[131,'baramos-zombie'],[133,'zoma'],[134,'zoma-light']])add(id,g.DQ3EndgameArt?.art?.[key]||g.DQ3EndgameArt?.[key]);
+ const mimic=g.DQ3ZomaMimic?.encounter({room:'r203',x:19,y:19,rng:()=>0});
+ add(98,mimic?.enemyArt?.art?.[mimic.id]);
  add(111,g.DQ3_BOSS_TROLL_BATTLE?.art?.['boss-troll']);
+ const orochiId=g.DQ3DebugMonsterFacts?.findIndex(r=>r[0]==='やまたのおろち');
+ if(!out.has(orochiId))add(orochiId,g.DQ3_OROCHI_BATTLE?.art?.orochi);
  add(132,g.DQ3Baramos?.art?.baramos);
  add(136,g.DQ3FirstKandataArt?.kandar);
  add(137,g.DQ3_BAHARATA_BATTLE?.art?.kandar);
@@ -106,7 +110,7 @@ function build(recipe,field=false){
  return {id:field?'sfc-area-'+recipe.join('-'):'debug-monsters',nativeDungeon:true,positions,groups,enemyArt,
   evidence:field?'出現種はSFC版資料。確率と編成数は暫定。敵の基本能力と画像はFC版。':'試験用の任意編成。基本能力はFC版。敵の行動・特殊効果は原作未照合。小型2～3体の間隔を調整。'};
 }
-const api=Object.freeze({catalog,record:id=>catalog()[id]??null,make:recipe=>build(recipe),field:recipe=>build(recipe,true),LIMIT,COUNT});
+const api=Object.freeze({catalog,record:id=>catalog()[id]??null,portrait:id=>measuredArt().get(id)??null,make:recipe=>build(recipe),field:recipe=>build(recipe,true),LIMIT,COUNT});
 g.DQ3DebugMonsters=api;
 if(typeof module!=='undefined')module.exports=api;
 })(globalThis);
