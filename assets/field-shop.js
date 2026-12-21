@@ -13,7 +13,9 @@ const remakeStock={
  12:[['まほうのたて',2000],['バトルアックス',8700]],
  13:[['パワーナックル',7100],['ドラゴンシールド',3500]],
  14:[['パワーナックル',7100],['ドラゴンシールド',3500]],
- 17:[['ドラゴンシールド',3500],['バスタードソード',31000]]
+ 17:[['ドラゴンシールド',3500],['バスタードソード',31000]],
+ 21:[['ねむりのつえ',4200]],
+ 41:[['けんじゃのつえ',15000]],45:[['けんじゃのつえ',15000]]
 };
 for(const [index,rows] of Object.entries(remakeStock))for(const [item,price] of rows){
  let row=catalog.find(x=>x.item===item);
@@ -23,7 +25,7 @@ for(const [index,rows] of Object.entries(remakeStock))for(const [item,price] of 
 const keyed=new Map(catalog.filter(r=>r.item).map(r=>[r.item.normalize('NFC'),r]));
 const aliases={'いなずまのけん':'いなづまのけん','オりハルコン':'オリハルコン','どくけしそう':'どくけしそう','ラーのかがみ':'ラーのかがみ','とうぞくのカギ':'とうぞくのかぎ','まほうのカギ':'まほうのかぎ','さいごのカギ':'さいごのかぎ','こしょう':'くろこしょう','ぎんのたてごと':'ぎんのたてごと'};
 const lookupItem=item=>keyed.get(aliases[item]||item?.normalize?.('NFC'));
-const salePrice=item=>{const p=lookupItem(item)?.price;return p>0?Math.max(1,Math.floor(p*3/4)):0;};
+const salePrice=item=>{if(item==='ゆうわくのけん')return 7350;const p=lookupItem(item)?.price;return p>0?Math.max(1,Math.floor(p*3/4)):0;};
 const RESERVE='@reserve', RESERVE_PAGE=6, STOCK_PAGE=7;
 function reserveSale(raw,tx){
  const reserve=g.DQ3ReserveBag,item=lookupItem(tx?.item);

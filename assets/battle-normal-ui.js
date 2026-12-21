@@ -261,7 +261,7 @@ function create(cfg={}){
        lastSpell=cast||event.type==='item'&&event.spell?{actor:event.actor,id:event.spell,text:lines[0]}:null;
        const measuredCast=cast&&['mera','merami','merazoma','mahyado','メラ','メラミ','メラゾーマ','マヒャド'].some(v=>[event.spell,event.name,event.spellName].includes(v));
        const breath=event.type==='breath', freezingBreath=breath&&event.name==='こごえるふぶき';
-       emit({frames:cast?74:freezingBreath?60:50,spellFx:cast?'cast':null,paletteFlash:measuredCast,lines,...(cast?{attackCue:'fc-spell-cast',castTextAt:15}:{}),...(breath?{attackCue:'battle-breath',noSkipUntil:freezingBreath?60:0}:{})});
+       emit({frames:cast?74:freezingBreath?60:50,spellFx:cast?'cast':null,paletteFlash:measuredCast,lines,...(cast?{attackCue:'fc-spell-cast',castTextAt:15}:event.itemMagic?{timedCue:'fc-spell-impact',timedCueAt:20}:{}),...(breath?{attackCue:'battle-breath',noSkipUntil:freezingBreath?60:0}:{})});
      }else if(event.type==='physical-deflect'){
        emit({frames:44,lines:[actorName+'は　こうげきを','うけながした！']});
      }else if(event.type==='breath-reflect'){

@@ -4,7 +4,9 @@ const STAFF='いかづちのつえ',fireClasses="0000000002000000100010110011110
  SWORD='おうじゃのけん',windClasses="0000000001000000000000000000000300102000000100100300111003000001100000000001111101100210022001300111101001113010311012001121122020101233000",midSpecies=Object.freeze({"dream-slime":0,"dream-crow":1,"horn-rabbit":2,"poison-toad":12,"caterpillar":13,"death-flutter":21,"varied-dog":22,"matango":23,"armor":27,"frog":29,"mage-matango":37,"hunter-fly":38,"ant":42,"bear":70,"kong":84,"snow-dragon":91});
 const rubiss=name=>name==='ルビスのけん'||name==='ルビスのけん＋'||name==='ゆめみのけん';
 const sealStaff='まふうじのつえ';
-const unrestrictedTarget=name=>rubiss(name)||name===sealStaff;
+const sleepStaff='ねむりのつえ',healingStaff='けんじゃのつえ',mirrorStaff='さざなみのつえ',temptation='ゆうわくのけん';
+const groupEffects=Object.freeze({[sealStaff]:'mahotone',[sleepStaff]:'rariho',[temptation]:'medapani'});
+const unrestrictedTarget=name=>rubiss(name)||Object.hasOwn(groupEffects,name);
 const tool=name=>name===SWORD||name===STAFF||unrestrictedTarget(name);
 const RING='いのりのゆびわ',REVIVAL='ふっかつのつえ';
 const prayer=(mp,maxMp,rng=Math.random)=>{
@@ -13,7 +15,7 @@ const prayer=(mp,maxMp,rng=Math.random)=>{
  return {amount:Math.min(capacity,20+Math.floor(rng()*11)),broken:rng()<1/8};
 };
 const HERB='やくそう',dead=row=>!row||!Number.isInteger(row.hp)||row.hp<=0||row.condition==='dead';
-const unable=row=>dead(row)||['sleep','asleep','paralyzed','confused'].includes(row.condition);
+const unable=row=>dead(row)||Number.isInteger(row.battleSleep)||row.battleConfused===true||['sleep','asleep','paralyzed','confused'].includes(row.condition);
 const amount=byte=>{
  if(!Number.isInteger(byte)||byte<0||byte>255)throw new RangeError('Expected an unsigned native random byte');
  return 35+((byte*15)>>8);
@@ -36,7 +38,7 @@ function toolGroups(groups=[],encounterId){
  return groups.filter(group=>group.members.some(v=>!dead(v))&&group.members.every(v=>dead(v)||recordId(v,group,encounterId)!==null));
 }
 function canEquipTool(actor,name){
- if(name===STAFF&&!['mage','sage'].includes(actor.job))return false;
+ if(name===temptation||name===STAFF&&!['mage','sage'].includes(actor.job))return false;
  const inv=g.DQ3FieldInventory;
  return inv?.canEquip(name,actor.job)===true&&!(actor.equippedSlots||[]).some(i=>{
    const item=actor.items[i],type=inv.iteminfo(item)?.[0];
@@ -45,7 +47,7 @@ function canEquipTool(actor,name){
 }
 function list(actor,{groups=[],encounterId=null}={}){
  if(unable(actor)||!Array.isArray(actor.items))return [];
- return actor.items.flatMap((name,slot)=>[HERB,RING,REVIVAL].includes(name)?[{id:slot,slot,item:name,label:name,target:'member'}]:tool(name)&&(unrestrictedTarget(name)?groups.some(a=>a.members.some(v=>!dead(v))):toolGroups(groups,encounterId).length)?[{id:slot,slot,item:name,label:name,target:'enemyGroup',allEnemies:rubiss(name),canEquip:canEquipTool(actor,name),unrestrictedGroup:unrestrictedTarget(name),directIfUnequippable:name===STAFF||name===sealStaff}]:[]);
+ return actor.items.flatMap((name,slot)=>[HERB,RING,REVIVAL,healingStaff].includes(name)?[{id:slot,slot,item:name,label:name,target:'member'}]:name===mirrorStaff&&g.DQ3FieldInventory?.canEquip(name,actor.job)?[{id:slot,slot,item:name,label:name,target:'self'}]:tool(name)&&(unrestrictedTarget(name)?groups.some(a=>a.members.some(v=>!dead(v))):toolGroups(groups,encounterId).length)?[{id:slot,slot,item:name,label:name,target:'enemyGroup',allEnemies:rubiss(name),canEquip:canEquipTool(actor,name),unrestrictedGroup:unrestrictedTarget(name),directIfUnequippable:name===STAFF||Object.hasOwn(groupEffects,name)}]:[]);
 }
 function targets(party,item){return Array.isArray(party)?party.filter(row=>item===REVIVAL?dead(row):!dead(row)&&Number.isInteger(row.maxHp)&&row.maxHp>=row.hp):[];}
 function consume(actor,slot){
@@ -57,13 +59,14 @@ function validate({actor,party,slot,itemSlot,targetId,groups,groupId,encounterId
  if(unable(actor))return {ok:false,reason:'actor'};
  if(!Number.isInteger(pick)||pick<0)return {ok:false,reason:'item'};
  const name=actor.items?.[pick];
+ if(name===mirrorStaff)return !equip&&g.DQ3FieldInventory?.canEquip(name,actor.job)?{ok:true,slot:pick,item:name}:{ok:false,reason:'not-usable'};
  if(tool(name)){
    if(equip&&!canEquipTool(actor,name))return {ok:false,reason:'not-equippable'};
    if(rubiss(name)&&!equip){const live=(groups||[]).filter(a=>a.members.some(v=>!dead(v)));return live.length?{ok:true,slot:pick,item:name,all:live}:{ok:false,reason:'target'};}
    const group=(equip||unrestrictedTarget(name)?groups?.filter(a=>a.members.some(v=>!dead(v))):toolGroups(groups,encounterId))?.find(a=>a.id===groupId);
    return group?{ok:true,slot:pick,item:name,group,equip}:{ok:false,reason:'target'};
  }
- if(equip||![HERB,RING,REVIVAL].includes(name))return {ok:false,reason:'item'};
+ if(equip||![HERB,RING,REVIVAL,healingStaff].includes(name))return {ok:false,reason:'item'};
  const target=targets(party,name).find(r=>r.id===targetId);
  return target?{ok:true,slot:pick,target,item:name}:{ok:false,reason:'target'};
 }
@@ -74,6 +77,21 @@ function use(input={}){
    return check;
  }
  const rng=input.rng??Math.random;
+ const useEffect=(spell)=>emit('item',{actor:actor.id,name:check.item,spell,itemMagic:true});
+ if(!check.equip&&(Object.hasOwn(groupEffects,check.item)||check.item===healingStaff)){
+   const spellId=groupEffects[check.item]??'behoimi';
+   useEffect(spellId);
+   const cast=g.DQ3BattleSpells?.castItem({caster:actor,groups:check.group?[check.group]:[],groupId:check.group?.id,party:input.party,
+     targetId:check.target?.id,spellId,rng,round:input.round,emit});
+   return {ok:cast?.ok===true,item:check.item,affected:cast?.affected??[]};
+ }
+ if(check.item===mirrorStaff){
+   const special=g.DQ3SpecialSpells,spell='mahocanta',s=special?.entries.find(row=>row[0]===spell);
+   if(!s)return {ok:false,item:check.item};
+   useEffect(spell);
+   const out=special.resolve({s:{id:spell,effect:s[4]},caster:actor,round:input.round??1,emit,meta:{actor:actor.id,spell}});
+   return {ok:true,item:check.item,affected:out?.affected??[]};
+ }
  if(tool(check.item)){
    const name=check.item,staff=name===STAFF,spell=staff?'begirama':'bagicross';
    if(check.equip){
@@ -84,13 +102,6 @@ function use(input={}){
      actor.equippedSlots=fresh;actor.attack=Math.max(0,actor.attack+delta);
      if(Number.isFinite(actor.battleBaseAttack))actor.battleBaseAttack=Math.max(0,actor.battleBaseAttack+delta);
      return {ok:true,equipped:true,item:name};
-   }
-   if(check.item===sealStaff){
-     const caster={id:actor.id,name:actor.name,side:'party',hp:actor.hp,mp:3,spells:['マホトーン']};
-     emit('item',{actor:actor.id,name,lines:[actor.name+'は　つえを　かかげた！']});
-     const cast=g.DQ3BattleSpells?.cast({caster,groups:[check.group],groupId:check.group.id,spellId:'mahotone',rng,
-       round:input.round,emit:(kind,event)=>{if(kind!=='spell-cast')emit(kind,{...event,remainingMp:actor.mp});}});
-     return {ok:cast?.ok===true,item:name,affected:cast?.affected??[]};
    }
    if(rubiss(check.item)){
      const spell='gigadein';
