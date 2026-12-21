@@ -11,7 +11,7 @@ const table=()=>g.DQ3NativeGearData||equipmentTable;
 // Medal prizes that have no FC record. Original equipment retains its FC data.
 const medalGear=Object.freeze({
  'かわのドレス':[1,16,255],'ガーターベルト':[4,4,255],
- 'やいばのブーメラン':[0,24,161],'シルバートレイ':[2,22,255],
+ 'ブーメラン':[0,19,163],'やいばのブーメラン':[0,24,161],'シルバートレイ':[2,22,255],
  'ちからのゆびわ':[4,0,255],'インテリめがね':[4,0,255],
  'はやてのリング':[4,0,255],'ふっかつのつえ':[0,40,14],
  'パワーベルト':[4,0,255],'はやてのベスト':[1,52,255],
@@ -28,7 +28,7 @@ const medalBonuses=Object.freeze({
  'はやてのベスト':{agility:30},'しっぷうのバンダナ':{agility:36}
 });
 const medalWeaponScopes=Object.freeze({
- 'とげのむち':'group','やいばのブーメラン':'all','ほのおのブーメラン':'all',
+ 'とげのむち':'group','ブーメラン':'all','やいばのブーメラン':'all','ほのおのブーメラン':'all',
  'ドラゴンテイル':'group','バスターウィップ':'group','グリンガムのむち':'group'
 });
 const accessory=item=>medalGear[item]?.[0]===4;

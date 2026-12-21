@@ -18,7 +18,8 @@
   'ttttttt.ttttttt'
  ];
  const atlasIndices={t:0x19,g:0x1d,'#':0x1b,'.':0x08};
- const room=Object.freeze({name:'かいどうのほこら',w:tiles[0].length,h:tiles.length,pad:0,image:'./assets/r42-atlas.png'});
+ const pachisi=Object.freeze({id:'pachisi-attendant',sprite:'r113actor4',x:7,y:5,dir:'down'});
+ const room=Object.freeze({npcs:[pachisi],name:'かいどうのほこら',w:tiles[0].length,h:tiles.length,pad:0,image:'./assets/r42-atlas.png'});
  const rooms=Object.freeze({[id]:room});
  const tile=(x,y)=>tiles[y]?.[x]||'t';
  const passable=(x,y)=>['g','.'].includes(tile(x,y));
@@ -36,5 +37,5 @@
    ctx.drawImage(atlas,0,atlasIndices[tile(x,y)]*16,16,16,x*16-camx,y*16-camy,16,16);
   }
  }
- g.DQ3RoadShrine=Object.freeze({id,at,fieldExit,rooms,fieldTile,transition,passable,draw});
+ g.DQ3RoadShrine=Object.freeze({id,at,fieldExit,pachisi,rooms,fieldTile,transition,passable,draw});
 })(globalThis);
