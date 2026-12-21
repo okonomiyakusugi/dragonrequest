@@ -114,7 +114,7 @@
     const nativeSampler=opt.encounters!==false&&opt.nativeEncounters===true?nativeEncounterRules?.create({rng:opt.encounterRandom??opt.battleRandom}):null;
     const quest=globalThis.DQ3Quest,ramia=globalThis.DQ3Ramia,ghost=globalThis.DQ3GhostField;
     const lowerWorld=globalThis.DQ3World?.lower;
-    const endor=globalThis.DQ3EndorCasino,counters=globalThis.DQ3EndorCounters,roadShrine=globalThis.DQ3RoadShrine;
+    const endor=globalThis.DQ3EndorCasino,counters=globalThis.DQ3EndorCounters,roadShrine=globalThis.DQ3RoadShrine,bookshop=globalThis.DQ3Bookshop;
     const maps={...(lowerWorld?{lower:{name:"アレフガルド",w:lowerWorld.w,h:lowerWorld.h,pad:0,image:"./assets/surface-atlas.png"}}:{}),...(raw.rooms||raw),...(campaign?.rooms||{}),...(endor?.rooms||{}),...(roadShrine?.rooms||{}),...(ext?{surface:ext.surfaceMap}:{})};
     const gfx=opt.gfx||globalThis.DQ3GFX||globalThis.DQ3_GFX||{};
     const text=opt.text||globalThis.DQ3_TEXT||{};
@@ -913,7 +913,7 @@
          for(const a of rows)if(a.hp>0&&a.condition!=='dead'){a.hp=a.maxHp;a.mp=a.maxMp;}
          applyFieldParty(rows);
         };
-        const morning=()=>{s.quest.fieldClock=0;s.quest.overworldNight=false;resetResidents();};
+        const morning=()=>{s.quest.fieldClock=0;s.quest.overworldNight=false;if(bookshop)s.quest.bookshop=bookshop.restock(s.quest.bookshop,opt.bookRandom);resetResidents();};
         const done=()=>say('npc:540',close,pages(540));
         if(opt.fastTransitions){pay();heal();morning();done();return;}
         innCut={age:0,pay,heal,morning,done,goodNight:()=>say('npc:539',null,[{lines:['＊「では　ごゆっくり　おやすみ','ください。'],blink:false}])};
@@ -1516,7 +1516,7 @@
       if(campaign?.medalWellEntrance?.({...s,x,y}))return true;
       if(endor?.rooms[s.room])return endor.passable(s.room,x,y);
       if(roadShrine?.rooms[s.room])return roadShrine.passable(x,y,s.room);
-      if(roadShrine?.entranceAt?.({...s,x,y}))return true;
+      if(bookshop?.atEntry({...s,x,y})||roadShrine?.entranceAt?.({...s,x,y}))return true;
       const rescue=fieldRescueActor();if(rescue?.x===x&&rescue?.y===y)return false;
       if(closedAliahanCastleDoor(x,y))return false;
       if(najimiFallAt(x,y))return true;
@@ -3021,6 +3021,34 @@
       fieldPanel={kind:'nativeShop',api:tax};s.mode='fieldPanel';
       if(!tax.open(spec)){closeFieldPanel(false);return false;}emit();return true;
     }
+    function openBookshop(){
+      const clerk=bookshop?.clerk(s);
+      if(!clerk||s.checkpoint)return false;
+      const getStock=()=>bookshop.restore(s.quest.bookshop);
+      if(clerk.stock==='used'&&!getStock().selection.length)s.quest.bookshop=bookshop.restock(null,opt.bookRandom);
+      const api=bookshop.create({kind:clerk.stock,getStock,getParty:fieldParty,gold:()=>s.gold,bag:addonBag&&!!reserve,sound,
+        onClose:()=>closeFieldPanel(false),
+        buy:(selected,owner)=>{
+          const raw=getStock();
+          const current=bookshop.stock(clerk.stock,raw).find(x=>x.item===selected.item&&x.price===selected.price);
+          if(!current||current.sold)return 'sold';
+          if(s.gold<current.price)return 'gold';
+          if(owner==='reserve'){
+            if(!addonBag)return 'full';
+            const next=reserve?.receive(s.reserveBag,current.item);if(!next?.ok)return 'full';
+            s.reserveBag=next.bag;
+          }else{
+            const rows=fieldParty(),member=rows.find(r=>r.id===owner);
+            if(!member||member.items.length>=8)return 'full';
+            member.items.push(current.item);if(!applyFieldParty(rows))return 'full';
+          }
+          s.gold-=current.price;
+          if(clerk.stock==='used')s.quest.bookshop={...raw,sold:[...raw.sold,current.item]};
+          return 'ok';
+        }
+      });
+      fieldPanel={kind:'bookshop',api};s.mode='fieldPanel';clearInputs();emit();return true;
+    }
     function lancelShop(){
       const stock=[['せいすい',20],['キメラのつばさ',25],['きえさりそう',300]];
       let cursor=0,mode='opening',carrier=0,bought=null;
@@ -3959,7 +3987,7 @@
       const towards=D[s.dir];
       if(s.room==='r9'&&towards&&s.x+towards[0]===11&&s.y+towards[1]===2)residents?.face(regionalNight()?'r9actor0night':'r9actor0',s.dir);
       const royalSleeping=regionalNight()&&(s.room==='r113'||s.room==='r74'&&!s.quest.crownKing);
-      if(elfDreamQueen()||!royalSleeping&&doQuest('talk'))return;
+      if(openBookshop()||elfDreamQueen()||!royalSleeping&&doQuest('talk'))return;
       const script=campaign?.rooms[s.room]?campaign.data.messages:(globalThis.DQ3_NPC_DATA?.messages||{});
       const dialogue=id=>{
         const raw=globalThis.DQ3Reeve?.dialog(id)||(aliahanNight()?aliahanNightText[id]:null)||script[id];
@@ -4728,7 +4756,7 @@
     }
     function drawMenus(){
       if(['arena','romaria-slot','endor-poker','endor-counter','kazave-seeds','pachisi','shinryu-wishes'].includes(fieldPanel?.kind)){fieldPanel.api.draw();return;}
-      if(fieldPanel?.kind==='settings'){fieldPanel.api.draw(fieldPaint());return;}
+      if(['settings','bookshop'].includes(fieldPanel?.kind)){fieldPanel.api.draw(fieldPaint());return;}
       if(s.mode!=='menu'&&!fieldPanel&&!s.event?.startsWith('isisPrayer:')&&!crownCommandNotice())return;
       if(['nativeShop','church','dama','vault'].includes(fieldPanel?.kind)){
        const v=fieldPanel.api.view(),h=fieldPaint();
@@ -4805,6 +4833,7 @@
         }
         else if(bg)c.drawImage(bg,bx,by);
         roadShrine?.drawEntrance?.(c,camx,camy,s);
+        if(bookshop?.id===s.room)bookshop.drawShelves(c,camx,camy);
         if(!campaign?.rooms[s.room]){
          const changes=globalThis.DQ3FieldKeys?.edits(s.room,s.quest)||[];
          if(changes.length){

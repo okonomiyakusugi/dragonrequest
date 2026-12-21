@@ -1,0 +1,127 @@
+/* Isis bookshop. Native room tiles, one shop day per completed inn stay. */
+((g)=>{'use strict';
+const id='isisBookshop', name='イシスの　ほんや',origin='r80',enter=[9,29],street=[8,29],spawn=[12,18],exit=[12,19];
+const cp=[{id:'new-books',x:6,y:13,talk:[6,15],stock:'new',sprite:'r113actor4'},
+ {id:'used-books',x:18,y:3,talk:[18,5],stock:'used',sprite:'r72actor6'}];
+const catalog=[
+ ['ごうけつのしょ',1000],['はやてのしょ',1000],['タフのしょ',800],['ちえのしょ',800],['かいうんのしょ',650],
+ ['いのちのしょ',1500],['まりょくのしょ',1500],['おてんばのしょ',1350],['てつじんのしょ',1600],
+ ['きれもののしょ',1600],['ひねくれのしょ',1350]
+].map(([item,price],i)=>Object.freeze({item,price,rare:i>=7}));
+const lookup=new Map(catalog.map(r=>[r.item,r])),pageSize=4;
+const newRows=catalog.filter(r=>!r.rare);
+const oldPrice=r=>r.rare?r.price:Math.floor(r.price*.7);
+function restore(raw){
+ const selection=Array.isArray(raw?.selection)?[...new Set(raw.selection.filter(n=>lookup.has(n)))].slice(0,3):[];
+ return {selection,sold:Array.isArray(raw?.sold)?[...new Set(raw.sold.filter(i=>selection.includes(i)))]:[]};
+}
+const pick=(rs,rng)=>rs[Math.min(rs.length-1,Math.max(0,Math.floor((Number(rng())||0)*rs.length)))];
+function restock(src,rng=Math.random){
+ const old=restore(src),selection=[];
+ const first=pick(newRows,rng),second=pick(newRows.filter(r=>r!==first),rng);
+ const rare=rng()<.25,pool=catalog.filter(r=>r.rare===rare&&r!==first&&r!==second);
+ for(const row of [first,second,pick(pool.length?pool:newRows.filter(r=>r!==first&&r!==second),rng)])selection.push(row.item);
+ // Reopening is stable, and an actual overnight stay always changes the shelf.
+ if(selection.every((n,i)=>old.selection[i]===n)){
+  const r=lookup.get(selection[2]);selection[2]=catalog.find(x=>x.rare===r.rare&&!selection.includes(x.item)).item;
+ }
+ return {selection,sold:[]};
+}
+const stock=(kind,raw)=>kind==='new'?newRows.map(r=>({...r,sold:false})):restore(raw).selection.map(item=>{
+ const r=lookup.get(item);return {...r,price:oldPrice(r),sold:restore(raw).sold.includes(item)};
+});
+const full=n=>String(n).replace(/[0-9]/g,c=>'０１２３４５６７８９'[+c]);
+const labels=['ちから','すばやさ','たいりょく','かしこさ','うんのよさ','さいだいＨＰ','さいだいＭＰ'];
+function effect(item){
+ return (g.DQ3GrowthBooks?.lookup(item)||[]).flatMap((n,i)=>n?[labels[i]+'　'+(n>0?'＋':'－')+full(Math.abs(n))+'％']:[]);
+}
+function create(cfg){
+ let page=0,row=0,mode='stock',carrier=0,note='';
+ const opts=()=>stock(cfg.kind,cfg.getStock());
+ const targets=()=>[...cfg.getParty(),...(cfg.bag?[{id:'reserve',name:'ふくろ'}]:[])];
+ const current=()=>opts()[page*pageSize+row];
+ const maxPage=()=>Math.max(1,Math.ceil(opts().length/pageSize));
+ const visible=()=>opts().slice(page*pageSize,(page+1)*pageSize);
+ const view=()=>({kind:cfg.kind,page,row,mode,carrier,note,rows:visible(),items:opts(),target:targets()[carrier]?.id});
+ const back=()=>{mode='stock';note='';};
+ function input(k){
+  const delta=k==='up'?-1:k==='down'?1:0;
+  if(k==='b'){
+   if(mode==='stock')cfg.onClose();else back();
+   cfg.sound('cancel');return;
+  }
+  if(mode==='stock'){
+   if(k==='left'||k==='right'){page=(page+maxPage()+(k==='right'?1:-1))%maxPage();row=0;note='';if(maxPage()>1)cfg.sound('cursor');return;}
+   if(delta){const next=Math.max(0,Math.min(visible().length-1,row+delta));if(next!==row)cfg.sound('cursor');row=next;note='';return;}
+   if(k!=='a'||!current())return;
+   const v=current();
+   if(v.sold){note='それは　うりきれだよ。';return;}
+   if(cfg.gold()<v.price){note='おかねが　たりないよ。';return;}
+   mode='owner';carrier=0;note='';cfg.sound('confirm');return;
+  }
+  if(delta){const next=Math.max(0,Math.min(targets().length-1,carrier+delta));if(next!==carrier)cfg.sound('cursor');carrier=next;note='';return;}
+  if(k!=='a'||!current()||!targets()[carrier])return;
+  const res=cfg.buy(current(),targets()[carrier].id);
+  if(res==='ok'){back();note='おかいあげ　ありがとう！';cfg.sound('chest-open');}
+  else note=res==='gold'?'おかねが　たりないよ。':res==='sold'?'それは　うりきれだよ。':'これいじょう　もてないよ。';
+ }
+ function draw(h){
+  const list=visible(),x=24;
+  h.windowBox(x,16,144,88,cfg.kind==='new'?'ほんや':'ふるほん');
+  h.windowBox(168,16,80,32);h.text('Ｇ'+full(cfg.gold()),176,32);
+  if(maxPage()>1)h.pageCounter(160,16,page,maxPage());
+  list.forEach((v,i)=>{
+   h.text(v.item,40,36+i*16);
+   const label=v.sold?'うりきれ':full(v.price);h.text(label,160-label.length*8,36+i*16);
+  });
+  if(list.length)h.cursor(32,36+row*16);
+  if(mode==='owner'){
+   h.windowBox(24,112,96,16+16*targets().length,'だれに');
+   targets().forEach((v,i)=>h.text(v.name,40,128+i*16));h.cursor(32,128+carrier*16);
+   h.windowBox(128,112,112,72,'のびやすさ');effect(current().item).forEach((v,i)=>h.text(v,136,128+i*16));
+  }else{
+   h.windowBox(24,112,208,72,'のびやすさ');
+   if(current())effect(current().item).forEach((v,i)=>h.text(v,40,128+i*16));
+  }
+  if(note){h.windowBox(24,200,208,32);h.text(note,40,216);}
+ }
+ return {input,draw,view};
+}
+const atEntry=s=>s.room===origin&&s.x===enter[0]&&s.y===enter[1]&&!s.aboard&&!s.checkpoint;
+const transition=s=>atEntry(s)?{room:id,pos:spawn,dir:'up',stair:true,frames:80}:
+ s.room===id&&s.x===exit[0]&&s.y===exit[1]?{room:origin,pos:street,dir:'left',stair:true,frames:80}:null;
+const clerk=s=>s.room===id&&s.dir==='up'?cp.find(v=>v.talk[0]===s.x&&v.talk[1]===s.y):null;
+const shelf=[];
+for(const y of [3,6,9,12])for(const range of [[3,7],[10,13]])for(let x=range[0];x<=range[1];x++)shelf.push([x,y]);
+for(const y of [7,10,13])for(let x=16;x<=20;x++)shelf.push([x,y]);
+function install(data){
+ const src=data.rooms.r113;if(!src)return;
+ const w=25,h=21,room=Array.from({length:h},()=>Array(w).fill(0x16));
+ for(let y=1;y<=17;y++)for(let x=1;x<=23;x++)room[y][x]=x===1||x===23||y===1?0x0b:0x08;
+ for(let y=17;y<=19;y++)for(let x=1;x<=23;x++)room[y][x]=x>=11&&x<=13?0x03:0x0b;
+ room[19][12]=0x09;
+ shelf.forEach(([x,y])=>room[y][x]=0x0b);
+ for(const a of cp)for(let x=a.x-1;x<=a.x+1;x++)room[a.y+1][x]=0x0e;
+ // Aisle up the middle and a second aisle by the rare book corner.
+ for(let y=2;y<=16;y++)room[y][14]=0x03;
+ const props=src.properties.slice();props[0x16]=128;props[0x0e]=128;
+ data.rooms[id]={id,name,w,h,type:src.type,outside:0x16,outer:false,pad:0,image:src.image,
+  properties:props,tileIDs:room.map(row=>row.map(n=>n.toString(16).padStart(2,'0')).join(''))};
+ data.actors[id]=cp.map(a=>({id:a.id,x:a.x,y:a.y,dir:'down',sprite:a.sprite,turn:false}));
+}
+function drawShelves(c,camX,camY){
+ const colors=['#ffd095','#bc4141','#269a5d','#517edc'];
+ for(const [x,y] of shelf){
+  const a=x*16-camX,b=y*16-camY;if(a<-16||a>256||b<-16||b>240)continue;
+  c.fillStyle='#341808';c.fillRect(a,b,16,16);
+  c.fillStyle='#b26630';for(const j of [0,7,14])c.fillRect(a,b+j,16,2);
+  for(let r=0;r<2;r++)for(let k=0;k<6;k++){
+   const n=2+k*2,m=((x*5+y+r+k)%3===0)?3:5;
+   c.fillStyle=colors[(x+Math.floor(k/2)+r)%colors.length];
+   c.fillRect(a+n,b+r*7+7-m,1+(k%2),m);
+  }
+  c.fillStyle='#63341c';c.fillRect(a,b+2,1,12);c.fillRect(a+15,b+2,1,12);
+ }
+}
+g.DQ3Bookshop=Object.freeze({id,origin,enter,street,spawn,exit,cp,catalog,restore,restock,stock,create,atEntry,transition,clerk,install,drawShelves});
+})(globalThis);

@@ -1072,6 +1072,15 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>a.items?.[i]==='ゆめみのけん
    }
    add(type,award??{});
  }
+ function cursedRecoil(attacker,defender,dealt){
+   if(dealt<=0||attacker.side!=='party'||defender.side!=='enemy'||!attacker.hp||
+      !attacker.equippedSlots?.some(i=>attacker.items?.[i]==='もろはのつるぎ'))return;
+   const damage=Math.floor(dealt/4)+1;
+   attacker.hp=Math.max(0,attacker.hp-damage);
+   add('effectDamage',{actor:attacker.id,target:attacker.id,damage,remainingHp:attacker.hp,
+       lines:[attacker.name+'は　けんの　はんどうで',damage+'のダメージを　うけた！']});
+   if(!attacker.hp)linkKnockout(attacker,turn,add);
+ }
  function landCritical(attacker,actor,guards){
    let damage=rules.criticalDamage?.(snapshot(linkCombatStats(attacker,turn)),rnd())??g.DQ3_NATIVE_RULES?.criticalDamage(linkCombatStats(attacker,turn).attack,Math.floor(rnd()*256))??linkCombatStats(attacker,turn).attack;
    actor=deflectTarget(attacker,actor,party,foes,turn,special,rnd,add);
@@ -1085,6 +1094,7 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>a.items?.[i]==='ゆめみのけん
    actor.hp=Math.max(0,actor.hp-damage);
    add('critical-hit',{actor:attacker.id,target:actor.id,damage,remainingHp:actor.hp,defended});
    if(actor.hp===0)linkKnockout(actor,turn,add);
+   cursedRecoil(attacker,actor,dealt);
    return dealt;
  }
  function physicalMiss(attacker,actor){
@@ -1142,6 +1152,7 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>a.items?.[i]==='ゆめみのけん
    actor.hp=Math.max(0,actor.hp-amt);
    add('attack',{actor:attacker.id,target:actor.id,damage:amt,remainingHp:actor.hp,defended:guards.has(actor.id)});
    if(actor.hp===0)linkKnockout(actor,turn,add);
+   cursedRecoil(attacker,actor,dealt);
    if(attacker.side==='enemy'&&amt>0)linkCounter(actor,attacker,{intercepted:requested!==actor,damage:amt},turn,add,rules,rnd,spellRules?.special);
    if(actor.hp>0&&poison&&amt>0&&!medal?.protects(actor,'poison',rnd))rules.afterPoisonHit?.({attacker, target:actor, rng:rnd, emit:add});
    return dealt;
