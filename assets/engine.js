@@ -1385,9 +1385,9 @@
       }
       if(s.room==='r47'||s.room==='r48'){
         const open=s.quest.f60b6&32;
-        let x=open?50:s.quest.nordLead?49:39,y=open||s.quest.nordLead?21:6,dir=open?'left':s.quest.nordLead?'down':'left',phase=0;
+        let x=open?50:s.quest.nordLead?49:39,y=open||s.quest.nordLead?21:6,dir=open?'left':s.quest.nordLead?'down':'left',phase=(frame>>4)&1;
         const q=chapterCut;
-        if(q?.actor==='nord'){const a=q.coords[q.i],b=q.coords[q.i+1];x=a[0];y=a[1];dir=q.dir;
+        if(q?.actor==='nord'){phase=0;const a=q.coords[q.i],b=q.coords[q.i+1];x=a[0];y=a[1];dir=q.dir;
           if(b&&q.age>0){const t=Math.min(1,q.age/q.frames);x+=(b[0]-a[0])*t;y+=(b[1]-a[1])*t;phase=q.age<q.frames/2?1:0;}
         }
         return [mk('r47actor4',x,y,{id:'nord',dir,phase})];
