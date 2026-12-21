@@ -15,7 +15,7 @@ const sections=[
  ['mysteryJail','なぞのどうくつ　ちかろう','r96',p(17,5,'left'),p(3,1,'down'),[],[]],
  ['mysteryArena','なぞのどうくつ　とうぎじょう','r154',p(8,8,'up'),p(9,16,'up'),[[8,5,'すごろくけん']],[]],
  ['mysterySky','なぞのどうくつ　てんかいへのみち','r237',p(9,5,'down'),p(5,6,'right'),[],[]],
- ['zenithKeep','ゼニスのしろ','r113',p(14,29,'up'),null,[],[]],
+ ['zenithKeep','ゼニスのしろ','r113',p(14,28,'up'),null,[],[]],
 ].map(([id,name,src,back,next,chests,enemies])=>({id,name,src,back,next,chests,enemies}));
 const byId=new Map(sections.map(v=>[v.id,v]));
 const origin={room:'r35',x:14,y:4,dir:'up'}, branch=p(35,4,'up');
@@ -65,8 +65,8 @@ function install(data){
   if(a.id==='mysterySky')for(const [x,y] of [[6,6],[7,6],[8,6],[9,6],[9,5]])put(x,y,0x13);
   if(a.id==='zenithKeep'){
    for(let y=0;y<r.h;y++)for(let x=0;x<r.w;x++){
-    tiles0[y][x]=x>=6&&x<=22&&y>=4&&y<=29?
-      (x===6||x===22||y===4||y===29&&x!==14?0x0b:x>=13&&x<=15?0x03:0x08):0x16;
+    tiles0[y][x]=x>=6&&x<=22&&y>=4&&y<=28?
+      (x===6||x===22||y===4||y===28&&x!==14?0x0b:x>=13&&x<=15?0x03:0x08):0x16;
    }
    for(const [x,y] of [[9,8],[19,8],[9,17],[19,17]])put(x,y,0x04);
   }
@@ -100,7 +100,7 @@ function install(data){
    for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)
     if(cell(x+dx,y+dy)!==undefined)show.add((x+dx)+','+(y+dy));
   }
-  for(const end of [a.next,...(a.id==='mystery04'?[branch]:[])].filter(Boolean))
+  for(const end of [a.back,a.next,...(a.id==='mystery04'?[branch]:[])].filter(Boolean))
     if(!walk.has(end.x+','+end.y))throw Error('Disconnected route '+a.id);
   for(const [x,y] of a.chests){
     if(!walk.has(x+','+y))throw Error('Unreachable treasure '+a.id+':'+x+','+y);

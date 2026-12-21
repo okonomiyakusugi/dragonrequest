@@ -2395,7 +2395,7 @@
     function knownReturnDestinations(){
       const region=s.layer==='lower'?'lower':'surface';
       const both=s.rotoTitle===true&&!s.checkpoint;
-      const zenith=both&&s.visited.includes('zenith')?[{id:'zenith',name:'ゼニスのしろ',room:'zenithKeep',pos:[14,28],dir:'up',region:'surface'}]:[];
+      const zenith=both&&s.visited.includes('zenith')?[{id:'zenith',name:'ゼニスのしろ',room:'zenithKeep',pos:[14,27],dir:'up',region:'surface'}]:[];
       return [...returnCatalog.filter(d=>(both||d.room===region)&&s.visited.includes(d.id)).flatMap(d=>{
         const targetRegion=d.room;
         const result=returnDestination(d,targetRegion);
