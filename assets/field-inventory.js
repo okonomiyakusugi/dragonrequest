@@ -485,7 +485,7 @@ function drawShopPreview(preview,{box,text,sign}){
   else text(label,x,y);
  });
 }
-const api=Object.freeze({create,shopPreview,drawShopPreview,equipmentNames:()=>[...new Set([...Object.keys(table()),...Object.keys(medalGear),'はぐメタのたて'])],equipAccessory,accessory,weaponScope:item=>medalWeaponScopes[item]??null,canonicalBag:clean,removeBagSlot:remove,equipmentBonuses,iteminfo,strongestHeld,canEquip:(item,job,sex)=>sex===undefined?allowed(iteminfo(item),job):wearable(item,iteminfo(item),{job,sex}),categories:Object.freeze(categories)});
+const api=Object.freeze({create,shopPreview,drawShopPreview,equipmentNames:()=>[...new Set([...Object.keys(table()),...Object.keys(medalGear),'はぐメタのたて'])],equipAccessory,accessory,weaponScope:item=>medalWeaponScopes[item]??null,canonicalBag:clean,removeBagSlot:remove,isNeverDiscard:item=>neverDiscard.has(item),equipmentBonuses,iteminfo,strongestHeld,canEquip:(item,job,sex)=>sex===undefined?allowed(iteminfo(item),job):wearable(item,iteminfo(item),{job,sex}),categories:Object.freeze(categories)});
 g.DQ3FieldInventory=api;
 if(typeof module!=='undefined')module.exports=api;
 })(globalThis);
