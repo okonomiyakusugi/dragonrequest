@@ -88,7 +88,7 @@ function panel({getData,onClose,onClaim,kind='book',onSound=()=>{}}){
    return cache={rows,owned,total:book.length};
  };
  const goldArt=r=>r?.owned?g.DQ3GbcMedalArt?.get(r.key)??null:null;
- const normalArt=r=>r?.seen?g.DQ3DebugMonsters?.portrait(r.id)??g.DQ3GbcMedalArt?.portrait(r.key)??null:null;
+ const normalArt=r=>r?.seen?g.DQ3DebugMonsters?.portrait(r.id)??g.DQ3GbcMedalArt?.preview(r.key)??g.DQ3GbcMedalArt?.portrait(r.key)??null:null;
  const status=()=>{
    const {rows,owned,total}=rowsFor();
    const pages=Math.max(1,Math.ceil(rows.length/PAGE)),page=Math.min(pages-1,Math.floor(row/PAGE));

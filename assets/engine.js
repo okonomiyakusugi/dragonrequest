@@ -4351,7 +4351,7 @@
     const debugDirect={'monster-test':'baharata','baharata-minions':'baharata','baharata-kandar':'baharata','zoma-battle':'zoma'};
     const debugBase=id=>debugDirect[id]||id;
     function acceptedDebug(id){const base=debugBase(id);return debugMode&&debugSandbox&&(Object.hasOwn(researchScenes,base)||['baharata','zoma'].includes(base));}
-    function debugMonsters(){return acceptedDebug('monster-test')?globalThis.DQ3DebugMonsters?.catalog()??[]:[];}
+    function debugMonsters(){return acceptedDebug('monster-test')?globalThis.DQ3DebugMonsters?.debugCatalog()??[]:[];}
     function debugFlags(id){
       if(!acceptedDebug(id)||id==='monster-test')return [];
       const base=debugBase(id),baseFlags={baharata:{f60b6:34},zoma:{f60cb:144,f60b6:128}}[base]||researchScenes[base]?.q||{};

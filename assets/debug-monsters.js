@@ -49,12 +49,27 @@ function catalog(){
  const art=measuredArt();
  return Array.from({length:COUNT},(_,id)=>rowsToRecord(table,mp,art,id));
 }
+function previewRecords(main){
+ const art=g.DQ3GbcMedalArt, norm=g.DQ3MonsterMedals?.key;
+ if(!norm||!art?.previewNames||main.length!==COUNT)return [];
+ const bases=new Map(main.map(r=>[norm(r.name),r]));
+ return art.previewNames.map((name,i)=>{
+  const src=art.preview(name);
+  // In this graphics-only trial, retain familiar FC family stats. Shinryu has
+  // no FC counterpart; use King Hydra rather than imply GBC stats are verified.
+  const row=bases.get(norm(src.base||'キングヒドラ'));
+  if(!row)throw new Error('Missing FC preview stats: '+name);
+  return {...row,id:COUNT+i,name,art:true,spriteWidth:src.w,preview:true};
+ });
+}
+const debugCatalog=()=>{const rows=catalog();return [...rows,...previewRecords(rows)];};
 const valid_recipe=(recipe,field=false)=>Array.isArray(recipe)&&recipe.length>=1&&recipe.length<=(field?8:LIMIT)&&
- Array.from(recipe).every(id=>Number.isInteger(id)&&id>=0&&id<COUNT);
+ Array.from(recipe).every(id=>Number.isInteger(id)&&id>=0&&id<(field?COUNT:COUNT+(g.DQ3GbcMedalArt?.previewNames.length??0)));
 function build(recipe,field=false){
  if(!valid_recipe(recipe,field))return null;
- const facts=catalog();if(facts.length!==COUNT||facts.some(r=>!r))return null;
- const original=measuredArt(), byId=new Map();
+ const facts=field?catalog():debugCatalog();if(facts.length<COUNT||facts.some(r=>!r))return null;
+ const original=new Map(measuredArt()), byId=new Map();
+ if(!field)for(const row of facts.slice(COUNT))original.set(row.id,g.DQ3GbcMedalArt.preview(row.name));
  const nativeSpan=field?recipe.reduce((n,id)=>n+(original.get(id)?.w??Infinity)+8,-8):0;
  if(field&&nativeSpan>248)return null;
  let fieldX=Math.floor((256-nativeSpan)/2);
@@ -108,9 +123,9 @@ function build(recipe,field=false){
  }
  const enemyArt={art,drawEnemy(c,id,x,y){const p=pixels.get(id);if(!p)return false;for(const [u,v,color] of p){c.fillStyle=color;c.fillRect(x+u,y+v,1,1);}return true;}};
  return {id:field?'sfc-area-'+recipe.join('-'):'debug-monsters',nativeDungeon:true,positions,groups,enemyArt,
-  evidence:field?'出現種はSFC版資料。確率と編成数は暫定。敵の基本能力と画像はFC版。':'試験用の任意編成。基本能力はFC版。敵の行動・特殊効果は原作未照合。小型2～3体の間隔を調整。'};
+  evidence:!field&&recipe.some(id=>id>=COUNT)?'GBC追加19種のFC風グラフィック試験。能力・行動は仮。冒険の書には記録しない。':field?'出現種はSFC版資料。確率と編成数は暫定。敵の基本能力と画像はFC版。':'試験用の任意編成。基本能力はFC版。敵の行動・特殊効果は原作未照合。小型2～3体の間隔を調整。'};
 }
-const api=Object.freeze({catalog,record:id=>catalog()[id]??null,portrait:id=>measuredArt().get(id)??null,make:recipe=>build(recipe),field:recipe=>build(recipe,true),LIMIT,COUNT});
+const api=Object.freeze({catalog,debugCatalog,record:id=>catalog()[id]??null,portrait:id=>measuredArt().get(id)??null,make:recipe=>build(recipe),field:recipe=>build(recipe,true),LIMIT,COUNT});
 g.DQ3DebugMonsters=api;
 if(typeof module!=='undefined')module.exports=api;
 })(globalThis);
