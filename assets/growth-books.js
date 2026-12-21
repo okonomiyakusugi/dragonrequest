@@ -1,0 +1,46 @@
+/* Optional growth-book rules. Rates modify future level gains, never current stats. */
+(function(g){
+'use strict';
+const labels=Object.freeze(['ちから','すばやさ','たいりょく','かしこさ','うんのよさ','さいだいHP','さいだいMP']);
+const cap=40;
+const ZERO=Object.freeze(labels.map(()=>0));
+const single=i=>ZERO.map((_,j)=>j===i?15:0);
+const effects=Object.freeze(Object.fromEntries([
+ ['ごうけつのしょ',single(0)],['はやてのしょ',single(1)],['タフのしょ',single(2)],['ちえのしょ',single(3)],
+ ['かいうんのしょ',single(4)],['いのちのしょ',single(5)],['まりょくのしょ',single(6)],
+ ['おてんばのしょ',[10,10,0,-10,0,0,0]],['てつじんのしょ',[0,-10,10,0,0,10,0]],
+ ['きれもののしょ',[0,0,-10,10,0,0,10]],['ひねくれのしょ',[-10,10,0,0,10,0,0]],
+ ['オルマイのしょ',ZERO.map(()=>5)]
+].map(([name,rates])=>[name,Object.freeze(rates)])));
+const rare='オルマイのしょ',rareClaim='growth-book:omni';
+const ordinary=Object.freeze(Object.keys(effects).filter(i=>i!==rare));
+const clamp=n=>Number.isSafeInteger(n)?Math.min(cap,Math.max(-cap,n)):0;
+const restore=row=>Array.isArray(row)?ZERO.map((_,i)=>clamp(row[i])):ZERO;
+const rates=(record,id)=>record&&Object.hasOwn(record,id)?restore(record[id]):ZERO;
+const lookup=name=>Object.hasOwn(effects,name)?effects[name]:null;
+function restoreRecord(raw,ids){
+ const out=Object.create(null);
+ for(const id of ids){const row=rates(raw,id);if(row.some(Boolean))out[id]=row;}
+ return out;
+}
+const stars=n=>clamp(n)<0?1:clamp(n)>0?3:2;
+function plan(row,name){
+ const effect=lookup(name);if(!effect)return null;
+ const prior=restore(row),next=prior.map((n,i)=>clamp(n+effect[i]));
+ return {next,changes:labels.map((label,i)=>({label,delta:next[i]-prior[i],before:stars(prior[i]),after:stars(next[i])})).filter(r=>r.delta!==0)};
+}
+function growth(deltas,row,byte){
+ const bonuses=restore(row);if(!bonuses.some(Boolean))return deltas;
+ return deltas.map((d,i)=>{
+  if(!bonuses[i]||d<=0)return d;
+  const x=d*(100+bonuses[i]),tail=x%100;
+  return Math.floor(x/100)+(tail>0&&byte()*100<tail*256?1:0);
+ });
+}
+function reward(course,claimed,rng){
+ if(course>=4&&!claimed&&rng()<0.25)return rare;
+ return ordinary[Math.max(0,Math.min(ordinary.length-1,Math.floor(rng()*ordinary.length)))];
+}
+const api=Object.freeze({labels,effects,rare,rareClaim,ordinary,rates,lookup,restoreRecord,plan,stars,growth,reward});
+g.DQ3GrowthBooks=api;if(typeof module!=='undefined')module.exports=api;
+})(globalThis);

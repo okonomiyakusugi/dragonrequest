@@ -71,7 +71,7 @@ function create(cfg={}){
  let phase='closed',cursor=0,member=0,chosen=[],error='',onlyHero=false;
  let detailPages=[],page=-1,masteryRow=0;
  const noticePage=()=>detailPages[page];
- const reading=()=>['detail','spells','skills','mastery'].includes(phase);
+ const reading=()=>['detail','spells','skills','mastery','growth'].includes(phase);
  const groups=(rows,size)=>Array.from({length:Math.max(1,Math.ceil(rows.length/size))},(_,i)=>rows.slice(i*size,(i+1)*size));
  const known=(fn,id)=>{const rows=fn?.(id);return Array.isArray(rows)?rows.filter(s=>typeof s==='string'&&s.trim()):[];};
  function prepare(p){
@@ -82,6 +82,11 @@ function create(cfg={}){
    if(typeof fn!=='function')continue;
    const pages=groups(known(fn,a.id),ABILITY_ROWS*ABILITY_COLS);
    pages.forEach((rows,i)=>detailPages.push({type,title,rows,i,total:pages.length}));
+  }
+  const books=g.DQ3GrowthBooks;
+  if(books&&typeof cfg.getGrowthRates==='function'){
+   const rates=cfg.getGrowthRates(a.id);
+   detailPages.push({type:'growth',title:'せいちょう',rows:books.labels.map((label,i)=>({label,stars:books.stars(rates?.[i])})),i:0,total:1});
   }
   if(masteryEnabled){
    const pages=groups(mastery(p),6);
@@ -185,7 +190,7 @@ function create(cfg={}){
   }
   if(noticePage()&&reading()&&a){
    const v=noticePage();
-   w(32,32,192,phase==='mastery'?176:112,a.name);
+   w(32,32,192,phase==='mastery'||phase==='growth'?176:112,a.name);
    t(v.title,48,48);
    if(v.total>1){
     const now=fmt(v.i+1,1),total=fmt(v.total,1);
@@ -206,6 +211,12 @@ function create(cfg={}){
      t('しょうり：'+fmt(active.wins,5),48,168);
      t(active.rank>=8?'さいこうランク':active.nextWins==null?'つぎ：－':'つぎまで：'+fmt(active.nextWins,5),48,184);
     }
+   }else if(phase==='growth'){
+    v.rows.forEach(({label,stars},i)=>{
+     const y=72+16*i;t(label,48,y);
+     for(let j=0;j<3;j++)star(ctx,160+j*8,y,j<stars);
+    });
+    t('ふつうは　ほしふたつ',48,192);
    }else v.rows.forEach((label,i)=>{
     const x=48+Math.floor(i/ABILITY_ROWS)*88,y=64+(i%ABILITY_ROWS)*16;
     t(Array.from(label).slice(0,ABILITY_LABEL).join(''),x,y);
