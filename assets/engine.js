@@ -957,7 +957,7 @@
       const planDrop=(party,drop)=>{
         if(!drop)return null;
         const receiver=party.find(a=>a.items?.length<8);
-        const location=receiver?'pocket':addonBag&&reserve?.receive(s.reserveBag,drop.item).ok?'bag':'full';
+        const location=receiver?'pocket':addonBag&&reserve?.receive(s.reserveBag,drop.item).ok?'bag':'exchange';
         return {...drop,location,receiver:receiver?.id??null};
       };
       function rewardPlan(party,reward,groups){
@@ -1106,6 +1106,7 @@
             s.aboard=false;stairScene('surface',[172,219],'down',90,false);s.goal='アリアハンに　もどってきた';
           }
           fieldAfter?.(r.outcome);
+          if(r.outcome==='victory'&&s.mode==='walk'&&growthPlan?.ledger.drop?.location==='exchange')offerBattleDropSwap(growthPlan.ledger.drop.item);
           emit();
         }
       });
@@ -2751,7 +2752,7 @@
           onReserveUse:({item,slot,target})=>doFieldUse({item,slot,target,owner:'reserve'})
         }:{}),
         stepBack:opt.stepBack===true,onClose:back=>closeFieldPanel(back===true),onChange:emit,onMessage:fieldNotice,
-        canDiscard:({item})=>!reserve?.isProtected(item)&&![quest.KEY,quest.BALL,quest.MAGIC,quest.LETTER,shipQuest?.PEPPER,globalThis.DQ3OrbQuest?.RED,globalThis.DQ3OrbQuest?.BLUE,globalThis.DQ3LastKey?.VASE,globalThis.DQ3LastKey?.KEY].includes(item)
+        canDiscard:({item})=>canDiscardFieldItem(item)
       });
       if(!api){if(kind==='items'&&quest)openItems();return;}
       fieldPanel={kind,api};s.mode='fieldPanel';
@@ -2928,6 +2929,70 @@
       }
       fieldPanel={kind:'lancelShop',api:{input,draw,view:()=>({mode,cursor,carrier})}};
       open();
+    }
+    const canDiscardFieldItem=item=>!reserve?.isProtected(item)&&![quest.KEY,quest.BALL,quest.MAGIC,quest.LETTER,shipQuest?.PEPPER,globalThis.DQ3OrbQuest?.RED,globalThis.DQ3OrbQuest?.BLUE,globalThis.DQ3LastKey?.VASE,globalThis.DQ3LastKey?.KEY].includes(item);
+    function offerBattleDropSwap(item){
+      const inv=globalThis.DQ3FieldInventory;
+      const rows=fieldParty();
+      if(!inv||!rows.length)return false;
+      const ask='なにか　すてますか？';
+      let who=0,slot=0,phase=rows.length===1?'item':'owner';
+      const onLeave=()=>{fieldPanel=null;say('battle-drop-abandon',null,[[item+'を','あきらめた。']]);};
+      const open=()=>{fieldPanel=panel;s.mode='fieldPanel';emit();};
+      const again=()=>say('battle-drop-full',yes=>yes===true?open():onLeave(),
+        [{lines:['これいじょう　ものを　もてない。',ask],choice:true}]);
+      const notice=(id,lines,then)=>{fieldPanel=null;say(id,then,[lines]);};
+      const panel={kind:'battleDropSwap',api:{
+        view:()=>({phase,who,slot}),
+        input:k=>{
+          if(k==='b'){
+            if(phase==='item'&&rows.length>1){phase='owner';slot=0;sound('cancel');emit();}
+            else{sound('cancel');fieldPanel=null;again();}
+            return;
+          }
+          if(k==='up'||k==='down'){
+            const n=k==='up'?-1:1;
+            if(phase==='owner')who=Math.max(0,Math.min(rows.length-1,who+n));
+            else slot=Math.max(0,Math.min(rows[who].items.length-1,slot+n));
+            sound('cursor');emit();return;
+          }
+          if(k!=='a')return;
+          sound('confirm');
+          if(phase==='owner'){phase='item';slot=0;emit();return;}
+          const current=fieldParty(),a=current.find(x=>x.id===rows[who].id);
+          const old=a?.items?.[slot];
+          if(!old||old!==rows[who].items[slot]||a.items.length!==8){onLeave();return;}
+          if(!canDiscardFieldItem(old)||inv.isNeverDiscard(old)||(globalThis.DQ3FieldKeys?.itemRank?.(old)??-1)>=0){
+            notice('battle-drop-protected',['それを　すてるなんて','とんでもない！'],open);return;
+          }
+          if(a.equippedSlots?.includes(slot)&&(a.cursed||[]).includes(old)){
+            notice('battle-drop-cursed',['のろいで　'+old+'が','はずれない！'],open);return;
+          }
+          fieldPanel=null;
+          say('battle-drop-confirm',yes=>{
+            if(yes!==true){open();return;}
+            const next=fieldParty(),index=next.findIndex(x=>x.id===a.id);
+            if(index<0||next[index].items.length!==8||next[index].items[slot]!==old){onLeave();return;}
+            const holder=inv.removeBagSlot(next[index],slot);
+            next[index]={...holder,items:[...holder.items,item]};
+            if(!applyFieldParty(next)){onLeave();return;}
+            say('battle-drop-receipt',null,[[old+'を　すてて',item+'を　てにいれた！']]);
+          },[{lines:[old+'を','すてても　いいですか？'],choice:true}]);
+        },
+        draw:(_ctx,h)=>{
+          const selecting=phase==='owner',a=rows[who];
+          windowBox(24,selecting?48:24,selecting?112:144,16+16*(selecting?rows.length:a.items.length),selecting?'だれが':'もちもの');
+          (selecting?rows.map(p=>p.name):a.items).forEach((name,i)=>{
+            if(!selecting&&a.equippedSlots?.includes(i))nativeText('E',48,40+16*i);
+            nativeText(name,selecting?48:56,(selecting?64:40)+16*i);
+          });
+          h.cursor(32,(selecting?64:40)+16*(selecting?who:slot));
+          windowBox(24,168,208,56);
+          nativeText(selecting?'だれが　もちものを':'なにを　すてますか？',40,184);
+          if(selecting)nativeText('すてますか？',40,200);
+        }
+      }};
+      again();return true;
     }
     // FC Rev0A: these hidden items share the native full-bag discard flow.
     function isisPrayerSearch(chestItem=null){
