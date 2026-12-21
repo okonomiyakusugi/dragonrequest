@@ -15,6 +15,9 @@
   {origin:'r23',target:'pachisiJipangWell',x:20,y:52,returnPos:[20,53],returnDir:'down',requires:'pachisi5Unlocked'}
  ];
  const rooms={},venues={},layouts={};
+ const rewards=Object.freeze({pachisi4Dress:{x:7,y:4,item:'ひかりのドレス',id:'4:prize0'},pachisi4North:{x:4,y:6,item:'いのちのゆびわ',id:'4:key0'},pachisi4Lower:{x:8,y:13,item:'グリンガムのむち',id:'4:key1'}});
+ const prizeSpots={goal:{target:'pachisi4Dress',x:4,y:7},key:{target:'pachisi4North',x:12,y:7}};
+ const unlocked=(claims,kind)=>Array.isArray(claims)&&(kind==='goal'?claims.includes('4:cleared'):['4:key-room','4:key0','4:key1'].some(v=>claims.includes(v)));
  function add(key,name,lines,spawn,exit,{course,clerk,cave=false,link=null}={}){
   const w=lines[0].length,h=lines.length;
   if(lines.some(row=>row.length!==w))throw new Error('Pachisi layout width: '+key+' '+lines.map((r,i)=>r.length!==w?i+':'+r.length:'').filter(Boolean).join(','));
@@ -130,6 +133,57 @@
  '       #U#       ',
  '                 '
  ],[8,11],[8,12],{course:4,clerk:[8,4]});
+ // FC tile adaptation of the SFC north cavern (ring) and lower cavern (whip).
+ add('pachisi4Dress','すごろくばの　ゴール',[
+ '               ',
+ '   #########   ',
+ '   #..F.F..#   ',
+ '   #.+++++.#   ',
+ '   #.++B++.#   ',
+ '   #.+++++.#   ',
+ '   #...+...#   ',
+ '   ####+####   ',
+ '      #U#      ',
+ '               '
+ ],[7,7],[7,8]);
+ add('pachisi4North','カギのさき　２かい',[
+ '                 ',
+ '    #########    ',
+ '   ##.F.F...##   ',
+ '   #..###....### ',
+ '  ##..# ##...U.# ',
+ '  #...#  #.....# ',
+ '  #.B.#  #..#### ',
+ '  #...####..#    ',
+ '  ###.......#    ',
+ '    ##..#####    ',
+ '     #.......#   ',
+ '     #.~~~...#   ',
+ '  ####.~~~...#   ',
+ '  #....~~~...#   ',
+ '  ########.###   ',
+ '         #U#     ',
+ '                 '
+ ],[10,14],[10,15],{cave:'rock',link:{cell:[13,4],target:'pachisi4Lower',returnPos:[12,4],stair:true}});
+ add('pachisi4Lower','カギのさき　１かい',[
+ '                 ',
+ '           ####  ',
+ '           #U.#  ',
+ '         ###..#  ',
+ '         #...##  ',
+ '       ###.###   ',
+ '       #...#     ',
+ '  ######.####    ',
+ '  #.........#    ',
+ '  #..#####..#    ',
+ '  #..#   #..#    ',
+ '  #..#####..#    ',
+ '  #...F+F...#    ',
+ '  #...++B...#    ',
+ '  #...+++...#    ',
+ '  ###########    ',
+ '                 '
+ ],[12,3],[12,2],{cave:'rock'});
  // Course 5: access replaces no normal Jipang route; only available after
  // the separate post-game wish flag has been set.
  add('pachisiJipangWell','ジパングのいど',[
@@ -174,6 +228,7 @@
  const arrive=(room,dir,stair=false)=>({room,pos:layouts[room].spawn,dir,...(stair?{stair:true}:{mapEntry:true})});
  function transition(s){
   const {room,x,y}=s;
+  if(room==='pachisi4')for(const [kind,p] of Object.entries(prizeSpots))if(x===p.x&&y===p.y&&unlocked(s.pachisiClaims,kind))return arrive(p.target,'up',true);
   if(room==='surface'&&s.complete&&!s.aboard&&!s.airborne&&!s.quest?.ramia?.aboard){
    const p=fieldEntries.find(v=>x===v.x&&y===v.y);if(p)return arrive(p.target,'up');
   }
@@ -183,6 +238,8 @@
   if(!matches(x,y,z.exit))return null;
   const f=fieldEntries.find(v=>v.target===room);
   if(f)return {room:'surface',pos:f.returnPos,dir:f.returnDir,mapEntry:true};
+  const entry=Object.values(prizeSpots).find(p=>p.target===room);
+  if(entry)return {room:'pachisi4',pos:[entry.x,entry.y+1],dir:'down',stair:true};
   const parent=Object.keys(layouts).find(k=>layouts[k].link?.target===room);
   if(parent)return {room:parent,pos:layouts[parent].link.returnPos,dir:'down',stair:true};
   const fromWell=wellEntries.find(v=>v.target===room);
@@ -191,13 +248,36 @@
  const normal={'#':0x1b,'.':0x00,'+':0x08,C:0x0e,P:0x06,I:0x15,O:0x05,b:0x02,U:0x09};
  const cavern={...normal,'.':0x1a,'~':0x1c,'#':0x1b};
  const rock={'#':0x00,'.':0x04,'+':0x12,C:0x0c,P:0x0a,I:0x16,O:0x0c,U:0x0e};
- function draw(ctx,atlas,camx,camy,room=id){
+ function draw(ctx,atlas,camx,camy,room=id,claims=[]){
   const z=layouts[room];if(!z)return;
   const indices=z.cave==='rock'?rock:z.cave?cavern:normal,left=Math.floor(camx/16),top=Math.floor(camy/16);
   ctx.fillStyle='#000';ctx.fillRect(0,0,256,240);
   for(let y=top;y<=top+15;y++)for(let x=left;x<=left+16;x++){
-   const i=indices[tile(room,x,y)];if(i===undefined)continue;
+   const ch=tile(room,x,y),t=rewards[room];
+   const portal=room==='pachisi4'&&Object.entries(prizeSpots).some(([kind,p])=>p.x===x&&p.y===y&&unlocked(claims,kind));
+   const prizeRock=z.cave==='rock'&&!!rewards[room];
+   const i=portal?indices.U:prizeRock&&['.','F','B','~'].includes(ch)?0x13:ch==='F'?0x0f:ch==='B'?0x0c:indices[ch];if(i===undefined)continue;
    ctx.drawImage(atlas,0,i*16,16,16,x*16-camx,y*16-camy,16,16);
+   if(prizeRock){
+    const px=x*16-camx,py=y*16-camy;
+    const rect=(color,a,b,w,h)=>{ctx.fillStyle=color;ctx.fillRect(px+a,py+b,w,h);};
+    if(ch==='~'){
+     rect('#001850',0,0,16,16);rect('#003078',1,3,14,11);
+     rect('#1070b0',3,5,7,1);rect('#1070b0',7,11,6,1);
+    }
+    if(ch==='F'){
+     rect('#5c1800',6,6,4,8);rect('#ec5800',5,3,6,6);
+     rect('#f8b800',7,2,3,5);rect('#fce4a0',7,6,3,2);
+    }
+    if(ch==='B'){
+     rect('#200800',1,4,14,10);rect('#ac5000',2,5,12,8);
+     rect('#fcb881',3,5,10,2);rect('#f8b800',2,8,12,2);rect('#fcfcfc',7,8,2,2);
+    }
+   }
+   if(t?.x===x&&t.y===y&&claims.includes(t.id)){
+    ctx.fillStyle='#200800';ctx.fillRect(x*16-camx+4,y*16-camy+4,8,5);
+    ctx.fillStyle='#ac5000';ctx.fillRect(x*16-camx+4,y*16-camy+9,8,1);
+   }
   }
  }
  function drawEntrance(ctx,camx,camy,s){
@@ -215,5 +295,5 @@
   }
  }
  g.DQ3RoadShrine=Object.freeze({id,at,fieldExit,pachisi:venues[id].pachisi,
-  rooms:Object.freeze(rooms),venues:Object.freeze(venues),fieldTile,entranceAt,transition,passable,draw,drawEntrance});
+  rooms:Object.freeze(rooms),venues:Object.freeze(venues),rewards,prizeSpots,prizeRoom:kind=>prizeSpots[kind]?.target,fieldTile,entranceAt,transition,passable,draw,drawEntrance});
 })(globalThis);

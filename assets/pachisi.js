@@ -43,6 +43,7 @@ const catalog=g.DQ3PachisiCourses||{};
   return [n,{...d,tiles,edges:links(n,edges),start:[...tiles].find(([,x])=>x==='A')[0],goal:[...tiles].find(([,x])=>x==='G')[0]}];
  }));
  const validClaim=x=>{
+  if(x==='4:key-room')return true;
   if(typeof x!=='string')return false;
   const m=/^([2-5]):(foyer|cleared|prize[0-1]|key[0-1]|tile[0-9]+)$/.exec(x);
   if(!m)return false;
@@ -82,6 +83,31 @@ function create(api,course=1){
   return [color,symbol,k==='item'?n:label];
  };
  const opposite=['up','down','left','right'];
+ const diceKeys=[...statKeys,'maxHp'],diceNames=[...statNames,'さいだいＨＰ'];
+ let statDice=[];
+ function startStatDice(){
+  statDice=[];mode='statdie';
+ }
+ function rollStatDice(){
+  if(statDice.length>=3)return;
+  const face=roll(6)+1;statDice.push(face);api.sound('confirm');
+  if(statDice.length!==3)return;
+  const [slot,magnitude,sign]=statDice,idx=slot-1,amount=sign<=3?-magnitude:magnitude;
+  const change=api.stat(diceKeys[idx],amount);
+  const done=()=>{statDice=[];ready();};
+  if(typeof change!=='number'||!Number.isFinite(change)||change===0)
+   return note([diceNames[idx]+'は','かわらなかった。'],done);
+  return note([diceNames[idx]+'が　'+w(Math.abs(change)),
+   change>0?'あがった！':'さがった！'],done);
+ }
+ const diePips=[[],[4],[0,8],[0,4,8],[0,2,6,8],[0,2,4,6,8],[0,2,3,5,6,8]];
+ function drawStatDiceFace(ctx,n,x,y){
+  ctx.fillStyle=n?'#fcfcfc':'#7c7c7c';
+  ctx.fillRect(x+1,y,12,14);ctx.fillRect(x,y+1,14,12);
+  if(!n){ctx.fillStyle='#000';ctx.fillRect(x+1,y+1,12,12);return;}
+  ctx.fillStyle=n===1?'#b80028':'#101010';
+  for(const i of diePips[n])ctx.fillRect(x+2+i%3*4,y+2+Math.floor(i/3)*4,2,2);
+ }
  let portalLock=null,reversePending=false,mapFloor=0,activeStock=stock;
  const topology=exact[course]??{};
  function warp(at){
@@ -101,7 +127,7 @@ function create(api,course=1){
  let die=0,message=[],done=null,safe=false,control=false,shopRow=0;
  let options=[],depth=0;
  const note=(lines,then=ready)=>{message=lines;done=then;mode='note';age=0;};
- const stop=lines=>note(lines,()=>{mode='closed';api.close();});
+ const stop=(lines,prize)=>note(lines,()=>{mode='closed';api.close(prize);});
  const turn=()=>{if(api.actor()?.hp<=0||api.actor()?.condition==='paralyzed')return stop(['たおれてしまった。','すごろくは　おしまい。']);if(!api.gold())return stop(['おかねが　なくなった。','すごろくは　おしまい。']);if(turns<=0)return stop(['サイコロが　なくなった。','すごろくは　おしまい。']);mode='command';index=0;};
  function ready(){turn();}
  function arrive(){at=route.at(-1);settle(tiles.get(at));}
@@ -167,7 +193,7 @@ function create(api,course=1){
    case 'boost':return gainMoney(Math.floor(api.gold()/2));
    case 'safe':safe=true;return note(['まものの　けはいが　きえた。']);
    case 'end':return pit(true);
-   case 'statdie':mode='statdie';break;
+   case 'statdie':return startStatDice();
    case 'item':return findItem(false);
    case 'swap':return note([api.switchActor()?'コマが　いれかわった！':'なにも　おこらなかった。']);
    case 'choose':control=true;return note(['つぎの　でめを　えらべる！']);
@@ -201,16 +227,16 @@ function create(api,course=1){
    if(kind==='shop'){activeStock=def.shops[n==='②'?1:0]||stock;mode='shopask';index=0;return;}
    if(kind==='inn'){mode='innask';index=0;return;}
    if(kind==='sign')return note(['かんばんを　よんだ。',n==='↑'?'うえの　みちが　つづく。':n==='→'?'みぎの　みちが　つづく。':'とびらを　さがしてね。']);
-   if(kind==='key'){const r=api.keyPrizes?.();return note(r==='claimed'?['なにも　はいっていない。']:r==='full'?['もちものが　いっぱいだ。']:['かくしべやの　たからを','てにいれた！']);}
+   if(kind==='key'){const r=api.keyPrizes?.();if(r==='room')return stop(['カギのとびらが　ひらいた！','おくの　へやへ　すすもう。'],'key');return note(r==='claimed'?['なにも　はいっていない。']:r==='full'?['もちものが　いっぱいだ。']:['かくしべやの　たからを','てにいれた！']);}
    if(kind==='mp0'){api.vitals('mp0');return note(['ＭＰが　なくなった。']);}
    if(kind==='item')return item(n,itemKey(at));
    if(kind==='mimic'){if(api.claimed(itemKey(at)))return note(['なにも　はいっていない。']);return fight('mimic');}
   }
   if(k==='reverse')return restart();
 
-  if(k==='G'&&!back){const reward=api.goal();stop(reward==='claimed'?['ゴール！','けいひんは　うけとりずみ。']:reward==='full'?(def?['ゴール！','けいひんは　うけつけで。']:['ゴール！　５００Ｇ。','けんは　もちものに　あきを！']):['ゴール！','けいひんを　てにいれた！']);return;}
+  if(k==='G'&&!back){const reward=api.goal();if(reward==='room')return stop(['ゴール！','おくの　へやへ　すすもう。'],'goal');stop(reward==='claimed'?['ゴール！','けいひんは　うけとりずみ。']:reward==='full'?(def?['ゴール！','けいひんは　うけつけで。']:['ゴール！　５００Ｇ。','けんは　もちものに　あきを！']):['ゴール！','けいひんを　てにいれた！']);return;}
   if(k==='O')return pit();
-  if(k==='!'){mode='statdie';return;}
+  if(k==='!')return startStatDice();
   if(k==='?')return mysteryEffect();
   if(k==='m'||k==='H'||k==='r'){api.vitals(k);return note([k==='m'?'ＭＰが　はんぶんに　なった。':k==='H'?'ダメージを　うけた！':'ＨＰとＭＰが　かいふくした！']);}
   if(k==='v')return fight('battle');
@@ -252,7 +278,7 @@ function create(api,course=1){
    else if(k==='b'||k==='a')mode='command';return;
   }
   if(mode==='info'){if(k==='a'||k==='b')mode='command';return;}
-  if(mode==='statdie'){if(k==='a'){const n=roll(6);stat(n%5,n===5?-1:1);}return;}
+  if(mode==='statdie'){if(k==='a')rollStatDice();return;}
   if(mode==='chooseDie'){
    if(k==='left'||k==='up')selected=(selected+5)%6;
    if(k==='right'||k==='down')selected=(selected+1)%6;
@@ -327,19 +353,34 @@ function create(api,course=1){
   h.text(w(api.gold())+'ゴールド',128,56);
   h.windowBox(112,88,136,136);
   const text=lines=>lines.forEach((line,i)=>h.text(line,128,104+i*16));
-  if(mode==='command'){text(commands);h.cursor(120,104+index*16);if(die)h.text('でめ　'+w(die),128,184);}
+  if(mode==='statdie'||(mode==='note'&&statDice.length===3)){
+   h.text('のうりょくの サイコロ',120,102);
+   for(let j=0;j<3;j++){
+    const x=128+j*38;
+    drawStatDiceFace(ctx,statDice[j],x,122);
+    h.text(w(j+1),x+3,140);
+   }
+   if(mode==='note'){
+    message.forEach((line,i)=>h.text(line,120,164+i*16));
+    h.text('▼',208,199);
+   }else{
+    if(statDice.length>0)h.text(diceNames[statDice[0]-1]+(statDice.length>1?'  '+w(statDice[1]):''),120,160);
+    h.text(['どの のうりょく？','なんポイント？','あがるか さがるか？'][statDice.length],120,177);
+    h.text('Ａ　サイコロ',120,197);
+   }
+  }
+  else if(mode==='command'){text(commands);h.cursor(120,104+index*16);if(die)h.text('でめ　'+w(die),128,184);}
   else if(mode==='map'){const key=tiles.get(cursor);text(['マップ',key?appearance(cursor)[2]:'',key&&(goods[key]||tag(cursor)==='item')&&api.claimed(itemKey(cursor))?'かいしゅうずみ':(def?.floors.length>1?'Ａ　かいをきりかえ':''),'Ｂ　もどる']);}
   else if(mode==='info'){const a=api.actor();text(['ＬＶ '+w(a.level),'ＨＰ '+w(a.hp)+'／'+w(a.maxHp),'ＭＰ '+w(a.mp)+'／'+w(a.maxMp),'Ａ／Ｂ　もどる']);}
   else if(mode==='fork')text(['どちらへすすむ？','じゅうじキーで','えらんで Ａ']);
   else if(mode==='note'){const wrapped=message.flatMap(line=>{const chars=Array.from(line);return Array.from({length:Math.ceil(chars.length/14)},(_,i)=>chars.slice(i*14,i*14+14).join(''));});text(wrapped);h.text('▼',208,192);}
-  else if(mode==='statdie')text(['のうりょくが','かわるマスだ。','Ａ　サイコロ']);
   else if(mode==='chooseDie')text(['でめをえらぶ','＜　'+w(selected+1)+'　＞','Ａ　けってい']);
   else if(mode==='shop'){activeStock.forEach(([name,n],i)=>{h.text(name,128,104+i*32);h.text(w(n)+'ゴールド',144,120+i*32);});h.cursor(120,104+shopRow*32);}
   else if(['search','leave','shopask','innask'].includes(mode)){text([mode==='leave'?'やめますか？':mode==='search'?'あしもとを':mode==='innask'?'やすみますか？':'かいものする？',mode==='search'?'しらべますか？':mode==='innask'?w(def.inn)+'ゴールド':'','はい','いいえ']);h.cursor(120,136+index*16);}
   else if(mode==='move')text(['でめ　'+w(die),'あと　'+w(steps)+'マス']);
  }
  function tick(){if(mode==='move'&&++age>=7){age=0;hop();}}
- return {input,tick,draw,view:()=>({mode,at,turns,index,steps,selected,die,message,floor:Math.floor(at/512),options:[...options]}),open:ready};
+ return {input,tick,draw,view:()=>({mode,at,turns,index,steps,selected,die,message,floor:Math.floor(at/512),options:[...options],statDice:[...statDice]}),open:ready};
 }
 const baseTiles=tiles,baseEdges=next,baseStart=start,baseGoal=goal;
 g.DQ3Pachisi=Object.freeze({create,ticket,claims,tiles:Object.freeze([...tiles]),edges:Object.freeze([...next]),start,goal,course:n=>courseDefinitions[n]});
