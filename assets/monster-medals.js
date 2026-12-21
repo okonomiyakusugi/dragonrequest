@@ -75,7 +75,7 @@ function bookRows(data){
 const digits=n=>String(n).replace(/[0-9]/g,d=>'０１２３４５６７８９'[+d]);
 const PAGE=6;
 function panel({getData,onClose,onClaim,kind='book',onSound=()=>{}}){
- let row=0,note='',cache=null,last=null;
+ let row=0,note='',cache=null,last=null,detail=false,gold=false;
  const rowsFor=()=>{
    const data=getData();
    if(cache&&data===last)return cache;
@@ -87,14 +87,27 @@ function panel({getData,onClose,onClaim,kind='book',onSound=()=>{}}){
    });
    return cache={rows,owned,total:book.length};
  };
+ const goldArt=r=>r?.owned?g.DQ3GbcMedalArt?.get(r.key)??null:null;
+ const normalArt=r=>r?.seen?g.DQ3DebugMonsters?.portrait(r.id)??g.DQ3GbcMedalArt?.portrait(r.key)??null:null;
  const status=()=>{
    const {rows,owned,total}=rowsFor();
    const pages=Math.max(1,Math.ceil(rows.length/PAGE)),page=Math.min(pages-1,Math.floor(row/PAGE));
-   return {kind,row,page,pages,rows:rows.slice(page*PAGE,(page+1)*PAGE),count:rows.length,owned,total,note};
+   return {kind,row,page,pages,rows:rows.slice(page*PAGE,(page+1)*PAGE),count:rows.length,owned,total,note,
+     ...(detail&&kind==='book'?{detail:{name:rows[row].name,view:gold?'medal':'monster',canToggle:!!goldArt(rows[row]),owned:rows[row].owned}}:{})};
  };
  function input(k){
    const v=status();
+   const selected=v.rows[row-v.page*PAGE];
+   if(detail&&kind==='book'){
+     if(k==='b'){detail=false;gold=false;onSound('cancel');}
+     else if((k==='a'||k==='left'||k==='right')&&goldArt(selected)){gold=!gold;onSound('confirm');}
+     return;
+   }
    if(k==='b'){onSound('cancel');onClose();return;}
+   if(k==='a'&&kind==='book'){
+     if(selected?.seen){detail=true;gold=false;note='';onSound('confirm');}
+     return;
+   }
    if(k==='right'||k==='left')row=((v.page+v.pages+(k==='right'?1:-1))%v.pages)*PAGE;
    else if(k==='up'||k==='down')row=Math.max(v.page*PAGE,Math.min(v.count-1,(v.page+1)*PAGE-1,row+(k==='down'?1:-1)));
    else if(k==='a'&&kind==='king'){
@@ -107,12 +120,34 @@ function panel({getData,onClose,onClaim,kind='book',onSound=()=>{}}){
    }else return;
    note='';if(row!==v.row)onSound('cursor');
  }
- function draw(_ctx,h){
+ function draw(ctx,h){
    const v=status(),first=v.page*PAGE;
+   if(v.detail){
+     const r=v.rows[row-first],source=gold?goldArt(r):normalArt(r);
+     h.windowBox(24,40,208,176,r.name);
+     h.text(gold?'きんいろの　メダルえ':source?.gbc?'GBCの　すがた':'モンスターの　すがた',40,56);
+     if(source){
+       const sh=source.rows.length,sw=source.w;
+       const fit=Math.min(3,176/sw,112/sh),scale=fit>=1?Math.floor(fit):fit;
+       const dw=Math.max(1,Math.floor(sw*scale)),dh=Math.max(1,Math.floor(sh*scale));
+       const ox=Math.floor((256-dw)/2),oy=72+Math.floor((112-dh)/2);
+       const step=Math.max(1,Math.floor(scale));
+       for(let y=0;y<dh;y+=step)for(let x=0;x<dw;x+=step){
+         const i=parseInt(source.rows[Math.floor(y/scale)]?.[Math.floor(x/scale)],16);
+         if(i&&source.pal[i]){ctx.fillStyle=source.pal[i];ctx.fillRect(ox+x,oy+y,step,step);}
+       }
+     }else h.text('すがたは　じゅんびちゅう',48,120);
+     if(v.detail.canToggle)h.text('A きりかえ  B もどる',40,200);
+     else {
+       h.text(r.owned?'メダルえ　じゅんびちゅう':'メダルなし',40,200);
+       h.text('B もどる',168,200);
+     }
+     return;
+   }
    h.windowBox(24,56,208,152,kind==='book'?'モンスターずかん':'メダルおう');
    h.pageCounter?.(216,56,v.page,v.pages);
    h.text(kind==='book'?'かいしゅうりつ '+digits(v.total?Math.floor(v.owned*100/v.total):0)+'％':'あつめたメダル '+digits(v.owned)+'まい',40,72);
-   if(kind==='book')h.text(digits(v.owned)+'／'+digits(v.total),168,88);
+   if(kind==='book'){h.text('A すがた',40,88);h.text(digits(v.owned)+'／'+digits(v.total),168,88);}
    else h.text('まいすう　けいひん',40,88);
    v.rows.forEach((r,i)=>{
      const y=104+i*16;
