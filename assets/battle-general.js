@@ -1057,10 +1057,11 @@ function createBattle(cfg={}){
      events:events.map(e=>({...e})),reward:award?{...award}:null,departure,finished:phase==='done'};
  }
  function add(type,extra={}){
-   const event={sequence:sequence++,turn,type,...extra};events.push(event);
+   const event={sequence:sequence++,turn,type,...(dreamSwing?{dreamSwing:true}:{}),...extra};events.push(event);
    if(cfg.nativeDrops&&type==='knockout')dropKnockouts.push(event);
  }
- let departure=null;
+const dreamWeapon=a=>a.equippedSlots?.some(i=>a.items?.[i]==='ゆめみのけん');
+ let dreamSwing=false,departure=null;
  function result(type){
    phase=type;if(type==='victory'){
      award=g.DQ3Spectacle?.reward(groups)??{gold:0,experience:0};
@@ -1080,9 +1081,11 @@ function createBattle(cfg={}){
    damage=stanceDamage(actor,damage,turn);
    damage=g.DQ3_LINK_SUPPORT?.onIncoming(actor,damage,true,turn)??damage;
    if(!INT(damage,0,65535))throw new RangeError('Invalid critical damage');
+   const dealt=Math.min(actor.hp,damage);
    actor.hp=Math.max(0,actor.hp-damage);
    add('critical-hit',{actor:attacker.id,target:actor.id,damage,remainingHp:actor.hp,defended});
    if(actor.hp===0)linkKnockout(actor,turn,add);
+   return dealt;
  }
  function physicalMiss(attacker,actor){
    if(attacker.side==='party'&&typeof rules.playerHitGate==='function')return rules.playerHitGate(snapshot(attacker),snapshot(actor),rnd);
@@ -1119,14 +1122,14 @@ function createBattle(cfg={}){
    }
    if(spellRules?.special?.immune(actor,turn)||g.DQ3_LINK_SUPPORT?.immune(actor,turn)){add('spell-special',{actor:attacker.id,target:actor.id,kind:'iron-hit'});return;}
    if(attacker.side==='enemy'&&actor.side==='party'&&((fighterDodge.get(actor.id)??0)>=turn&&rnd()<.5||g.DQ3_LINK_SUPPORT?.evasion(actor,turn,rnd)||medal?.evade(actor,rnd))){add('dodge',{actor:attacker.id,target:actor.id});linkCounter(actor,attacker,{dodge:true},turn,add,rules,rnd,spellRules?.special);return;}
-   if(attacker.battleCritical||special&&typeof rules.criticalDamage==='function'){landCritical(attacker,actor,guards);return;}
+   if(attacker.battleCritical||special&&typeof rules.criticalDamage==='function')return landCritical(attacker,actor,guards);
    const focus=warriorCharge.get(attacker.id)===turn;
    if(focus)warriorCharge.delete(attacker.id);
    const miss=!focus&&physicalMiss(attacker,actor);
    if(miss){add(miss,{actor:attacker.id,target:actor.id});return;}
    // Native party crits, where enabled, are rolled after the hit gates.
    if(attacker.side==='party'&&typeof rules.criticalDamage==='function'&&rules.playerCritical?.(snapshot(attacker),snapshot(actor),rnd)){
-     landCritical(attacker,actor,guards);return;
+     return landCritical(attacker,actor,guards);
    }
    let amt=attacker.linkSupport||actor.linkSupport?rules.damage(snapshot(linkCombatStats(attacker,turn)),snapshot(linkCombatStats(actor,turn)),rnd()):estimate??rules.damage(snapshot(attacker),snapshot(actor),rnd());
    if(focus&&!/メタル/.test(actor.name))amt=Math.min(65535,amt*2);
@@ -1135,11 +1138,29 @@ function createBattle(cfg={}){
    if(guards.has(actor.id))amt=rules.defend(amt);
    amt=stanceDamage(actor,amt,turn);
    if(!INT(amt,0,65535))throw new RangeError('Damage rule returned invalid value');
+   const dealt=Math.min(actor.hp,amt);
    actor.hp=Math.max(0,actor.hp-amt);
    add('attack',{actor:attacker.id,target:actor.id,damage:amt,remainingHp:actor.hp,defended:guards.has(actor.id)});
    if(actor.hp===0)linkKnockout(actor,turn,add);
    if(attacker.side==='enemy'&&amt>0)linkCounter(actor,attacker,{intercepted:requested!==actor,damage:amt},turn,add,rules,rnd,spellRules?.special);
    if(actor.hp>0&&poison&&amt>0&&!medal?.protects(actor,'poison',rnd))rules.afterPoisonHit?.({attacker, target:actor, rng:rnd, emit:add});
+   return dealt;
+ }
+ function dreamStrike(c,guards){
+   add('dream-swing',{actor:c.id});
+   let total=0;
+   dreamSwing=true;
+   try{
+     for(const target of living(foes))total+=combat(c,target,guards)??0;
+   }finally{dreamSwing=false;}
+   if(!total)return;
+   const amount=Math.min(50,Math.max(1,Math.floor(total/4))), healed=[];
+   for(const a of living(party)){
+     if(a.condition==='dead')continue;
+     const gain=Math.max(0,Math.min(amount,a.maxHp-a.hp));
+     if(gain){a.hp+=gain;healed.push({id:a.id,hp:a.hp,gain});}
+   }
+   if(healed.length)add('dream-mend',{actor:c.id,healed});
  }
  function spellInput(caster,c){
    return {caster,spellId:c.spell,targetId:c.target,groupId:c.group,party,groups,rng:rnd,emit:add,round:turn,allowBattleReturn:cfg.allowBattleReturn===true};
@@ -1332,6 +1353,7 @@ function createBattle(cfg={}){
        if(op.type==='item'){const played=itemRules.use(itemInput(c,op));if(!played?.equipped)continue;delete c.weaponScope;}
        const group=groupWithTargets(op.group);
        const candidates=living(group?.members??[]);
+       if(op.type==='attack'&&dreamWeapon(c)){dreamStrike(c,guards);continue;}
        if(op.type==='attack'&&c.weaponScope){
          for(const target of c.weaponScope==='all'?living(foes):candidates)combat(c,target,guards);
          continue;

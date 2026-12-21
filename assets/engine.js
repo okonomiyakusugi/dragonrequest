@@ -1049,7 +1049,7 @@
         return true;
       }};
       const rules={...(usesNativePhysical?globalThis.DQ3_NATIVE_RULES?.create()||{}:{}),...(spells?{spells}:{}),...(useHerbs?{items:globalThis.DQ3BattleItems}:{}),...observedHunterFly?.rules,...observedNajimi?.rules,...observedForest,...observedAnt,...mage,
-        ...(observedHunterFly&&observedAnt?{enemyAction:q=>observedAnt.enemyAction(q)??observedHunterFly.rules.enemyAction(q)}:{}),...zomaMimic?.rules,...observedVampire,...observedHoimiSlime,...((story===ice?.fightId||encounter?.id?.startsWith('ice-'))?ice.rules:story===tower?.fightId||encounter?.id?.startsWith('tower-')?tower.rules:{}),...(story?opt.storyBattleRules:{})};
+        ...(observedHunterFly&&observedAnt?{enemyAction:q=>observedAnt.enemyAction(q)??observedHunterFly.rules.enemyAction(q)}:{}),...zomaMimic?.rules,...observedVampire,...observedHoimiSlime,...((story===ice?.fightId||story===ice?.trialFightId||story===ice?.dreamFightId||encounter?.id?.startsWith('ice-'))?ice.rules:story===tower?.fightId||encounter?.id?.startsWith('tower-')?tower.rules:{}),...(story?opt.storyBattleRules:{})};
       battle=controller.create({
         treasury,id:story,encounter,party:formation,onSound:sound,allowDebugSkills:!!debugSession,fighterSkills:!!debugSession||masteryLive()&&!zomaMimic,hdJobs:!!debugSession||opt.hdJobs===true&&!comparisonOnly&&!s.checkpoint&&!zomaMimic,skillsEnabled:opt.skillsEnabled===true&&!comparisonOnly&&!s.checkpoint&&!zomaMimic,nativeVictoryAudio:!story,nativeAllFled:!story,nativeDrops:!story&&!debugSession&&!zomaMimic&&!comparisonOnly&&!s.checkpoint,dropRng:opt.dropRandom,nativeDefeatAudio:!story&&!comparisonOnly&&!s.checkpoint,rng:opt.battleRandom,
         nativeCrowCadence:!story&&!comparisonOnly&&!s.checkpoint&&s.room==='surface'&&encounter.id==='crows-788'&&
@@ -1131,6 +1131,26 @@
                 fullWidth(r.turn)+'ターンで　たおした！',
                 s.quest.iceSwordPending?'＊「ルビスのけんを　さずけよう。':s.quest.iceSwordTaken?'＊「みごとだ　ゆうしゃよ。':'＊「２５ターンいないに　たおせ。'
               ]]);
+            }
+          }else if(story===ice?.dreamFightId){
+            if(r.outcome==='victory'){
+              if(!s.quest.dreamBest||r.turn<s.quest.dreamBest)s.quest.dreamBest=r.turn;
+              const after=s.quest.dreamZomaDone?null:finishDarkDream;
+              say('dark-dream-win',after,[[
+                fullWidth(r.turn)+'ターンで　たおした！',
+                'ドレアム「みごとだ。',after?'　　おまえたちに　ちからを　かそう。」':'　　また　うでを　あげたようだな。」'
+              ]]);
+            }
+          }else if(story===ice?.trialFightId){
+            if(r.outcome==='victory'){
+              const record=!s.quest.trialBest||r.turn<s.quest.trialBest;
+              if(record)s.quest.trialBest=r.turn;
+              say('grandragon-trial-result',null,[
+                {lines:[fullWidth(r.turn)+'ターンで　しれんを　こえた！',
+                        ...(record?['さいこうきろくを　こうしんした！']:[])],cue:'chest-open'},
+                ['おくの　たびのとびらが','しずかに　ひらいた。'],
+                ['＊「みごと。わしの　ぜんりょくを','　　こえたのは　おまえたちだ。」']
+              ]);
             }
           }else if(story===tower?.fightId){
             if(r.outcome==='victory'){
@@ -1273,6 +1293,12 @@
       if(id==='r8'&&globalThis.DQ3Endgame?.statueAdvance)s.quest.f60c4=globalThis.DQ3Endgame.statueAdvance(s.quest,s);
       if(id==='r56'&&x===5&&y===2&&s.quest.f60c5===128&&!s.quest.lateEscaped&&doQuest('escapeCave'))return;
       const chapter=chapterTransition(s);
+      if(ice?.atDreamGate(s)&&!chapter){
+        say('dark-dream-sealed',null,[['このさきへ　すすむには','グランドラゴーンを　たおせ。']]);return;
+      }
+      if(ice?.atTrialGate(s)&&!chapter){
+        say('grandragon-trial-sealed',null,[['とびらは　かたく　とざされている。','かすかに　ゆめの　かおりがする。']]);return;
+      }
       if(chapter){
         if(chapter.layer||chapter.world)s.layer=chapter.layer||chapter.world;
         if(typeof chapter.aboard==='boolean')s.aboard=chapter.aboard;
@@ -3843,11 +3869,97 @@
       s.quest.iceSwordPending=false;s.quest.iceSwordTaken=true;
       say('ice-sword',null,[{lines:[ice.sword+'を','てにいれた！'],cue:'chest-open',blink:true}]);
     }
+    // The equipped slot remains the same if a sword is transformed. A
+    // bag stack trades exactly one copy, without filling any party pocket.
+    function itemExchange(remove,replacement,ingredient=null){
+      const inv=globalThis.DQ3FieldInventory;
+      if(!inv)return false;
+      const rows=fieldParty().map(inv.canonicalBag);
+      let stacks=reserve?.restore(s.reserveBag)||[];
+      for(const [want,give] of [[remove,replacement],...(ingredient?[[ingredient,null]]:[])]){
+        const index=rows.findIndex(a=>a.items.includes(want));
+        if(index>=0){
+          const a=rows[index],slot=a.items.indexOf(want);
+          if(give){a.items[slot]=give;a.equipment=a.equippedSlots.map(i=>a.items[i]);}
+          else rows[index]=inv.removeBagSlot(a,slot);
+        }else{
+          const take=reserve?.take(stacks,want);
+          if(!take?.ok)return false;
+          stacks=take.bag;
+          if(give){
+            const put=reserve.receive(stacks,give,{allowImportant:true});
+            if(!put.ok)return false;
+            stacks=put.bag;
+          }
+        }
+      }
+      if(!applyFieldParty(rows))return false;
+      s.reserveBag=stacks;return true;
+    }
+    const hasFieldItem=name=>fieldParty().some(a=>a.items.includes(name))||
+      (reserve?.restore(s.reserveBag)||[]).some(x=>x.item===name);
+    function elfDreamQueen(){
+      const material='ゆめのしずく',sword='ゆめみのけん';
+      if(s.checkpoint||s.room!=='r132'||s.x!==24||s.y!==7||s.dir!=='up'||!(s.quest.f60b7&4))return false;
+      if(s.quest.elfDreamForged){
+        say('elf-dream-done',null,[['＊「そのけんが　かがやくたび、','　　ひとと　エルフの　やくそくを','　　おもいだして　くださいね。」']]);return true;
+      }
+      if(!s.quest.elfDreamGift){
+        say('elf-dream-gift',()=>{
+          if(s.quest.elfDreamGift)return;
+          if(awardPachisi(material)!==true){say('elf-dream-full',null,[['＊「もちものに　あきができたら','　　また　きてください。」']]);return;}
+          s.quest.elfDreamGift=true;
+          say('elf-dream-drop',null,[{lines:[material+'を','てにいれた！'],cue:'chest-open',blink:true}]);
+        },[['＊「ノアニールに　また','　　あさが　きたのですね。」'],
+           ['＊「ひとを　ゆるすこころを','　　あなたに　おそわりました。'],
+           ['　　なかなおりの　あかしに','　　これを　うけとってください。」']]);return true;
+      }
+      if(!s.rotoTitle||!s.quest.rubissBlessed||!hasFieldItem(ice?.upgradedSword)||!hasFieldItem(material)){
+        say('elf-dream-hint',null,[['＊「ちちおやの　こころをうけた','　　けんと　そのしずくを','　　また　ここへ。」']]);return true;
+      }
+      say('elf-dream-forge',yes=>{
+        if(!yes)return;
+        if(s.quest.elfDreamForged||!itemExchange(ice.upgradedSword,sword,material))return;
+        s.quest.elfDreamForged=true;
+        say('elf-dream-blessing',null,[
+          ['＊「このしずくに　こめたのは','　　もう　だれも　ひとりに','　　しないという　ねがいです。」'],
+          ['しずくが　けんに　とけこむと','ひかりが　みんなを　つつんだ！'],
+          {lines:['ルビスのけんが　ゆめみのけんに','うまれかわった！'],cue:'chest-open',blink:true},
+          ['＊「こおりのしんでんの　おくで','　　あらたな　とびらが','　　ひらいたようです。」']
+        ]);
+      },[{lines:['＊「けんに　しずくを　そそぎ','　　エルフの　ねがいを','　　やどしても　よいですか？」'],choice:true}]);return true;
+    }
+    function ortegaHome(){
+      const ordinary=()=>say('ortega-home',null,[['＊「おお　よく　かえったな。','　　さあ　かおを　みせてくれ。'],['　　りっぱに　なったな。']]);
+      if(!s.rotoTitle||s.checkpoint||!ice||!s.quest.iceSwordTaken)return ordinary();
+      if(s.quest.rubissBlessed)return say('ortega-rubiss-done',null,[['＊「そのけんは　おまえのものだ。','　　おまえの　おもうように','　　みんなを　まもってやれ。」']]);
+      if(!hasFieldItem(ice.sword))return ordinary();
+      say('ortega-rubiss-show',yes=>{
+        if(!yes)return say('ortega-rubiss-later',null,[['＊「そうか。みせたくなったら','　　また　おいで。」']]);
+        if(s.quest.rubissBlessed||!itemExchange(ice.sword,ice.upgradedSword))return;
+        s.quest.rubissBlessed=true;
+        say('ortega-rubiss-blessing',null,[
+          ['＊「……ルビスのけんか。','　　よく　ここまで','　　たどりついたな。」'],
+          ['＊「おまえは　もう','　　わしの　せなかを','　　おいかけなくて　いい。'],
+          ['　　こんどは　おまえが','　　みんなを　まもるばんだ。」'],
+          ['オルテガが　けんに　ふれると','けんが　あたたかく　ひかった！'],
+          {lines:['ルビスのけんの　こうげきりょくが','１６０から　２０６に　あがった！'],cue:'chest-open',blink:true}
+        ]);
+      },[{lines:['＊「もしかして　それは……。','　　そのけんを','　　みせてくれないか？」'],choice:true}]);
+    }
+    function finishDarkDream(){
+      if(!s.quest.dreamBest||s.quest.dreamZomaDone)return;
+      say('dark-dream-duel',()=>{
+        s.quest.dreamZomaDone=true;
+        s.goal='ドレアムは　ゾーマを　たおした';
+        say('dark-dream-epilogue',null,[['ゾーマの　やみは　きえさった。','なかまたちは　しずかに　みおくった。']]);
+      },ice.duelPages);
+    }
     function talk(){
       const towards=D[s.dir];
       if(s.room==='r9'&&towards&&s.x+towards[0]===11&&s.y+towards[1]===2)residents?.face(regionalNight()?'r9actor0night':'r9actor0',s.dir);
       const royalSleeping=regionalNight()&&(s.room==='r113'||s.room==='r74'&&!s.quest.crownKing);
-      if(!royalSleeping&&doQuest('talk'))return;
+      if(elfDreamQueen()||!royalSleeping&&doQuest('talk'))return;
       const script=campaign?.rooms[s.room]?campaign.data.messages:(globalThis.DQ3_NPC_DATA?.messages||{});
       const dialogue=id=>{
         const raw=globalThis.DQ3Reeve?.dialog(id)||(aliahanNight()?aliahanNightText[id]:null)||script[id];
@@ -3885,6 +3997,19 @@
       if(s.room==='r96'&&s.x===2&&s.y===4&&s.dir==='up'&&dialogue(1596))return;
       if(s.room==='mysteryShrine'&&x===2&&y===1&&openChurch(true))return;
       if(s.room==='ice01'&&x===19&&y===8||s.room==='ice04'&&x===15&&y===5){iceGateNotice(ice.gates[s.room]);return;}
+      if(s.room===ice?.dream.id&&x===ice.dream.actor.x&&y===ice.dream.actor.y&&s.rotoTitle&&!s.checkpoint&&s.quest.elfDreamForged&&s.quest.trialBest){
+        if(s.quest.dreamBest&&!s.quest.dreamZomaDone){finishDarkDream();return;}
+        say('dark-dream-challenge',yes=>{if(yes)startStoryBattle(ice.dreamFightId);},[
+          ['＊「わたしは　ダークドレアム。','　　そこまで　すすんだなら','　　おまえたちの　ちからを　みせよ。」'],
+          {lines:[...(s.quest.dreamBest?['さいこうきろく　'+fullWidth(s.quest.dreamBest)+'ターン']:[]),'　　いどんで　くるか？'],choice:true}
+        ]);return;
+      }
+      if(s.room===ice?.trial.id&&x===ice.trial.actor.x&&y===ice.trial.actor.y&&s.quest.elfDreamForged&&s.rotoTitle&&!s.checkpoint){
+        say('grandragon-trial-challenge',yes=>{if(yes)startStoryBattle(ice.trialFightId);},[
+          {lines:['＊「こんどは　わしも','　　ちからを　おさえぬぞ。」']},
+          {lines:[...(s.quest.trialBest?['さいこうきろく　'+fullWidth(s.quest.trialBest)+'ターン']:[]),'　　いどんで　くるか？'],choice:true}
+        ]);return;
+      }
       if(s.room==='ice06'&&x===ice?.actor.x&&y===ice.actor.y&&s.rotoTitle){
         if(s.quest.iceSwordPending){claimIceSword();return;}
         say('grandragon-challenge',yes=>{if(yes)startStoryBattle(ice.fightId);},[
@@ -3900,7 +4025,7 @@
         ]);return;
       }
       if(s.room==='upstairs'&&s.quest.ortegaRevived&&x===2&&y===4){
-        say('ortega-home',null,[['＊「おお　よく　かえったな。','　　さあ　かおを　みせてくれ。'],['　　りっぱに　なったな。']]);return;
+        ortegaHome();return;
       }
       if(s.room==='zenithKeep'&&x===14&&y===7){
         say('zenith-welcome',restoreHiddenSpring,[['＊「よくぞ　まいった。','　　ここは　てんかいのしろ。'],['　　きたひがしの　かいだんから','　　なぞのとうへ　ゆけるぞ。']]);return;
@@ -4742,6 +4867,7 @@
               }
             }
             else if(n.key==='shinryu-field')tower?.fieldSprite(c,x,y);
+            else if(n.key==='dark-dream-field')ice?.drawDream(c,x-7,y-9,30);
             else if(n.key==='grandragon-field')tower?.drawArt(c,globalThis.DQ3GbcMedalArt?.preview(ice.name),x-6,y-7,28);
             else if(n.key==='field-rescue-slime')globalThis.DQ3FieldRescue.draw(c,x,y);
             else if(n.key.startsWith('ramia:'))globalThis.DQ3RamiaArt?.draw(c,n.key.slice(6),n.dir||'down',n.phase??phase,x,y);
@@ -4755,7 +4881,11 @@
       const fieldDeath=statusRows.some(r=>globalThis.DQ3PartyField?.down(r));
       fieldInk=addonDanger&&globalThis.DQ3_BATTLE_STATUS?.danger?.(statusRows)?'#f84c48':fieldDeath?'#f7b400':nativeColorNight()?'#3cabff':null;
       drawMenus();drawItems();drawGuild();drawRegistration();if(shop)shop.draw(c,gfx,{lines:panelLines(shop.state()),revealChoices:panelDone()});
-      if(dlg&&sceneLook.text){drawTravelerStatus();message();}
+      if(dlg&&sceneLook.text){
+        if(s.event==='dark-dream-duel')ice?.drawDuel(c,s.page,dlg.age);
+        else drawTravelerStatus();
+        message();
+      }
       if(innWallet&&sceneLook.world){const amount=fullWidth(s.gold),width=Math.max(64,24+8*amount.length);windowBox(224-width,16,width,32);nativeText('G',232-width,32);nativeText(amount,216-8*amount.length,32);}
       fieldInk=null;
       if(sealCut&&sealCut.age>420&&sealCut.age<475){

@@ -88,8 +88,17 @@ function panel({getData,onClose,onClaim,kind='book',onSound=()=>{}}){
    });
    return cache={rows,owned,total:book.length};
  };
- const goldArt=r=>r?.owned?g.DQ3GbcMedalArt?.get(r.key)??null:null;
- const normalArt=r=>r?.seen?g.DQ3DebugMonsters?.portrait(r.id)??g.DQ3GbcMedalArt?.preview(r.key)??g.DQ3GbcMedalArt?.portrait(r.key)??null:null;
+ const dreamArt=r=>r?.key===key('ダークドレアム')?g.DQ3ArenaExArt?.['dark-dream']:null;
+ const goldArt=r=>{
+   if(!r?.owned)return null;
+   const native=g.DQ3GbcMedalArt?.get(r.key),custom=dreamArt(r);
+   return native??(custom?{...custom,pal:custom.pal.map((c,i)=>{
+     if(!i)return c;
+     const v=parseInt(c.slice(1),16),light=((v>>16)*3+((v>>8)&255)*6+(v&255))/10;
+     return light<75?'#653900':light<145?'#ae6600':light<205?'#f7b500':'#fff4a8';
+   })}:null);
+ };
+ const normalArt=r=>r?.seen?g.DQ3DebugMonsters?.portrait(r.id)??g.DQ3GbcMedalArt?.preview(r.key)??g.DQ3GbcMedalArt?.portrait(r.key)??dreamArt(r)??null:null;
  const status=()=>{
    const {rows,owned,total}=rowsFor();
    const pages=Math.max(1,Math.ceil(rows.length/PAGE)),page=Math.min(pages-1,Math.floor(row/PAGE));
