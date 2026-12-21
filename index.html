@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>アリアハンの朝 | FC版再現 v1.0.195</title>
+<title>アリアハンの朝 | FC版再現 v1.0.196</title>
 <style>
 :root{color-scheme:dark;--bg:#0f1216;--panel:#151a20;--ink:#f4f0e5;--dim:#b7b9b7;--line:#373e45;--accent:#ffc979;font:16px/1.55 system-ui,sans-serif}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink)}
@@ -45,7 +45,7 @@ details{margin:14px 0;color:var(--dim);font-size:.875rem}summary{cursor:pointer;
 </style>
 </head>
 <body><main>
-<header><div><h1>アリアハンの朝</h1><small>FC版 Rev 0A・ブラウザ版 v1.0.195</small></div>
+<header><div><h1>アリアハンの朝</h1><small>FC版 Rev 0A・ブラウザ版 v1.0.196</small></div>
 <div class="tools"><button id="debugOpen" type="button" hidden aria-controls="debugPanel" aria-expanded="false">デバッグ（F2）</button><button id="compare" aria-controls="reference" aria-pressed="false">原作と比較</button><button id="audio" aria-pressed="false" disabled>音声オフ</button><button id="restart" type="button" disabled aria-controls="bootScreen">冒険の書</button><button id="resume" type="button" hidden>開発記録から再開</button><small id="activeBookLabel" hidden></small><button id="retryMap" hidden>画像を再読み込み</button></div></header>
 <div id="frame" class="frame">
 <section class="box"><div class="row"><b>プレイ画面</b><small id="location">読み込み中</small></div>
@@ -92,12 +92,13 @@ details{margin:14px 0;color:var(--dim);font-size:.875rem}summary{cursor:pointer;
 <script defer src="./assets/battle-link-support.js?v=1.0.145"></script>
 <script defer src="./assets/battle-spectacle.js?v=1.0.145"></script>
 <script defer src="./assets/battle-drops.js?v=1.0.167"></script>
-<script defer src="./assets/battle-general.js?v=1.0.194"></script>
+<script defer src="./assets/medal-combat.js?v=1.0.196"></script>
+<script defer src="./assets/battle-general.js?v=1.0.196"></script>
 <script defer src="./assets/encounters.js"></script>
 <script defer src="./assets/encounters-mid.js"></script>
 <script defer src="./assets/battle-spell-extra.js?v=1.0.103"></script>
 <script defer src="./assets/battle-spell-special.js?v=1.0.145"></script>
-<script defer src="./assets/battle-spells.js?v=1.0.145"></script>
+<script defer src="./assets/battle-spells.js?v=1.0.196"></script>
 <script defer src="./assets/battle-status-tactics.js"></script>
 <script defer src="./assets/battle-items.js?v=1.0.194"></script>
 <script defer src="./assets/battle-status.js?v=1.0.78"></script>
@@ -107,27 +108,27 @@ details{margin:14px 0;color:var(--dim);font-size:.875rem}summary{cursor:pointer;
 <script defer src="./assets/first-kandata.js?v=1.0.175"></script>
 <script defer src="./assets/first-kandata-art.js"></script>
 <script defer src="./assets/first-kandata-battle.js"></script>
-<script defer src="./assets/battle-orochi.js?v=1.0.145"></script>
+<script defer src="./assets/battle-orochi.js?v=1.0.196"></script>
 <script defer src="./assets/battle-boss-troll.js"></script>
-<script defer src="./assets/baramos.js?v=1.0.155"></script>
+<script defer src="./assets/baramos.js?v=1.0.196"></script>
 <script defer src="./assets/green-silver.js?v=1.0.89"></script>
 <script defer src="./assets/samanao-quest.js"></script>
 <script defer src="./assets/ghost-field.js"></script>
 <script defer src="./assets/lower-route.js?v=1.0.81"></script>
 <script defer src="./assets/endgame.js?v=1.0.163"></script>
 <script defer src="./assets/endgame-art.js"></script>
-<script defer src="./assets/endgame-battle.js?v=1.0.194"></script>
+<script defer src="./assets/endgame-battle.js?v=1.0.196"></script>
 <script defer src="./assets/zoma-statue-battle.js"></script>
 <script defer src="./assets/ending-credits.js"></script>
 <script defer src="./assets/purple-orb.js"></script>
 <script defer src="./assets/merchant-quest.js"></script>
 <script defer src="./assets/level-data.js"></script>
 <script defer src="./assets/levels.js?v=1.0.92"></script>
-<script defer src="./assets/monster-medals.js?v=1.0.193"></script>
-<script defer src="./assets/field-status.js?v=1.0.193"></script>
+<script defer src="./assets/monster-medals.js?v=1.0.196"></script>
+<script defer src="./assets/field-status.js?v=1.0.196"></script>
 <script defer src="./assets/field-stat-items.js"></script>
 <script defer src="./assets/kazave-seed-merchant.js?v=1.0.167"></script>
-<script defer src="./assets/field-inventory.js?v=1.0.194"></script>
+<script defer src="./assets/field-inventory.js?v=1.0.196"></script>
 <script defer src="./assets/reserve-bag.js?v=1.0.163"></script>
 <script defer src="./assets/field-shop.js?v=1.0.173"></script>
 <script defer src="./assets/field-vault.js?v=1.0.83"></script>
@@ -136,7 +137,7 @@ details{margin:14px 0;color:var(--dim);font-size:.875rem}summary{cursor:pointer;
 <script defer src="./assets/field-keys.js"></script>
 <script defer src="./assets/field-spells.js?v=1.0.183"></script>
 <script defer src="./assets/field-heal.js"></script>
-<script defer src="./assets/party-field.js?v=1.0.130"></script>
+<script defer src="./assets/party-field.js?v=1.0.196"></script>
 <script defer src="./assets/job-mastery.js?v=1.0.104"></script>
 <script defer src="./assets/mastery-spells.js?v=1.0.136"></script>
 <script defer src="./assets/luida-traveler.js?v=1.0.78"></script>
@@ -173,7 +174,7 @@ details{margin:14px 0;color:var(--dim);font-size:.875rem}summary{cursor:pointer;
 <script defer src="./assets/arena-ui.js?v=1.0.89"></script>
 <script defer src="./assets/ordinary-hunter-fly.js"></script>
 <script defer src="./assets/ordinary-mage.js?v=1.0.155"></script>
-<script defer src="./assets/zoma-mimic.js"></script>
+<script defer src="./assets/zoma-mimic.js?v=1.0.196"></script>
 <script defer src="./assets/dungeon-vampire.js"></script>
 <script defer src="./assets/ordinary-hoimi-slime.js"></script>
 <script defer src="./assets/encounters-sfc-areas.js?v=1.0.176"></script>
@@ -185,7 +186,7 @@ details{margin:14px 0;color:var(--dim);font-size:.875rem}summary{cursor:pointer;
 <script defer src="./assets/dq4-endor-poker.js?v=1.0.161"></script>
 <script defer src="./assets/endor-poker-ui.js?v=1.0.161"></script>
 <script defer src="./assets/road-shrine.js?v=1.0.166"></script>
-<script defer src="./assets/engine.js?v=1.0.195"></script>
+<script defer src="./assets/engine.js?v=1.0.196"></script>
 <script defer src="./assets/encounters-najimi-observed.js?v=1.0.102"></script>
 <script defer src="./assets/encounters-forest-observed.js?v=1.0.105"></script>
 <script defer src="./assets/encounters-cape-observed.js?v=1.0.95"></script>
