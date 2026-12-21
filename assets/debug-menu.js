@@ -2,7 +2,7 @@
 (function(root){
 'use strict';
 const groups=Object.freeze([
- ['試験戦闘',[['monster-test','モンスターを えらぶ（139件）']]],
+ ['試験戦闘',[['monster-test','モンスターを えらぶ']]],
  ['進行イベント',[['baharata','バハラタ：誘拐事件の前'],['baharata-minions','バハラタ：こぶん4体戦'],['baharata-kandar','バハラタ：カンダタ戦'],['romaria-crown','ロマリア：王冠を返す'],['portoga-truth','ポルトガ：老人の質問']]],
  ['町・ダンジョン',[['assaram','アッサラーム：武器の値切り'],['assaram-night','アッサラーム：夜の住人'],['isis-door','イシス：鍵で扉を開ける'],['baramos-barrier','バラモス城：バリア床']]],
  ['終盤',[['baramos','バラモス戦の直前'],['giaga','ギアガの大穴'],['zoma','ゾーマ：四連戦の直前'],['zoma-battle','ゾーマ：最終戦に直接入る']]]
@@ -42,17 +42,17 @@ function mount({game,canvas,initial,onPause,onChange,doc=document}){
   const box=doc.createElement('fieldset'), title=doc.createElement('legend');
   title.textContent='たたかう モンスター（1〜4体）';box.append(title);
   const hint=doc.createElement('p');
-  hint.textContent='全139レコード。基本能力はFC版の値です。行動・特殊効果・編成は照合前。画像がない敵は「仮画像」と表示します。';
+  hint.textContent='FC版139件＋追加19種。追加分はFC風グラフィックの試験用で、能力は仮の値です。';
   box.append(hint);
-  if(monsterById.size!==139){
+  if(monsterById.size<139){
    const msg=doc.createElement('p');msg.textContent='モンスターデータを読み込めませんでした。ページを再読み込みしてください。';box.append(msg);monsterRoot.append(box);return;
   }
   for(let i=0;i<4;i++){
    const label=doc.createElement('label'),sel=doc.createElement('select'),empty=doc.createElement('option'),info=doc.createElement('small');
    empty.value='';empty.textContent='なし';sel.append(empty);
-   for(const first of [0,20,40,60,80,100,120]){
-    const group=doc.createElement('optgroup');group.label='番号 '+first+'〜'+Math.min(first+19,138);
-    for(let id=first;id<=Math.min(first+19,138);id++){
+   for(const first of [0,20,40,60,80,100,120,...(monsterById.size>139?[139]:[])]){
+    const group=doc.createElement('optgroup');group.label=first===139?'追加モンスター（グラフィック試験）':'番号 '+first+'〜'+Math.min(first+19,138);
+    for(let id=first;id<=(first===139?monsterById.size-1:Math.min(first+19,138));id++){
      const row=monsterById.get(String(id)),o=doc.createElement('option');o.value=String(id);o.textContent=String(id).padStart(3,'0')+' '+row.name+(row.art?'':'（仮画像）');group.append(o);
     }
     sel.append(group);
