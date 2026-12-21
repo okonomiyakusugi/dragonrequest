@@ -61,6 +61,7 @@
     const raw=opt.maps||globalThis.DQ3_MAPS||{};
     const ext=globalThis.DQ3Extension;
     const fieldPartyVisual=globalThis.DQ3PartyField?.create();
+    const hidden=globalThis.DQ3HiddenCave;
     const campaign=globalThis.DQ3Campaign,shipQuest=globalThis.DQ3ShipQuest,levels=globalThis.DQ3Levels;
     const encounterSampler=opt.encounters===false?null:globalThis.DQ3_ENCOUNTERS?.create({rng:opt.battleRandom,grace:8,cooldown:6});
     const mid=globalThis.DQ3MidEncounters,midSampler=opt.encounters===false?null:mid?.create({rng:opt.battleRandom,grace:8,cooldown:6});
@@ -566,7 +567,7 @@
       c.putImageData(img,0,0);
     }
     const setScene=(id,pos,dir='down',stairs=false)=>{
-      if(id!==s.room)digs=0;
+      if(id!==s.room){digs=0;if(hidden?.isDungeon(id))s.escapeAnchor=hidden.escape();}
       // A retained palette is only for continuous drawing within one visit
       // (field clock changes). Re-entry must wait for the destination phase.
       if(!maps[id])return false;
@@ -604,6 +605,7 @@
       if(id==='town')s.flags.kingFarewell=false;
       const reached=returnCatalog.find(d=>d.maps.includes(id))?.id;
       if(reached&&Array.isArray(s.visited)&&!s.visited.includes(reached))s.visited.push(reached);
+      if(id==='zenithKeep'&&!s.visited.includes('zenith'))s.visited.push('zenith');
       if(!['r12','r122'].includes(id)||!s.quest.overworldNight)assaram=null;
       if(assaram?.split&&s.room==='r122'&&id==='r12'&&assaram.stage==='inside')assaram.backtrack=true;
       const arrivedRegistration=id==='registration'&&s.room!=='registration';
@@ -826,7 +828,8 @@
       const sfc=globalThis.DQ3SfcAreas;
       const useSfc=opt.sfcEncounterAreas===true;
       const fullWorld=opt.worldEncounters===true&&worldLayer(spot.room);
-      if(!comparisonOnly&&!s.checkpoint&&globalThis.DQ3DebugMonsters&&
+      if(hidden?.isRoom(spot.room))encounter=hidden.roll(spot.room,opt.encounterRandom??opt.battleRandom??Math.random,forced);
+      else if(!comparisonOnly&&!s.checkpoint&&globalThis.DQ3DebugMonsters&&
          (useSfc&&sfc?.scope(spot)||fullWorld&&sfc?.worldScope(spot))){
         sfcAreaSampler??=sfc.create({rng:opt.encounterRandom??opt.battleRandom,sfc:useSfc});
         const result=sfcAreaSampler.step({...spot,storyLate:s.quest.f60c5,storyBaramos:s.quest.f60cb},{forced});
@@ -1279,6 +1282,7 @@
         else setScene(chapter.room,chapter.pos,chapter.dir);
         return;
       }
+      if(hidden?.spring(s)){restoreHiddenSpring();return;}
       if(doQuest('step'))return;
       if(ext&&id==='town'&&s.flags.luidaInterior&&x===6&&y===10&&['up','down','right'].includes(dir)&&maps.registration){
         stairScene('registration',[8,2],'right',72);s.goal='ルイーダの　２かい';return;
@@ -1455,6 +1459,7 @@
       globalThis.DQ3OpenPerimeter?.transition({...s,x,y,dir,airborne:airborne()},(id,i,j,q)=>nativeTile(i,j,id,q));
     function walkable(x,y){
       if(romariaSlotAt(x,y))return false;
+      if(hidden?.isRoom(s.room))return hidden.pass(s.room,x,y);
       if(campaign?.medalWellEntrance?.({...s,x,y}))return true;
       if(endor?.rooms[s.room])return endor.passable(s.room,x,y);
       if(roadShrine?.rooms[s.room])return roadShrine.passable(x,y,s.room);
@@ -1499,6 +1504,7 @@
       return ['.','1',1,true,'S'].includes(row[x]);
     }
     function chapterTransition(next){
+      if(hidden?.isRoom(next.room))return hidden.transition(next);
       const extension=endor?.transition(next)||roadShrine?.transition(next);if(extension)return extension;
       if(next.room==='r8'&&next.x===25&&next.y===5&&!next.quest?.zomaStair)return null;
       const merchant=globalThis.DQ3MerchantQuest;
@@ -2384,20 +2390,27 @@
       .filter(d=>Array.isArray(d.marker));
     const restoreReturnVisits=(values,origin)=>[...new Set([
       'aliahan',...(origin==='romaria'?['romaria']:origin==='isis'?['isis']:origin==='ladatorm'?['ladatorm']:[]),
-      ...(Array.isArray(values)?values.filter(id=>returnCatalog.some(d=>d.id===id)):[])
+      ...(Array.isArray(values)?values.filter(id=>id==='zenith'||returnCatalog.some(d=>d.id===id)):[])
     ])];
     function knownReturnDestinations(){
       const region=s.layer==='lower'?'lower':'surface';
-      return returnCatalog.filter(d=>d.room===region&&s.visited.includes(d.id)).flatMap(d=>{
-        if(fieldLandings.has(d.id))return [d];
-        const [x,y]=d.marker;
-        // Only resolve portals on this world, and only to the intended place.
-        for(const dir of ['up','left','right','down']){
-          const a=chapterTransition({...s,room:region,x,y,dir,aboard:false,airborne:false,complete:true});
-          if(!a?.aboard&&a?.pos&&d.maps.includes(a.room))return [{...d,room:a.room,pos:a.pos,dir:a.dir,anchor:{id:'entrance',name:'そとへ　でた',room:region,pos:[x,y],dir:'down'}}];
-        }
-        return [];
-      });
+      const both=s.rotoTitle===true&&!s.checkpoint;
+      const zenith=both&&s.visited.includes('zenith')?[{id:'zenith',name:'ゼニスのしろ',room:'zenithKeep',pos:[14,28],dir:'up',region:'surface'}]:[];
+      return [...returnCatalog.filter(d=>(both||d.room===region)&&s.visited.includes(d.id)).flatMap(d=>{
+        const targetRegion=d.room;
+        const result=returnDestination(d,targetRegion);
+        return result.map(row=>({...row,region:targetRegion}));
+      }),...zenith];
+    }
+    function returnDestination(d,region){
+      if(fieldLandings.has(d.id))return [d];
+      const [x,y]=d.marker;
+      // Only resolve portals on this world, and only to the intended place.
+      for(const dir of ['up','left','right','down']){
+        const a=chapterTransition({...s,room:region,x,y,dir,aboard:false,airborne:false,complete:true});
+        if(!a?.aboard&&a?.pos&&d.maps.includes(a.room))return [{...d,room:a.room,pos:a.pos,dir:a.dir,anchor:{id:'entrance',name:'そとへ　でた',room:region,pos:[x,y],dir:'down'}}];
+      }
+      return [];
     }
     // Water reachable from these island exits. Don't move a ship for
     // inland destinations, before launch, or out of a locked harbour.
@@ -2434,7 +2447,7 @@
     function spellContext(){
       const openSky=travelSky()&&!airborne()&&!s.quest.crownKing;
       const travel=wingContext();
-      const dungeon=[...newEscapeEntrances,'r45','r62','r228','r229','r230','r231','r46','r163','r164','r165','r47','r48','r52','r59','r60','r151','r152','r159','r160','r161','r162','r178','r207','r208','r209','r210','r211','r212','r213','r214','r215','r216','r237','r8','r57','r167','r64','r239','r240','r241','r242','r200','r201','r202','r203'].includes(s.room);
+      const dungeon=hidden?.isDungeon(s.room)||[...newEscapeEntrances,'r45','r62','r228','r229','r230','r231','r46','r163','r164','r165','r47','r48','r52','r59','r60','r151','r152','r159','r160','r161','r162','r178','r207','r208','r209','r210','r211','r212','r213','r214','r215','r216','r237','r8','r57','r167','r64','r239','r240','r241','r242','r200','r201','r202','r203'].includes(s.room);
       const sealing=['r197','r195','r56'].includes(s.room);
       const escapeBlocked=sealing||['r204','r7','r146','r147','r83'].includes(s.room)||worldLayer(s.room)&&!s.aboard;
       return {room:s.room,x:s.x,y:s.y,surface:s.room==='surface',outdoors:openSky,
@@ -2446,7 +2459,8 @@
     function applyFieldWarp(d,type,withFlightSound=false){
       if(!d?.room||!Array.isArray(d.pos))return;
       if(type==='return'){
-        const region=s.layer==='lower'?'lower':'surface',dock=d.dock??islandDocks[d.id];
+        const region=d.region??(s.layer==='lower'?'lower':'surface'),dock=d.dock??islandDocks[d.id];
+        s.layer=region==='lower'?'lower':'upper';
         if(Array.isArray(dock)&&waterAt(region,...dock)){
           if(region==='surface'&&s.quest.shipGranted&&(s.quest.f60b8&192)===128&&(s.quest.boat?.room==='surface'||!s.quest.boat&&d.dock))
             s.quest.boat={room:region,x:dock[0],y:dock[1],dir:'down'};
@@ -2458,6 +2472,7 @@
         if(region==='surface'&&d.id==='dragon-queen'&&(s.quest.ramia?.f60b9&64)&&s.quest.ramia.hatch===-1)
           s.quest.ramia={...s.quest.ramia,park:[103,50],aboard:false,dir:null,tick:0};
       }
+      if(type!=='return'&&d.layer)s.layer=d.layer;
       if(withFlightSound)sound(withFlightSound==='spell'?'rura-spell-flight':'rura-flight');
       s.goal=d.name||'もどってきた';stairScene(d.room,d.pos,d.dir||'down',withFlightSound?(withFlightSound==='spell'?80:81):90,false,d.anchor);
     }
@@ -3710,6 +3725,34 @@
       }
       ask();return true;
     }
+    function restoreHiddenSpring(){
+      const rows=fieldParty();if(!rows.some(a=>a.hp>0&&(a.hp<a.maxHp||a.mp<a.maxMp)))return;
+      const party=rows.map(a=>a.hp>0?{...a,hp:a.maxHp,mp:a.maxMp}:a);
+      if(applyFieldParty(party))fieldNotice(['いずみの　ちからで','ＨＰとＭＰが　かいふくした！'],null,'fc-spell-cast');
+    }
+    function hiddenSearch(){
+      if(hidden?.isEntrance(s)&&!comparisonOnly&&!debugSession){
+        const dest=hidden.atEntry();
+        say('hidden-passage',()=>stairScene(dest.room,dest.pos,dest.dir,dest.frames),[['ひかりの　なかに','かくしつうろが　あらわれた！']]);
+        return true;
+      }
+      const c=hidden?.chest(s);
+      if(!c||hidden.opened(s))return false;
+      const id=hidden.claimKey(s),item=c[2];
+      const grant=()=>{
+        const rows=fieldParty(),who=rows.find(a=>a.items.length<8);
+        if(who){who.items.push(item);if(!applyFieldParty(rows))return false;}
+        else{
+          const got=addonBag&&reserve?.receive(s.reserveBag,item,{allowImportant:true});
+          if(!got?.ok)return false;
+          s.reserveBag=got.bag;
+        }
+        s.quest.hiddenCaveClaims=[...hidden.claims(s.quest),id];return true;
+      };
+      if(grant())say('mystery-treasure',null,[{lines:[item+'を','てにいれた！'],cue:'chest-open',blink:true}]);
+      else fieldNotice(['これいじょう　どうぐを','もてない。']);
+      return true;
+    }
     function talk(){
       const towards=D[s.dir];
       if(s.room==='r9'&&towards&&s.x+towards[0]===11&&s.y+towards[1]===2)residents?.face(regionalNight()?'r9actor0night':'r9actor0',s.dir);
@@ -3750,6 +3793,10 @@
       }
       if(s.room==='r2'&&s.x===13&&s.y===37&&s.dir==='up'&&dialogue(879))return;
       if(s.room==='r96'&&s.x===2&&s.y===4&&s.dir==='up'&&dialogue(1596))return;
+      if(s.room==='mysteryShrine'&&x===2&&y===1&&openChurch(true))return;
+      if(s.room==='zenithKeep'&&x===14&&y===7){
+        say('zenith-welcome',null,[['＊「よくぞ　まいった。','　　ここは　てんかいのしろ。'],['　　まずは　ここで','　　たびの　つかれを　いやすがよい。']]);return;
+      }
       if(openDama()||openVault()||openChurch())return;
       // Native Kazave merchant: direct conversation from behind the
       // counter must take priority over the nearby shop lookup.
@@ -4041,7 +4088,7 @@
           else if(menu===2)openFieldPanel('status');
           else if(menu===3)openFieldPanel('items');
           else if(menu===4)openFieldPanel('equip');
-          else if(menu===5){if(!pachisiTreasure()&&!openRomariaSlot()&&!isisPrayerSearch()&&!doQuest('search')){
+          else if(menu===5){if(!hiddenSearch()&&!pachisiTreasure()&&!openRomariaSlot()&&!isisPrayerSearch()&&!doQuest('search')){
            const script=campaign?.data.messages||{};
            const lines=[...(script[327]||[['ああああは　あしもとを　しらべた。']]),...(script[326]||[['しかし　なにも　みつからなかった！']])];
            say('emptySearch',null,lines);
@@ -4538,6 +4585,7 @@
           const [ex,ey]=endor.stairAt(s.room);
           endor.drawStair(c,ex*16-camx,ey*16-camy);
         }
+        if(s.room==='mystery05'&&bg)hidden?.drawSpring(c,camx,camy);
         paintFloorFlash();
         if(fieldGlow?.room===s.room&&frame<fieldGlow.until&&Math.floor(frame/12)%2===0){
           const visible=globalThis.DQ3ThiefField?.markers(s.room,s.quest)||[];

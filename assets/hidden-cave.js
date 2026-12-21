@@ -1,0 +1,129 @@
+/* SFC postgame route, redrawn with the FC room tables/atlases.
+   References: SFC Bonus Dungeon and Dragon Queen maps (Realm of Darkness);
+   routing differs where the FC room tables divide connected chambers. */
+(()=>{
+'use strict';
+const p=(x,y,dir='down')=>({x,y,dir});
+const sections=[
+ ['mystery01','なぞのどうくつ　ちか１かい','r168',p(60,8,'up'),p(17,39,'up'),[[13,9,'ちからのたね'],[31,23,'さざなみのつえ']],['サラマンダー','ゴールドマン','キングマーマン','ドラゴン','ドラゴンゾンビ']],
+ ['mystery02','なぞのどうくつ　ちか２かい','r49',p(2,2,'right'),p(63,3,'up'),[],['サラマンダー','キングマーマン','ドラゴン','ドラゴンゾンビ']],
+ ['mystery03','なぞのどうくつ　ちか３かい','r53',p(33,8,'down'),p(21,33,'up'),[[38,34,'ガイアのつるぎ']],['はぐれメタル','キングヒドラ']],
+ ['mystery04','なぞのどうくつ　ちか４かい','r209',p(25,35,'left'),p(14,4,'up'),[],['バルログ','ドラゴンゾンビ','マントゴーア']],
+ ['mysteryShrine','なぞのどうくつ　ほこら','r106',p(5,3,'left'),null,[[2,3,'ふしぎなきのみ']],[]],
+ ['mystery05','なぞのどうくつ　ちか５かい','r163',p(6,2,'down'),p(22,36,'up'),[[25,5,'なげきのたて']],['はぐれメタル','キングヒドラ']],
+ ['mystery06','なぞのどうくつ　ちか６かい','r50',p(29,8,'left'),p(3,2,'right'),[[22,8,'ちからのたね'],[18,8,'いのちのきのみ']],[]],
+ ['mysteryJail','なぞのどうくつ　ちかろう','r96',p(17,5,'left'),p(3,1,'down'),[],[]],
+ ['mysteryArena','なぞのどうくつ　とうぎじょう','r154',p(8,8,'up'),p(9,16,'up'),[[8,5,'すごろくけん']],[]],
+ ['mysterySky','なぞのどうくつ　てんかいへのみち','r237',p(9,5,'down'),p(5,6,'right'),[],[]],
+ ['zenithKeep','ゼニスのしろ','r113',p(14,29,'up'),null,[],[]],
+].map(([id,name,src,back,next,chests,enemies])=>({id,name,src,back,next,chests,enemies}));
+const byId=new Map(sections.map(v=>[v.id,v]));
+const origin={room:'r35',x:14,y:4,dir:'up'}, branch=p(35,4,'up');
+const step=(to,at)=>({room:to,pos:[at.x,at.y],dir:at.dir,layer:'upper',stair:true,frames:80});
+const escape=()=>({id:'mystery-exit',name:'りゅうのじょおうのしろ',room:origin.room,pos:[origin.x,origin.y+1],dir:'down',layer:'upper'});
+const open=s=>s?.rotoTitle===true&&!s.checkpoint;
+const portals=new Map();
+const set=(id,a,to,b)=>portals.set(id+':'+a.x+','+a.y,step(to,b));
+const main=sections.filter(a=>a.id!=='mysteryShrine');
+for(let i=1;i<main.length;i++){
+ const a=main[i-1],b=main[i];set(a.id,a.next,b.id,b.back);set(b.id,b.back,a.id,a.next);
+}
+set('mystery04',branch,'mysteryShrine',byId.get('mysteryShrine').back);
+set('mysteryShrine',byId.get('mysteryShrine').back,'mystery04',branch);
+set(main[0].id,main[0].back,origin.room,p(origin.x,origin.y+1));
+const isRoom=id=>byId.has(id);
+const isDungeon=id=>isRoom(id)&&id!=='zenithKeep';
+const transition=(s)=>isRoom(s.room)?portals.get(s.room+':'+s.x+','+s.y)||null:null;
+const isEntrance=s=>open(s)&&s.room===origin.room&&s.x===origin.x&&s.y===origin.y;
+const atEntry=()=>step(main[0].id,main[0].back);
+const springAt=Object.freeze([20,34]);
+const spring=s=>s.room==='mystery05'&&s.x===springAt[0]&&s.y===springAt[1];
+// 16×16, no gradients: mark the healing tile with a small FC-palette pool.
+function drawSpring(c,camx,camy){
+ const x=springAt[0]*16-camx,y=springAt[1]*16-camy;
+ if(x<=-16||x>=256||y<=-16||y>=240)return;
+ c.fillStyle='#172e80';c.fillRect(x+1,y+5,14,7);c.fillRect(x+3,y+3,10,11);
+ c.fillStyle='#3cabff';c.fillRect(x+3,y+6,10,5);c.fillRect(x+5,y+4,6,9);
+ c.fillStyle='#d8f2ff';c.fillRect(x+6,y+6,4,1);c.fillRect(x+4,y+9,3,1);c.fillRect(x+9,y+11,2,1);
+}
+const chest=s=>byId.get(s.room)?.chests.find(c=>c[0]===s.x&&c[1]===s.y)||null;
+const claims=q=>Array.isArray(q?.hiddenCaveClaims)?q.hiddenCaveClaims.filter(id=>typeof id==='string'&&sections.some(a=>a.chests.some(([x,y])=>id===a.id+':'+x+','+y))):[];
+const claimKey=s=>s.room+':'+s.x+','+s.y;
+const opened=s=>claims(s.quest).includes(claimKey(s));
+const tiles=new Map();
+const at=(id,x,y)=>tiles.get(id)?.show.has(x+','+y);
+const pass=(id,x,y)=>tiles.get(id)?.walk.has(x+','+y);
+function install(data){
+ for(const a of sections){
+  const r=data.rooms[a.src];if(!r)throw Error('Hidden cave room missing: '+a.src);
+  const tiles0=r.tileIDs.map(x=>x.match(/../g).map(k=>parseInt(k,16)));
+  const indoor=r.type<8, floor=indoor?8:0x13;
+  const put=(x,y,t)=>{if(tiles0[y]?.[x]===undefined)throw Error('Outside hidden cave room');tiles0[y][x]=t;};
+  // Mask all unconnected original chambers rather than showing a second map
+  // through a wall. The few reworked connectors use the same native floor.
+  if(a.id==='mysteryArena')for(const [x,y] of [[8,10],[8,11]])put(x,y,floor);
+  if(a.id==='mysterySky')for(const [x,y] of [[6,6],[7,6],[8,6],[9,6],[9,5]])put(x,y,0x13);
+  if(a.id==='zenithKeep'){
+   for(let y=0;y<r.h;y++)for(let x=0;x<r.w;x++){
+    tiles0[y][x]=x>=6&&x<=22&&y>=4&&y<=29?
+      (x===6||x===22||y===4||y===29&&x!==14?0x0b:x>=13&&x<=15?0x03:0x08):0x16;
+   }
+   for(const [x,y] of [[9,8],[19,8],[9,17],[19,17]])put(x,y,0x04);
+  }
+  // Inherited stairs/chests do not link to the main-campaign maps or items.
+  for(let y=0;y<r.h;y++)for(let x=0;x<r.w;x++){
+   const t=tiles0[y][x],kind=r.properties[t&31]&15;
+   if((kind===1||kind===10||kind===3&&(t&31)===31)&&!((a.back.x===x&&a.back.y===y)||(a.next?.x===x&&a.next?.y===y)||(a.id==='mystery04'&&branch.x===x&&branch.y===y)))put(x,y,floor);
+  }
+  const up=indoor?0x0a:0x0f, down=indoor?0x09:0x0e;
+  put(a.back.x,a.back.y,up);if(a.next)put(a.next.x,a.next.y,down);
+  if(a.id==='mystery04')put(branch.x,branch.y,down);
+  if(a.id==='mystery05')put(20,34,0x13);
+  const properties=[...r.properties], walk=new Set(), show=new Set();
+  const cell=(x,y)=>tiles0[y]?.[x];
+  const isPortal=(x,y)=>portals.has(a.id+':'+x+','+y);
+  const can=(x,y)=>{
+   const raw=cell(x,y);
+   if(raw===undefined||x<=0||x>=r.w-1||y<=0||y>=r.h-1)return false;
+   if(isPortal(x,y))return true;
+   if(a.id==='zenithKeep'&&raw===0x16)return false;
+   if((a.id==='mysteryJail'||a.id==='mysteryArena')&&(raw&31)===7)return false;
+   if((a.id==='mystery01'||a.id==='mystery02')&&(raw&31)===30)return false;
+   return !(properties[raw&31]&128);
+  };
+  const pending=[[a.back.x,a.back.y]];
+  for(let i=0;i<pending.length;i++){
+   const [x,y]=pending[i],key=x+','+y;
+   if(walk.has(key)||!can(x,y))continue;
+   walk.add(key);
+   pending.push([x+1,y],[x-1,y],[x,y+1],[x,y-1]);
+   for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)
+    if(cell(x+dx,y+dy)!==undefined)show.add((x+dx)+','+(y+dy));
+  }
+  for(const end of [a.next,...(a.id==='mystery04'?[branch]:[])].filter(Boolean))
+    if(!walk.has(end.x+','+end.y))throw Error('Disconnected route '+a.id);
+  for(const [x,y] of a.chests){
+    if(!walk.has(x+','+y))throw Error('Unreachable treasure '+a.id+':'+x+','+y);
+    // 0x1f is the native open chest. Live renderer selects unopened art when supported.
+   }
+  tiles.set(a.id,{walk,show});
+  data.rooms[a.id]={id:a.id,name:a.name,w:r.w,h:r.h,type:r.type,outside:r.outside,outer:false,pad:0,
+   image:r.image,properties,tileIDs:tiles0.map(y=>y.map(i=>i.toString(16).padStart(2,'0')).join(''))};
+ }
+ data.actors.mysteryShrine=[{id:'mystery-priest',sprite:'r72actor10',x:2,y:1,dir:'down',turn:false}];
+ data.actors.zenithKeep=[{id:'zenith-king',sprite:'r113actor4',x:14,y:7,dir:'down',turn:false}];
+}
+const roll=(id,rng,forced=false)=>{
+ const names=byId.get(id)?.enemies;
+ if(!names?.length||!forced&&rng()>=1/24)return null;
+ const e=globalThis.DQ3DebugMonsters;
+ if(!e)return null;
+ const book=e.debugCatalog(), name=names[Math.min(names.length-1,Math.floor(rng()*names.length))],
+ norm=globalThis.DQ3MonsterMedals?.key??(v=>v),
+ chosen=book.find(r=>norm(r.name)===norm(name));
+ if(!chosen||chosen.id>=e.COUNT)return null;
+ const size=name==='はぐれメタル'||name==='キングヒドラ'?1:rng()<.6?2:1;
+ return e.field(Array(size).fill(chosen.id))||e.field([chosen.id]);
+};
+globalThis.DQ3HiddenCave=Object.freeze({install,sections,isRoom,isDungeon,at,pass,transition,isEntrance,atEntry,escape,claims,claimKey,chest,opened,roll,spring,drawSpring,origin});
+})();
