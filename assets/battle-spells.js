@@ -88,11 +88,15 @@ function normalize(input={}){
   spellId:input.spellId??input.spell?.id??input.spell??command.spell,targetId:input.targetId??command.target,groupId:input.groupId??command.group};
 }
 const echoToken=Symbol("linkSpellEcho");
+const itemToken=Symbol("equipmentSpell");
+const itemIds=new Set(['mahotone','rariho','behoimi','medapani']);
 function validate(input){
- const {caster,party,groups,spellId,targetId,groupId,round,linkEcho}=normalize(input);
+ const {caster,party,groups,spellId,targetId,groupId,round,linkEcho,itemSource}=normalize(input);
  const fail=(reason,spell)=>({ok:false,reason,spell});
- if(!caster||unable(caster))return fail('caster');
- let spell=list(caster,round).find(s=>s.id===lookup(spellId)?.id);
+ const fromItem=itemSource===itemToken;
+ if(!caster||(fromItem?dead(caster)||['sleep','asleep','confused','paralyzed'].includes(caster.condition)||Number.isInteger(caster.battleSleep)||caster.battleConfused:unable(caster)))return fail('caster');
+ const itemSpell=fromItem&&itemIds.has(spellId)?lookup(spellId):null;
+ let spell=fromItem?(itemSpell?{...itemSpell,mp:0}:null):list(caster,round).find(s=>s.id===lookup(spellId)?.id);
  if(linkEcho===echoToken&&spell)spell={...spell,mp:0};
  if(!spell)return fail('not-learned');
  if((Number(caster.mp)||0)<spell.mp)return fail('mp',spell);
@@ -146,16 +150,17 @@ function cast(input={}){
   if(caster)emit(chk.reason==='missing-target'?'spell-no-target':'spell-fail',{actor:caster.id,spell:lookup(args.spellId)?.id,reason:chk.reason});
   return {...chk,spent:0};
  }
+ const fromItem=args.itemSource===itemToken;
  const s=chk.spell, eff=s.effect, foeRows=s.target==='enemyGroup'?living(groups.find(v=>v.id===groupId).members):s.target==='allEnemies'?living(groups.flatMap(g=>g.members)):[];
  let rows=s.target==='member'?[party.find(v=>v.id===targetId)]:s.target==='party'?party:s.target==='self'?[caster]:foeRows;
  if(foeRows.length&&(['singleDamage','defenseDownSingle'].includes(eff)||extra?.isSingle(eff))){
   const selected=foeRows.find(a=>a.id===targetId);
   rows=[selected||foeRows[Math.floor(roll(rng)*foeRows.length)]];
  }
- caster.mp=(Number(caster.mp)||0)-s.mp;
+ if(!fromItem)caster.mp=(Number(caster.mp)||0)-s.mp;
  const meta={actor:caster.id,spell:s.id,name:s.name,spellName:s.name,mp:s.mp,cost:s.mp,remainingMp:caster.mp,group:groupId};
- emit('spell-cast',meta);
- if(caster.battleDarkness||(caster.battleBlackFogUntil??0)>=(args.round??1)){emit('spell-fail',{...meta,reason:'darkness',lines:['しかし　じゅもんは　かきけされた！']});return {ok:true,spell:s,spent:s.mp,affected:[]};}
+ if(!fromItem)emit('spell-cast',meta);
+ if(!fromItem&&(caster.battleDarkness||(caster.battleBlackFogUntil??0)>=(args.round??1))){emit('spell-fail',{...meta,reason:'darkness',lines:['しかし　じゅもんは　かきけされた！']});return {ok:true,spell:s,spent:s.mp,affected:[]};}
  if(eff==='battleReturn'){
   if(!args.allowBattleReturn)emit('spell-fail',{...meta,reason:'cannot-return',lines:['しかし　なにも　おこらなかった！']});
   return {ok:true,spell:s,spent:s.mp,affected:[],departure:args.allowBattleReturn?'rura':null};
@@ -258,7 +263,7 @@ function cast(input={}){
   if(stat&&delta){notify('spell-buff',u,{stat,amount:delta,delta});affected.push(u.id);}
  }
  if(!affected.length&&!notifiedFailure&&rows.every(v=>!v?.resistances?.[s.element]))notify('spell-fail',null,{reason:'no-effect'});
- if(args.linkEcho!==echoToken&&eff!=='allMpDamage'&&(eff.includes('Damage')||eff==='heal'||eff==='fullHeal')&&globalThis.DQ3_LINK_SUPPORT?.extraSpell(caster,args.round??1)){
+ if(!fromItem&&args.linkEcho!==echoToken&&eff!=='allMpDamage'&&(eff.includes('Damage')||eff==='heal'||eff==='fullHeal')&&globalThis.DQ3_LINK_SUPPORT?.extraSpell(caster,args.round??1)){
   const again=cast({...args,linkEcho:echoToken,emit:(type,x)=>{if(type!=='spell-no-target')emit(type,x);}});
   affected.push(...(again.affected??[]));
  }
@@ -317,7 +322,8 @@ function removeBuffs(target){
  if(target.battleMagicWardUntil!=null){delete target.battleMagicWardUntil;delete target.battleMagicWardStages;done=true;}
  return done;
 }
-const api=Object.freeze({catalog,list,sortBook,command,validate,validateSpell:validate,cast,useSpell:cast,mitigateBreath,mitigateMagic,removeBuffs,clearHeroDance,clearPolkaDefense,losesTurn,confusedTarget,blindMiss,
+const castItem=input=>cast({...input,itemSource:itemToken,spellWard:globalThis.DQ3SpecialSpells?.ward});
+const api=Object.freeze({castItem,catalog,list,sortBook,command,validate,validateSpell:validate,cast,useSpell:cast,mitigateBreath,mitigateMagic,removeBuffs,clearHeroDance,clearPolkaDefense,losesTurn,confusedTarget,blindMiss,
  provenance:'FC版の対象・MP・基本範囲。習得はレベル目安、個別耐性・乱数・バフ上限・復活成功率は仮。'});
 globalThis.DQ3BattleSpells=api;if(typeof module!=='undefined')module.exports=api;
 })();
