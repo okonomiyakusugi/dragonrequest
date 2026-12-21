@@ -32,13 +32,15 @@ for(const p of [main,left,right])for(let i=0;i<p.length-1;i++){
 }
 const statKeys=['str','agi','vit','int','luck'],statNames=['ちから','すばやさ','たいりょく','かしこさ','うんのよさ'];
 const catalog=g.DQ3PachisiCourses||{};
+ const exact=g.DQ3PachisiRoutes||{};
+ const links=(n,previous)=>exact[n]?new Map(Object.entries(exact[n]).map(([id,[f,b]])=>[+id,[...new Set([...f,...b])]])):previous;
  const courseDefinitions=Object.fromEntries(Object.entries(catalog).map(([n,d])=>{
   const tiles=new Map(),edges=new Map();
   d.floors.forEach((floor,i)=>{
-   floor.tiles.forEach(([id,v])=>tiles.set(i*512+id,v));
+   floor.tiles.forEach(([id,v])=>tiles.set(i*512+(+n===2&&id>=123&&id<=188&&id%13===6?id-13:id),v));
    floor.edges.forEach(([id,v])=>edges.set(i*512+id,v.map(x=>i*512+x)));
   });
-  return [n,{...d,tiles,edges,start:[...tiles].find(([,x])=>x==='A')[0],goal:[...tiles].find(([,x])=>x==='G')[0]}];
+  return [n,{...d,tiles,edges:links(n,edges),start:[...tiles].find(([,x])=>x==='A')[0],goal:[...tiles].find(([,x])=>x==='G')[0]}];
  }));
  const validClaim=x=>{
   if(typeof x!=='string')return false;
@@ -62,7 +64,7 @@ const randomDrops={5:{3:1189}};
 // Native backward neighbor for each landing (C8D532's direction flags).
 const fallEntryFrom={3:{86:85},4:{40:39,44:43},5:{152:167,185:170,624:607,1189:1204}};
 function create(api,course=1){
- const def=courseDefinitions[course],tiles=def?.tiles??baseTiles,next=def?.edges??baseEdges,start=def?.start??baseStart,goal=def?.goal??baseGoal;
+ const def=courseDefinitions[course],tiles=def?.tiles??baseTiles,next=def?.edges??links(course,baseEdges),start=def?.start??baseStart,goal=def?.goal??baseGoal;
  const width=id=>def?.floors[Math.floor(id/512)]?.w??7;
  const local=id=>id%512;
  const coord=id=>[local(id)%width(id),Math.floor(local(id)/width(id))];
@@ -81,18 +83,11 @@ function create(api,course=1){
  };
  const opposite=['up','down','left','right'];
  let portalLock=null,reversePending=false,mapFloor=0,activeStock=stock;
- const portals=[...tiles].filter(([,v])=>v[0]==='portal');
+ const topology=exact[course]??{};
  function warp(at){
-  const t=tiles.get(at);if(!Array.isArray(t)||portalLock===at)return false;
-  let dest;
-  if(t[0]==='stairs')dest=[...tiles].find(([id,v])=>id!==at&&v[0]==='stairs'&&t[1]===v[1])?.[0];
-  if(t[0]==='portal'){
-   if(course===2)dest=14*13+6;
-   if(course===3){const to={'①':'②','②':'③','③':'①'}[t[1]];dest=portals.find(([,v])=>v[1]===to)?.[0];}
-   if(course===4)dest=portals.find(([id])=>id!==at)?.[0];
-   if(course===5)dest=portals.find(([id,v])=>id!==at&&v[1]===t[1])?.[0];
-  }
-  if(dest===undefined||dest===at)return false;
+  if(portalLock===at)return false;
+  const dest=topology[at]?.[2];
+  if(dest==null||dest===at||!tiles.has(dest))return false;
   portalLock=dest;
   return dest;
  }
@@ -112,20 +107,20 @@ function create(api,course=1){
  function arrive(){at=route.at(-1);settle(tiles.get(at));}
  function hop(){
   if(steps<=0){arrive();return;}
-  if(back||at===goal){back=true;
-   if(route.length<=1){steps=0;arrive();return;}
-   route.pop();at=route.at(-1);steps--;return;
+  const node=topology[at],prev=route.at(-2);
+  if(!back&&at===goal&&!node?.[0].length)back=true;
+  if(!back&&tag(at)==='stairs'&&node?.[2]!=null&&!node[0].length){
+   // At the end of a lane, the original stair stops the roll here.
+   steps=0;arrive();return;
   }
-  if(def&&tag(at)==='stairs'&&(next.get(at)?.length??0)<=1){
-   const dest=warp(at);
-   if(dest!==false){shiftTo(dest);return;}
-  }
-  const last=route.at(-2);
-  const choices=(next.get(at)||[]).filter(x=>!def||x!==last);
-  if(def&&choices.length===0&&last!==undefined){back=true;return;}
+  let choices=back?(node?.[1]??[]):(node?.[0]??((next.get(at)||[]).filter(x=>x!==prev)));
+  if(back&&choices.length>1&&choices.includes(prev))choices=[prev];
+  if(back&&at!==start&&!choices.length&&prev!=null&&tiles.has(prev))choices=[prev];
   if(choices.length>1){mode='fork';options=choices;selected=0;return;}
   if(!choices.length){steps=0;arrive();return;}
-  at=choices[0];route.push(at);steps--;
+  at=choices[0];
+  if(back&&at===prev)route.pop();else route.push(at);
+  steps--;
  }
  function movement(n,extra){if(!extra)depth=0;steps=Math.abs(n);back=n<0||reversePending;if(reversePending)reversePending=false;portalLock=tag(at)==='stairs'?at:null;age=0;mode='move';}
  function stat(id,amount){
@@ -197,7 +192,7 @@ function create(api,course=1){
    const [kind,n]=Array.isArray(k)?k:[k];
    if(kind==='money')return gainMoney(n);
    if(kind==='roll'){turns=Math.max(0,turns+n);return note(['サイコロが　'+w(Math.abs(n))+'かい',n>0?'ふえた！':'へった！']);}
-   if(kind==='shift'){if(at!==goal&&n<0&&route.length<=1)return ready();return shift(n);}
+   if(kind==='shift'){if(at!==goal&&n<0&&!topology[at]?.[1].length&&route.length<=1)return ready();return shift(n);}
    if(kind==='stairs'||kind==='portal'){
     const dest=warp(at);
     if(dest!==false){shiftTo(dest);return note([kind==='stairs'?'かいだんを　とおった。':'たびのとびらを　くぐった。']);}
@@ -213,7 +208,7 @@ function create(api,course=1){
   }
   if(k==='reverse')return restart();
 
-  if(k==='G'){const reward=api.goal();stop(reward==='claimed'?['ゴール！','けいひんは　うけとりずみ。']:reward==='full'?(def?['ゴール！','けいひんは　うけつけで。']:['ゴール！　５００Ｇ。','けんは　もちものに　あきを！']):['ゴール！','けいひんを　てにいれた！']);return;}
+  if(k==='G'&&!back){const reward=api.goal();stop(reward==='claimed'?['ゴール！','けいひんは　うけとりずみ。']:reward==='full'?(def?['ゴール！','けいひんは　うけつけで。']:['ゴール！　５００Ｇ。','けんは　もちものに　あきを！']):['ゴール！','けいひんを　てにいれた！']);return;}
   if(k==='O')return pit();
   if(k==='!'){mode='statdie';return;}
   if(k==='?')return mysteryEffect();
@@ -246,8 +241,8 @@ function create(api,course=1){
   if(mode==='fork'){
    const [ax,ay]=coord(at);
    const dir=v=>{const [x,y]=coord(v);return x>ax?'right':x<ax?'left':y<ay?'up':'down';};
-   if(opposite.includes(k)){const pick=options.findIndex(p=>dir(p)===k);selected=pick>=0?pick:(selected+1)%options.length;}
-   if(k==='a'){at=options[selected];route.push(at);steps--;age=0;mode='move';api.sound('confirm');}return;
+   if(opposite.includes(k)){const pick=options.findIndex(p=>dir(p)===k);if(pick>=0)selected=pick;}
+   if(k==='a'){at=options[selected];if(back&&at===route.at(-2))route.pop();else route.push(at);steps--;age=0;mode='move';api.sound('confirm');}return;
   }
   if(mode==='map'){
    const [x,y]=coord(cursor),floor=def?.floors[mapFloor]??{w:7,h:21};
@@ -296,22 +291,25 @@ function create(api,course=1){
   h.windowBox(8,8,broad?240:96,broad?177:224);
   const floor=mode==='map'?mapFloor:Math.floor(at/512);
   const span=def?.floors[floor]??{w:7,h:21};
-  const sx=def?Math.min(broad?14:10,Math.floor((broad?224:83)/span.w)):12,sy=def?Math.min(13,Math.floor((broad?164:200)/span.h)):10;
-  const xy=id=>{const [x,y]=coord(id);return [(broad?128-Math.floor(sx*span.w/2):15)+x*sx,14+y*sy];};
+  const area=broad?{x:14,y:13,w:228,h:165}:{x:13,y:13,w:86,h:198};
+  const pitch=Math.min(broad?15:11,Math.floor(area.w/span.w),Math.floor(area.h/span.h));
+  const sx=pitch,sy=pitch;
+  const left=area.x+Math.floor((area.w-span.w*pitch)/2),top=area.y+Math.floor((area.h-span.h*pitch)/2);
+  const xy=id=>{const [x,y]=coord(id);return [left+x*pitch,top+y*pitch];};
   for(const [id,to] of next){if(Math.floor(id/512)!==floor)continue;const [x,y]=xy(id);
-   for(const dest of to){const [nx,ny]=xy(dest);ctx.fillStyle='#787878';ctx.fillRect(Math.min(x,nx)+(sx>>1),Math.min(y,ny)+(sy>>1),Math.abs(x-nx)+2,Math.abs(y-ny)+2);}
+   for(const dest of to){const [nx,ny]=xy(dest);ctx.fillStyle='#787878';ctx.fillRect(Math.min(x,nx)+(pitch>>1)-1,Math.min(y,ny)+(pitch>>1)-1,Math.abs(x-nx)+2,Math.abs(y-ny)+2);}
   }
   for(const [id,key] of tiles){
    if(Math.floor(id/512)!==floor)continue;const [x,y]=xy(id),[color,symbol]=appearance(id);
    ctx.fillStyle=color;ctx.fillRect(x,y,sx-1,sy-1);
    if(symbol&&sx>=7&&ink[symbol]){
     ctx.fillStyle='#fcfcfc';ink[symbol].forEach((row,j)=>Array.from(row).forEach((ch,i)=>{if(ch==='1')ctx.fillRect(x+3+i,y+2+j,1,1);}));
-   }else if(symbol&&sx<7){ctx.fillStyle='#fcfcfc';ctx.fillRect(x+(sx>>1)-1,y+(sy>>1)-1,2,2);}else if(symbol)h.text(symbol,x+1,y+1);
+   }else if(symbol&&sx<7){ctx.fillStyle='#fcfcfc';ctx.fillRect(x+(sx>>1)-1,y+(sy>>1)-1,2,2);}else if(symbol&&pitch>=10)h.text(symbol,x+1,y+1);else if(symbol){ctx.fillStyle='#fcfcfc';ctx.fillRect(x+(pitch>>1)-1,y+(pitch>>1)-1,2,2);}
   }
   const mark=(id,color)=>{const [x,y]=xy(id);ctx.fillStyle=color;
    ctx.fillRect(x,y,sx-1,1);ctx.fillRect(x,y+sy-2,sx-1,1);ctx.fillRect(x,y,1,sy-1);ctx.fillRect(x+sx-2,y,1,sy-1);
   };
-  if(!def){h.text('ゴール',65,15);h.text('スタート',65,216);}else if(!broad)h.text(w(floor+1)+'かい',70,219);
+  if(!broad&&def)h.text(w(floor+1)+'かい',66,219);
   if(mode==='map')mark(cursor,'#f8b800');
   if(mode==='fork')mark(options[selected],'#f8b800');
   if(Math.floor(at/512)===floor){mark(at,'#fcfcfc');const [ax,ay]=xy(at);
