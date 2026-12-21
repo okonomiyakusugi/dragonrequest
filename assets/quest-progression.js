@@ -79,6 +79,7 @@ function action(q,e){
   return make([327,100,101],{substitute:item,after:'pyramidChest'});
  }
  if(e.kind==='blocked'&&here(47,49,17,'down')&&flags.nordLead&&!(flags.f60b6&32))return make(420,{cut:'nordChip'});
+ if(e.kind==='nordArrive'&&e.room==='r47'&&!(flags.f60b6&32)){flags.nordLead=true;return make(null);}
  if(e.kind==='nordOpened'){flags.nordOpened=true;return make(421,{cut:'nordClear'});}
  if(e.kind==='nordClear'){flags.nordLead=false;flags.nordOpened=false;flags.f60b6|=32;return make(null,{open:true});}
  // Popota scans recruited characters in original slot order, not battle order.
@@ -102,7 +103,7 @@ function action(q,e){
  if(e.kind==='answer'){
   if(e.question==='nordAsk'){
    if(!e.yes)return make(419);
-   flags.nordLead=true;
+   // Arrival is committed by the cut, not while the player is still reading.
    return make(418,{cut:'nordLead'});
   }
   if(e.question==='pyramidButton'){

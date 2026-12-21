@@ -1820,7 +1820,7 @@
     }
     const chapterTracks={
       bluePriest:{coords:[...[11,10,9,8,7,6,5,4,3].map(y=>[14,y]),[15,3]],actor:'priest',frames:16,delay:15},
-      nordLead:{coords:[[39,6],[40,6],[41,6],[41,5],[42,5],[43,5],[44,5],[45,5],[45,6],[46,6],[46,7],[47,7],[47,8],[48,8],[48,9],[48,10],[49,10],...[11,12,13,14,15,16,17,18,19,20,21].map(y=>[49,y])],frames:16,delay:40},
+      nordLead:{coords:[[39,6],[40,6],[41,6],[41,5],[42,5],[43,5],[44,5],[45,5],[45,6],[46,6],[46,7],[47,7],[47,8],[48,8],[48,9],[48,10],[49,10],...[11,12,13,14,15,16,17,18,19,20,21].map(y=>[49,y])],frames:16,delay:40,after:'nordArrive'},
       nordChip:{coords:[[49,21],[49,20],[49,19],[49,20],[49,21]],frames:32,delay:5,hold:300,after:'nordOpened'},
       nordClear:{coords:[[49,21],[50,21]],frames:16,delay:12,after:'nordClear'}
     };
@@ -1883,7 +1883,7 @@
       if(!b){
         if((q.hold||0)>0){q.hold--;return;}
         chapterCut=null;s.mode='walk';if(q.after)doQuest(q.after);
-        else s.goal=q.actor==='priest'?'しんかんに　ついていく':'ノルドの　あとをおう';emit();return;
+        if(!q.after||q.after==='nordArrive')s.goal=q.actor==='priest'?'しんかんに　ついていく':'ノルドの　あとをおう';emit();return;
       }
       q.dir=b[0]>a[0]?'right':b[0]<a[0]?'left':b[1]>a[1]?'down':'up';
       if(++q.age>=q.frames){q.i++;q.age=0;}inputs.length=0;
