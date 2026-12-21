@@ -3578,19 +3578,17 @@
             if(to>from)messages.push(member.name+'は','レベル'+fullWidth(to)+'に　なった！');
             return messages;
           },
-          fight:(kind,finish)=>{
-            const e=globalThis.DQ3DebugMonsters, level=actor().level;
-            const pools={g:[0,1,2,4,6],search:[0,3,5,7],f:level<14?[8,10,11,14]:[17,19,25,29],h:level<18?[16,17,20,24]:[35,43,48,54],
-              battle:level<16?[16,17,24,28]:level<28?[40,47,54,58]:[74,83,89,92]};
+          fight:(kind,finish,terrain)=>{
+            const e=globalThis.DQ3DebugMonsters;
             const random=opt.pachisiRandom??Math.random;
-            const pool=pools[kind]??pools.g;
             const simple=kind==='mimic'?['ミミック']:Array.isArray(kind)?kind:null;
             const norm=globalThis.DQ3MonsterMedals?.key;
             const catalog=simple?e?.debugCatalog()??[]:[];
-            const ids=simple&&norm?simple.map(name=>catalog.find(row=>norm(row.name)===norm(name))?.id):
-                [pool[Math.min(pool.length-1,Math.floor(random()*pool.length))]];
-            if(ids.some(id=>!Number.isInteger(id)))return false;
-            const encounter=e?.field(ids)??e?.make(ids);
+            const choice=simple?null:globalThis.DQ3PachisiFormation?.encounter(kind==='search'?terrain:kind,actor().level,random);
+            const ids=simple&&norm?simple.map(name=>catalog.find(row=>norm(row.name)===norm(name))?.id):choice?.ids;
+            if(!ids?.length||ids.some(id=>!Number.isInteger(id)))return false;
+            const native=e?.field(ids)??(simple?e?.make(ids):null);
+            const encounter=native&&choice?{...native,areaLevel:choice.aim,evidence:'SFC版の対戦レベル式を使用。FC画像に収まる編成。'}:native;
             if(!encounter)return false;
             beginScreenCut('battle',()=>{
               fieldPanel=null;

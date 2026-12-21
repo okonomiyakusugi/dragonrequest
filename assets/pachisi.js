@@ -50,6 +50,17 @@ const catalog=g.DQ3PachisiCourses||{};
  const claims=raw=>Array.from(new Set(Array.isArray(raw)?raw.filter(x=>validClaim(x)||x==='foyer'||x==='goal-sword'||x==='goal-gold'||Number.isInteger(x)&&Object.hasOwn(goods,tiles.get(x))):[]));
 const w=n=>String(n).replace(/[0-9]/g,x=>'０１２３４５６７８９'[x]);
 const ink={'Ｓ':['01111','10000','01110','00001','11110'],'Ｇ':['01111','10000','10111','10001','01110'],'Ｍ':['10001','11011','10101','10001','10001'],'Ｈ':['10001','10001','11111','10001','10001'],'＋':['00100','00100','11111','00100','00100'],'－':['00000','00000','11111','00000','00000'],'木':['00100','01110','11111','01110','00100'],'山':['00100','01110','01110','11111','11111'],'穴':['00000','01110','11011','11111','01110'],'宝':['01110','11111','10101','11111','01110'],'敵':['00100','01110','10101','11111','01110'],'店':['11111','10101','11111','10001','10101'],'◇':['00100','01010','10001','01010','00100']};
+// Known in-board drops, decoded from C8D532 square types $40 and
+// C89BB7 coordinates. C8F323 allows a random drop to continue only on board 5's last floor.
+// https://showa-yojyo.github.io/dqbook/dq3_sugoroku.html
+const boardDrops={
+ 3:{624:86},
+ 4:{557:44,553:40},
+ 5:{699:152,736:185,1079:624,1708:1189,1664:1189,1660:1189,1704:1189,1627:1189,1628:1189,1631:1189,1630:1189}
+};
+const randomDrops={5:{3:1189}};
+// Native backward neighbor for each landing (C8D532's direction flags).
+const fallEntryFrom={3:{86:85},4:{40:39,44:43},5:{152:167,185:170,624:607,1189:1204}};
 function create(api,course=1){
  const def=courseDefinitions[course],tiles=def?.tiles??baseTiles,next=def?.edges??baseEdges,start=def?.start??baseStart,goal=def?.goal??baseGoal;
  const width=id=>def?.floors[Math.floor(id/512)]?.w??7;
@@ -124,8 +135,16 @@ function create(api,course=1){
  }
  function gainMoney(n){const before=api.gold();api.money(n);const delta=api.gold()-before;note(delta===0?['ゴールドは　かわらない。']:[w(Math.abs(delta))+'Ｇ',delta>0?'てにいれた！':'へってしまった。']);}
  function item(n,key=null){const r=api.item(n,key);note(r==='already'?['なにも　はいっていない。']:r? [n+'を','てにいれた！']:['もちものが　いっぱいだ。']);}
- function fight(kind){mode='wait';if(!api.fight(kind,outcome=>{if(outcome==='defeated')stop(['せんとうに　まけてしまった。','すごろくは　おしまい。']);else {if(kind==='mimic'&&outcome==='victory')api.mark?.(itemKey(at));ready();}}))note(['まものは　にげていった。']);}
- const pit=()=>{api.sound('giaga-drop');stop(['おとしあなに　おちた！','すごろくは　おしまい。']);};
+ function fight(kind){mode='wait';if(!api.fight(kind,outcome=>{if(outcome==='defeated')stop(['せんとうに　まけてしまった。','すごろくは　おしまい。']);else {if(kind==='mimic'&&outcome==='victory')api.mark?.(itemKey(at));ready();}},tag(at)))note(['まものは　にげていった。']);}
+ const pit=(random=false)=>{
+  api.sound('giaga-drop');
+  const target=random?randomDrops[course]?.[Math.floor(at/512)]:boardDrops[course]?.[at];
+  if(target!=null&&tiles.has(target)){
+   at=target;route=[fallEntryFrom[course][target],target];portalLock=null;back=false;steps=0;
+   return note(['おとしあなに　おちた！','したの　かいに　ついた。'],()=>settle(tiles.get(target)));
+  }
+  return stop(['おとしあなに　おちた！','すごろくは　おしまい。']);
+ };
  const shift=n=>note([w(Math.abs(n))+'マス',n>0?'すすむ！':'もどる！'],()=>movement(n,true));
  const tables=g.DQ3PachisiEvents;
  const unit=()=>Math.max(0,Math.min(.999999999,(api.rng||Math.random)()));
@@ -136,7 +155,7 @@ function create(api,course=1){
  };
  function inspect(){
   const pick=tables.foot(course,unit());
-  if(pick===0)return pit();
+  if(pick===0)return pit(true);
   if(pick===1)return fight('search');
   if(pick===2||pick===3){const [lo,hi]=tables.gold(course,pick-2);return gainMoney(lo+roll(hi-lo+1));}
   if(pick===4)return findItem();
@@ -152,7 +171,7 @@ function create(api,course=1){
    case 'halve':return gainMoney(-Math.ceil(api.gold()/2));
    case 'boost':return gainMoney(Math.floor(api.gold()/2));
    case 'safe':safe=true;return note(['まものの　けはいが　きえた。']);
-   case 'end':return pit();
+   case 'end':return pit(true);
    case 'statdie':mode='statdie';break;
    case 'item':return findItem(false);
    case 'swap':return note([api.switchActor()?'コマが　いれかわった！':'なにも　おこらなかった。']);
