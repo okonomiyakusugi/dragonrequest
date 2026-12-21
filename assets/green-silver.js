@@ -65,9 +65,10 @@ function action(q,e){
  if(e.kind==='use'&&swordSlot>=0&&has(e.item,SWORD,B.sword)){
   return volcano?result(316,{substitute:SWORD,after:'gaiaEruption'}):result([339,64],{substitute:SWORD});
  }
- if(e.kind==='gaiaEruption'&&volcano&&swordSlot>=0){
+ if(e.kind==='gaiaEruption'&&volcano&&swordSlot>=0)return result(null,{eruption:true,after:'gaiaCommit'});
+ if(e.kind==='gaiaCommit'&&volcano&&swordSlot>=0){
   flags.f60b6|=8;items.splice(swordSlot,1);
-  return result(null,{terrain:true,eruption:true});
+  return result(null,{terrain:true});
  }
  return null;
 }

@@ -11,11 +11,13 @@ function travelWave(t){
  }
  return 0;
 }
-const mapCues=Object.freeze({'aliahan-in':[90,85,'town'],'aliahan-out':[77,72,'field'],'romaria-in':[96,91,'r1'],'romaria-out':[91,86,'field']});
-const arrival=(kind,reduced)=>reduced?5:kind==='travelDoor'?386:kind==='all-fled'?62:kind==='defeat'?91:kind==='aliahan-castle'?104:kind==='najimi-fall'?116:mapCues[kind]?.[0]??(kind==='giagaDrop'?43:kind==='battle'?115:kind==='map-in'?93:76);
-const frames=(kind,reduced)=>kind==='travelDoor'&&!reduced?810:kind==='all-fled'&&!reduced?71:kind==='defeat'&&!reduced?107:kind==='najimi-fall'&&!reduced?130:kind==='aliahan-castle'&&!reduced?104:kind==='giagaDrop'&&!reduced?103:arrival(kind,reduced)+(reduced?1:9);
+const mapCues=Object.freeze({gaiaEruption:[1954,1,'silent'],'aliahan-in':[90,85,'town'],'aliahan-out':[77,72,'field'],'romaria-in':[96,91,'r1'],'romaria-out':[91,86,'field']});
+const gaiaEnd=()=>g.DQ3GaiaEruption?.end??1954;
+const arrival=(kind,reduced)=>kind==='gaiaEruption'?gaiaEnd():reduced?5:kind==='travelDoor'?386:kind==='all-fled'?62:kind==='defeat'?91:kind==='aliahan-castle'?104:kind==='najimi-fall'?116:mapCues[kind]?.[0]??(kind==='giagaDrop'?43:kind==='battle'?115:kind==='map-in'?93:76);
+const frames=(kind,reduced)=>kind==='gaiaEruption'?gaiaEnd():kind==='travelDoor'&&!reduced?810:kind==='all-fled'&&!reduced?71:kind==='defeat'&&!reduced?107:kind==='najimi-fall'&&!reduced?130:kind==='aliahan-castle'&&!reduced?104:kind==='giagaDrop'&&!reduced?103:arrival(kind,reduced)+(reduced?1:9);
 function plan(kind,t,reduced=false){
  const a=Math.max(0,Math.floor(t)),n=arrival(kind,reduced);
+ if(kind==='gaiaEruption')return {scene:'new',dark:0,done:a>=n};
  if(kind==='travelDoor'&&!reduced){
   // Rev0A contact-relative raster timings measured in the Romaria shrine.
   // The destination continues rippling after the palette has returned.
