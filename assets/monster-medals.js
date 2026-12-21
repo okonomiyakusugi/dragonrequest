@@ -44,6 +44,29 @@ function apply(before,out){
  if(!out)return a;
  return restore({seen:{...a.seen,...out.seen},owned:{...a.owned,...Object.fromEntries(out.earned.map(v=>[v.key,v.name]))},claimed:a.claimed});
 }
+// Ordinary saves record these victories independently of the collection.
+function recoverBossMedals(data,q){
+ const out=restore(data),earned=[];
+ const bits=(field,mask)=>Number.isInteger(q?.[field])&&!!(q[field]&mask);
+ if(q?.crownVictory===true||[4,5].includes(q?.baharataStage)||bits('f60ba',128))earned.push('カンダタ');
+ if(q?.orochiCaveWon===true||q?.orochiRevealed===true||q?.orochiDawnPending===true||q?.orochiInjured===true)earned.push('やまたのおろち');
+ if(bits('f60cd',32))earned.push('ボストロール');
+ if(bits('f60cb',128))earned.push('バラモス');
+ // Waves won occupy the high bits; a nonzero low step counter alone is not a victory.
+ if(bits('f60c4',224))earned.push('だいまじん');
+ const late=[
+   [1,'キングヒドラ'],[2,'バラモスブロス'],[4,'バラモスゾンビ'],[128,'ゾーマ']
+ ];
+ const stage=q?.f60c5===192?128:q?.f60c5;
+ const position=late.findIndex(([value])=>value===stage);
+ for(let i=0;i<=position;i++)earned.push(late[i][1]);
+ const known=catalog();
+ for(const name of earned){
+   const k=key(name),label=out.owned[k]||known.get(k)?.name||name;
+   out.owned[k]=label;out.seen[k]=label;
+ }
+ return out;
+}
 function bookRows(data){
  const q=restore(data),all=catalog();
  for(const [k,name] of Object.entries(q.seen))if(!all.has(k))all.set(k,{key:k,name});
@@ -107,5 +130,5 @@ function panel({getData,onClose,onClaim,kind='book',onSound=()=>{}}){
  }
  return {input,draw,view:status};
 }
-g.DQ3MonsterMedals=Object.freeze({key,prizes,restore,plan,apply,bookRows,panel});
+g.DQ3MonsterMedals=Object.freeze({key,prizes,restore,plan,apply,recoverBossMedals,bookRows,panel});
 })(globalThis);
