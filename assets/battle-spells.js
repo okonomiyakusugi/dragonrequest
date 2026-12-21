@@ -180,7 +180,7 @@ function cast(input={}){
   const resisted=()=>args.nativeResistance?.(u,s.element,rng)
     ??(s.id==='manusa'?(caster.side==='enemy'&&u.side==='party'?manusaPartyResists(u,rng):u.side==='enemy'&&!bossProtection?manusaFoeResists(u,rng):undefined):undefined)
     ??(bossProtection||(extra?.resists(u,s,rng)??resists(u,s.element,rng)));
-  if(s.element&&eff!=='cure'&&resisted()){notify('spell-fail',u,{reason:'resisted'});notifiedFailure=true;continue;}
+  if(s.element&&eff!=='cure'&&(resisted()||globalThis.DQ3MedalCombat?.protects(u,s.element,rng))){notify('spell-fail',u,{reason:'resisted'});notifiedFailure=true;continue;}
   if((u.battleLinkDampen??0)>=(args.round??1)&&['attackUp','agilityUp','defenseUp','breathWard','magicWard'].includes(eff)){
     notify('spell-fail',u,{reason:'dampened'});notifiedFailure=true;continue;
   }
@@ -193,7 +193,7 @@ function cast(input={}){
    const rolled=eff==='allMpDamage'?s.mp*2:amount(power,rng);
    const powered=eff!=='allMpDamage'&&(caster.battleMagicBoostUntil??0)>=(args.round??1)?rolled*2:rolled;
    const turn=args.round??1,fieldBonus=(s.element==='fire'&&(u.battleFireLink?.until??0)>=turn||(u.battleElementField?.until??0)>=turn&&u.battleElementField.elements.includes(s.element))?1.25:1;
-   const base=mitigateMagic(u,(eff==='allMpDamage'?powered:(support?.spellDamage(caster,powered,turn)??powered))*fieldBonus,turn);
+   const base=mitigateMagic(u,(eff==='allMpDamage'?powered:(support?.spellDamage(caster,powered,turn)??powered))*fieldBonus,turn,globalThis.DQ3MedalCombat?.spellElement(s.id,s.element));
    const d=globalThis.DQ3_WAR_RESEARCH?.stanceDamage(u,base,turn)??base;u.hp=Math.max(0,hp(u)-d);
    notify('spell-damage',u,{damage:d,amount:d,remainingHp:u.hp});
    if(!u.hp){u.condition='dead';emit('knockout',{actor:u.id,spell:s.id});if(support?.onKnockout(u,turn))notify('spell-status',u,{condition:'revived',status:'revived',remainingHp:u.hp});}
@@ -264,7 +264,8 @@ function cast(input={}){
  }
  return {ok:true,spell:s,spent:s.mp,affected:[...new Set(affected)]};
 }
-function mitigateMagic(u,damage,turn=1){
+function mitigateMagic(u,damage,turn=1,element){
+ damage=globalThis.DQ3MedalCombat?.reduce(u,damage,'spell',element)??damage;
  const vulnerable=(u?.battleSpellFrailtyUntil??0)>=turn?1+.25*(u.battleSpellFrailtyStages||1):1;
  const ward=(u?.battleMagicWardUntil??0)>=turn?(u.battleMagicWardStages===2?4:2):1;
  return Math.max(0,Math.floor(damage*vulnerable/ward));
@@ -291,7 +292,10 @@ function confusedTarget(actor,same,other,rng=Math.random){
  return options.length?options[Math.floor(roll(rng)*options.length)]:null;
 }
 function blindMiss(actor,rng){return actor.blinded===true&&Math.floor(roll(rng)*256)<160;}
-function mitigateBreath(target,damage){return target?.battleBreathWard?Math.floor(damage/2):damage;}
+function mitigateBreath(target,damage){
+ damage=globalThis.DQ3MedalCombat?.reduce(target,damage,'breath')??damage;
+ return target?.battleBreathWard?Math.floor(damage/2):damage;
+}
 function clearHeroDance(target){
  const dance=target.battleHeroDance;if(!dance)return false;
  target.attack=Math.max(0,target.attack-dance.gain);

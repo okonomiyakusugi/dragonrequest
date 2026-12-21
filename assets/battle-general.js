@@ -324,7 +324,7 @@ function linkCounter(a,b,reaction,turn,add,rules,rnd,special){
   const d=Math.min(b.hp,metalLinkFoe(b)?1:Math.max(0,Math.floor(rules.damage(linkCombatStats(a,turn),linkCombatStats(b,turn),rnd()))));
   b.hp-=d;add('hd-hurt',{actor:a.id,target:b.id,damage:d,remainingHp:b.hp});
   if(!b.hp)linkKnockout(b,turn,add);
- }else if(kind==='paralysis'&&!/^(?:zoma|baramos|king-hydra|orochi|boss-troll)/.test(b.id)&&!metalLinkFoe(b)&&rnd()<[.6,.4,.2,0][Math.max(0,Math.min(3,b.resistances?.paralysis??0))]){
+ }else if(kind==='paralysis'&&!/^(?:zoma|baramos|king-hydra|orochi|boss-troll)/.test(b.id)&&!metalLinkFoe(b)&&rnd()<[.6,.4,.2,0][Math.max(0,Math.min(3,b.resistances?.paralysis??0))]&&!g.DQ3MedalCombat?.protects(b,'paralysis',rnd)){
   b.condition='paralyzed';add('hd-skill-effect',{actor:a.id,target:b.id,kind:'paralysis',ok:true});
  }
 }
@@ -886,7 +886,7 @@ function executeSkill(c,op,{party,foes,groups,allowSpectacle=false,groupWithTarg
     if(h.kind==='sand'){
       const ok=hdSand.has(t.id)||rnd()<.65;if(ok)hdSand.add(t.id);announce(t,'sand',ok);
     }else if(h.kind==='flinch'||h.kind==='biglick'||h.kind==='paralysis'){
-      const ok=rnd()<(h.kind==='biglick'?.7:.5);
+      const ok=rnd()<(h.kind==='biglick'?.7:.5)&&(h.kind!=='paralysis'||!g.DQ3MedalCombat?.protects(t,'paralysis',rnd));
       if(ok){if(h.kind==='paralysis')t.condition='paralyzed';else flinch.add(t.id);if(h.kind==='biglick')t.defense=Math.floor(t.defense/2);}
       announce(t,h.kind,ok);
     }else if(h.kind==='breath'||h.kind==='rock'){
@@ -982,6 +982,13 @@ function fighter(v,side,base,abilities,items){
    if(typeof v.condition==='string')o.condition=v.condition;
    for(const k of ['resistances','status','buffs'])if(v[k]&&typeof v[k]==='object')o[k]={...v[k]};
  }
+ if(side==='party'){
+   if(Array.isArray(v.equipment))o.equipment=v.equipment.slice();
+   if(Array.isArray(v.equippedSlots)){
+     o.equippedSlots=v.equippedSlots.slice();
+     o.items=Array.isArray(v.items)?v.items.slice():[];
+   }
+ }
  if(items&&side==='party'){
    if(INT(v.maxMp))o.maxMp=v.maxMp;
    o.items=Array.isArray(v.items)?v.items.slice():[];
@@ -1006,7 +1013,7 @@ function createBattle(cfg={}){
  if(!Array.isArray(cfg.party)||cfg.party.length<1||cfg.party.length>4||!Array.isArray(cfg.groups)||!cfg.groups.length)
    throw new TypeError('1–4 party members and enemy groups required');
  const spellRules=typeof rules.spells?.list==='function'&&typeof rules.spells?.validate==='function'&&typeof rules.spells?.cast==='function'?rules.spells:null;
- const special=spellRules?.special;
+ const special=spellRules?.special,medal=g.DQ3MedalCombat;
  const itemRules=['list','targets','validate','use'].every(k=>typeof rules.items?.[k]==='function')?rules.items:null;
  const skills=cfg.skillsEnabled===true,hd=cfg.hdJobs===true,fighterEnabled=typeof cfg.fighterSkills==='boolean'?cfg.fighterSkills:hd,covers=new Map(),flinch=new Set(),hdSand=new Set(),fighterDodge=new Map(),warriorCharge=new Map();
  const party=cfg.party.map(v=>{
@@ -1067,6 +1074,7 @@ function createBattle(cfg={}){
  function landCritical(attacker,actor,guards){
    let damage=rules.criticalDamage?.(snapshot(linkCombatStats(attacker,turn)),rnd())??g.DQ3_NATIVE_RULES?.criticalDamage(linkCombatStats(attacker,turn).attack,Math.floor(rnd()*256))??linkCombatStats(attacker,turn).attack;
    actor=deflectTarget(attacker,actor,party,foes,turn,special,rnd,add);
+   damage=medal?.physical(attacker,actor,damage)??damage;
    const defended=guards.has(actor.id);
    if(defended)damage=rules.defend(damage);
    damage=stanceDamage(actor,damage,turn);
@@ -1110,7 +1118,7 @@ function createBattle(cfg={}){
      }
    }
    if(spellRules?.special?.immune(actor,turn)||g.DQ3_LINK_SUPPORT?.immune(actor,turn)){add('spell-special',{actor:attacker.id,target:actor.id,kind:'iron-hit'});return;}
-   if(attacker.side==='enemy'&&actor.side==='party'&&((fighterDodge.get(actor.id)??0)>=turn&&rnd()<.5||g.DQ3_LINK_SUPPORT?.evasion(actor,turn,rnd))){add('dodge',{actor:attacker.id,target:actor.id});linkCounter(actor,attacker,{dodge:true},turn,add,rules,rnd,spellRules?.special);return;}
+   if(attacker.side==='enemy'&&actor.side==='party'&&((fighterDodge.get(actor.id)??0)>=turn&&rnd()<.5||g.DQ3_LINK_SUPPORT?.evasion(actor,turn,rnd)||medal?.evade(actor,rnd))){add('dodge',{actor:attacker.id,target:actor.id});linkCounter(actor,attacker,{dodge:true},turn,add,rules,rnd,spellRules?.special);return;}
    if(attacker.battleCritical||special&&typeof rules.criticalDamage==='function'){landCritical(attacker,actor,guards);return;}
    const focus=warriorCharge.get(attacker.id)===turn;
    if(focus)warriorCharge.delete(attacker.id);
@@ -1123,6 +1131,7 @@ function createBattle(cfg={}){
    let amt=attacker.linkSupport||actor.linkSupport?rules.damage(snapshot(linkCombatStats(attacker,turn)),snapshot(linkCombatStats(actor,turn)),rnd()):estimate??rules.damage(snapshot(attacker),snapshot(actor),rnd());
    if(focus&&!/メタル/.test(actor.name))amt=Math.min(65535,amt*2);
    actor=deflectTarget(attacker,actor,party,foes,turn,spellRules?.special,rnd,add);
+   amt=medal?.physical(attacker,actor,amt)??amt;
    if(guards.has(actor.id))amt=rules.defend(amt);
    amt=stanceDamage(actor,amt,turn);
    if(!INT(amt,0,65535))throw new RangeError('Damage rule returned invalid value');
@@ -1130,7 +1139,7 @@ function createBattle(cfg={}){
    add('attack',{actor:attacker.id,target:actor.id,damage:amt,remainingHp:actor.hp,defended:guards.has(actor.id)});
    if(actor.hp===0)linkKnockout(actor,turn,add);
    if(attacker.side==='enemy'&&amt>0)linkCounter(actor,attacker,{intercepted:requested!==actor,damage:amt},turn,add,rules,rnd,spellRules?.special);
-   if(actor.hp>0&&poison&&amt>0)rules.afterPoisonHit?.({attacker, target:actor, rng:rnd, emit:add});
+   if(actor.hp>0&&poison&&amt>0&&!medal?.protects(actor,'poison',rnd))rules.afterPoisonHit?.({attacker, target:actor, rng:rnd, emit:add});
  }
  function spellInput(caster,c){
    return {caster,spellId:c.spell,targetId:c.target,groupId:c.group,party,groups,rng:rnd,emit:add,round:turn,allowBattleReturn:cfg.allowBattleReturn===true};
@@ -1172,7 +1181,7 @@ function createBattle(cfg={}){
         if(!u.hp)continue;
         const v=breathTarget(actor,coverTarget(actor,u,party,turn,special,add),turn,spellRules,add);if(!v)continue;
         const n=choice.power[0]+Math.floor(rnd()*(choice.power[1]-choice.power[0]+1));
-        const d=stanceDamage(v,spellRules?.mitigateBreath?.(v,n)??n,turn);
+        const d=stanceDamage(v,spellRules?.mitigateBreath?.(v,n)??medal?.reduce(v,n,'breath')??n,turn);
         v.hp=Math.max(0,v.hp-d);add('effectDamage',{actor:actor.id,target:v.id,damage:d,remainingHp:v.hp});
         if(!v.hp)linkKnockout(v,turn,add);
        }return;

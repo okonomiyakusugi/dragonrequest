@@ -58,7 +58,10 @@ function panel({getData,onClose,onClaim,kind='book',onSound=()=>{}}){
    if(cache&&data===last)return cache;
    last=data;
    const q=restore(data),book=bookRows(q),owned=Object.keys(q.owned).length;
-   const rows=kind==='book'?book:prizes.map(([n,item])=>({n,item,claimed:q.claimed.includes(n),ready:owned>=n}));
+   const rows=kind==='book'?book:prizes.map(([n,item])=>{
+     const claimed=q.claimed.includes(n),ready=owned>=n;
+     return {n,item:ready||claimed?item:'？？？？',claimed,ready};
+   });
    return cache={rows,owned,total:book.length};
  };
  const status=()=>{

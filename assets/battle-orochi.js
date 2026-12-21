@@ -28,7 +28,7 @@ function createModel({party,groups,rng=Math.random,rules={},onFinish,fighterSkil
  const foes={...gr,...orig,side:'enemy'};
  delete foes.members;
  const spellRules=rules.spells?.list&&rules.spells?.validate&&rules.spells?.cast?rules.spells:null;
- const special=spellRules?.special,skills=fighterSkills?g.DQ3_WAR_RESEARCH:null;
+ const medal=g.DQ3MedalCombat,special=spellRules?.special,skills=fighterSkills?g.DQ3_WAR_RESEARCH:null;
  const usable=a=>skills?.hdSkills(a,{fighter:true}).filter(v=>skills.protectionSkills.includes(v.id))??[];
  const itemRules=rules.items?.list&&rules.items?.validate&&rules.items?.use?rules.items:null;
  const heroes=party.map(h=>({...h,side:'party',maxHp:h.maxHp??h.hp,mp:h.mp||0,
@@ -60,14 +60,14 @@ function createModel({party,groups,rng=Math.random,rules={},onFinish,fighterSkil
    const first=b,p=a===foes?g.DQ3_LINK_SUPPORT?.intercept(heroes,b,turn,roll):null;
    if(p){add('cover-hit',{actor:p.id,target:b.id});b=p;}
    b=shield(a,b);
-   const miss=roll();if((rules.dodge?.(a,b,miss)??(miss<.03))||a===foes&&g.DQ3_LINK_SUPPORT?.evasion(b,turn,roll)){
+   const miss=roll();if((rules.dodge?.(a,b,miss)??(miss<.03))||a===foes&&(g.DQ3_LINK_SUPPORT?.evasion(b,turn,roll)||medal?.evade(b,roll))){
      add('dodge',{actor:a.id,target:b.id});if(a===foes)skills?.linkCounter?.(b,a,{dodge:true},turn,add,rules,roll,special);return;
    }
    if(spellRules?.blindMiss?.(a,roll)){add('attack-miss',{actor:a.id,target:b.id});return;}
    const r=roll(),aa=skills?.linkCombatStats?.(a,turn)??a,bb=skills?.linkCombatStats?.(b,turn)??b;
    const n=amount(rules.damage?.(aa,bb,r)??g.DQ3_NATIVE_RULES.physicalDamage(aa.attack,bb.defense,Math.floor(r*256)));
    b=skills?.deflectTarget(a,b,heroes,[foes],turn,special,roll,add)??b;
-   const before=b.hp;hurt(a,b,guardedDamage(n,b,guards),'attack',guards.has(b.id));
+   const before=b.hp;hurt(a,b,guardedDamage(medal?.physical(a,b,n)??n,b,guards),'attack',guards.has(b.id));
    if(a===foes&&before>b.hp)skills?.linkCounter?.(b,a,{intercepted:b!==first,damage:before-b.hp},turn,add,rules,roll,special);
  }
  function foeAction(guards,slot){
@@ -82,7 +82,7 @@ function createModel({party,groups,rng=Math.random,rules={},onFinish,fighterSkil
      const protectedTarget=shield(foes,original);
      const target=skills?skills.breathTarget(foes,protectedTarget,turn,spellRules,add):protectedTarget;if(!target)continue;
      const r=roll(),n=amount(rules.spellDamage?.({name:'ほのお',actor:foes,target,kind:'breath'},r)??(30+Math.floor(r*10)));
-     hurt(foes,target,guardedDamage(spellRules?.mitigateBreath?.(target,n)??n,target,guards),'effectDamage',guards.has(target.id));
+     hurt(foes,target,guardedDamage(spellRules?.mitigateBreath?.(target,n)??medal?.reduce(target,n,'breath')??n,target,guards),'effectDamage',guards.has(target.id));
    }
  }
  const spellInput=(actor,c)=>({caster:actor,spellId:c.spell,targetId:c.target,groupId:c.group,party:heroes,groups:spellGroups,rng:roll,emit:add,round:turn});

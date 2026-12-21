@@ -87,7 +87,7 @@ function prepare(e,base){
    if(!active(t))continue;
    if(spell==='zaraki'||spell==='rariho'){
     const death=spell==='zaraki';
-    if(byte(rng)>=threshold(t.nativeLuck,death?32:96)||!death&&Number.isInteger(t.battleSleep)){
+    if(byte(rng)>=threshold(t.nativeLuck,death?32:96)||!death&&(Number.isInteger(t.battleSleep)||g.DQ3MedalCombat?.protects(t,'sleep',rng))){
      emit('effect',{...meta,target:t.id,lines:[t.name+(death?'は　しななかった！':'は　ねむらなかった！')]});continue;
     }
     if(death){
@@ -104,7 +104,8 @@ function prepare(e,base){
     t.mp-=amount;const cap=caster.maxMp??10,before=caster.mp;caster.mp=Math.min(cap,caster.mp+amount);
     emit('spell-drain-mp',{...meta,target:t.id,amount,gained:caster.mp-before,remainingMp:t.mp,casterMp:caster.mp});
    }else {
-    let damage=52+((10*byte(rng))>>8);
+    const rolled=52+((10*byte(rng))>>8);
+    let damage=g.DQ3MedalCombat?.reduce(t,rolled,'spell','fire')??rolled;
     if(guardedTargets?.has(t.id))damage>>=1;
     t.hp=Math.max(0,t.hp-damage);
     emit('spell-damage',{...meta,target:t.id,amount:damage,damage,remainingHp:t.hp,lines:[t.name+'は　'+String(damage).replace(/[0-9]/g,n=>'０１２３４５６７８９'[+n])+'のダメージをうけた！！']});

@@ -28,7 +28,7 @@ const medalBonuses=Object.freeze({
  'はやてのベスト':{agility:30},'しっぷうのバンダナ':{agility:36}
 });
 const medalWeaponScopes=Object.freeze({
- 'やいばのブーメラン':'all','ほのおのブーメラン':'all',
+ 'とげのむち':'group','やいばのブーメラン':'all','ほのおのブーメラン':'all',
  'ドラゴンテイル':'group','バスターウィップ':'group','グリンガムのむち':'group'
 });
 const accessory=item=>medalGear[item]?.[0]===4;
@@ -52,7 +52,7 @@ const gearJob=job=>{
 };
 const useTargets=new Set(['やくそう','どくけしそう','せかいじゅのは','まんげつそう','いのりのゆびわ']);
 const bagTargets=item=>useTargets.has(item)||!!g.DQ3FieldStatItems?.lookup(item);
-const gearEffects=Object.freeze({'ふっかつのつえ':'せんとうで　ザオラル','しんぴのビキニ':'あるくと　HPかいふく','ほしふるうでわ':'すばやさが　２ばい','いかづちのつえ':'せんとうで　ベギラマ','おうじゃのけん':'せんとうで　バギクロス', 'おうごんのつめ':'ピラミッドで　てきがふえる','ひかりのよろい':'じゅもんと　いきに　つよい','ゆうしゃのたて':'いきに　つよい','はかいのつるぎ':'のろいあり','もろはのつるぎ':'のろいあり','じごくのよろい':'のろいあり','なげきのたて':'のろいあり','ふこうのかぶと':'のろいあり','はんにゃのめん':'のろいあり'});
+const gearEffects=Object.freeze({'ふっかつのつえ':'せんとうで　ザオラル','しんぴのビキニ':'５ほで　HPが１かいふく','せいぎのそろばん':'しょうにんが　Gをかぞえる','とげのむち':'てき１グループをこうげき','やいばのブーメラン':'てきぜんたいをこうげき','ドラゴンテイル':'１グループ・りゅうに　つよい','しのびのふく':'こうげきを　よけやすい','ほのおのブーメラン':'ぜんたいに　ほのおのこうげき','バスターウィップ':'てき１グループをこうげき','ドラゴンクロウ':'りゅうに　つよい','ドラゴンローブ':'ほのお・ふぶきを　へらす','めがみのたて':'じゅもんと　いきに　つよい','グリンガムのむち':'てき１グループをこうげき','そうてんのトーガ':'じゅもん・どく・ねむり・マヒに つよい','ほしふるうでわ':'すばやさが　２ばい','いかづちのつえ':'せんとうで　ベギラマ','おうじゃのけん':'せんとうで　バギクロス', 'おうごんのつめ':'ピラミッドで　てきがふえる','ひかりのよろい':'じゅもんと　いきに　つよい','ゆうしゃのたて':'いきに　つよい','はかいのつるぎ':'のろいあり','もろはのつるぎ':'のろいあり','じごくのよろい':'のろいあり','なげきのたて':'のろいあり','ふこうのかぶと':'のろいあり','はんにゃのめん':'のろいあり'});
 function equipmentBonuses(equipment=[],job){
  job=gearJob(job);
  let attack=0,defense=0,agility=0,intelligence=0;
@@ -157,7 +157,8 @@ function create(cfg={}){
   const item=mode==='bagRecipient'?bag()[bagRow]?.item:active();
   const dest=party[recipient];
   const p=['recipient','bagRecipient'].includes(mode)&&dest&&(mode==='bagRecipient'||recipient!==ownerIndex)?shopPreview(item,[dest]):null;
-  return p?{...p,effect:gearEffects[item]||null}:null;
+  const trait=g.DQ3FieldStatus?.medalPersonality(item);
+  return p?{...p,effect:gearEffects[item]||(trait?'せいかくが　'+trait+'に':null)}:null;
  };
  function view(){
    return {mode,operation,owner:owner()?.id??null,ownerIndex,row,action:act,recipient,category,
