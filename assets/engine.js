@@ -61,7 +61,7 @@
     const raw=opt.maps||globalThis.DQ3_MAPS||{};
     const ext=globalThis.DQ3Extension;
     const fieldPartyVisual=globalThis.DQ3PartyField?.create();
-    const hidden=globalThis.DQ3HiddenCave;
+    const hidden=globalThis.DQ3HiddenCave,tower=globalThis.DQ3HiddenTower;
     const campaign=globalThis.DQ3Campaign,shipQuest=globalThis.DQ3ShipQuest,levels=globalThis.DQ3Levels;
     const encounterSampler=opt.encounters===false?null:globalThis.DQ3_ENCOUNTERS?.create({rng:opt.battleRandom,grace:8,cooldown:6});
     const mid=globalThis.DQ3MidEncounters,midSampler=opt.encounters===false?null:mid?.create({rng:opt.battleRandom,grace:8,cooldown:6});
@@ -797,7 +797,7 @@
       });
       clearInputs();emit();
     }
-    const storyControllers=()=>[globalThis.DQ3_OROCHI_BATTLE,globalThis.DQ3_BOSS_TROLL_BATTLE,globalThis.DQ3Baramos,globalThis.DQ3EndgameBattle,globalThis.DQ3ZomaStatueBattle,globalThis.DQ3_BAHARATA_BATTLE,globalThis.DQ3FirstKandataBattle];
+    const storyControllers=()=>[tower,globalThis.DQ3_OROCHI_BATTLE,globalThis.DQ3_BOSS_TROLL_BATTLE,globalThis.DQ3Baramos,globalThis.DQ3EndgameBattle,globalThis.DQ3ZomaStatueBattle,globalThis.DQ3_BAHARATA_BATTLE,globalThis.DQ3FirstKandataBattle];
     function startStoryBattle(id){
       const battleDef=storyControllers().map(c=>c?.spawn?.(id,c===globalThis.DQ3ZomaStatueBattle?((s.quest.f60c4||0)&96)>>5:undefined)).find(Boolean);
       if(!battleDef){doQuest('battleFinish',{battleId:id,outcome:'unavailable'});s.goal='この戦闘は準備中です。';emit();return false;}
@@ -1048,7 +1048,7 @@
         return true;
       }};
       const rules={...(usesNativePhysical?globalThis.DQ3_NATIVE_RULES?.create()||{}:{}),...(spells?{spells}:{}),...(useHerbs?{items:globalThis.DQ3BattleItems}:{}),...observedHunterFly?.rules,...observedNajimi?.rules,...observedForest,...observedAnt,...mage,
-        ...(observedHunterFly&&observedAnt?{enemyAction:q=>observedAnt.enemyAction(q)??observedHunterFly.rules.enemyAction(q)}:{}),...zomaMimic?.rules,...observedVampire,...observedHoimiSlime,...(story?opt.storyBattleRules:{})};
+        ...(observedHunterFly&&observedAnt?{enemyAction:q=>observedAnt.enemyAction(q)??observedHunterFly.rules.enemyAction(q)}:{}),...zomaMimic?.rules,...observedVampire,...observedHoimiSlime,...(story===tower?.fightId||encounter?.id?.startsWith("tower-")?tower.rules:{}),...(story?opt.storyBattleRules:{})};
       battle=controller.create({
         treasury,id:story,encounter,party:formation,onSound:sound,allowDebugSkills:!!debugSession,fighterSkills:!!debugSession||masteryLive()&&!zomaMimic,hdJobs:!!debugSession||opt.hdJobs===true&&!comparisonOnly&&!s.checkpoint&&!zomaMimic,skillsEnabled:opt.skillsEnabled===true&&!comparisonOnly&&!s.checkpoint&&!zomaMimic,nativeVictoryAudio:!story,nativeAllFled:!story,nativeDrops:!story&&!debugSession&&!zomaMimic&&!comparisonOnly&&!s.checkpoint,dropRng:opt.dropRandom,nativeDefeatAudio:!story&&!comparisonOnly&&!s.checkpoint,rng:opt.battleRandom,
         nativeCrowCadence:!story&&!comparisonOnly&&!s.checkpoint&&s.room==='surface'&&encounter.id==='crows-788'&&
@@ -1122,7 +1122,16 @@
           fieldPartyVisual?.reorder?.(s,displayParty());
           s.lastLevelUps=gains;s.mode='walk';
           s.goal=gains.length?gains.map(a=>a.name+'は　レベル'+fullWidth(a.level)+'に　なった！').join('　'):r.outcome==='victory'?'せんとうに　かった':'たびを　つづける';
-          if(story)doQuest('battleFinish',{battleId:story,outcome:r.outcome});
+          if(story===tower?.fightId){
+            if(r.outcome==='victory'){
+              const allowed=tower.limit(s.quest);
+              const met=tower.finish(s.quest,r.outcome,r.turn);
+              say('shinryu-result',met?openShinryuWishes:null,[[
+                fullWidth(r.turn)+'ターンで　たおした！',
+                met?'＊「ねがいを　ひとつ　かなえよう。':'＊「'+fullWidth(allowed)+'ターンいないに　たおせ。'
+              ]]);
+            }
+          }else if(story)doQuest('battleFinish',{battleId:story,outcome:r.outcome});
           if(r.outcome==='defeated'&&!soloId)returnFromDefeat(priorBattleCue==='defeat');
           if(r.outcome==='enemies-fled'){clearInputs();beginScreenCut('all-fled',()=>{});}
           if(r.departure==='rura'&&!soloId){
@@ -1420,6 +1429,7 @@
     function npcs(){
       const known=(chapterCut?.actor==='kandata'&&chapterCut.scene.room===s.room)?[]:residents?.view(residentVisible)||[];
       const fixed=[...legacyNpcs(),...assaramActors()];
+      if(s.room==='upstairs'&&s.quest.ortegaRevived)fixed.push({id:'ortega-home',sprite:'r72actor6',x:2,y:4,dir:'down'});
       const replaced=globalThis.DQ3_NPC_DATA?.replaces?.[s.room]||[];
       return [...fixed.filter(n=>!replaced.includes(n.sprite)),...known].filter(n=>!globalThis.DQ3Interiors||globalThis.DQ3Interiors.visible(roofView(),n));
     }
@@ -3753,6 +3763,39 @@
       else fieldNotice(['これいじょう　どうぐを','もてない。']);
       return true;
     }
+    function openShinryuWishes(){
+      if(!s.rotoTitle||!s.quest.shinryuPending||s.room!=='towerSummit')return;
+      const rows=tower.wishes(s.quest);
+      let cursor=0;
+      const close=()=>closeFieldPanel(false);
+      const draw=()=>{
+        windowBox(16,32,224,24+16*rows.length,'ねがいごと');
+        rows.forEach(([,label],i)=>{
+          nativeText(label,40,48+i*16);
+          if(cursor===i)drawTile(114,32,48+i*16);
+        });
+      };
+      const input=k=>{
+        if(k==='b'||k==='escape'){sound('cancel');close();return;}
+        if(k==='down'||k==='up'){cursor=(cursor+rows.length+(k==='up'?-1:1))%rows.length;sound('cursor');emit();return;}
+        if(k!=='a')return;
+        const [wish,label]=rows[cursor];close();
+        say('shinryu-confirm',yes=>{
+          if(!yes){openShinryuWishes();return;}
+          if(!tower.apply(s.quest,wish,n=>awardPachisi(n)===true)){
+            say('shinryu-full',openShinryuWishes,[['もちものが　いっぱいだ。','ねがいは　まだ　かなえていない。']]);return;
+          }
+          const lines={
+            pachisi:['ジパングの　いどに','すごろくばが　あらわれた！'],
+            ortega:['オルテガが　いきかえった！','アリアハンの　いえに　かえった。'],
+            book:['エッチなほんを','てにいれた！']
+          };
+          say('shinryu-granted',null,[{lines:lines[wish],cue:'chest-open',blink:true}]);
+        },[{lines:[label,'この　ねがいで　よいか？'],choice:true}]);
+      };
+      fieldPanel={kind:'shinryu-wishes',api:{view:()=>({rows,cursor}),input,draw}};
+      s.mode='fieldPanel';clearInputs();emit();
+    }
     function talk(){
       const towards=D[s.dir];
       if(s.room==='r9'&&towards&&s.x+towards[0]===11&&s.y+towards[1]===2)residents?.face(regionalNight()?'r9actor0night':'r9actor0',s.dir);
@@ -3794,8 +3837,18 @@
       if(s.room==='r2'&&s.x===13&&s.y===37&&s.dir==='up'&&dialogue(879))return;
       if(s.room==='r96'&&s.x===2&&s.y===4&&s.dir==='up'&&dialogue(1596))return;
       if(s.room==='mysteryShrine'&&x===2&&y===1&&openChurch(true))return;
+      if(s.room==='towerSummit'&&x===tower?.summit.x&&y===tower.summit.y&&s.rotoTitle){
+        if(s.quest.shinryuPending){openShinryuWishes();return;}
+        say('shinryu-challenge',yes=>{if(yes)startStoryBattle(tower.fightId);},[
+         {lines:['＊「わたしは　しんりゅう。','　　'+fullWidth(tower.limit(s.quest))+'ターンいないに　たおせば','　　ねがいを　ひとつ　かなえよう。']},
+         {lines:['　　いどんで　くるか？'],choice:true}
+        ]);return;
+      }
+      if(s.room==='upstairs'&&s.quest.ortegaRevived&&x===2&&y===4){
+        say('ortega-home',null,[['＊「おお　よく　かえったな。','　　さあ　かおを　みせてくれ。'],['　　りっぱに　なったな。']]);return;
+      }
       if(s.room==='zenithKeep'&&x===14&&y===7){
-        say('zenith-welcome',null,[['＊「よくぞ　まいった。','　　ここは　てんかいのしろ。'],['　　まずは　ここで','　　たびの　つかれを　いやすがよい。']]);return;
+        say('zenith-welcome',restoreHiddenSpring,[['＊「よくぞ　まいった。','　　ここは　てんかいのしろ。'],['　　きたひがしの　かいだんから','　　なぞのとうへ　ゆけるぞ。']]);return;
       }
       if(openDama()||openVault()||openChurch())return;
       // Native Kazave merchant: direct conversation from behind the
@@ -4494,7 +4547,7 @@
       }
     }
     function drawMenus(){
-      if(['arena','romaria-slot','endor-poker','endor-counter','kazave-seeds','pachisi'].includes(fieldPanel?.kind)){fieldPanel.api.draw();return;}
+      if(['arena','romaria-slot','endor-poker','endor-counter','kazave-seeds','pachisi','shinryu-wishes'].includes(fieldPanel?.kind)){fieldPanel.api.draw();return;}
       if(fieldPanel?.kind==='settings'){fieldPanel.api.draw(fieldPaint());return;}
       if(s.mode!=='menu'&&!fieldPanel&&!s.event?.startsWith('isisPrayer:')&&!crownCommandNotice())return;
       if(['nativeShop','church','dama','vault'].includes(fieldPanel?.kind)){
@@ -4633,6 +4686,7 @@
                 else sprite('r72actor6',n.dir||'down',phase,x,y);
               }
             }
+            else if(n.key==='shinryu-field')tower?.fieldSprite(c,x,y);
             else if(n.key==='field-rescue-slime')globalThis.DQ3FieldRescue.draw(c,x,y);
             else if(n.key.startsWith('ramia:'))globalThis.DQ3RamiaArt?.draw(c,n.key.slice(6),n.dir||'down',n.phase??phase,x,y);
             else if(n.key==='ghostShip')globalThis.DQ3Boat?.draw(c,'down',phase,x,y,['','#d8dcfa','#f6f6ff','#6a5293']);

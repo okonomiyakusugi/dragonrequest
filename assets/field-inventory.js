@@ -10,6 +10,7 @@ const liquidShield=Object.freeze([2,60,255]);
 const table=()=>g.DQ3NativeGearData||equipmentTable;
 // Medal prizes that have no FC record. Original equipment retains its FC data.
 const medalGear=Object.freeze({
+ 'はかいのてっきゅう':[0,135,33],'ルビーのうでわ':[4,0,255],'しあわせのくつ':[4,0,255],
  'かわのドレス':[1,16,255],'ガーターベルト':[4,4,255],
  'ブーメラン':[0,19,163],'やいばのブーメラン':[0,24,161],'シルバートレイ':[2,22,255],
  'ちからのゆびわ':[4,0,255],'インテリめがね':[4,0,255],
@@ -24,12 +25,12 @@ const medalGear=Object.freeze({
  'グリンガムのむち':[0,118,177],'そうてんのトーガ':[1,132,255]
 });
 const medalBonuses=Object.freeze({
- 'いのちのゆびわ':{vitality:25},'めがみのゆびわ':{intelligence:33},'ちからのゆびわ':{attack:9},'インテリめがね':{intelligence:15},
+ 'ルビーのうでわ':{defense:3},'しあわせのくつ':{luck:50},'いのちのゆびわ':{vitality:25},'めがみのゆびわ':{intelligence:33},'ちからのゆびわ':{attack:9},'インテリめがね':{intelligence:15},
  'はやてのリング':{agility:22},'パワーベルト':{attack:13},
  'はやてのベスト':{agility:30},'しっぷうのバンダナ':{agility:36}
 });
 const medalWeaponScopes=Object.freeze({
- 'とげのむち':'group','ブーメラン':'all','やいばのブーメラン':'all','ほのおのブーメラン':'all',
+ 'はかいのてっきゅう':'all','とげのむち':'group','ブーメラン':'all','やいばのブーメラン':'all','ほのおのブーメラン':'all',
  'モーニングスター':'group','ドラゴンテイル':'group','バスターウィップ':'group','グリンガムのむち':'group'
 });
 const accessory=item=>medalGear[item]?.[0]===4;

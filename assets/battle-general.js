@@ -1174,6 +1174,26 @@ function createBattle(cfg={}){
        combat(actor,target,guards,choice.type==='critical'||Math.floor(rnd()*256)<choice.threshold);
        return;
      }
+     if(choice?.type==='dispel'){
+       add('effect',{actor:actor.id,lines:[actor.name+'は　いてつくはどうを','はなった！']});
+       for(const u of living(party)){
+        g.DQ3BattleSpells?.removeBuffs?.(u);removeLinkBuffs(u);
+        delete u.battleMirror;delete u.battleMagicBoostUntil;delete u.battleTailwindUntil;
+        fighterDodge.delete(u.id);warriorCharge.delete(u.id);guards.delete(u.id);
+       }
+       return;
+     }
+     if(choice?.type==='sleep-glare'){
+       const u=pickTarget(living(party),actor);
+       if(u){
+        add('effect',{actor:actor.id,lines:[actor.name+'は　あやしいひとみで',u.name+'を　みつめた！']});
+        if(!special?.immune(u,turn)){
+         u.battleSleep=3;
+         add('effect',{actor:actor.id,target:u.id,lines:[u.name+'は　ねむってしまった！']});
+        }
+       }
+       return;
+     }
      if(choice?.type==='breath'&&Array.isArray(choice.power)&&choice.power.length===2&&choice.power.every(v=>INT(v,0,999))&&choice.power[0]<=choice.power[1]){
        add('breath',{actor:actor.id,name:choice.name??'ほのお'});
        for(const u of living(party)){
@@ -1330,7 +1350,7 @@ function createBattle(cfg={}){
    if(!['victory','defeated','escaped','enemies-fled'].includes(phase))return state();
    const outcome=phase;
    phase='done';
-   if(!delivered){delivered=true;const final=clone(party);final.forEach(a=>special?.clear(a));cfg.onFinish?.({outcome,departure,party:final,reward:award?{...award}:null});}
+   if(!delivered){delivered=true;const final=clone(party);final.forEach(a=>special?.clear(a));cfg.onFinish?.({outcome,departure,turn,party:final,reward:award?{...award}:null});}
    return state();
  }
  if(!living(party).length||!living(foes).length)throw new RangeError('Both sides must start with living fighters');

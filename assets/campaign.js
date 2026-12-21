@@ -111,7 +111,7 @@
    const m=data.rooms[room];if(!m)return null;
    if(x<0||y<0||x>=m.w||y>=m.h)return m.outside;
    if(hidden?.isRoom(room)&&hidden.opened({room,x,y,quest:q})&&hidden.chest({room,x,y})&&
-      [0x12,0x1c].includes(getGrid(m)[y*m.w+x]&31))return 0x1f;
+      [0x0f,0x12,0x1c].includes(getGrid(m)[y*m.w+x]&31))return 0x1f;
    const changed=[...(globalThis.DQ3FirstKandata?.edits(room,q)||[]),...(globalThis.DQ3Treasure?.edits(room,q)||[]),...(globalThis.DQ3GoldenClawRoute?.edits(room,q)||[]),...(globalThis.DQ3SamanaoQuest?.edits(room,q)||[]),...(globalThis.DQ3PurpleOrb?.edits(room,q)||[]),...(globalThis.DQ3GreenSilver?.edits(room,q)||[]),...(globalThis.DQ3Endgame?.edits?.(room,q)||[]),...(globalThis.DQ3LowerRoute?.edits(room,q)||[]),...(globalThis.DQ3Quest?.edits(room,q)||[]),...(globalThis.DQ3OrbQuest?.edits(room,q)||[]),...(globalThis.DQ3LastKey?.edits(room,q)||[]),...(globalThis.DQ3FieldKeys?.edits(room,q)||[])].find(p=>p[0]===x&&p[1]===y);
    return changed?.[2]??getGrid(m)[y*m.w+x];
  }
@@ -421,8 +421,9 @@
    for(let y=top;y<=top+15;y++)for(let x=left;x<=left+16;x++){
      // These maps use tile 31 for a chest, not for the out-of-bounds fill.
      if((r==='r69'||r==='r47'||r==='r48')&&(x<0||y<0||x>=m.w||y>=m.h))continue;
-     if(hidden?.isRoom(r)&&!hidden.at(r,x,y))continue;
-     const raw=tile(r,x,y,q);
+     const hiddenVoid=hidden?.isRoom(r)&&!hidden.at(r,x,y);
+     if(hiddenVoid&&!hidden.isSky(r))continue;
+     const raw=hiddenVoid?0x16:tile(r,x,y,q);
      if(plane!==null&&(raw&0xE0)!==plane)continue;
      const i=inter?inter.tile(view,raw,x,y):(m.outer&&raw&32?32:raw&31);
      if(i==null)continue;
