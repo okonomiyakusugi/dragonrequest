@@ -227,7 +227,12 @@ function create(cfg={}){
    const measuredStrike=v=>v?.type==='attack'&&v.damage>0&&v.remainingHp>0&&crowIds.has(v.actor)&&partyIds.has(v.target);
    for(const [eventIndex,event] of info.events.entries()){
      const actorName=who(event.actor), targetName=who(event.target);
-     if(event.type==='attack'||event.type==='critical-hit'){
+     if(event.type==='dream-swing'){
+       emit({frames:43,attackCue:'party-attack',lines:[actorName+'の　こうげき！','ゆめみのけんが　ひかる！']});
+     }else if(event.type==='dream-mend'){
+       for(const a of event.healed)hp[a.id]=a.hp;
+       emit({frames:50,lines:['ゆめみのけんの　ひかりが','みんなの　きずを　いやした！']});
+     }else if(event.type==='attack'||event.type==='critical-hit'){
        const isParty=before.party.some(q=>q.id===event.actor);
        const targetParty=before.party.some(q=>q.id===event.target);
        const direct=event.type==='attack'&&isParty!==targetParty;
@@ -240,6 +245,11 @@ function create(cfg={}){
        const damageCopy=direct&&!isParty&&targetParty&&event.damage>0
          ?targetName+'は　'+japaneseDigits(event.damage)+'のダメージをうけた！！'
          :targetName+'に　'+japaneseDigits(event.damage)+'のダメージ！';
+       if(event.dreamSwing){
+         emit({frames:25,beforeHit,impactCue:event.damage>0?'enemy-impact':null,lines:event.damage?
+           [...(event.type==='critical-hit'?['かいしんの　いちげき！']:[]),damageCopy]:[targetName+'には　きかなかった。'],flash:event.damage>0?event.target:null});
+         continue;
+       }
        emit(event.damage===0&&cfg.nativeMiss
          ? {frames:hold+62,hold,beforeHit,...cues,lines:[attack,'ミス！',targetName+'から　ダメージをうばえない！']}
          : {frames:nativeCadence?138:hold+62,hold,beforeHit,...cues,lines:[attack,damageCopy],flash:event.target,partyImpact:!isParty&&event.damage>0,
@@ -304,6 +314,7 @@ function create(cfg={}){
        hp[event.actor]=event.remainingHp;
        if(cfg.showRegeneration)emit({frames:47,lines:[actorName+'の　HPが',japaneseDigits(event.amount)+'　かいふくした。']});
       }else if(event.type==='attack-miss'||event.type==='dodge'){
+       if(event.dreamSwing){emit({frames:24,lines:[targetName+'は　みをかわした！']});continue;}
        const party=before.party.some(q=>q.id===event.actor),targetParty=before.party.some(q=>q.id===event.target),hold=party?58:56;
        const attackCue=party!==targetParty?(party?'party-attack':'enemy-attack'):null;
        const impactCue=event.type==='dodge'&&targetParty&&!party?'party-dodge':event.type==='attack-miss'&&party&&!targetParty?'party-miss':null;

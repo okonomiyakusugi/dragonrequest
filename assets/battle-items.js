@@ -2,8 +2,8 @@
 (function(g){'use strict';
 const STAFF='いかづちのつえ',fireClasses="0000000002000000100010110011110301130110131100210310212103312121110011001100213121011210112000310121232200123022001110122121210013102230111",
  SWORD='おうじゃのけん',windClasses="0000000001000000000000000000000300102000000100100300111003000001100000000001111101100210022001300111101001113010311012001121122020101233000",midSpecies=Object.freeze({"dream-slime":0,"dream-crow":1,"horn-rabbit":2,"poison-toad":12,"caterpillar":13,"death-flutter":21,"varied-dog":22,"matango":23,"armor":27,"frog":29,"mage-matango":37,"hunter-fly":38,"ant":42,"bear":70,"kong":84,"snow-dragon":91});
-const RUBISS='ルビスのけん';
-const tool=name=>name===SWORD||name===STAFF||name===RUBISS;
+const rubiss=name=>name==='ルビスのけん'||name==='ルビスのけん＋'||name==='ゆめみのけん';
+const tool=name=>name===SWORD||name===STAFF||rubiss(name);
 const RING='いのりのゆびわ',REVIVAL='ふっかつのつえ';
 const prayer=(mp,maxMp,rng=Math.random)=>{
  const capacity=(maxMp??mp)-mp;
@@ -43,7 +43,7 @@ function canEquipTool(actor,name){
 }
 function list(actor,{groups=[],encounterId=null}={}){
  if(unable(actor)||!Array.isArray(actor.items))return [];
- return actor.items.flatMap((name,slot)=>[HERB,RING,REVIVAL].includes(name)?[{id:slot,slot,item:name,label:name,target:'member'}]:tool(name)&&(name===RUBISS?groups.some(a=>a.members.some(v=>!dead(v))):toolGroups(groups,encounterId).length)?[{id:slot,slot,item:name,label:name,target:'enemyGroup',allEnemies:name===RUBISS,canEquip:canEquipTool(actor,name),directIfUnequippable:name===STAFF}]:[]);
+ return actor.items.flatMap((name,slot)=>[HERB,RING,REVIVAL].includes(name)?[{id:slot,slot,item:name,label:name,target:'member'}]:tool(name)&&(rubiss(name)?groups.some(a=>a.members.some(v=>!dead(v))):toolGroups(groups,encounterId).length)?[{id:slot,slot,item:name,label:name,target:'enemyGroup',allEnemies:rubiss(name),canEquip:canEquipTool(actor,name),directIfUnequippable:name===STAFF}]:[]);
 }
 function targets(party,item){return Array.isArray(party)?party.filter(row=>item===REVIVAL?dead(row):!dead(row)&&Number.isInteger(row.maxHp)&&row.maxHp>=row.hp):[];}
 function consume(actor,slot){
@@ -57,7 +57,7 @@ function validate({actor,party,slot,itemSlot,targetId,groups,groupId,encounterId
  const name=actor.items?.[pick];
  if(tool(name)){
    if(equip&&!canEquipTool(actor,name))return {ok:false,reason:'not-equippable'};
-   if(name===RUBISS&&!equip){const live=(groups||[]).filter(a=>a.members.some(v=>!dead(v)));return live.length?{ok:true,slot:pick,item:name,all:live}:{ok:false,reason:'target'};}
+   if(rubiss(name)&&!equip){const live=(groups||[]).filter(a=>a.members.some(v=>!dead(v)));return live.length?{ok:true,slot:pick,item:name,all:live}:{ok:false,reason:'target'};}
    const group=(equip?groups?.filter(a=>a.members.some(v=>!dead(v))):toolGroups(groups,encounterId))?.find(a=>a.id===groupId);
    return group?{ok:true,slot:pick,item:name,group,equip}:{ok:false,reason:'target'};
  }
@@ -83,7 +83,7 @@ function use(input={}){
      if(Number.isFinite(actor.battleBaseAttack))actor.battleBaseAttack=Math.max(0,actor.battleBaseAttack+delta);
      return {ok:true,equipped:true,item:name};
    }
-   if(check.item===RUBISS){
+   if(rubiss(check.item)){
      const spell='gigadein';
      emit('item',{actor:actor.id,name,spell,lines:[actor.name+'は　'+name+'を　かかげた！']});
      emit('item-thunder',{actor:actor.id,lines:['はげしい　いなずまが　おちる！']});

@@ -44,11 +44,20 @@ const data=[
   r(5,5,16,17),r(7,4,14,5)],[],[]]
 ];
 const sections=data.map(([id,name,back,next,w,h,rects,chests,enemies])=>({id,name,back,next,w,h,rects,chests,enemies,src:'r113',ice:true}));
+const trial={id:'iceTrial',name:'しれんのしんでん',back:p(12,19),w:25,h:23,src:'r113',ice:true,
+  rects:[r(11,14,13,19),r(8,10,16,15),r(4,6,20,12),r(10,4,14,7)],
+  chests:[],enemies:[],gate:p(14,12),actor:p(12,5)};
 const shrine={room:'r37',x:7,y:7,returnPos:[7,8]};
 const entry=sections[0];
 const destination=(room,pos,dir='up')=>({room,pos,dir,layer:'upper',cut:'travelDoor'});
 const atShrine=s=>s.rotoTitle===true&&!s.checkpoint&&s.quest?.iceCaveOpen===true&&s.room===shrine.room&&s.x===shrine.x&&s.y===shrine.y;
-const transition=s=>atShrine(s)?destination(entry.id,[entry.back.x,entry.back.y]):null;
+const atTrialGate=s=>s.room==='ice06'&&s.x===trial.gate.x&&s.y===trial.gate.y;
+const transition=s=>{
+ if(atShrine(s))return destination(entry.id,[entry.back.x,entry.back.y]);
+ if(s.rotoTitle===true&&!s.checkpoint&&s.quest?.elfDreamForged===true&&atTrialGate(s))return destination(trial.id,[12,18]);
+ if(s.room===trial.id&&s.x===trial.back.x&&s.y===trial.back.y)return destination('ice06',[14,13],'down');
+ return null;
+};
 const escape=()=>({id:'ice-exit',name:'レイアムランド',room:shrine.room,pos:shrine.returnPos,dir:'down',layer:'upper'});
 const back=()=>destination(shrine.room,shrine.returnPos,'down');
 const gates={ice01:70,ice04:110};
@@ -64,9 +73,9 @@ const tilePortal=(s)=>alternate[s.room]?.find(([x,y])=>s.x===x&&s.y===y)??null;
 const slide=(room,x,y)=>room==='ice03West'&&y===10&&x>=11&&x<=20||
  room==='ice05'&&x>=6&&x<=10&&y>=8&&y<=11;
 const palette='ice-atlas.png';
-const name='グランドラゴーン',fightId='grandragon-ice',actor=p(10,7),sword='ルビスのけん';
+const name='グランドラゴーン',fightId='grandragon-ice',actor=p(10,7),sword='ルビスのけん',upgradedSword='ルビスのけん＋',trialFightId='grandragon-trial';
 const restore=q=>({iceCaveOpen:q?.iceCaveOpen===true,grandragonWon:q?.grandragonWon===true,
- iceSwordTaken:q?.iceSwordTaken===true,iceSwordPending:q?.grandragonWon===true&&q?.iceSwordTaken!==true&&q?.iceSwordPending===true});
+ iceSwordTaken:q?.iceSwordTaken===true,rubissBlessed:q?.rubissBlessed===true,elfDreamGift:q?.elfDreamGift===true,elfDreamForged:q?.elfDreamForged===true,trialBest:Number.isInteger(q?.trialBest)&&q.trialBest>0&&q.trialBest<=65535?q.trialBest:0,iceSwordPending:q?.grandragonWon===true&&q?.iceSwordTaken!==true&&q?.iceSwordPending===true});
 const stats={
  'シルバーベア':[350,220,110,80,0,2500,140],'ホワイトライオン':[450,245,140,95,28,3500,140],
  'キースドラゴン':[550,260,170,77,0,4200,150],'パンドラボックス':[750,275,160,145,255,6000,400],
@@ -75,7 +84,13 @@ const stats={
  'はがねのきょぞう':[1000,380,195,80,0,6500,450],'キラークラブ':[280,200,220,85,0,2500,110]
 };
 const field=(label,count)=>stats[label]?globalThis.DQ3HiddenTower?.encounter(label,stats[label],count,'ice-'+late.indexOf(label)):null;
-const spawn=id=>id===fightId?globalThis.DQ3HiddenTower?.encounter(name,[10000,420,360,150,255,0,0],1,fightId,true):null;
+const spawn=id=>{
+ if(id!==fightId&&id!==trialFightId)return null;
+ const hard=id===trialFightId;
+ const out=globalThis.DQ3HiddenTower?.encounter(name,hard?[35000,510,425,210,255,0,0]:[10000,420,360,150,255,0,0],1,id,true);
+ if(hard&&out)out.groups[0].members[0].resistances.sleep=2;
+ return out;
+};
 const fire=(n,l,h)=>({type:'breath',name:n,power:[l,h]});
 const breath=fire('はげしいほのお',80,100),inferno=fire('しゃくねつのほのお',140,170);
 const actions={
@@ -84,12 +99,17 @@ const actions={
  'ダースギズモ':[null,breath],'ホワイトライオン':[null,{type:'spell',id:'behoimi'}],'はがねのきょぞう':[null,{type:'critical'}],
  'メタルハンド':[null,{type:'flee'}]
 };
+const frozen=fire('かがやくいき',165,195);
+const stageOne=[{type:'sweep'},inferno,{type:'bite'},{type:'dispel'},{type:'spell',id:'ionazun'},{type:'sleep-glare'}];
+const stageTwo=[frozen,{type:'sweep'},{type:'bite'},{type:'dispel'},{type:'spell',id:'merazoma'},{type:'sleep-glare'}];
+const hard=a=>a.id?.startsWith(trialFightId+':');
+const danger=a=>a.hp<=Math.floor(a.maxHp/2);
 const rules={
- enemyActionCount:(a,rng)=>a.name===name&&rng()<.6?2:1,
- enemyAction:({actor,rng})=>{const row=actions[actor.name];return row?.[Math.floor(rng()*row.length)]??null;}
+ enemyActionCount:(a,rng)=>hard(a)?danger(a)?3:2:a.name===name&&rng()<.6?2:1,
+ enemyAction:({actor,rng})=>{const row=hard(actor)?(danger(actor)?stageTwo:stageOne):actions[actor.name];return row?.[Math.floor(rng()*row.length)]??null;}
 };
-const api={sections,atShrine,transition,entry,escape,back,shrine,gates,needed,count,layout,tilePortal,alternate,slide,palette,
- bookNames:[name,...late],name,fightId,actor,sword,restore,field,spawn,rules,
+const api={sections,trial,trialFightId,atTrialGate,atShrine,transition,entry,escape,back,shrine,gates,needed,count,layout,tilePortal,alternate,slide,palette,
+ bookNames:[name,...late],name,fightId,actor,sword,upgradedSword,restore,field,spawn,rules,
  supportsSpells:true,supportsItems:true,create:q=>globalThis.DQ3_NORMAL_BATTLE.create(q)};
 globalThis.DQ3IceCave=Object.freeze(api);
 })();

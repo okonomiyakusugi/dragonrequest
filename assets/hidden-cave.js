@@ -27,7 +27,7 @@ const open=s=>s?.rotoTitle===true&&!s.checkpoint;
 const portals=new Map();
 const set=(id,a,to,b)=>portals.set(id+':'+a.x+','+a.y,step(to,b));
 const main=sections.filter(a=>a.id!=='mysteryShrine');
-sections.push(...(ice?.sections||[]));for(const z of ice?.sections||[])byId.set(z.id,z);
+const iceRooms=ice?[...ice.sections,ice.trial]:[];sections.push(...iceRooms);for(const z of iceRooms)byId.set(z.id,z);
 for(let i=1;i<main.length;i++){
  const a=main[i-1],b=main[i];set(a.id,a.next,b.id,b.back);set(b.id,b.back,a.id,a.next);
 }
@@ -83,6 +83,8 @@ function install(data){
    for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++)if(floors[y][x]===0x16&&
     [[x-1,y],[x+1,y],[x,y-1],[x,y+1]].some(([u,v])=>floors[v][u]!==0x16))put(x,y,0x0b);
    if(a.ice){
+    if(a.id==='ice06')put(ice.trial.gate.x,ice.trial.gate.y,0x07);
+    if(a.id===ice.trial.id)for(const [x,y] of [[6,8],[18,8],[9,13],[15,13]])put(x,y,0x04);
     for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++)tiles0[y][x]=ice.layout(a.id,x,y,tiles0[y][x]);
     for(const [x,y] of ice.alternate[a.id]||[])put(x,y,0x07);
    }
@@ -109,7 +111,7 @@ function install(data){
    if(!a.tower&&!a.ice&&(kind===1||kind===10||kind===3&&(t&31)===31)&&!((a.back.x===x&&a.back.y===y)||(a.next?.x===x&&a.next?.y===y)||(a.id==='mystery04'&&branch.x===x&&branch.y===y)))put(x,y,floor);
   }
   const up=indoor?0x0a:0x0f, down=indoor?0x09:0x0e;
-  put(a.back.x,a.back.y,up);if(a.next)put(a.next.x,a.next.y,down);
+  put(a.back.x,a.back.y,a.id===ice?.trial.id?0x07:up);if(a.next)put(a.next.x,a.next.y,down);
   if(a.id==='mystery04')put(branch.x,branch.y,down);
   if(a.id==='mystery05')put(20,34,0x13);
   const properties=[...r.properties], walk=new Set(), show=new Set();
@@ -118,7 +120,7 @@ function install(data){
   const can=(x,y)=>{
    const raw=cell(x,y);
    if(raw===undefined||x<=0||x>=W-1||y<=0||y>=H-1)return false;
-   if(isPortal(x,y)||(a.tower||a.ice)&&a.chests.some(([i,j])=>i===x&&j===y))return true;
+   if(isPortal(x,y)||a.id===ice?.trial.id&&x===a.back.x&&y===a.back.y||a.id==='ice06'&&x===ice.trial.gate.x&&y===ice.trial.gate.y||(a.tower||a.ice)&&a.chests.some(([i,j])=>i===x&&j===y))return true;
    if((a.id==='zenithKeep'||a.tower||a.ice)&&raw===0x16)return false;
    if((a.id==='mysteryJail'||a.id==='mysteryArena')&&(raw&31)===7)return false;
    if((a.id==='mystery01'||a.id==='mystery02')&&(raw&31)===30)return false;
@@ -148,6 +150,7 @@ function install(data){
   data.actors.ice01=[{id:'ice-gate-1',sprite:'r72actor10',x:19,y:8,dir:'down',turn:false}];
   data.actors.ice04=[{id:'ice-gate-2',sprite:'r72actor10',x:15,y:5,dir:'down',turn:false}];
   data.actors.ice06=[{id:'grandragon-actor',sprite:'grandragon-field',...ice.actor,dir:'down',turn:false}];
+  data.actors[ice.trial.id]=[{id:'grandragon-trial-actor',sprite:'grandragon-field',...ice.trial.actor,dir:'down',turn:false}];
  }
  if(tower)data.actors.towerSummit=[{id:'shinryu-actor',sprite:'shinryu-field',...tower.summit,dir:'down',turn:false}];
  data.actors.zenithKeep=[{id:'zenith-king',sprite:'r113actor4',x:14,y:7,dir:'down',turn:false}];
