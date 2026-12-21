@@ -43,7 +43,7 @@ const catalog=g.DQ3PachisiCourses||{};
   return [n,{...d,tiles,edges:links(n,edges),start:[...tiles].find(([,x])=>x==='A')[0],goal:[...tiles].find(([,x])=>x==='G')[0]}];
  }));
  const validClaim=x=>{
-  if(x==='4:key-room')return true;
+  if(x==='4:key-room'||x===g.DQ3GrowthBooks?.rareClaim&&typeof x==='string')return true;
   if(typeof x!=='string')return false;
   const m=/^([2-5]):(foyer|cleared|prize[0-1]|key[0-1]|tile[0-9]+)$/.exec(x);
   if(!m)return false;
@@ -207,8 +207,10 @@ function create(api,course=1){
     shiftTo(to);return note(['やどやに　とばされた！'],()=>settle('inn'));
    }
    case 'exp':return note(api.experience?.(a)??[w(a)+'の　けいけんち！']);
-   // FC base stats do not yet store a persistent personality chosen on a board.
-   case 'personality':return note(['なにも　おこらなかった。']);
+   case 'personality':{
+    const book=api.growthBook?.(unit);
+    return book?item(book.name,book.key):note(['なにも　おこらなかった。']);
+   }
    default:ready();
   }
  }

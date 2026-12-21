@@ -860,6 +860,12 @@
     }
     const heroLevel=()=>levels?.levelFor(debugActor('hero')?.job||'hero',s.experience)||1;
     const growthFields=['str','agi','vit','int','luck','maxHp','maxMp'];
+    const growthBooks=globalThis.DQ3GrowthBooks;
+    const growthRates=id=>growthBooks?.rates(s.growthBooks,id);
+    function modifiedGrowth(deltas,member){
+      const equipment=globalThis.DQ3FieldStatus?.medalGrowth(deltas,member.equipment,growthByte)??deltas;
+      return growthBooks?.growth(equipment,growthRates(member.id),growthByte)??equipment;
+    }
     const validGrowthStats=v=>Array.isArray(v)&&v.length===7&&v.every((n,i)=>Number.isInteger(n)&&n>=0&&n<=(i<5?255:65535));
     const baseHeroCap=()=>s.heroGrowthStats??levels?.sample(debugActor('hero')?.job||'hero',heroLevel())??[7,6,7,6,4,15,6];
     const growthByte=()=>Math.max(0,Math.min(255,Math.floor((Number((opt.growthRandom??Math.random)())||0)*256)));
@@ -988,7 +994,7 @@
            growth.push({line:r.name+'は　レべルが　あがった！',head:true,id:r.id,level:n});
            const measured=comparisonOnly||s.checkpoint?null:levels.roll?.(growthJob,n-1,current.slice(),growthByte);
            const deltas=validGrowthStats(measured)?measured:levels.gain(growthJob,n-1,n);
-           const gains=comparisonOnly||s.checkpoint?deltas:(globalThis.DQ3FieldStatus?.medalGrowth(deltas,member.equipment,growthByte)??deltas);
+           const gains=comparisonOnly||s.checkpoint?deltas:modifiedGrowth(deltas,member);
            const amounts=gains.map((x,i)=>Math.max(0,Math.min(x,(i<5?255:65535)-current[i])));
            amounts.forEach((x,i)=>{current[i]+=x;});
            for(const [label,i] of stats)if(amounts[i]>0)growth.push({id:r.id,stat:growthFields[i],gain:amounts[i],line:label+'が　'+fullWidth(amounts[i])+'ポイント　あがった！'});
@@ -1555,6 +1561,7 @@
           s.mode=v.mode==='closed'?'walk':'guild';s.goal=v.mode==='closed'?'ルイーダの　さかば':'ルイーダの酒場：登録済みの仲間';emit();},
         onSave:writeSave
       });
+      if(s.growthBooks)s.growthBooks=growthBooks?.restoreRecord(s.growthBooks,['hero',...guild.snapshot().roster.map(x=>x.id)]);
       if(!debugSession&&!comparisonOnly){
         noteJobs(['hero']);
         for(const actor of guild.snapshot().roster)noteCareer(actor);
@@ -1571,7 +1578,7 @@
           if(target.state!=='ready'&&target.state!=='empty')return false;
           expectedBookRaw=target.raw??null;
         }
-        const data={version:1,origin,pachisiClaims:globalThis.DQ3Pachisi?.claims(s.pachisiClaims),monsterMedals:medals?.restore(s.monsterMedals),casinoCoins:counters?.normalize(s.casinoCoins)??0,discoveredJobs:[...discoveredJobs],...(s.heroCareer?{heroCareer:s.heroCareer}:{}),...(Object.keys(masteryRecord).length?{masteryRecord}:{}),...(s.fieldRescue?.length?{fieldRescue:globalThis.DQ3FieldRescue.restore(s.fieldRescue)}:{}),...(s.sneakSteps>0?{sneakSteps:boundedSneak(s.sneakSteps)}:{}),...(s.rotoTitle?{rotoTitle:true}:{}),quest:s.quest,party:snapshot,reserveBag:reserve?.restore(s.reserveBag)||[],vault:globalThis.DQ3FieldVault?.normalize(s.vault),vaultMerchantMigrated:s.vaultMerchantMigrated===true,vaultPending:s.vaultPending?.slice(),hero:{
+        const data={version:1,origin,...(Object.keys(s.growthBooks||{}).length?{growthBooks:s.growthBooks}:{}),pachisiClaims:globalThis.DQ3Pachisi?.claims(s.pachisiClaims),monsterMedals:medals?.restore(s.monsterMedals),casinoCoins:counters?.normalize(s.casinoCoins)??0,discoveredJobs:[...discoveredJobs],...(s.heroCareer?{heroCareer:s.heroCareer}:{}),...(Object.keys(masteryRecord).length?{masteryRecord}:{}),...(s.fieldRescue?.length?{fieldRescue:globalThis.DQ3FieldRescue.restore(s.fieldRescue)}:{}),...(s.sneakSteps>0?{sneakSteps:boundedSneak(s.sneakSteps)}:{}),...(s.rotoTitle?{rotoTitle:true}:{}),quest:s.quest,party:snapshot,reserveBag:reserve?.restore(s.reserveBag)||[],vault:globalThis.DQ3FieldVault?.normalize(s.vault),vaultMerchantMigrated:s.vaultMerchantMigrated===true,vaultPending:s.vaultPending?.slice(),hero:{
           gold:s.gold,hp:s.hp,mp:s.mp,experience:s.experience,items:[...s.items],equipment:[...s.equipment],equippedSlots:s.equippedSlots,condition:s.condition,seedMods:globalThis.DQ3FieldStatItems?.restore(s.heroSeedMods),growthStats:validGrowthStats(s.heroGrowthStats)?s.heroGrowthStats.slice():undefined,visited:s.visited?.slice(),crowTrace:s.flags.crowTrace===true
         }};
         if(!bookStore.write(slot,data,expectedBookRaw))return false;
@@ -1706,6 +1713,7 @@
       discoveredJobs=new Set();
       if(Array.isArray(d.discoveredJobs))noteJobs(d.discoveredJobs);
       setGuild(d.party);noteCareer(s.heroCareer);
+      s.growthBooks=growthBooks?.restoreRecord(d.growthBooks,['hero',...guild.snapshot().roster.map(x=>x.id)]);
       masteryRecord=jobMastery?.restore(d.masteryRecord,['hero',...guild.snapshot().roster.map(x=>x.id)])??Object.create(null);
       for(const wins of Object.values(masteryRecord))noteJobs(Object.keys(wins));
       const {gold,hp,mp,experience,items,crowTrace}=d.hero;
@@ -2197,6 +2205,24 @@
         closeFieldPanel(false);
         fieldNotice([[target.name+'の MPが',fullWidth(amount)+'　かいふくした！'],...(broken?[['いのりのゆびわは','こわれた！']]:[])]);
         return true;
+      }
+      if(growthBooks?.lookup(name)&&a&&target&&!comparisonOnly&&!s.checkpoint){
+        const plan=growthBooks.plan(growthRates(id),name);
+        const menuPanel=fieldPanel,back=()=>{if(fieldPanel===menuPanel)s.mode='fieldPanel';};
+        if(!plan.changes.length){fieldNotice(['これいじょう','せいちょうは　かわらない。'],back);return 'submenu';}
+        const lines=plan.changes.flatMap(({label,delta})=>[label+'が',delta>0?'あがりやすくなる。':'あがりにくくなる。']);
+        const pages=[{lines:[target.name+'に　'+name+'を','つかうと……'],blink:true}];
+        if(name===growthBooks.rare&&plan.changes.length===7&&plan.changes.every(x=>x.delta===5))
+          pages.push({lines:['すべての　のうりょくが','すこし　あがりやすくなる。'],blink:true});
+        else for(let i=0;i<lines.length;i+=2)pages.push({lines:lines.slice(i,i+2),blink:true});
+        pages.push({lines:['つかいますか？'],choice:true});
+        say('growth-book-preview',yes=>{
+          if(!yes){back();return;}
+          if(!useFromBag()||!applyUse()){back();return;}
+          s.growthBooks=Object.assign(Object.create(null),s.growthBooks,{[id]:plan.next});
+          closeFieldPanel(false);fieldNotice([target.name+'は　'+name+'を','よんだ。']);
+        },pages);
+        return 'submenu';
       }
       const statItems=globalThis.DQ3FieldStatItems,seed=statItems?.lookup(name);
       if(seed&&a){
@@ -2743,7 +2769,7 @@
     function openFieldPanel(kind){
       let api=null;
       if(kind==='status')api=globalThis.DQ3FieldStatus?.create({
-        getParty:fieldParty,getGold:()=>s.gold,onReorder:reorderFieldParty,stepBack:opt.stepBack===true,onClose:back=>closeFieldPanel(back===true),onChange:emit,
+        getParty:fieldParty,getGold:()=>s.gold,onReorder:reorderFieldParty,...(growthBooks&&!comparisonOnly&&!s.checkpoint?{getGrowthRates:growthRates}:{}),stepBack:opt.stepBack===true,onClose:back=>closeFieldPanel(back===true),onChange:emit,
         ...(medals&&!comparisonOnly&&!s.checkpoint&&!debugSession?{onMonsterBook:()=>openMedalPanel('book')}:{}),
         ...(addonBag?{onBagSort:packReserve}:{}),...(preferences.mantan?{onAutoHeal:healPartyFully}:{}),...(canSettings?{onSettings:openSettings}:{}),...(canSettings||debugSession?{getKnownSpells,getKnownSkills}:{}),...(masteryLive()||debugSession?.party.some(x=>x.masterAll)?{getMasteryRows:masteryRows}:{})});
       else if(kind==='spell')api=basicSpellMenu();
@@ -3525,7 +3551,11 @@
         const show=()=>{fieldPanel=panel;s.mode='fieldPanel';emit();};
         const flow=game.create({
           actor,gold:()=>s.gold,money,claimed,rng:opt.pachisiRandom??Math.random,sound,
-          item:award,mark,keyPrizes:()=>{mark('4:key-room');return 'room';},
+          item:award,mark,growthBook:rng=>{
+            if(!growthBooks)return null;
+            const name=growthBooks.reward(course,claimed(growthBooks.rareClaim),rng);
+            return {name,key:name===growthBooks.rare?growthBooks.rareClaim:null};
+          },keyPrizes:()=>{mark('4:key-room');return 'room';},
           goal:()=>{
             if(course===4){mark('4:cleared');return 'room';}
             if(def){mark(claimId('cleared'));return claimSet(def.prizes,'prize').state;}
@@ -3575,7 +3605,7 @@
             for(let level=from+1;level<=to;level++){
               const m=levels.roll?.(key,level-1,cur.slice(),growthByte);
               const steps=validGrowthStats(m)?m:levels.gain(key,level-1,level);
-              const gains=globalThis.DQ3FieldStatus?.medalGrowth(steps,member.equipment,growthByte)??steps;
+              const gains=modifiedGrowth(steps,member);
               gains.forEach((x,i)=>{cur[i]=Math.max(cur[i],Math.min((i<5?255:65535),cur[i]+x));});
             }
             if(member.id==='hero'){s.experience=xp;if(to>from){s.heroGrowthStats=cur;delete s.heroSeedMods;}}
@@ -3923,6 +3953,10 @@
       if(shop){shop.input(btn);return;}
       if(dlg){
         const p=dlg.pages[s.page];
+        if(s.event==='growth-book-preview'&&btn==='b'){
+          const back=dlg.after;dlg=null;s.event=null;s.page=-1;s.referenceFrame=null;mainReveal?.clear();
+          s.mode='walk';back?.(false);sound('cancel');emit();return;
+        }
         if(p.choice&&readyDialogue()){
           if(btn==='up'||btn==='down')dlg.choice=btn==='up'?0:1;
           if(btn==='a'||btn==='b'){if(btn==='a')sound('dialogue-confirm');advance(btn==='a'&&dlg.choice===0);}

@@ -52,7 +52,8 @@ const gearJob=job=>{
  return native==='thief'||native==='monster-wrangler'?'merchant':native;
 };
 const useTargets=new Set(['やくそう','どくけしそう','せかいじゅのは','まんげつそう','いのりのゆびわ']);
-const bagTargets=item=>useTargets.has(item)||!!g.DQ3FieldStatItems?.lookup(item);
+const isBook=item=>!!g.DQ3GrowthBooks?.lookup(item);
+const bagTargets=item=>useTargets.has(item)||!!g.DQ3FieldStatItems?.lookup(item)||isBook(item);
 const gearEffects=Object.freeze({'いのちのゆびわ':'たいりょく＋２５／１ほでＨＰ＋１','モーニングスター':'てき１グループをこうげき','ひかりのドレス':'じゅもんと　いきに　つよい','ふっかつのつえ':'せんとうで　ザオラル','しんぴのビキニ':'５ほで　HPが１かいふく','せいぎのそろばん':'しょうにんが　Gをかぞえる','とげのむち':'てき１グループをこうげき','やいばのブーメラン':'てきぜんたいをこうげき','ドラゴンテイル':'１グループ・りゅうに　つよい','しのびのふく':'こうげきを　よけやすい','ほのおのブーメラン':'ぜんたいに　ほのおのこうげき','バスターウィップ':'てき１グループをこうげき','ドラゴンクロウ':'りゅうに　つよい','ドラゴンローブ':'ほのお・ふぶきを　へらす','めがみのたて':'じゅもんと　いきに　つよい','グリンガムのむち':'てき１グループをこうげき','そうてんのトーガ':'じゅもん・どく・ねむり・マヒに つよい','ほしふるうでわ':'すばやさが　２ばい','いかづちのつえ':'せんとうで　ベギラマ','おうじゃのけん':'せんとうで　バギクロス', 'おうごんのつめ':'ピラミッドで　てきがふえる','ひかりのよろい':'じゅもんと　いきに　つよい','ゆうしゃのたて':'いきに　つよい','はかいのつるぎ':'のろいあり','もろはのつるぎ':'のろいあり','じごくのよろい':'のろいあり','なげきのたて':'のろいあり','ふこうのかぶと':'のろいあり','はんにゃのめん':'のろいあり'});
 function equipmentBonuses(equipment=[],job){
  job=gearJob(job);
@@ -335,7 +336,7 @@ function create(cfg={}){
    if(!active())return view();act=0;mode='action';
   } else if(mode==='action'){
    if(act===0){
-    if(party.length>1&&useTargets.has(active())){recipient=0;mode='target';return view();}
+    if(party.length>1&&(useTargets.has(active())||isBook(active()))){recipient=0;mode='target';return view();}
     return use();
    }
    if(act===1){
