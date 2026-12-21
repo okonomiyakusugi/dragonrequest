@@ -67,7 +67,9 @@ function createModel({party,groups,rng=Math.random,rules={},onFinish,fighterSkil
    const r=roll(),aa=skills?.linkCombatStats?.(a,turn)??a,bb=skills?.linkCombatStats?.(b,turn)??b;
    const n=amount(rules.damage?.(aa,bb,r)??g.DQ3_NATIVE_RULES.physicalDamage(aa.attack,bb.defense,Math.floor(r*256)));
    b=skills?.deflectTarget(a,b,heroes,[foes],turn,special,roll,add)??b;
-   const before=b.hp;hurt(a,b,guardedDamage(medal?.physical(a,b,n)??n,b,guards),'attack',guards.has(b.id));
+   const before=b.hp,rawFinal=guardedDamage(medal?.physical(a,b,n,roll)??n,b,guards);
+   const final=a===foes?medal?.bossShield(b,rawFinal)??rawFinal:rawFinal;hurt(a,b,final,'attack',guards.has(b.id));
+   if(a===foes)medal?.bossShieldEcho(b,final,heroes,roll,add);
    if(a===foes&&before>b.hp)skills?.linkCounter?.(b,a,{intercepted:b!==first,damage:before-b.hp},turn,add,rules,roll,special);
  }
  function foeAction(guards,slot){
@@ -86,7 +88,7 @@ function createModel({party,groups,rng=Math.random,rules={},onFinish,fighterSkil
    }
  }
  const spellInput=(actor,c)=>({caster:actor,spellId:c.spell,targetId:c.target,groupId:c.group,party:heroes,groups:spellGroups,rng:roll,emit:add,round:turn});
- const itemInput=(actor,c)=>({actor,itemSlot:c.item,targetId:c.target,party:heroes,rng:roll,emit:add,round:turn});
+ const itemInput=(actor,c)=>({actor,itemSlot:c.item,targetId:c.target,groupId:c.group,groups:spellGroups,encounterId:gr.id,equip:c.itemEquip===true,party:heroes,rng:roll,emit:add,round:turn});
  function round(commands){
    if(phase!=='command')throw new Error('Orochi battle is not waiting for commands');
    const current=living(),by=new Map();
@@ -115,11 +117,13 @@ function createModel({party,groups,rng=Math.random,rules={},onFinish,fighterSkil
        if(!actor.hp||!foes.hp||!living().length||special?.immune(actor,turn))continue;
        if(by.get(actor.id)?.type==='linkWait')continue;
        if(spellRules?.losesTurn?.(actor,{rng:roll,emit:add}))continue;
+       if(actor!==foes&&medal?.has(actor,'はんにゃのめん'))actor.battleConfused=true;
        const scrambled=spellRules?.confusedTarget?.(actor,actor===foes?[foes]:heroes,actor===foes?heroes:[foes],roll);
        if(scrambled!==undefined){if(scrambled)hit(actor,scrambled,guards);continue;}
        if(actor===foes){foeAction(guards,0);foeAction(guards,1);}
        else {
         const chosen=by.get(actor.id);
+        if(medal?.curseStops(actor,chosen.type,roll,add))continue;
         const repeats=skills?.beastActionCount(actor,chosen,turn)??1;
         for(let n=0;n<repeats;n++){
         if(n&&(!foes.hp||!skills.aliveToRepeat(actor)||special?.immune(actor,turn)))break;
@@ -127,7 +131,8 @@ function createModel({party,groups,rng=Math.random,rules={},onFinish,fighterSkil
         else if(chosen.type==='skill')skills.executeSkill(actor,chosen,{party:heroes,foes:[foes],groupWithTargets:id=>id===gr.id&&foes.hp>0?spellGroups[0]:null,living:list=>list.filter(x=>x.hp>0),rnd:roll,add,rules,snapshot:copy,special,turn,treasury});
         else if(chosen.type==='defend')add('defend',{actor:actor.id});
         else if(chosen.type==='spell'){const args=spellInput(actor,chosen);if(n&&!spellRules.validate(args)?.ok)break;spellRules.cast(args);}
-        else if(chosen.type==='item')itemRules.use(itemInput(actor,chosen));
+        else if(chosen.type==='item'){const out=itemRules.use(itemInput(actor,chosen));if(out?.equipped)hit(actor,foes,guards);}
+        else if(medal)medal.bossAttack(actor,foes,{rng:roll,emit:add,hit:()=>hit(actor,foes,guards),direct:(n,t)=>hurt(actor,foes,n,t,false)});
         else hit(actor,foes,guards);
         }
        }
@@ -161,7 +166,7 @@ function create(cfg={}){
  const rules=g.DQ3_NATIVE_RULES.create({overrides:cfg.rules||{}});
  return g.DQ3_NORMAL_BATTLE.create({...cfg,encounter,enemyArt:{art,drawEnemy},canEscape:false,nativeMiss:true,createModel,allowFighterSkills:true,allowedSkills:g.DQ3_WAR_RESEARCH?.protectionSkills,
    ...(rules.spells?{spellCommand:({actor})=>rules.spells.list(actor)}:{}),
-   ...(rules.items?{itemCommand:({actor})=>rules.items.list(actor)}:{}),
+   ...(rules.items?{itemCommand:({actor,state})=>rules.items.list(actor,{groups:state.groups,encounterId:encounter.id})}:{}),
    rules});
 }
 const api=Object.freeze({ids,art,spawn,drawEnemy,create,createModel,supportsSpells:true,supportsItems:true});

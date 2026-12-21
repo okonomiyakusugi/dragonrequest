@@ -122,7 +122,7 @@ function createModel({party,groups,rng=Math.random,rules={},fighterSkills=false,
    return cls===3||Math.floor(rng()*256)<(cls===1?77:179);
  };
  const castArgs=(caster,c)=>({caster,spellId:c.spell,targetId:c.target,groupId:c.group,party:heroes,groups:liveGroups,rng:roll,emit:add,round:turn,nativeResistance,nativeSupport:true});
- const itemArgs=(actor,c)=>({actor,itemSlot:c.item,targetId:c.target,party:heroes,rng:roll,emit:add,round:turn});
+ const itemArgs=(actor,c)=>({actor,itemSlot:c.item,targetId:c.target,groupId:c.group,groups:liveGroups,encounterId:id,equip:c.itemEquip===true,party:heroes,rng:roll,emit:add,round:turn,nativeResistance,nativeSupport:true});
  let phase='command',turn=1,next=0,sequence=0,attempts=0,events=[],reward=null,sent=false;
  const living=()=>heroes.filter(a=>a.hp>0);
  const state=()=>({phase,turn,attempts,ruleProvenance:evidence,party:heroes.map(copy),
@@ -153,8 +153,12 @@ function createModel({party,groups,rng=Math.random,rules={},fighterSkills=false,
    const r=roll();
    const raw=critical?a.attack:(rules.damage?.(a,b,r)??g.DQ3_NATIVE_RULES?.physicalDamage(a.attack,b.defense,Math.floor(r*256))
      ??Math.floor(Math.max(0,a.attack-(b.defense>>1))/2));
-   const base=Math.floor(raw*scale*(focus?2:1)), dmg=medal?.physical(a,b,base)??base, before=b.hp;
-   hurt(a,b,guards.has(b.id)&&!critical?rules.defend?.(dmg)??Math.floor(dmg/2):dmg,critical?'critical-hit':'attack',{defended:guards.has(b.id)&&!critical});
+   const base=Math.floor(raw*scale*(focus?2:1)), dmg=medal?.physical(a,b,base,roll,critical)??base, before=b.hp;
+   const guarded=guards.has(b.id)&&!critical;
+   const rawFinal=guarded?rules.defend?.(dmg)??Math.floor(dmg/2):dmg;
+   const final=a===foe?medal?.bossShield(b,rawFinal)??rawFinal:rawFinal;
+   hurt(a,b,final,critical?'critical-hit':'attack',{defended:guarded});
+   if(a===foe)medal?.bossShieldEcho(b,final,heroes,roll,add);
    return before-b.hp;
  }
  const cycle=layout.castle.battle.actionCycle;
@@ -229,6 +233,7 @@ function createModel({party,groups,rng=Math.random,rules={},fighterSkills=false,
     if(!a.hp||!foe.hp||!living().length||special?.immune(a,turn))continue;
     if(a===foe){foeTurn(guards);continue;}
     if(spellRules?.losesTurn?.(a,{rng:roll,emit:add}))continue;
+    if(a!==foe&&medal?.has(a,'はんにゃのめん'))a.battleConfused=true;
     const muddled=spellRules?.confusedTarget?.(a,a===foe?[foe]:heroes,a===foe?heroes:[foe],roll);
     if(muddled!==undefined){if(muddled)hit(a,muddled,guards);continue;}
     if(a.confusion>0){
@@ -239,10 +244,11 @@ function createModel({party,groups,rng=Math.random,rules={},fighterSkills=false,
      continue;
     }
     const cmd=by.get(a.id);
+    if(medal?.curseStops(a,cmd.type,roll,add))continue;
     if(cmd.type==='dragon'){special?.dragonBreath(a,[foe],turn,{rng:roll,emit:add,scheduled:true,hit:(t,n)=>hurt(a,t,n,'effectDamage')});continue;}
     if(cmd.type==='defend'){add('defend',{actor:a.id});continue;}
     if(cmd.type==='spell'){spellRules.cast(castArgs(a,cmd));continue;}
-    if(cmd.type==='item'){itemRules.use(itemArgs(a,cmd));continue;}
+    if(cmd.type==='item'){const out=itemRules.use(itemArgs(a,cmd));if(out?.equipped)hit(a,foe,guards);continue;}
     if(cmd.type==='skill'){
      if(!skillFor(a,cmd)){add('hd-skill-mp',{actor:a.id});continue;}
      skills.executeSkill(a,cmd,{party:heroes,foes:[foe],groups:liveGroups,groupWithTargets:key=>key===id?liveGroups[0]:null,
@@ -252,7 +258,8 @@ function createModel({party,groups,rng=Math.random,rules={},fighterSkills=false,
      continue;
     }
     const focus=fighterSkills&&warriorCharge.get(a.id)===turn;if(focus)warriorCharge.delete(a.id);
-    hit(a,foe,guards,1,focus);
+    if(medal)medal.bossAttack(a,foe,{rng:roll,emit:add,hit:()=>hit(a,foe,guards,1,focus),direct:(n,t)=>hurt(a,foe,n,t)});
+    else hit(a,foe,guards,1,focus);
    }
   }
   if(!living().length){phase='defeated';add('defeated');}
@@ -288,7 +295,7 @@ function create(cfg={}){
  if(!encounter)throw RangeError('Unknown Baramos encounter');
  return g.DQ3_NORMAL_BATTLE.create({...cfg,encounter,canEscape:false,createModel,nativeMiss:true,allowFighterSkills:true,allowedSkills:supportedSkills,
   spellCommand:cfg.spellCommand??(typeof cfg.rules?.spells?.command==='function'?cfg.rules.spells.command:undefined),
-  ...(cfg.rules?.items?{itemCommand:({actor})=>cfg.rules.items.list(actor)}:{}),
+  ...(cfg.rules?.items?{itemCommand:({actor,state})=>cfg.rules.items.list(actor,{groups:state.groups,encounterId:encounter.id})}:{}),
   enemyArt:{art,drawEnemy},suppressVictoryMessage:true,
   victoryLines:()=>['まおうバラモスは　こなごなに','くだけちった！']});
 }

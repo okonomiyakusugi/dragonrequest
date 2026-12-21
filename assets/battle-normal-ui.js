@@ -129,7 +129,7 @@ function create(cfg={}){
  const spellTargets=(s)=>allySpellTarget()?s.party:visibleGroups(s);
  const itemTargets=(s)=>(itemModule??cfg.rules?.items)?.targets?.(s.party,choiceItems[itemRow]?.item)??active(s);
  const itemView=()=>['items','itemTarget','itemAction','itemGroup'].includes(phase);
- const weaponGroups=(s=model.state())=>itemAction===1||choiceItems[itemRow]?.unrestrictedGroup?visibleGroups(s):itemModule.toolGroups(s.groups,e.id);
+ const weaponGroups=(s=model.state())=>itemAction===1||choiceItems[itemRow]?.unrestrictedGroup?visibleGroups(s):(itemModule??cfg.rules?.items)?.toolGroups?.(s.groups,e.id)??[];
  const spellView=()=>['spells','spellTarget'].includes(phase);
  const SPELL_ROWS=4,SPELL_COLS=2,SPELL_PAGE=SPELL_ROWS*SPELL_COLS;
  const pageIndex=row=>Math.floor(row/SPELL_PAGE);
@@ -266,6 +266,8 @@ function create(cfg={}){
        emit({frames:44,lines:[actorName+'は　こうげきを','うけながした！']});
      }else if(event.type==='breath-reflect'){
        emit({frames:45,lines:[actorName+'は　いきを','はねかえした！']});
+     }else if(event.type==='equipment-mp'){
+       if(Number.isFinite(event.remainingMp))mp[event.actor]=event.remainingMp;
      }else if(event.type==='item-thunder'){
        emit({frames:54,spellFx:'cast',lines:event.lines});
      }else if(event.type==='spell-banish'||event.type==='spell-death'){

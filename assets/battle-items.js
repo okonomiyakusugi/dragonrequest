@@ -5,14 +5,23 @@ const STAFF='いかづちのつえ',fireClasses="0000000002000000100010110011110
 const rubiss=name=>name==='ルビスのけん'||name==='ルビスのけん＋'||name==='ゆめみのけん';
 const sealStaff='まふうじのつえ';
 const sleepStaff='ねむりのつえ',healingStaff='けんじゃのつえ',mirrorStaff='さざなみのつえ',temptation='ゆうわくのけん';
-const groupEffects=Object.freeze({[sealStaff]:'mahotone',[sleepStaff]:'rariho',[temptation]:'medapani'});
+const groupEffects=Object.freeze({[sealStaff]:'mahotone',[sleepStaff]:'rariho',[temptation]:'medapani',
+ 'まどうしのつえ':'mera','あまぐものつえ':'mahotone','さばきのつえ':'bagi',
+ 'ふぶきのつるぎ':'hyadaruko','らいじんのけん':'begiragon','くさなぎのけん':'rukanan'});
+const allEffects=Object.freeze({'いなずまのけん':'iora','いなづまのけん':'iora'});
+const limited=new Set(['あまぐものつえ','さばきのつえ','ふぶきのつるぎ','らいじんのけん','くさなぎのけん',...Object.keys(allEffects)]);
+const eligible=(actor,name)=>!limited.has(name)||g.DQ3FieldInventory?.canEquip(name,actor.job,actor.sex);
+const selfHeal='ちからのたて',SAGESTONE='けんじゃのいし';
+const LEAF='せかいじゅのは', ANTIDOTE='どくけしそう', MOON='まんげつそう', WING='キメラのつばさ', WATER='せいすい', WEB='まだらくもいと', POWDER='どくがのこな';
+const memberItems=new Set([LEAF,ANTIDOTE,MOON,'やくそう','ふっかつのつえ',healingStaff]);
+const oneUseGroup=new Set([WATER,WEB,POWDER]);
 const unrestrictedTarget=name=>rubiss(name)||Object.hasOwn(groupEffects,name);
-const tool=name=>name===SWORD||name===STAFF||unrestrictedTarget(name);
+const tool=name=>name===SWORD||[STAFF,'いかずちのつえ'].includes(name)||unrestrictedTarget(name);
 const RING='いのりのゆびわ',REVIVAL='ふっかつのつえ';
 const prayer=(mp,maxMp,rng=Math.random)=>{
  const capacity=(maxMp??mp)-mp;
  if(capacity<=0)return {amount:0,broken:false};
- return {amount:Math.min(capacity,20+Math.floor(rng()*11)),broken:rng()<1/8};
+ return {amount:Math.min(capacity,10+Math.floor(rng()*25)),broken:rng()<1/8};
 };
 const HERB='やくそう',dead=row=>!row||!Number.isInteger(row.hp)||row.hp<=0||row.condition==='dead';
 const unable=row=>dead(row)||Number.isInteger(row.battleSleep)||row.battleConfused===true||['sleep','asleep','paralyzed','confused'].includes(row.condition);
@@ -47,9 +56,9 @@ function canEquipTool(actor,name){
 }
 function list(actor,{groups=[],encounterId=null}={}){
  if(unable(actor)||!Array.isArray(actor.items))return [];
- return actor.items.flatMap((name,slot)=>[HERB,RING,REVIVAL,healingStaff].includes(name)?[{id:slot,slot,item:name,label:name,target:'member'}]:name===mirrorStaff&&g.DQ3FieldInventory?.canEquip(name,actor.job)?[{id:slot,slot,item:name,label:name,target:'self'}]:tool(name)&&(unrestrictedTarget(name)?groups.some(a=>a.members.some(v=>!dead(v))):toolGroups(groups,encounterId).length)?[{id:slot,slot,item:name,label:name,target:'enemyGroup',allEnemies:rubiss(name),canEquip:canEquipTool(actor,name),unrestrictedGroup:unrestrictedTarget(name),directIfUnequippable:name===STAFF||Object.hasOwn(groupEffects,name)}]:[]);
+ return actor.items.flatMap((name,slot)=>!eligible(actor,name)?[]:[selfHeal,RING,WING,SAGESTONE].includes(name)?[{id:slot,slot,item:name,label:name,target:'self'}]:Object.hasOwn(allEffects,name)&&groups.some(gr=>gr.members.some(v=>!dead(v)))?[{id:slot,slot,item:name,label:name,target:'self'}]:memberItems.has(name)?[{id:slot,slot,item:name,label:name,target:'member'}]:oneUseGroup.has(name)&&groups.some(gr=>gr.members.some(x=>!dead(x)))?[{id:slot,slot,item:name,label:name,target:'enemyGroup',unrestrictedGroup:true,directIfUnequippable:true}]:name===mirrorStaff&&g.DQ3FieldInventory?.canEquip(name,actor.job)?[{id:slot,slot,item:name,label:name,target:'self'}]:tool(name)&&(unrestrictedTarget(name)?groups.some(a=>a.members.some(v=>!dead(v))):toolGroups(groups,encounterId).length)?[{id:slot,slot,item:name,label:name,target:'enemyGroup',allEnemies:rubiss(name),canEquip:canEquipTool(actor,name),unrestrictedGroup:unrestrictedTarget(name),directIfUnequippable:[STAFF,'いかずちのつえ'].includes(name)||Object.hasOwn(groupEffects,name)}]:[]);
 }
-function targets(party,item){return Array.isArray(party)?party.filter(row=>item===REVIVAL?dead(row):!dead(row)&&Number.isInteger(row.maxHp)&&row.maxHp>=row.hp):[];}
+function targets(party,item){return Array.isArray(party)?party.filter(row=>[REVIVAL,LEAF].includes(item)?dead(row):!dead(row)&&Number.isInteger(row.maxHp)&&row.maxHp>=row.hp):[];}
 function consume(actor,slot){
  actor.items=actor.items.filter((_,i)=>i!==slot);
  if(Array.isArray(actor.equippedSlots))actor.equippedSlots=actor.equippedSlots.filter(i=>i!==slot).map(i=>i>slot?i-1:i);
@@ -59,6 +68,13 @@ function validate({actor,party,slot,itemSlot,targetId,groups,groupId,encounterId
  if(unable(actor))return {ok:false,reason:'actor'};
  if(!Number.isInteger(pick)||pick<0)return {ok:false,reason:'item'};
  const name=actor.items?.[pick];
+ if(!eligible(actor,name))return {ok:false,reason:'not-usable'};
+ if([selfHeal,RING,WING,SAGESTONE].includes(name)&&!equip)return {ok:true,slot:pick,item:name,target:actor};
+ if(oneUseGroup.has(name)&&!equip){
+   const group=groups?.find(gr=>gr.id===groupId&&gr.members.some(x=>!dead(x)));
+   return group?{ok:true,slot:pick,item:name,group}:{ok:false,reason:'target'};
+ }
+ if(Object.hasOwn(allEffects,name)&&!equip)return groups?.some(gr=>gr.members.some(v=>!dead(v)))?{ok:true,slot:pick,item:name}: {ok:false,reason:'target'};
  if(name===mirrorStaff)return !equip&&g.DQ3FieldInventory?.canEquip(name,actor.job)?{ok:true,slot:pick,item:name}:{ok:false,reason:'not-usable'};
  if(tool(name)){
    if(equip&&!canEquipTool(actor,name))return {ok:false,reason:'not-equippable'};
@@ -66,7 +82,7 @@ function validate({actor,party,slot,itemSlot,targetId,groups,groupId,encounterId
    const group=(equip||unrestrictedTarget(name)?groups?.filter(a=>a.members.some(v=>!dead(v))):toolGroups(groups,encounterId))?.find(a=>a.id===groupId);
    return group?{ok:true,slot:pick,item:name,group,equip}:{ok:false,reason:'target'};
  }
- if(equip||![HERB,RING,REVIVAL,healingStaff].includes(name))return {ok:false,reason:'item'};
+ if(equip||!memberItems.has(name))return {ok:false,reason:'item'};
  const target=targets(party,name).find(r=>r.id===targetId);
  return target?{ok:true,slot:pick,target,item:name}:{ok:false,reason:'target'};
 }
@@ -77,12 +93,50 @@ function use(input={}){
    return check;
  }
  const rng=input.rng??Math.random;
+ const failed=()=>emit('effect',{actor:actor.id,lines:['しかし　こうかが　なかった！']});
+ if(check.item===SAGESTONE){
+   emit('item',{actor:actor.id,name:SAGESTONE});
+   for(const target of (input.party||[]).filter(x=>!dead(x))){
+    const amount=Math.max(0,Math.min(target.maxHp-target.hp,75+Math.floor(rng()*20)));
+    target.hp+=amount;emit('effectHeal',{actor:actor.id,target:target.id,amount,remainingHp:target.hp});
+   }
+   return {ok:true,item:SAGESTONE};
+ }
+ if(check.item===WING){
+   emit('item',{actor:actor.id,name:WING});
+   if(!input.allowBattleReturn){failed();return {ok:true,item:WING};}
+   consume(actor,check.slot);return {ok:true,item:WING,departure:'wing'};
+ }
+ if(oneUseGroup.has(check.item)){
+   const name=check.item,live=check.group.members.filter(x=>!dead(x));
+   consume(actor,check.slot);emit('item',{actor:actor.id,name});
+   if(name===POWDER){
+     const out=g.DQ3BattleSpells?.castItem({caster:actor,groups:[check.group],groupId:check.group.id,spellId:'medapani',rng,round:input.round,emit,physicalItem:true});
+     return {ok:out?.ok===true,item:name};
+   }
+   const m=g.DQ3MedalCombat;
+   if(name===WATER){
+     const u=live[Math.floor(rng()*live.length)];
+     if(!m?.banishable(u,rng)){failed();return {ok:true,item:name};}
+     const damage=14+Math.floor(rng()*20);
+     u.hp=Math.max(0,u.hp-damage);emit('effectDamage',{actor:actor.id,target:u.id,damage,remainingHp:u.hp});
+     if(!u.hp){u.condition='dead';emit('knockout',{actor:u.id});}
+   }else{
+     let hit=false;
+     for(const u of live)if(!m?.boss(u)&&u.agility>0){
+       u.battleBaseAgility??=u.agility;
+       const gain=-u.agility;u.agility=0;hit=true;emit('spell-buff',{actor:actor.id,target:u.id,stat:'agility',amount:gain});
+     }
+     if(!hit)failed();
+   }
+   return {ok:true,item:name};
+ }
  const useEffect=(spell)=>emit('item',{actor:actor.id,name:check.item,spell,itemMagic:true});
- if(!check.equip&&(Object.hasOwn(groupEffects,check.item)||check.item===healingStaff)){
-   const spellId=groupEffects[check.item]??'behoimi';
+ if(!check.equip&&(Object.hasOwn(groupEffects,check.item)||Object.hasOwn(allEffects,check.item)||[healingStaff,selfHeal].includes(check.item))){
+   const spellId=groupEffects[check.item]??allEffects[check.item]??'behoimi';
    useEffect(spellId);
-   const cast=g.DQ3BattleSpells?.castItem({caster:actor,groups:check.group?[check.group]:[],groupId:check.group?.id,party:input.party,
-     targetId:check.target?.id,spellId,rng,round:input.round,emit});
+   const cast=g.DQ3BattleSpells?.castItem({caster:actor,groups:check.group?[check.group]:input.groups,groupId:check.group?.id,party:check.item===selfHeal?[actor]:input.party,
+     targetId:check.target?.id,spellId,rng,round:input.round,emit,nativeResistance:input.nativeResistance,nativeSupport:input.nativeSupport});
    return {ok:cast?.ok===true,item:check.item,affected:cast?.affected??[]};
  }
  if(check.item===mirrorStaff){
@@ -93,7 +147,7 @@ function use(input={}){
    return {ok:true,item:check.item,affected:out?.affected??[]};
  }
  if(tool(check.item)){
-   const name=check.item,staff=name===STAFF,spell=staff?'begirama':'bagicross';
+   const name=check.item,staff=[STAFF,'いかずちのつえ'].includes(name),spell=staff?'begirama':'bagicross';
    if(check.equip){
      const inv=g.DQ3FieldInventory,known=Array.isArray(actor.equippedSlots)?actor.equippedSlots:[];
      const old=known.find(i=>inv.iteminfo(actor.items[i])?.[0]===0);
@@ -135,6 +189,15 @@ function use(input={}){
    return {ok:true,item:name};
  }
  const {slot,target,item}=check;
+ if([LEAF,ANTIDOTE,MOON].includes(item)){
+   emit('item',{actor:actor.id,target:target.id,name:item});
+   if(item!==LEAF&&target.condition!==(item===ANTIDOTE?'poison':'paralyzed')){failed();return {ok:true,item};}
+   consume(actor,slot);
+   target.condition='normal';
+   if(item===LEAF){target.hp=target.maxHp;delete target.battleSleep;delete target.battleConfused;delete target.battleSeal;}
+   emit('spell-status',{actor:actor.id,target:target.id,condition:item===LEAF?'revived':'normal',status:item===LEAF?'revived':'cured',remainingHp:target.hp});
+   return {ok:true,item};
+ }
  if(item===RING||item===REVIVAL){
    emit('item',{actor:actor.id,target:target.id,name:item});
    if(item===RING){

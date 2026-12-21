@@ -35,6 +35,10 @@ function apply({s,caster,u,rng,notify=()=>{},emit=()=>{}}){
  switch(s.effect){
   case 'deathSingle':case 'deathGroup':case 'banishSingle':case 'banishGroup':{
    const banished=s.effect.startsWith('banish');
+   if(!banished){
+    const block=globalThis.DQ3MedalCombat?.protectDeath(u,s.id,rng);
+    if(block){notify('effect',u,{lines:[block==='stone'?'いのちのいしが　くだけちった！':u.name+'は　しななかった！']});return true;}
+   }
    u.hp=0;
    if(banished){u.fled=true;notify('spell-banish',u,{status:'banished',remainingHp:0});}
    else {u.condition='dead';notify('spell-death',u,{status:'dead',remainingHp:0});}
