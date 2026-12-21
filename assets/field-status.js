@@ -86,8 +86,8 @@ function create(cfg={}){
   const books=g.DQ3GrowthBooks;
   if(books&&typeof cfg.getGrowthRates==='function'){
    const rates=cfg.getGrowthRates(a.id);
-   const ranks=books.displayRanks(a.careerGrowthJob||a.job,rates);
-   detailPages.push({type:'growth',title:'せいちょう',rows:books.labels.map((label,i)=>({label,stars:ranks[i],bonus:rates?.[i]??0})),i:0,total:1});
+   const ranks=books.displayRanks(a.job,rates);
+   detailPages.push({type:'growth',title:'せいちょう',rows:books.labels.map((label,i)=>({label,stars:ranks[i],bonus:rates?.[i]??0})),remark:books.temperament(ranks),i:0,total:1});
   }
   if(masteryEnabled){
    const pages=groups(mastery(p),6);
@@ -213,6 +213,7 @@ function create(cfg={}){
      t(active.rank>=8?'さいこうランク':active.nextWins==null?'つぎ：－':'つぎまで：'+fmt(active.nextWins,5),48,184);
     }
    }else if(phase==='growth'){
+    t('ほん',184,48);
     v.rows.forEach(({label,stars,bonus},i)=>{
      const y=72+16*i;t(label,48,y);
      for(let j=0;j<5;j++)star(ctx,128+j*8,y,j<stars);
@@ -222,7 +223,7 @@ function create(cfg={}){
       t(fmt(Math.abs(bonus),2)+'%',184,y);
      }
     });
-    t('みぎは　ほんの　ほせい',48,192);
+    t(v.remark,48,192);
    }else v.rows.forEach((label,i)=>{
     const x=48+Math.floor(i/ABILITY_ROWS)*88,y=64+(i%ABILITY_ROWS)*16;
     t(Array.from(label).slice(0,ABILITY_LABEL).join(''),x,y);

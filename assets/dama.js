@@ -33,6 +33,16 @@ const choices=(row,hdJobs=false,mastery={})=>{
   ...Object.keys(api.hiddenItems).filter(k=>licenses.includes(k)||row.items?.includes(api.hiddenItems[k]))];
 };
 const half=n=>Math.max(0,Math.floor((Number(n)||0)/2));
+function resetStats(row,next){
+ const s0=row.stats||row,stats={...s0};
+ for(const n of ['str','agi','vit','int','luck','maxHp','maxMp','mp'])stats[n]=half(s0[n]);
+ if(extra.includes(next)||advanced.includes(next)){
+  const starter=g.DQ3Levels?.sample(next,1)?.[6]||0;
+  stats.maxMp=Math.max(stats.maxMp,starter);stats.mp=Math.min(stats.maxMp,Math.max(stats.mp,starter));
+ }
+ stats.maxHp=Math.max(1,stats.maxHp);stats.hp=stats.maxHp;stats.exp=0;stats.attack=stats.str;stats.defense=half(stats.agi);
+ return stats;
+}
 function promote(row,next,known=[],hdJobs=false,mastery={}){
  const blocked=reject(row,mastery);if(blocked)return {ok:false,messageId:blocked};
  if(next===row.job)return {ok:false,messageId:582};
@@ -48,22 +58,17 @@ function promote(row,next,known=[],hdJobs=false,mastery={}){
   hand.equippedSlots=hand.equippedSlots.filter(i=>inv.canEquip(hand.items[i],next));hand.equipment=hand.equippedSlots.map(i=>hand.items[i]);
   const uniq=x=>[...new Set(x.filter(k=>typeof k==='string'&&k.length<=24))].slice(0,64);
   const {spells,...record}=hand;
-  return {ok:true,consume:!!item,record:{...record,job:next,jobChanged:true,vocationLicenses:licenses,
-    careerGrowthJob:row.careerGrowthJob||row.job,retainedSpells:uniq([...(row.retainedSpells||[]),...known]),
+  const reset=row.id==='hero'?{}:{level:1,stats:resetStats(row,next),equipment:[],equippedSlots:[]};
+  return {ok:true,consume:!!item,record:{...record,...reset,job:next,jobChanged:true,vocationLicenses:licenses,
+    careerGrowthJob:next,retainedSpells:uniq([...(row.retainedSpells||[]),...known]),
     careerSpells:uniq([...(row.careerSpells||[]),...(mastery.learned||[])])}};
  }
- const s0=row.stats||row,stats={...s0};
- for(const n of ['str','agi','vit','int','luck','maxHp','maxMp','mp'])stats[n]=half(s0[n]);
- if(extra.includes(next)||advanced.includes(next)){
-  const starter=g.DQ3Levels?.sample(next,1)?.[6]||0;
-  stats.maxMp=Math.max(stats.maxMp,starter);stats.mp=Math.min(stats.maxMp,Math.max(stats.mp,starter));
- }
- stats.hp=stats.maxHp;stats.exp=0;stats.attack=stats.str;stats.defense=half(stats.agi);
+ const stats=resetStats(row,next);
  const items=[...(row.items||[])],consume=next==='sage'&&row.job!=='jester';
  if(consume)items.splice(items.indexOf(BOOK),1);
  const retainedSpells=row.job==='jester'?[]:[...new Set([...(row.retainedSpells||[]),...(row.spells||[]),...known].filter(x=>typeof x==='string'))];
  const {spells,...base}=row;
- return {ok:true,consume,record:{...base,id:row.id,job:next,level:1,stats,items,equipment:[],equippedSlots:[],jobChanged:true,retainedSpells}};
+ return {ok:true,consume,record:{...base,id:row.id,job:next,careerGrowthJob:next,level:1,stats,items,equipment:[],equippedSlots:[],jobChanged:true,retainedSpells}};
 }
 function create(cfg){
  let mode='closed',cursor=0,page=0,id=null,target=null,next=null,pages=[],after;
@@ -101,7 +106,7 @@ function create(cfg){
    case 'welcome': return cursor?refused(587):set('member',578);
    case 'member': {target=rows[cursor]?.[0];const n=reject(row(),mastery());return n?refused(n):set('job',581);}
    case 'job': next=rows[cursor]?.[0];return next===row()?.job?refused(582):set('confirm',583);
-   case 'confirm': return cursor?refused(587):cfg.mastery===true?commit():set('reset',584);
+   case 'confirm': return cursor?refused(587):target==='hero'&&cfg.mastery===true?commit():set('reset',584);
    case 'reset': return cursor?refused(587):commit();
   }
  }
