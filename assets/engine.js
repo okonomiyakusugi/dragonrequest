@@ -430,7 +430,7 @@
       const career=masteryLive()?s.heroCareer:null;
       const calc=globalThis.DQ3FieldInventory?.equipmentBonuses,heroJob=debugActor('hero')?.job||career?.job||'hero';
       if(calc){
-        const e=calc(equipment,heroJob);status.agi=Math.min(255,status.agi+(e.agility??0));status.int=Math.min(255,status.int+(e.intelligence??0));status.attack=Math.max(0,c[0]+e.attack+(s.checkpoint&&!s.checkpointKit?32:0));status.defense=Math.floor(status.agi/2)+e.defense+(s.checkpoint&&!s.checkpointKit?34:0);
+        const e=calc(equipment,heroJob);status.agi=Math.min(255,status.agi+(e.agility??0));status.int=Math.min(255,status.int+(e.intelligence??0));status.vit=Math.min(255,status.vit+(e.vitality??0));status.attack=Math.max(0,c[0]+e.attack+(s.checkpoint&&!s.checkpointKit?32:0));status.defense=Math.floor(status.agi/2)+e.defense+(s.checkpoint&&!s.checkpointKit?34:0);
       }else{status.attack=c[0]+12+(s.checkpoint&&!s.checkpointKit?32:0);status.defense=11+Math.floor((c[1]-6)/2)+(s.checkpoint&&!s.checkpointKit?34:0);}
       if(s.checkpointId==='zoma'&&!debugActor('hero')){if(!s.checkpointKit){status.attack=258;status.defense=190;}status.agi=180;status.maxHp=Math.max(s.hp,720);status.maxMp=Math.max(s.mp,144);}
       const hero={id:'hero',name:h?.name||'ああああ',job:heroJob,sex:h?.sex||'male',level:heroLevel(),
@@ -445,7 +445,7 @@
         const a=v.roster.find(x=>x.id===id), stats={...a.stats};
         if(Number.isFinite(stats.agi))stats.agi=bangleAgi(stats.agi,a);
         if(calc&&(!s.checkpoint||s.checkpointKit)){
-          const native=calc(a.equipment||[],a.job);stats.agi=Math.min(255,(stats.agi||0)+(native.agility??0));stats.int=Math.min(255,(stats.int||0)+(native.intelligence??0));stats.attack=Math.max(0,(stats.str??stats.attack??0)+native.attack);
+          const native=calc(a.equipment||[],a.job);stats.agi=Math.min(255,(stats.agi||0)+(native.agility??0));stats.int=Math.min(255,(stats.int||0)+(native.intelligence??0));stats.vit=Math.min(255,(stats.vit||0)+(native.vitality??0));stats.attack=Math.max(0,(stats.str??stats.attack??0)+native.attack);
           stats.defense=Math.floor((stats.agi||0)/2)+native.defense;
         }
         const spells=nativeSpellBook({...a,...stats});
@@ -3460,6 +3460,32 @@
       return npcs().some(n=>n.id==='nord'&&campaign?.actorOnDisplayPlane(s.room,n,s.quest,s)!==false&&
         (n.x===x&&n.y===y||x===39&&y===5&&s.dir==='down'&&n.x===39&&n.y===6));
     }
+    function pachisiClaims(){return globalThis.DQ3Pachisi?.claims(s.pachisiClaims)||[];}
+    function markPachisi(id){s.pachisiClaims=globalThis.DQ3Pachisi?.claims([...pachisiClaims(),id]);}
+    function awardPachisi(name,id=null){
+      if(id!==null&&pachisiClaims().includes(id))return 'already';
+      if(name==='せかいじゅのは'&&ownsFieldItem(name))return false;
+      const rows=fieldParty(),owner=rows.find(row=>row.items.length<8);
+      if(owner){owner.items.push(name);if(!applyFieldParty(rows))return false;}
+      else{
+        const got=addonBag&&reserve?.receive(s.reserveBag,name,{allowImportant:true});
+        if(!got?.ok)return false;
+        s.reserveBag=got.bag;
+      }
+      if(id!==null)markPachisi(id);
+      return true;
+    }
+    function pachisiTreasure(){
+      const item=roadShrine?.rewards?.[s.room];
+      if(!item||comparisonOnly||s.checkpoint)return false;
+      const [dx,dy]=D[s.dir];
+      if(s.x+dx!==item.x||s.y+dy!==item.y)return false;
+      const result=awardPachisi(item.item,item.id);
+      if(result==='already')fieldNotice(['たからばこは　からっぽだ。']);
+      else if(!result)fieldNotice(['もちものが　いっぱいだ。']);
+      else fieldNotice(['たからばこを　あけた！',item.item+'を','てにいれた！'],null,'chest-open',0);
+      return true;
+    }
     function pachisiCounter(x,y){
       const game=globalThis.DQ3Pachisi, venue=roadShrine?.venues?.[s.room];
       const p=venue?.pachisi??(s.room===roadShrine?.id?roadShrine.pachisi:null),course=venue?.course??1,def=game?.course(course);
@@ -3468,22 +3494,8 @@
       const foyer=claimId('foyer');
       const rollLabel=def?String(def.count).replace(/[0-9]/g,n=>'０１２３４５６７８９'[n]):'１０';
       const inv=globalThis.DQ3FieldInventory;
-      const saved=()=>game.claims(s.pachisiClaims);
-      const claimed=id=>saved().includes(id);
-      const mark=id=>{s.pachisiClaims=game.claims([...saved(),id]);};
-      const award=(name,id=null)=>{
-        if(id!==null&&claimed(id))return 'already';
-        if(name==='せかいじゅのは'&&holding(name))return false;
-        const rows=fieldParty(),owner=rows.find(row=>row.items.length<8);
-        if(owner){owner.items.push(name);if(!applyFieldParty(rows))return false;}
-        else{
-          const got=addonBag&&reserve?.receive(s.reserveBag,name,{allowImportant:true});
-          if(!got?.ok)return false;
-          s.reserveBag=got.bag;
-        }
-        if(id!==null)mark(id);
-        return true;
-      };
+      const claimed=id=>pachisiClaims().includes(id);
+      const mark=markPachisi,award=awardPachisi;
       const holding=name=>fieldParty().some(row=>row.items.includes(name))||!!reserve?.restore(s.reserveBag)?.some(r=>r.item===name&&r.count>0);
       const payTicket=()=>{
         if(holding('ゴールドパス'))return true;
@@ -3513,8 +3525,9 @@
         const show=()=>{fieldPanel=panel;s.mode='fieldPanel';emit();};
         const flow=game.create({
           actor,gold:()=>s.gold,money,claimed,rng:opt.pachisiRandom??Math.random,sound,
-          item:award,mark,keyPrizes:()=>claimSet(['いのちのゆびわ','グリンガムのむち'],'key').state,
+          item:award,mark,keyPrizes:()=>{mark('4:key-room');return 'room';},
           goal:()=>{
+            if(course===4){mark('4:cleared');return 'room';}
             if(def){mark(claimId('cleared'));return claimSet(def.prizes,'prize').state;}
             if(claimed('goal-gold')&&claimed('goal-sword'))return 'claimed';
             if(!claimed('goal-gold')){money(500);mark('goal-gold');}
@@ -3537,13 +3550,13 @@
           stat:(key,n)=>{
             const a=actor(),before=merchantSeedValue(actorId,key);
             if(!a||!Number.isInteger(before))return false;
-            const after=Math.max(1,Math.min(255,before+n)),delta=after-before;
+            const after=Math.max(1,Math.min(key==='maxHp'?Math.max(999,before):255,before+n)),delta=after-before;
             if(actorId==='hero'){
-              const mods=globalThis.DQ3FieldStatItems.restore(s.heroSeedMods);mods[key]=(mods[key]||0)+delta;s.heroSeedMods=mods;
+              const mods=globalThis.DQ3FieldStatItems.restore(s.heroSeedMods);mods[key]=(mods[key]||0)+delta;s.heroSeedMods=mods;if(key==='maxHp')s.hp=Math.min(s.hp,after);
             }else{
               const team=guild.snapshot(),r=team.roster.find(row=>row.id===actorId);
               if(r){
-                r.stats[key]=after;
+                r.stats[key]=after;if(key==='maxHp')r.stats.hp=Math.min(r.stats.hp,after);
                 if(key==='str')r.stats.attack=Math.max(0,(r.stats.attack??before)+delta);
                 if(key==='agi')r.stats.defense=Math.max(0,(r.stats.defense??(before>>1))+(after>>1)-(before>>1));
                 setGuild(team);
@@ -3595,12 +3608,18 @@
               if(!startBattle(encounter,null,outcome=>{show();finish(outcome);},actorId)){show();finish('defeated');}
             });return true;
           },
-          close:()=>{clearInputs();closeFieldPanel(false);s.goal='すごろくを　おえた';emit();}
+          close:prize=>{
+            clearInputs();closeFieldPanel(false);s.goal='すごろくを　おえた';emit();
+            if(course===4&&prize){
+              const to=roadShrine?.prizeRoom?.(prize);
+              if(to)crossMap(to,maps[to].spawn,'up');
+            }
+          }
         },course);
         panel={kind:'pachisi',api:{...flow,draw:()=>flow.draw(c,fieldPaint())}};
         clearInputs();show();flow.open();
       };
-      if(def&&claimed(claimId('cleared'))){
+      if(def&&course!==4&&claimed(claimId('cleared'))){
         const pending=claimSet(def.prizes,'prize');
         if(pending.received.length){
           say('pachisi-prize',null,pending.received.map(name=>[name+'を','うけとった！']));return true;
@@ -3927,7 +3946,7 @@
           else if(menu===2)openFieldPanel('status');
           else if(menu===3)openFieldPanel('items');
           else if(menu===4)openFieldPanel('equip');
-          else if(menu===5){if(!openRomariaSlot()&&!isisPrayerSearch()&&!doQuest('search')){
+          else if(menu===5){if(!pachisiTreasure()&&!openRomariaSlot()&&!isisPrayerSearch()&&!doQuest('search')){
            const script=campaign?.data.messages||{};
            const lines=[...(script[327]||[['ああああは　あしもとを　しらべた。']]),...(script[326]||[['しかし　なにも　みつからなかった！']])];
            say('emptySearch',null,lines);
@@ -4145,7 +4164,12 @@
             if(s.complete&&!s.aboard){
               const party=fieldParty(),phases={},previous=s.medalBikiniSteps||{};let healed=false;
               for(const a of party){
-                if(a.hp<=0||!a.equipment.includes('しんぴのビキニ'))continue;
+                if(a.hp<=0)continue;
+                if(a.equipment.includes('いのちのゆびわ')){
+                  if(a.hp<a.maxHp){a.hp++;healed=true;}
+                  continue;
+                }
+                if(!a.equipment.includes('しんぴのビキニ'))continue;
                 const step=((previous[a.id]||0)+1)%5;
                 phases[a.id]=step;
                 if(step===0&&a.hp<a.maxHp){a.hp++;healed=true;}
@@ -4397,7 +4421,7 @@
         } else if(bg&&!luidaInside()&&!campaign?.rooms[s.room]&&roofView()?.zone&&nativeData()?.image)
           globalThis.DQ3Interiors?.paint(c,bg,roofView(),camx,camy,nativeTile);
         else if(bg&&campaign?.rooms[s.room])campaign.draw(c,bg,s.room,camx,camy,s.quest,s);
-        else if(bg&&roadShrine?.rooms[s.room])roadShrine.draw(c,bg,camx,camy,s.room);
+        else if(bg&&roadShrine?.rooms[s.room])roadShrine.draw(c,bg,camx,camy,s.room,pachisiClaims());
         else if(bg&&worldLayer(s.room)){
           const grid=s.room==='lower'?lowerWorld:ext?.surface;
           grid?.draw(c,bg,camx,camy,(x,y)=>fieldTile(s.room,x,y));
