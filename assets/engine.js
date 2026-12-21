@@ -794,7 +794,7 @@
     function beginScreenCut(kind,arrive,after,defeatMusic=false){
       if(!fxEnabled||screenCut){arrive();after?.();return;}
       let old=null;
-      if(!reducedMotion){try{old=document.createElement('canvas');old.width=256;old.height=240;old.getContext('2d').drawImage(canvas,0,0);}catch{old=null;}}
+      if(!reducedMotion&&kind!=='gaiaEruption'){try{old=document.createElement('canvas');old.width=256;old.height=240;old.getContext('2d').drawImage(canvas,0,0);}catch{old=null;}}
       const mapCue=transitionFx.mapCues?.[kind];
       screenCut={kind,arrive,after,defeatMusic,age:0,old,music:defeatMusic?[reducedMotion?4:86,'castle']:mapCue?[reducedMotion?1:mapCue[1],mapCue[2]]:null};inputs.length=0;emit();
     }
@@ -2023,6 +2023,10 @@
       if(r.blocked){opt.onBlocked?.(s.dir,state());return true;}
       if(r.full){
         say('questFull',null,[['これいじょう　どうぐを','もてない。']]);return true;
+      }
+      if(r.eruption){
+        const args=owner==='reserve'?{owner,reserveStoryItem:bagItem}:{owner};
+        beginScreenCut('gaiaEruption',()=>doQuest(r.after,args));return true;
       }
       if(r.animation){sealCut={age:0,owner,item:bagItem};s.goal='ふういんを　とく';}
       const ids=(Array.isArray(r.message)?r.message:[r.message]).filter(i=>!(extra.spellDoor&&i===339));
@@ -4083,6 +4087,7 @@
         if(q.kind==='najimi-fall'&&q.age===(reducedMotion?1:16))sound('giaga-drop');
         if(q.kind==='giagaDrop'&&q.age===(reducedMotion?1:8))sound('giaga-drop');
         if(q.kind==='travelDoor'&&q.age===transitionFx.travelDoorCueAt(reducedMotion))sound('travel-door');
+        if(q.kind==='gaiaEruption'&&q.age===globalThis.DQ3GaiaEruption?.soundAt)sound('gaia-eruption');
         if(q.kind==='battle'&&q.age===transitionFx.battleMusicAt(reducedMotion)||q.music&&q.age===q.music[0])emit();
         if(q.age===transitionFx.arrival(q.kind,reducedMotion))q.arrive();
         if(q.age>=transitionFx.frames(q.kind,reducedMotion)){screenCut=null;q.after?.();emit();}
@@ -4594,6 +4599,7 @@
         }
       }
       if(sceneLook.dark){c.fillStyle=`rgba(0,0,0,${sceneLook.dark})`;c.fillRect(0,0,256,240);}
+      if(screenCut?.kind==='gaiaEruption')globalThis.DQ3GaiaEruption?.paint(c,screenCut.age,reducedMotion);
       if(effect&&screenCut.kind==='travelDoor'&&effect.wave){
         // Draw the new field normally, then use a reusable untouched copy
         // so each horizontal strip samples the correct, unwarped pixel row.
