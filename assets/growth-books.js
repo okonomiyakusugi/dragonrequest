@@ -23,11 +23,24 @@ function restoreRecord(raw,ids){
  for(const id of ids){const row=rates(raw,id);if(row.some(Boolean))out[id]=row;}
  return out;
 }
-const stars=n=>clamp(n)<0?1:clamp(n)>0?3:2;
+// Show a job's normal growth tendency, compared using the same level range.
+const referenceJobs=['hero','warrior','fighter','mage','cleric','merchant','jester','sage'];
+function displayRanks(job,row){
+ const curve=g.DQ3Levels;
+ if(!curve)return ZERO.map(()=>3);
+ const baseline=curve.gain(job,1,30);
+ const pool=referenceJobs.map(j=>curve.gain(j,1,30));
+ const bonuses=restore(row);
+ return labels.map((_,i)=>{
+  const max=Math.max(1,...pool.map(x=>x[i]));
+  const ratio=baseline[i]*(1+bonuses[i]/100)/max;
+  return 1+[.18,.38,.57,.83].filter(bound=>ratio>=bound).length;
+ });
+}
 function plan(row,name){
  const effect=lookup(name);if(!effect)return null;
  const prior=restore(row),next=prior.map((n,i)=>clamp(n+effect[i]));
- return {next,changes:labels.map((label,i)=>({label,delta:next[i]-prior[i],before:stars(prior[i]),after:stars(next[i])})).filter(r=>r.delta!==0)};
+ return {next,changes:labels.map((label,i)=>({label,delta:next[i]-prior[i]})).filter(r=>r.delta!==0)};
 }
 function growth(deltas,row,byte){
  const bonuses=restore(row);if(!bonuses.some(Boolean))return deltas;
@@ -41,6 +54,6 @@ function reward(course,claimed,rng){
  if(course>=4&&!claimed&&rng()<0.25)return rare;
  return ordinary[Math.max(0,Math.min(ordinary.length-1,Math.floor(rng()*ordinary.length)))];
 }
-const api=Object.freeze({labels,effects,rare,rareClaim,ordinary,rates,lookup,restoreRecord,plan,stars,growth,reward});
+const api=Object.freeze({labels,effects,rare,rareClaim,ordinary,rates,lookup,restoreRecord,plan,displayRanks,growth,reward});
 g.DQ3GrowthBooks=api;if(typeof module!=='undefined')module.exports=api;
 })(globalThis);
