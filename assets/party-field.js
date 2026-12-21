@@ -5,7 +5,9 @@ const D={up:[0,-1],right:[1,0],down:[0,1],left:[-1,0]};
 const p=(s)=>({room:s.room,x:s.x,y:s.y,dir:D[s.dir]?s.dir:'down'});
 const facing=(a,b)=>a.x<b.x?'right':a.x>b.x?'left':a.y<b.y?'down':a.y>b.y?'up':a.dir;
 const down=a=>a&&((Number.isFinite(a.hp)&&a.hp<=0)||a.condition==='dead'||a.status==='dead');
-const spriteFor=a=>down(a)?'coffin':!a||a.job==='hero'||a.job==='vocation-hero'?'hero':'party:'+(g.DQ3JobMastery?.sprite(a.job)||a.job)+':'+(a.sex==='female'?'female':'male');
+const jobSprite=a=>!a||a.job==='hero'||a.job==='vocation-hero'?'hero':'party:'+(g.DQ3JobMastery?.sprite(a.job)||a.job)+':'+(a.sex==='female'?'female':'male');
+const outfitKey='bikini:';
+const spriteFor=a=>down(a)?'coffin':a?.equipment?.includes('しんぴのビキニ')?outfitKey+jobSprite(a):jobSprite(a);
 // Native 16x16 coffin poses; the horizontal counterpart mirrors the side art.
 const coffinPalette=['#ffd1c7','#ffffff','#00882c'];
 const coffinPoses={
@@ -68,9 +70,26 @@ function create(){
 const sprites=Object.create(null);
 function load(art){Object.assign(sprites,art);}
 const data=Object.create(null);
+const beachColors={s:'#ffd1c7',p:'#d70a68',w:'#ffffff'};
+const bikiniBody={
+ down:['ssppwppss','s sppps s','s  sss  s','   pwp   ','  ppppp  ','   s s   ','   s s   '],
+ up:  ['ssppwppss','s  ppp  s','s  sss  s','   pwp   ','  ppppp  ','   s s   ','   s s   '],
+ right:['  sspwss ','  s spp  ','   sss   ','   spp   ','  ppp    ','   s s   ','   s s   ']
+};
+function drawBikini(ctx,dir,phase,x,y){
+ const mirror=dir==='left';
+ const rows=bikiniBody[mirror?'right':dir]||bikiniBody.down;
+ rows.forEach((row,j)=>{
+  for(let i=0;i<row.length;i++){
+   const color=beachColors[row[i]];
+   if(color){ctx.fillStyle=color;const step=j===6&&((i===3)===!!phase)?1:0;ctx.fillRect(x+4+(mirror?8-i:i),y+8+j+step,1,1);}
+  }
+ });
+}
 function draw(ctx,n,x,y){
  if(!n||!ctx)return false;
- const poses=sprites[n.sprite]||sprites[n.sprite?.replace(/:female$/,':male')];
+ const dressed=n.sprite?.startsWith(outfitKey),name=dressed?n.sprite.slice(outfitKey.length):n.sprite;
+ const poses=sprites[name]||sprites[name?.replace(/:female$/,':male')]||(dressed?sprites['party:fighter:female']:null);
  const pose=n.sprite==='coffin'?(coffinPoses[n.dir]||coffinPoses.down):(poses?.[n.dir]||poses?.down)?.[n.phase&1];
  if(!pose)return false;
  const [packed,palette]=pose;
@@ -78,10 +97,11 @@ function draw(ctx,n,x,y){
  const wide=packed.startsWith('4:');
  if(!data[key])data[key]=g.atob(wide?packed.slice(2):packed);
  const bin=data[key];x=Math.round(x);y=Math.round(y);
- for(let i=0;i<256;i++){
+ for(let i=0;i<(dressed?128:256);i++){
   const v=wide?(bin.charCodeAt(i>>1)>>(4-(i&1)*4)&15):(bin.charCodeAt(i>>2)>>(6-(i&3)*2)&3);
   if(v){ctx.fillStyle=palette[v-1];ctx.fillRect(x+(i&15),y+(i>>4),1,1);}
  }
+ if(dressed)drawBikini(ctx,n.dir,n.phase&1,x,y);
  return true;
 }
 const api=Object.freeze({create,draw,spriteFor,down,order,load});

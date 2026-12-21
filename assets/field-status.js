@@ -6,12 +6,30 @@ const JOBS={hero:'ゆうしゃ',warrior:'せんし',fighter:'ぶとうか',mage:
 const symbols={hero:'ゆ',warrior:'せ',fighter:'ぶ',mage:'ま',cleric:'そ',merchant:'し',jester:'あ',sage:'け','monster-wrangler':'ま',thief:'と'};
 const known=['str','agi','vit','int','luck','hp','mp','maxHp','maxMp','attack','defense','exp'];
 const fmt=(v,n)=>typeof v==='number'&&Number.isFinite(v)?String(Math.max(0,Math.trunc(v))).replace(/[0-9]/g,c=>'０１２３４５６７８９'[c]).padStart(n,'　'):'－'.padStart(n,'　');
+// HD-2D personality multipliers projected onto the five FC base stats.
+const medalTraits=Object.freeze({
+ 'ちからのゆびわ':['ちからじまん',130,80,100,70,80],
+ 'インテリめがね':['ずのうめいせき',95,100,100,130,90],
+ 'はやてのリング':['すばしっこい',90,120,90,100,80],
+ 'パワーベルト':['タフネス',120,90,140,80,70],
+ 'しっぷうのバンダナ':['でんこうせっか',100,140,100,100,100],
+ 'ガーターベルト':['セクシーギャル',110,120,110,110,120]
+});
+const medalTrait=(items=[])=>items.map(i=>Object.hasOwn(medalTraits,i)?medalTraits[i]:null).find(Boolean);
+function medalGrowth(deltas,items,byte){
+ const trait=medalTrait(items);if(!trait)return deltas;
+ const [_,str,agi,vit,int,luck]=trait;
+ return deltas.map((d,i)=>{
+  const x=d*[str,agi,vit,int,luck,vit,int][i],tail=x%100;
+  return Math.floor(x/100)+(tail>0&&byte()*100<tail*256?1:0);
+ });
+}
 const title=p=>Array.from(String(p?.name||'')).slice(0,4).join('');
 const width=n=>Math.max(64,16*Math.ceil((16+n*40)/16));
 function members(party=[]){
  return party.slice(0,4).filter(p=>p&&p.id).map(p=>{
   const stats=Object.fromEntries(known.map(k=>[k,p.stats?.[k]??p[k]??null]));
-  return {...p,name:title(p),stats};
+  return {...p,name:title(p),stats,personality:medalTrait(p.equipment)?.[0]??null};
  });
 }
 // FC strength has four gear rows. Accessories still live in the
@@ -223,6 +241,7 @@ function create(cfg={}){
   }
   if(phase==='detail'&&a){
    const s=a.stats;
+   if(a.personality){w(32,16,128,32);t('せいかく：'+a.personality,40,32);}
    w(...box.gold);t('G',168,32);t(fmt(api.gold?.()??cfg.getGold?.(),5),176,32);
    w(...box.detail,a.name);t(JOBS[a.job]||a.job||'？',56,64);
    t('せいべつ：'+(a.sex==='female'?'おんな':'おとこ'),40,80);
@@ -250,7 +269,7 @@ function create(cfg={}){
  }
  return Object.freeze({input,open,view,draw,close});
 }
-const api=Object.freeze({create,drawHud,labels,members,width,equipmentLines});
+const api=Object.freeze({create,drawHud,labels,members,width,equipmentLines,medalGrowth,medalPersonality:item=>Object.hasOwn(medalTraits,item)?medalTraits[item][0]:null});
 g.DQ3FieldStatus=api;
 if(typeof module!=='undefined')module.exports=api;
 })(globalThis);

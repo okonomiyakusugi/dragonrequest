@@ -34,7 +34,7 @@ function createModel(cfg){
  const debugEnabled=cfg.debugSkillsEnabled===true,fighterEnabled=cfg.fighterSkills===true,skillAPI=(debugEnabled||fighterEnabled)?g.DQ3_WAR_RESEARCH:null,flinch=new Set(),hdSand=new Set(),fighterDodge=new Map(),warriorCharge=new Map();
  const party=cfg.party.map(clone),gr=cfg.groups[0],enemy={...catalog[gr.id],...gr.members[0],side:'enemy'};
  const spellRules=typeof rule.spells?.list==='function'&&typeof rule.spells?.validate==='function'&&typeof rule.spells?.cast==='function'?rule.spells:null;
- const special=spellRules?.special;
+ const special=spellRules?.special,medal=g.DQ3MedalCombat;
  const liveGroups=[{...gr,members:[enemy]}];
  const items=rule.items;
  const prizeItem=(actor,cmd)=>typeof cmd.item==='number'&&[items?.RING,items?.REVIVAL].filter(Boolean).includes(actor.items[cmd.item]);
@@ -53,13 +53,14 @@ function createModel(cfg){
  function suffer(a,b,raw,guards,tag='attack'){
    if(special?.immune(b,turn)){add('spell-special',{actor:a.id,target:b.id,kind:'iron-hit'});return;}
    if(tag==='attack')b=skillAPI?.deflectTarget(a,b,party,[enemy],turn,special,rng,add)??b;
+   if(tag==='attack')raw=medal?.physical(a,b,Math.floor(raw))??raw;
    const base=Math.max(0,Math.trunc(guards.has(b.id)?rule.defend(raw):raw));
    const d=skillAPI?.stanceDamage(b,base,turn)??base;
    b.hp=Math.max(0,b.hp-d);
    add(tag,{actor:a.id,target:b.id,damage:d,remainingHp:b.hp});
    if(!b.hp){if(skillAPI?.linkKnockout)skillAPI.linkKnockout(b,turn,add);else{if(b!==enemy)b.condition='dead';add('knockout',{actor:b.id});}}
  }
- const attack=(a,b,guards)=>{const initial=b;const shelter=a===enemy?g.DQ3_LINK_SUPPORT?.intercept(party,b,turn,rng):null;if(shelter){add('cover-hit',{actor:shelter.id,target:b.id});b=shelter;}b=shield(a,b);const charged=a!==enemy&&warriorCharge.get(a.id)===turn;if(charged)warriorCharge.delete(a.id);if(a===enemy&&((fighterDodge.get(b.id)??0)>=turn&&rng()<.5||g.DQ3_LINK_SUPPORT?.evasion(b,turn,rng))){add('dodge',{actor:a.id,target:b.id});skillAPI?.linkCounter?.(b,a,{dodge:true},turn,add,rule,rng,special);return;}if(!charged&&(spellRules?.blindMiss?.(a,rng)||hdSand.has(a.id)&&rng()<.625)){add('attack-miss',{actor:a.id,target:b.id});return;}const prev=b.hp;suffer(a,b,rule.damage(skillAPI?.linkCombatStats?.(a,turn)??a,skillAPI?.linkCombatStats?.(b,turn)??b,rng())*(charged?2:1),guards);if(a===enemy&&prev>b.hp)skillAPI?.linkCounter?.(b,a,{intercepted:initial!==b,damage:prev-b.hp},turn,add,rule,rng,special);};
+ const attack=(a,b,guards)=>{const initial=b;const shelter=a===enemy?g.DQ3_LINK_SUPPORT?.intercept(party,b,turn,rng):null;if(shelter){add('cover-hit',{actor:shelter.id,target:b.id});b=shelter;}b=shield(a,b);const charged=a!==enemy&&warriorCharge.get(a.id)===turn;if(charged)warriorCharge.delete(a.id);if(a===enemy&&((fighterDodge.get(b.id)??0)>=turn&&rng()<.5||g.DQ3_LINK_SUPPORT?.evasion(b,turn,rng)||medal?.evade(b,rng))){add('dodge',{actor:a.id,target:b.id});skillAPI?.linkCounter?.(b,a,{dodge:true},turn,add,rule,rng,special);return;}if(!charged&&(spellRules?.blindMiss?.(a,rng)||hdSand.has(a.id)&&rng()<.625)){add('attack-miss',{actor:a.id,target:b.id});return;}const prev=b.hp;suffer(a,b,rule.damage(skillAPI?.linkCombatStats?.(a,turn)??a,skillAPI?.linkCombatStats?.(b,turn)??b,rng())*(charged?2:1),guards);if(a===enemy&&prev>b.hp)skillAPI?.linkCounter?.(b,a,{intercepted:initial!==b,damage:prev-b.hp},turn,add,rule,rng,special);};
  const range=(minimum,maximum)=>minimum+Math.floor(rng()*(maximum-minimum+1));
  const pick=a=>a[Math.floor(rng()*a.length)];
  const spells={flame:['breath','ほのお',30,40],strongFlame:['breath','はげしいほのお',70,90],
@@ -88,15 +89,15 @@ function createModel(cfg){
      if(tag==='breath'&&skillAPI){
       const target=skillAPI.breathTarget(enemy,member,turn,spellRules,add);if(!target)continue;
       const rolled=range(lo,hi),raw=type==='zoma'&&target!==enemy?zomaGearDamage(target,tag,rolled):rolled;
-      suffer(enemy,target,spellRules?.mitigateBreath?.(target,raw)??raw,guards,'effectDamage');continue;
+      suffer(enemy,target,spellRules?.mitigateBreath?.(target,raw)??medal?.reduce(target,raw,'breath')??raw,guards,'effectDamage');continue;
      }
      const ward=special?.ward({id:action==='ice'?'mahyado':'ionazun',caster:enemy,target:member,kind:tag,round:turn});
      if(ward?.reflected)add('spell-special',{actor:enemy.id,target:member.id,kind:'reflected'});
      const target=ward?.target||member;
      if(ward?.blocked){add('spell-special',{actor:enemy.id,target:target.id,kind:'iron-hit'});continue;}
      const rolled=range(lo,hi),geared=type==='zoma'&&!ward?.reflected?zomaGearDamage(target,tag,rolled):rolled;
-     const raw=tag==='spell'?(g.DQ3BattleSpells?.mitigateMagic?.(target,geared,turn)??geared):geared;
-     const amount=tag==='breath'?spellRules?.mitigateBreath?.(target,raw)??raw:raw;
+     const raw=tag==='spell'?(g.DQ3BattleSpells?.mitigateMagic?.(target,geared,turn,action==='ice'?'ice':'blast')??medal?.reduce(target,geared,'spell',action==='ice'?'ice':'blast')??geared):geared;
+     const amount=tag==='breath'?spellRules?.mitigateBreath?.(target,raw)??medal?.reduce(target,raw,'breath')??raw:raw;
      suffer(enemy,target,amount,guards,'effectDamage');
     }
    }

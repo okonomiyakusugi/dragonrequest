@@ -145,14 +145,15 @@ function createModel({party,groups,rng=Math.random,rules={},fighterSkills=false,
    add(type,{actor:a.id,target:b.id,damage,remainingHp:b.hp,...extra});
    if(b.hp===0){b.condition='dead';add('knockout',{actor:a.id,target:b.id});}
  }
+ const medal=g.DQ3MedalCombat;
  function hit(a,b,guards,scale=1,focus=false,critical=false){
    if(!b?.hp)return;
-   if(!critical&&(rules.dodge?.(a,b,roll())??false)){add('dodge',{actor:a.id,target:b.id});return;}
+   if(!critical&&((rules.dodge?.(a,b,roll())??false)||a===foe&&medal?.evade(b,roll))){add('dodge',{actor:a.id,target:b.id});return;}
    if(!critical&&spellRules?.blindMiss?.(a,roll)){add('attack-miss',{actor:a.id,target:b.id});return;}
    const r=roll();
    const raw=critical?a.attack:(rules.damage?.(a,b,r)??g.DQ3_NATIVE_RULES?.physicalDamage(a.attack,b.defense,Math.floor(r*256))
      ??Math.floor(Math.max(0,a.attack-(b.defense>>1))/2));
-   const dmg=Math.floor(raw*scale*(focus?2:1)), before=b.hp;
+   const base=Math.floor(raw*scale*(focus?2:1)), dmg=medal?.physical(a,b,base)??base, before=b.hp;
    hurt(a,b,guards.has(b.id)&&!critical?rules.defend?.(dmg)??Math.floor(dmg/2):dmg,critical?'critical-hit':'attack',{defended:guards.has(b.id)&&!critical});
    return before-b.hp;
  }
@@ -190,7 +191,7 @@ function createModel({party,groups,rng=Math.random,rules={},fighterSkills=false,
     const b=ward?.target||member;
     if(ward?.blocked){add('spell-special',{actor:foe.id,target:b.id,kind:'iron-hit'});continue;}
     const raw=ranged(...range,b,breath?'breath':'spell');
-    const amount=breath?spellRules?.mitigateBreath?.(b,raw)??raw:raw;
+    const amount=breath?(spellRules?.mitigateBreath?.(b,raw)??medal?.reduce(b,raw,'breath')??raw):(medal?.reduce(b,raw,'spell',one?'fire':'blast')??raw);
     hurt(foe,b,guards.has(b.id)?Math.floor(amount/2):amount,'effectDamage');
    }
  }

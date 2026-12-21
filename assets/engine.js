@@ -926,7 +926,7 @@
       const memberById=new Map(currentParty.map(a=>[a.id,a]));
       const share=(party,reward)=>{const n=party.filter(a=>a.hp>0).length;return n?Math.floor(reward.experience/n):0;};
       const formation=currentParty.map(a=>({id:a.id,name:a.name,hp:a.hp,maxHp:Math.max(a.hp,a.maxHp||1),mp:a.mp||0,
-        side:'party',job:a.job,level:a.level,spells:a.spells,protectedCount:s.fieldRescue?.length??0,masteryWins:a.masteryWins,debugSkills:debugActor(a.id)?.skills,items:a.items?.slice()||[],equippedSlots:(a.equippedSlots??((a.items?.includes('おうじゃのけん')||a.items?.includes('いかづちのつえ'))?globalThis.DQ3FieldInventory?.canonicalBag(a)?.equippedSlots:undefined))?.slice(),condition:a.condition??a.status??null,maxMp:a.maxMp,attack:a.attack??a.stats?.attack??5,defense:a.defense??a.stats?.defense??5,agility:a.agi??a.stats?.agi??4,native07c:a.int??a.stats?.int??0,nativeLuck:a.luck??a.stats?.luck??0,weaponScope:a.equipment?.map(name=>globalThis.DQ3FieldInventory?.weaponScope(name)).find(Boolean)}));
+        side:'party',job:a.job,level:a.level,spells:a.spells,protectedCount:s.fieldRescue?.length??0,masteryWins:a.masteryWins,debugSkills:debugActor(a.id)?.skills,items:a.items?.slice()||[],equippedSlots:(a.equippedSlots??globalThis.DQ3FieldInventory?.canonicalBag(a)?.equippedSlots)?.slice(),condition:a.condition??a.status??null,maxMp:a.maxMp,attack:a.attack??a.stats?.attack??5,defense:a.defense??a.stats?.defense??5,agility:a.agi??a.stats?.agi??4,native07c:a.int??a.stats?.int??0,nativeLuck:a.luck??a.stats?.luck??0,weaponScope:a.equipment?.map(name=>globalThis.DQ3FieldInventory?.weaponScope(name)).find(Boolean)}));
       if(!formation.some(p=>p.hp)){if(story)doQuest('battleFinish',{battleId:story,outcome:'defeated'});return false;}
       const controller=story?storyControllers().find(a=>a?.spawn?.(story)):globalThis.DQ3_NORMAL_BATTLE;
       const canCast=!story||controller?.supportsSpells===true;
@@ -987,7 +987,8 @@
            growth.push({line:r.name+'は　レべルが　あがった！',head:true,id:r.id,level:n});
            const measured=comparisonOnly||s.checkpoint?null:levels.roll?.(growthJob,n-1,current.slice(),growthByte);
            const deltas=validGrowthStats(measured)?measured:levels.gain(growthJob,n-1,n);
-           const amounts=deltas.map((x,i)=>Math.max(0,Math.min(x,(i<5?255:65535)-current[i])));
+           const gains=comparisonOnly||s.checkpoint?deltas:(globalThis.DQ3FieldStatus?.medalGrowth(deltas,member.equipment,growthByte)??deltas);
+           const amounts=gains.map((x,i)=>Math.max(0,Math.min(x,(i<5?255:65535)-current[i])));
            amounts.forEach((x,i)=>{current[i]+=x;});
            for(const [label,i] of stats)if(amounts[i]>0)growth.push({id:r.id,stat:growthFields[i],gain:amounts[i],line:label+'が　'+fullWidth(amounts[i])+'ポイント　あがった！'});
            const next=knownAt(member,n);
@@ -2172,6 +2173,13 @@
       const applyUse=()=>{if(!applyFieldParty(rows))return false;if(reserveAfter)s.reserveBag=reserveAfter;return true;};
       if(fromReserve&&name==='せいすい'&&worldLayer(s.room)&&!s.aboard&&useFromBag()&&applyUse()){
         s.repelSteps=128;closeFieldPanel(false);fieldNotice(['せいすいを　つかった。']);return true;
+      }
+      if(name==='せいぎのそろばん'){
+        const merchant=fromReserve?rows.find(m=>m.hp>0&&m.condition!=='paralyzed'&&m.job==='merchant'):a;
+        if(!merchant||merchant.job!=='merchant'||!worldLayer(s.room))return false;
+        closeFieldPanel(false);
+        fieldNotice([[merchant.name+'は　そろばんを　はじいた。','いま　'+fullWidth(s.gold)+'ゴールド　ある。']]);
+        return true;
       }
       const prayer=globalThis.DQ3BattleItems;
       if(name===prayer?.RING&&a&&target){
@@ -3904,8 +3912,15 @@
             if(s.remuolSteps>0){s.remuolSteps--;if(!s.remuolSteps){s.remuolFade=true;if(s.room==='r2')s.edinInvisible=false;}}
             fieldPartyVisual?.step?.(s,displayParty());
             if(s.complete&&!s.aboard){
-              const party=fieldParty(), healed=party.filter(a=>a.hp>0&&a.hp<a.maxHp&&a.equipment.includes('しんぴのビキニ'));
-              if(healed.length){healed.forEach(a=>a.hp++);applyFieldParty(party);}
+              const party=fieldParty(),phases={},previous=s.medalBikiniSteps||{};let healed=false;
+              for(const a of party){
+                if(a.hp<=0||!a.equipment.includes('しんぴのビキニ'))continue;
+                const step=((previous[a.id]||0)+1)%5;
+                phases[a.id]=step;
+                if(step===0&&a.hp<a.maxHp){a.hp++;healed=true;}
+              }
+              s.medalBikiniSteps=phases;
+              if(healed)applyFieldParty(party);
             }
             changeForStep(prev);
             if(countRepel&&s.repelSteps>0)s.repelSteps--;
@@ -4192,7 +4207,8 @@
         const roster=displayParty(),lead=roster[0];
         const hideFallParty=screenCut?.kind==='najimi-fall'&&screenCut.age>=17&&s.room!=='surface';
         const heroLook=s.flags.travelClothes&&gfx.heroTravel?'heroTravel':'hero';
-        const leadKey=s.quest.crownKing?'r74actor5':(lead?.id!=='hero'||lead?.job!=='hero'||globalThis.DQ3PartyField?.down(lead))&&globalThis.DQ3PartyField?.spriteFor(lead)||
+        const leadSprite=globalThis.DQ3PartyField?.spriteFor(lead);
+        const leadKey=s.quest.crownKing?'r74actor5':(lead?.id!=='hero'||leadSprite!=='hero')&&leadSprite||
           heroLook;
         if(!hideFallParty&&!airborne()&&!s.aboard&&roster.length>1&&!s.remuolSteps){
           const tail=fieldPartyVisual?.view?.(s,(walk?.n||0)/16,roster)||[];
