@@ -25,6 +25,8 @@ function reduce(target,damage,kind,element){
   const thermal=kind==='breath'||kind==='elemental-weapon'&&element==='fire';
   const majorSpell=kind==='spell'&&['fire','ice','wind','lightning','blast','gira','mera'].includes(element);
   let numerator=1,denominator=1;
+  if(kind==='spell'&&has(target,'まほうのたて')){numerator*=3;denominator*=4;}
+  if((thermal||majorSpell&&['fire','ice','gira','mera'].includes(element))&&has(target,'ドラゴンシールド')){numerator*=3;denominator*=4;}
   if(kind==='spell'&&has(target,'マジカルスカート')){numerator*=3;denominator*=4;}
   if((thermal||majorSpell)&&has(target,'ひかりのドレス')){numerator*=2;denominator*=3;}
   if(thermal&&has(target,'ドラゴンローブ')){numerator*=2;denominator*=3;}

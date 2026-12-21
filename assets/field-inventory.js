@@ -27,6 +27,15 @@ const medalGear=Object.freeze({
  'しんぴのビキニ':[1,101,255],'めがみのたて':[2,84,29],
  'グリンガムのむち':[0,118,177],'そうてんのトーガ':[1,132,255]
 });
+// SFC/GBC additions. Bit 8 is thief; existing FC masks are unchanged.
+const remakeGear=Object.freeze({
+ 'ブロンズナイフ':[0,8,386],'チェーンクロス':[0,27,424],
+ 'ホーリーランス':[0,35,12],'はがねのむち':[0,40,393],
+ 'パワーナックル':[0,40,320],'バトルアックス':[0,60,16],
+ 'バスタードソード':[0,105,17],
+ 'おなべのフタ':[2,2,511],'うろこのたて':[2,12,445],
+ 'まほうのたて':[2,25,447],'ドラゴンシールド':[2,32,273]
+});
 const medalBonuses=Object.freeze({
  'ごうけつのうでわ':{attack:15},'ルビーのうでわ':{defense:3},'しあわせのくつ':{luck:50},'いのちのゆびわ':{vitality:25},'めがみのゆびわ':{intelligence:33},'ちからのゆびわ':{attack:9},'インテリめがね':{intelligence:15},
  'はやてのリング':{agility:22},'パワーベルト':{attack:13},
@@ -34,7 +43,7 @@ const medalBonuses=Object.freeze({
 });
 const medalWeaponScopes=Object.freeze({
  'ゆめみのけん':'all','はかいのてっきゅう':'all','とげのむち':'group','ブーメラン':'all','やいばのブーメラン':'all','ほのおのブーメラン':'all',
- 'モーニングスター':'group','ドラゴンテイル':'group','バスターウィップ':'group','グリンガムのむち':'group'
+ 'モーニングスター':'group','チェーンクロス':'group','はがねのむち':'group','ドラゴンテイル':'group','バスターウィップ':'group','グリンガムのむち':'group'
 });
 const accessory=item=>medalGear[item]?.[0]===4;
 function equipAccessory(a,slot){
@@ -48,6 +57,7 @@ function iteminfo(item){
  if(typeof item!=='string')return null;
  if(item==='はぐメタのたて'||item==='はぐれメタルのたて')return liquidShield;
  const source=table(),key=item.replace('ずく','づく');
+ if(Object.hasOwn(remakeGear,item))return remakeGear[item];
  return Object.hasOwn(source,item)?source[item]:Object.hasOwn(source,key)?source[key]:Object.hasOwn(medalGear,item)?medalGear[item]:null;
 }
 const neverDiscard=new Set(['ルビスのけん','ルビスのけん＋','ゆめみのけん','ゆめのしずく','とうぞくのカギ','まほうのカギ','さいごのカギ','とうぞくのかぎ','まほうのかぎ','さいごのかぎ','まほうのたま','おうのてがみ','くろこしょう','ドラゴンのさとり','はぐれのさとり']);
@@ -58,7 +68,7 @@ const gearJob=job=>{
 const useTargets=new Set(['やくそう','どくけしそう','せかいじゅのは','まんげつそう','いのりのゆびわ']);
 const isBook=item=>!!g.DQ3GrowthBooks?.lookup(item);
 const bagTargets=item=>useTargets.has(item)||!!g.DQ3FieldStatItems?.lookup(item)||isBook(item);
-const gearEffects=Object.freeze({'ルビスのけん':'せんとうで　ギガデイン','ルビスのけん＋':'せんとうで　ギガデイン','ゆめみのけん':'ぜんたいこうげき・みかたのＨＰかいふく','いのちのゆびわ':'たいりょく＋２５／１ほでＨＰ＋１','まふうじのつえ':'せんとうで　マホトーン','マジカルスカート':'こうげきじゅもんに　つよい','モーニングスター':'てき１グループをこうげき','ひかりのドレス':'じゅもんと　いきに　つよい','ふっかつのつえ':'せんとうで　ザオラル','しんぴのビキニ':'５ほで　HPが１かいふく','せいぎのそろばん':'しょうにんが　Gをかぞえる','とげのむち':'てき１グループをこうげき','やいばのブーメラン':'てきぜんたいをこうげき','ドラゴンテイル':'１グループ・りゅうに　つよい','しのびのふく':'こうげきを　よけやすい','ほのおのブーメラン':'ぜんたいに　ほのおのこうげき','バスターウィップ':'てき１グループをこうげき','ドラゴンクロウ':'りゅうに　つよい','ドラゴンローブ':'ほのお・ふぶきを　へらす','めがみのたて':'じゅもんと　いきに　つよい','グリンガムのむち':'てき１グループをこうげき','そうてんのトーガ':'じゅもん・どく・ねむり・マヒに つよい','ほしふるうでわ':'すばやさが　２ばい','いかづちのつえ':'せんとうで　ベギラマ','おうじゃのけん':'せんとうで　バギクロス', 'おうごんのつめ':'ピラミッドで　てきがふえる','ひかりのよろい':'じゅもんと　いきに　つよい','ゆうしゃのたて':'いきに　つよい','はかいのつるぎ':'のろいあり','もろはのつるぎ':'のろい・こうげきの　はんどう','じごくのよろい':'のろいあり','なげきのたて':'のろいあり','ふこうのかぶと':'のろいあり','はんにゃのめん':'のろいあり'});
+const gearEffects=Object.freeze({'チェーンクロス':'グループこうげき','はがねのむち':'グループこうげき','まほうのたて':'じゅもんダメージをへらす','ドラゴンシールド':'ほのお・ふぶきを　ふせぐ','ルビスのけん':'せんとうで　ギガデイン','ルビスのけん＋':'せんとうで　ギガデイン','ゆめみのけん':'ぜんたいこうげき・みかたのＨＰかいふく','いのちのゆびわ':'たいりょく＋２５／１ほでＨＰ＋１','まふうじのつえ':'せんとうで　マホトーン','マジカルスカート':'こうげきじゅもんに　つよい','モーニングスター':'てき１グループをこうげき','ひかりのドレス':'じゅもんと　いきに　つよい','ふっかつのつえ':'せんとうで　ザオラル','しんぴのビキニ':'５ほで　HPが１かいふく','せいぎのそろばん':'しょうにんが　Gをかぞえる','とげのむち':'てき１グループをこうげき','やいばのブーメラン':'てきぜんたいをこうげき','ドラゴンテイル':'１グループ・りゅうに　つよい','しのびのふく':'こうげきを　よけやすい','ほのおのブーメラン':'ぜんたいに　ほのおのこうげき','バスターウィップ':'てき１グループをこうげき','ドラゴンクロウ':'りゅうに　つよい','ドラゴンローブ':'ほのお・ふぶきを　へらす','めがみのたて':'じゅもんと　いきに　つよい','グリンガムのむち':'てき１グループをこうげき','そうてんのトーガ':'じゅもん・どく・ねむり・マヒに つよい','ほしふるうでわ':'すばやさが　２ばい','いかづちのつえ':'せんとうで　ベギラマ','おうじゃのけん':'せんとうで　バギクロス', 'おうごんのつめ':'ピラミッドで　てきがふえる','ひかりのよろい':'じゅもんと　いきに　つよい','ゆうしゃのたて':'いきに　つよい','はかいのつるぎ':'のろいあり','もろはのつるぎ':'のろい・こうげきの　はんどう','じごくのよろい':'のろいあり','なげきのたて':'のろいあり','ふこうのかぶと':'のろいあり','はんにゃのめん':'のろいあり'});
 function equipmentBonuses(equipment=[],job){
  job=gearJob(job);
  let attack=0,defense=0,agility=0,intelligence=0,vitality=0;
@@ -80,7 +90,14 @@ function allowed(row,job){
  const idx=jobs.indexOf(job);return idx<0||!!(row[2]&(1<<idx));
 }
 const sexRestrictedGear=new Set(['あぶないみずぎ','まほうのみずぎ','まほうのビキニ','かわのドレス','ガーターベルト','マジカルスカート','しんぴのビキニ','ひかりのドレス']);
-const wearable=(item,row,a)=>allowed(row,a.job)&&(!sexRestrictedGear.has(item)||a.sex==='female');
+function itemAllowed(item,row,job){
+ if(!Object.hasOwn(remakeGear,item))return allowed(row,job);
+ const base=g.DQ3JobMastery?.gear(job)||job;
+ const jobs=['hero','mage','cleric','sage','warrior','merchant','fighter','jester','thief'];
+ const i=jobs.indexOf(base==='monster-wrangler'?'merchant':base);
+ return i>=0&&!!(row[2]&(1<<i));
+}
+const wearable=(item,row,a)=>itemAllowed(item,row,a.job)&&(!sexRestrictedGear.has(item)||a.sex==='female');
 function clean(p){
  const items=(p.items||[]).filter(v=>typeof v==='string').slice(0,capacity);
  const equipped=[];
@@ -491,7 +508,7 @@ function drawShopPreview(preview,{box,text,sign}){
   else text(label,x,y);
  });
 }
-const api=Object.freeze({create,shopPreview,drawShopPreview,equipmentNames:()=>[...new Set([...Object.keys(table()),...Object.keys(medalGear),'はぐメタのたて'])],equipAccessory,accessory,weaponScope:item=>medalWeaponScopes[item]??null,canonicalBag:clean,removeBagSlot:remove,isNeverDiscard:item=>neverDiscard.has(item),equipmentBonuses,iteminfo,strongestHeld,canEquip:(item,job,sex)=>sex===undefined?allowed(iteminfo(item),job):wearable(item,iteminfo(item),{job,sex}),categories:Object.freeze(categories)});
+const api=Object.freeze({create,shopPreview,drawShopPreview,equipmentNames:()=>[...new Set([...Object.keys(table()),...Object.keys(medalGear),...Object.keys(remakeGear),'はぐメタのたて'])],equipAccessory,accessory,weaponScope:item=>medalWeaponScopes[item]??null,canonicalBag:clean,removeBagSlot:remove,isNeverDiscard:item=>neverDiscard.has(item),equipmentBonuses,iteminfo,strongestHeld,canEquip:(item,job,sex)=>sex===undefined?itemAllowed(item,iteminfo(item),job):wearable(item,iteminfo(item),{job,sex}),categories:Object.freeze(categories)});
 g.DQ3FieldInventory=api;
 if(typeof module!=='undefined')module.exports=api;
 })(globalThis);
