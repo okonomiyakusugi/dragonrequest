@@ -30,9 +30,7 @@ const next=new Map();
 for(const p of [main,left,right])for(let i=0;i<p.length-1;i++){
  const list=next.get(p[i])||[];if(!list.includes(p[i+1]))list.push(p[i+1]);next.set(p[i],list);
 }
-const loot=['やくそう','どくけしそう','キメラのつばさ','こんぼう','かわのたて','かわのぼうし','けいこぎ','どくばり','ちからのたね','すばやさのたね','ふしぎなきのみ','いのちのきのみ'];
 const statKeys=['str','agi','vit','int','luck'],statNames=['ちから','すばやさ','たいりょく','かしこさ','うんのよさ'];
-const mystery=[[2,0],[2,1],[2,2],[2,3],[1,4],[1,5],[1,6],[2,7],[2,8],[2,9],[2,10],[2,11],[3,12],[2,13],[3,14],[3,15],[3,16],[3,17],[3,18],[3,19],[1,20],[2,21],[1,22]].flatMap(([n,k])=>Array(n).fill(k));
 const catalog=g.DQ3PachisiCourses||{};
  const courseDefinitions=Object.fromEntries(Object.entries(catalog).map(([n,d])=>{
   const tiles=new Map(),edges=new Map();
@@ -98,7 +96,7 @@ function create(api,course=1){
  let options=[],depth=0;
  const note=(lines,then=ready)=>{message=lines;done=then;mode='note';age=0;};
  const stop=lines=>note(lines,()=>{mode='closed';api.close();});
- const turn=()=>{if(api.actor()?.hp<=0)return stop(['たおれてしまった。','すごろくは　おしまい。']);if(!api.gold())return stop(['おかねが　なくなった。','すごろくは　おしまい。']);if(turns<=0)return stop(['サイコロが　なくなった。','すごろくは　おしまい。']);mode='command';index=0;};
+ const turn=()=>{if(api.actor()?.hp<=0||api.actor()?.condition==='paralyzed')return stop(['たおれてしまった。','すごろくは　おしまい。']);if(!api.gold())return stop(['おかねが　なくなった。','すごろくは　おしまい。']);if(turns<=0)return stop(['サイコロが　なくなった。','すごろくは　おしまい。']);mode='command';index=0;};
  function ready(){turn();}
  function arrive(){at=route.at(-1);settle(tiles.get(at));}
  function hop(){
@@ -107,7 +105,7 @@ function create(api,course=1){
    if(route.length<=1){steps=0;arrive();return;}
    route.pop();at=route.at(-1);steps--;return;
   }
-  if(def&&tag(at)==='stairs'){
+  if(def&&tag(at)==='stairs'&&(next.get(at)?.length??0)<=1){
    const dest=warp(at);
    if(dest!==false){shiftTo(dest);return;}
   }
@@ -119,39 +117,63 @@ function create(api,course=1){
   at=choices[0];route.push(at);steps--;
  }
  function movement(n,extra){if(!extra)depth=0;steps=Math.abs(n);back=n<0||reversePending;if(reversePending)reversePending=false;portalLock=tag(at)==='stairs'?at:null;age=0;mode='move';}
- function stat(id,amount){api.stat(statKeys[id],amount);note([statNames[id]+'が',amount>0?'あがった！':'さがった！']);}
- function gainMoney(n){api.money(n);note([w(Math.abs(n))+'Ｇ',n>0?'てにいれた！':'へってしまった。']);}
+ function stat(id,amount){
+  const actual=api.stat(statKeys[id],amount);
+  if(actual===0)return note([statNames[id]+'は','かわらなかった。']);
+  note([statNames[id]+'が　'+w(Math.abs(typeof actual==='number'?actual:amount)),amount>0?'あがった！':'さがった！']);
+ }
+ function gainMoney(n){const before=api.gold();api.money(n);const delta=api.gold()-before;note(delta===0?['ゴールドは　かわらない。']:[w(Math.abs(delta))+'Ｇ',delta>0?'てにいれた！':'へってしまった。']);}
  function item(n,key=null){const r=api.item(n,key);note(r==='already'?['なにも　はいっていない。']:r? [n+'を','てにいれた！']:['もちものが　いっぱいだ。']);}
  function fight(kind){mode='wait';if(!api.fight(kind,outcome=>{if(outcome==='defeated')stop(['せんとうに　まけてしまった。','すごろくは　おしまい。']);else {if(kind==='mimic'&&outcome==='victory')api.mark?.(itemKey(at));ready();}}))note(['まものは　にげていった。']);}
  const pit=()=>{api.sound('giaga-drop');stop(['おとしあなに　おちた！','すごろくは　おしまい。']);};
  const shift=n=>note([w(Math.abs(n))+'マス',n>0?'すすむ！':'もどる！'],()=>movement(n,true));
+ const tables=g.DQ3PachisiEvents;
+ const unit=()=>Math.max(0,Math.min(.999999999,(api.rng||Math.random)()));
+ const findItem=(check=true)=>{
+  const [name,den]=tables.loot(course,roll(tables.lootLength(course)));
+  if(!check||!roll(den))return item(name);
+  return note(['なにも　みつからなかった。']);
+ };
  function inspect(){
-  const n=roll(16);
-  if(n===0)pit();else if(n<3)fight('search');
-  else if(n===3)gainMoney(20+roll(131));else if(n<10)gainMoney(1+roll(9));
-  else if(n<14){
-   const j=roll(12),chance=[2,2,1,2,2,2,4,64,256,256,256,256][j];
-   if(!roll(chance))item(loot[j]);else note(['なにも　みつからなかった。']);
-  }else note(['なにも　みつからなかった。']);
+  const pick=tables.foot(course,unit());
+  if(pick===0)return pit();
+  if(pick===1)return fight('search');
+  if(pick===2||pick===3){const [lo,hi]=tables.gold(course,pick-2);return gainMoney(lo+roll(hi-lo+1));}
+  if(pick===4)return findItem();
+  return note(['なにも　みつからなかった。']);
  }
+ function restart(){route=[start];at=start;portalLock=null;return note(['ふりだしに　もどった。']);}
  function mysteryEffect(){
-  const m=mystery[roll(mystery.length)];
-  if(m<5)return stat(m,2);
-  if(m<9)return stat(m-5,-1-roll(3));
-  if(m===9){route=[start];at=start;return note(['ふりだしに　もどった。']);}
-  if(m===10||m===11)return fight(m===10?'dog':'merman');
-  if(m===12)return gainMoney(-Math.ceil(api.gold()/2));
-  if(m===13)return gainMoney(Math.floor(api.gold()/2));
-  if(m===14){safe=true;return note(['まものの　けはいが　きえた。']);}
-  if(m===15)return pit();
-  if(m===16){mode='statdie';return;}
-  if(m===17)return item(loot[roll(loot.length)]);
-  if(m===18){if(api.switchActor())return note(['コマが　いれかわった！']);return note(['なにも　おこらなかった。']);}
-  if(m===19){control=true;return note(['つぎの　でめを　えらべる！']);}
-  if(m===20||m===21)return shift(m===20?6:-5);
-  turns+=10;return note(['サイコロが　１０かい　ふえた！']);
+  const [kind,a,b,c]=tables.mystery(course,unit());
+  switch(kind){
+   case 'stat': return stat(a,b===c?b:b-roll(b-c+1));
+   case 'restart':return restart();
+   case 'battle':return fight(a);
+   case 'halve':return gainMoney(-Math.ceil(api.gold()/2));
+   case 'boost':return gainMoney(Math.floor(api.gold()/2));
+   case 'safe':safe=true;return note(['まものの　けはいが　きえた。']);
+   case 'end':return pit();
+   case 'statdie':mode='statdie';break;
+   case 'item':return findItem(false);
+   case 'swap':return note([api.switchActor()?'コマが　いれかわった！':'なにも　おこらなかった。']);
+   case 'choose':control=true;return note(['つぎの　でめを　えらべる！']);
+   case 'shift':return shift(a);
+   case 'roll':turns+=a;return note(['サイコロが　'+w(a)+'かい','ふえた！']);
+   case 'inn':{
+    const same=[...tiles].filter(([p,k])=>Math.floor(p/512)===Math.floor(at/512)&&k==='inn');
+    const inns=same.length?same:[...tiles].filter(([,k])=>k==='inn');
+    const to=inns[0]?.[0];
+    if(to===undefined)return ready();
+    shiftTo(to);return note(['やどやに　とばされた！'],()=>settle('inn'));
+   }
+   case 'exp':return note(api.experience?.(a)??[w(a)+'の　けいけんち！']);
+   // FC base stats do not yet store a persistent personality chosen on a board.
+   case 'personality':return note(['なにも　おこらなかった。']);
+   default:ready();
+  }
  }
  function settle(k){
+  if(++depth>10){ready();return;}
   if(def&&(Array.isArray(k)||extLook[k])){
    const [kind,n]=Array.isArray(k)?k:[k];
    if(kind==='money')return gainMoney(n);
@@ -170,9 +192,8 @@ function create(api,course=1){
    if(kind==='item')return item(n,itemKey(at));
    if(kind==='mimic'){if(api.claimed(itemKey(at)))return note(['なにも　はいっていない。']);return fight('mimic');}
   }
-  if(k==='reverse'){reversePending=true;return note(['つぎは　はんたいむきに','すすむ！']);}
+  if(k==='reverse')return restart();
 
-  if(++depth>10){ready();return;}
   if(k==='G'){const reward=api.goal();stop(reward==='claimed'?['ゴール！','けいひんは　うけとりずみ。']:reward==='full'?(def?['ゴール！','けいひんは　うけつけで。']:['ゴール！　５００Ｇ。','けんは　もちものに　あきを！']):['ゴール！','けいひんを　てにいれた！']);return;}
   if(k==='O')return pit();
   if(k==='!'){mode='statdie';return;}
