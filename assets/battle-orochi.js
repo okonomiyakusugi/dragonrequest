@@ -21,15 +21,15 @@ function drawEnemy(ctx,id,x,y){
 // as strike/strike, breath/breath, and the two mixed orders. Exact RNG/weights,
 // breath endpoint distribution, and party resistances are not established.
 const evidence='FC Rev 0A：通常打撃・ほのお・毎ラウンド2回行動・戦闘画像を確認。選択率、乱数列、耐性と行動順は暫定。';
-function createModel({party,groups,rng=Math.random,rules={},onFinish,fighterSkills=false,treasury}){
+function createModel({party,groups,rng=Math.random,rules={},onFinish,fighterSkills=false,hdJobs=false,debugSkillsEnabled=false,skillsEnabled=false,treasury}){
  const gr=groups?.[0],orig=gr?.members?.[0];
  if(!orig||gr.id!=='orochi'||groups.length!==1||gr.members.length!==1||!Array.isArray(party)||!party.length||party.length>4)
    throw new TypeError('Orochi expects one enemy and a party of one to four');
  const foes={...gr,...orig,side:'enemy'};
  delete foes.members;
  const spellRules=rules.spells?.list&&rules.spells?.validate&&rules.spells?.cast?rules.spells:null;
- const medal=g.DQ3MedalCombat,special=spellRules?.special,skills=fighterSkills?g.DQ3_WAR_RESEARCH:null;
- const usable=a=>skills?.hdSkills(a,{fighter:true}).filter(v=>skills.protectionSkills.includes(v.id))??[];
+ const medal=g.DQ3MedalCombat,special=spellRules?.special,skills=(fighterSkills||hdJobs||skillsEnabled||debugSkillsEnabled)?g.DQ3_WAR_RESEARCH:null;
+ const usable=a=>skills?.hdSkills(a,{fighter:fighterSkills,hd:hdJobs||debugSkillsEnabled}).filter(v=>v.id!=='spectacle-show')??[];
  const itemRules=rules.items?.list&&rules.items?.validate&&rules.items?.use?rules.items:null;
  const heroes=party.map(h=>({...h,side:'party',maxHp:h.maxHp??h.hp,mp:h.mp||0,
   ...(Array.isArray(h.items)?{items:h.items.slice()}:{}),
@@ -45,7 +45,7 @@ function createModel({party,groups,rng=Math.random,rules={},onFinish,fighterSkil
  const state=()=>({phase,turn,attempts,ruleProvenance:evidence,party:heroes.map(copy),
    groups:[{...gr,remaining:+(foes.hp>0),members:[{...foes}]}],events:events.map(x=>({...x})),reward:reward&&{...reward},finished:phase==='done'});
  const add=(type,x={})=>events.push({type,sequence:sequence++,turn,...x});
- const shield=(actor,target)=>skills?.coverTarget(actor,target,heroes,turn,special,add)??target;
+ const shield=(actor,target)=>skills?.bossCover(actor,target,heroes,turn,special,add)??target;
  const roll=()=>{const v=rng();if(!Number.isFinite(v)||v<0||v>=1)throw new RangeError('Roll outside [0,1)');return v;};
  function amount(n){if(!Number.isFinite(n)||n<0)throw new RangeError('Invalid Orochi damage');return Math.floor(n);}
  function hurt(a,b,n,type,guarded){
@@ -92,13 +92,15 @@ function createModel({party,groups,rng=Math.random,rules={},onFinish,fighterSkil
  function round(commands){
    if(phase!=='command')throw new Error('Orochi battle is not waiting for commands');
    const current=living(),by=new Map();
+   if(special&&Array.isArray(commands))commands=special.completeCommands(commands,current,turn);
    if(!Array.isArray(commands)||commands.length!==current.length)throw new TypeError('One command per living actor required');
    skills?.validateLinks(commands,current,turn,special);
    for(const c of commands){
      const a=current.find(a=>a.id===c?.actor);
      if(!a||by.has(c.actor))throw new TypeError('Invalid Orochi command');
      const valid=c.type==='dragon'?special?.dragon(a,turn):c.type==='spell'?spellRules?.validate(spellInput(a,c))?.ok:
-      c.type==='skill'?usable(a).some(v=>v.id===c.skill&&a.mp>=v.mp):
+      c.type==='skill'?usable(a).some(v=>v.id===c.skill&&a.mp>=v.mp&&skills.validSkillMove(v,c,current,spellGroups)):
+      c.type==='cover'?skillsEnabled&&a.job==='warrior'&&current.some(x=>x.id===c.target&&x!==a):
       c.type==='item'?itemRules?.validate(itemInput(a,c))?.ok:
       c.type==='attack'?c.group===gr.id:c.type==='defend'||c.type==='escape'||c.type==='linkWait'&&!!skills;
      if(!valid)throw new TypeError('Invalid Orochi command');
@@ -114,7 +116,7 @@ function createModel({party,groups,rng=Math.random,rules={},onFinish,fighterSkil
      const order=[...current,foes].map((a,i)=>{const r=roll(),f=skills?.initiativeActor(a,turn)??a;return [a,rules.initiative?.(f,r)??(f.agility+Math.floor(r*8)),i,(special?.prioritizes(by.get(a.id))||0)+(skills?.skillPriority(by.get(a.id)?.skill)||0)];})
        .sort((a,b)=>b[3]-a[3]||b[1]-a[1]||a[2]-b[2]);
      for(const [actor] of order){
-       if(!actor.hp||!foes.hp||!living().length||special?.immune(actor,turn))continue;
+       if(!actor.hp||!foes.hp||!living().length||special?.immune(actor,turn)||special&&!special.canAct(actor,[...heroes,foes],turn))continue;
        if(by.get(actor.id)?.type==='linkWait')continue;
        if(spellRules?.losesTurn?.(actor,{rng:roll,emit:add}))continue;
        if(actor!==foes&&medal?.has(actor,'はんにゃのめん'))actor.battleConfused=true;
@@ -130,6 +132,7 @@ function createModel({party,groups,rng=Math.random,rules={},onFinish,fighterSkil
         if(chosen.type==='dragon')special?.dragonBreath(actor,[foes],turn,{rng:roll,emit:add,scheduled:true,hit:(b,n)=>hurt(actor,b,n,'effectDamage',false)});
         else if(chosen.type==='skill')skills.executeSkill(actor,chosen,{party:heroes,foes:[foes],groupWithTargets:id=>id===gr.id&&foes.hp>0?spellGroups[0]:null,living:list=>list.filter(x=>x.hp>0),rnd:roll,add,rules,snapshot:copy,special,turn,treasury});
         else if(chosen.type==='defend')add('defend',{actor:actor.id});
+        else if(chosen.type==='cover'){actor.battleCoverTurn=turn;actor.battleCoverFor=chosen.target;add('cover-ready',{actor:actor.id,target:chosen.target});}
         else if(chosen.type==='spell'){const args=spellInput(actor,chosen);if(n&&!spellRules.validate(args)?.ok)break;spellRules.cast(args);}
         else if(chosen.type==='item'){const out=itemRules.use(itemInput(actor,chosen));if(out?.equipped)hit(actor,foes,guards);}
         else if(medal)medal.bossAttack(actor,foes,{rng:roll,emit:add,hit:()=>hit(actor,foes,guards),direct:(n,t)=>hurt(actor,foes,n,t,false)});
@@ -141,7 +144,7 @@ function createModel({party,groups,rng=Math.random,rules={},onFinish,fighterSkil
    if(living().length)skills?.finishFireLink([foes],turn,add,special);
    if(!living().length){phase='defeated';reward={gold:0,experience:0};add('defeated');}
    else if(!foes.hp){phase='victory';const base={gold:gr.gold,experience:gr.experience};reward=skills?.rewardWithLinks(base,heroes)??base;add('victory',reward);}
-   else {special?.finishRound([...heroes,foes],turn,add);skills?.advanceLinkSupport?.(heroes,turn+1,add);turn++;}
+   else {skills?.finishSkills?.(heroes,turn,add);special?.finishRound([...heroes,foes],turn,add);skills?.advanceLinkSupport?.(heroes,turn+1,add);turn++;}
    return state();
  }
  function acknowledge(){
@@ -164,7 +167,7 @@ function create(cfg={}){
  const encounter=spawn(cfg.id);if(!encounter)throw new RangeError('Unknown native Orochi formation');
  if(!g.DQ3_NORMAL_BATTLE||!g.DQ3_NATIVE_RULES)throw new Error('Load normal battle and native physical rules first');
  const rules=g.DQ3_NATIVE_RULES.create({overrides:cfg.rules||{}});
- return g.DQ3_NORMAL_BATTLE.create({...cfg,encounter,enemyArt:{art,drawEnemy},canEscape:false,nativeMiss:true,createModel,allowFighterSkills:true,allowedSkills:g.DQ3_WAR_RESEARCH?.protectionSkills,
+ return g.DQ3_NORMAL_BATTLE.create({...cfg,encounter,enemyArt:{art,drawEnemy},canEscape:false,nativeMiss:true,createModel,allowFighterSkills:true,sharedBossCommands:true,
    ...(rules.spells?{spellCommand:({actor})=>rules.spells.list(actor)}:{}),
    ...(rules.items?{itemCommand:({actor,state})=>rules.items.list(actor,{groups:state.groups,encounterId:encounter.id})}:{}),
    rules});

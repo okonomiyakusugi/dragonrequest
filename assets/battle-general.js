@@ -336,6 +336,18 @@ function deflectTarget(attacker,defender,party,foes,turn,special,rng,emit){
  const other=pool[Math.floor(rng()*pool.length)];
  emit('physical-deflect',{actor:defender.id,target:other.id});return other;
 }
+const validSkillMove=(h,cmd,party,groups)=>!!h&&(['party','all','self'].includes(h.target)
+   ||h.target==='ally'&&party.some(v=>v.hp>0&&v.id===cmd.target)
+   ||h.target==='enemy'&&groups.some(gr=>gr.members.some(v=>v.hp>0&&v.id===cmd.target))
+   ||h.target==='group'&&groups.some(gr=>gr.id===(cmd.target??cmd.group)&&gr.members.some(v=>v.hp>0)));
+function bossCover(caster,target,party,turn,special,emit){
+ const redirected=coverTarget(caster,target,party,turn,special,emit);
+ if(redirected!==target||caster.side!=='enemy')return redirected;
+ const guard=party.find(v=>v.battleCoverTurn===turn&&v.battleCoverFor===target.id&&aliveToRepeat(v)&&!special?.immune(v,turn));
+ if(!guard)return target;
+ delete guard.battleCoverTurn;delete guard.battleCoverFor;
+ emit('cover-hit',{actor:guard.id,target:target.id});return guard;
+}
 function coverTarget(caster,target,party,turn,special,emit){
  if(!target?.hp||caster.side!=='enemy'||!party.includes(target)||target.battleStandIn===turn)return target;
  const who=party.find(a=>a.battleStandIn===turn&&a.hp>0&&!a.battleConfused&&!a.battleSleep&&!['dead','asleep','sleep','paralyzed','confused'].includes(a.condition)&&!special?.immune(a,turn));
@@ -1480,7 +1492,7 @@ const observations=Object.freeze({
  slimeCrowSample:Object.freeze({fieldX:170,fieldY:224,slimeHp:Object.freeze([8,6]),crowHp:Object.freeze([8]),goldTotal:6,experienceTotal:13,heroFinalHp:3}),
  notes:'Early replay confirms candidate species and one group sample. No original zone table, encounter rate, escape odds, multi-party reward division, AI or damage formula implied.',
 });
-const api=Object.freeze({extraLinkHints,finalLinks,advanceLinkSupport,linkCombatStats,linkKnockout,linkCounter,hdSkills,fighterSkills,masterySkills,skillDefinitions,executeSkill,finishSkills,stanceDamage,skillPriority,protectionSkills,coverTarget,breathTarget,deflectTarget,beastActionCount,initiativeActor,aliveToRepeat,canLinkPartner,isLinkSkill,linkAffordable,linkCrewSize,linkIds,distinctLinkRoles,rewardWithLinks,validateLinks,finishFireLink,createBattle,createEncounterSampler,provisionalRules:APPROX,observations});
+const api=Object.freeze({extraLinkHints,finalLinks,advanceLinkSupport,linkCombatStats,linkKnockout,linkCounter,hdSkills,fighterSkills,masterySkills,skillDefinitions,executeSkill,finishSkills,stanceDamage,skillPriority,protectionSkills,validSkillMove,bossCover,coverTarget,breathTarget,deflectTarget,beastActionCount,initiativeActor,aliveToRepeat,canLinkPartner,isLinkSkill,linkAffordable,linkCrewSize,linkIds,distinctLinkRoles,rewardWithLinks,validateLinks,finishFireLink,createBattle,createEncounterSampler,provisionalRules:APPROX,observations});
 g.DQ3_WAR_RESEARCH=api;
 if(typeof module!=='undefined')module.exports=api;
 })(globalThis);
