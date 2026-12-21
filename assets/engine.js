@@ -503,7 +503,8 @@
     const fieldTile=(room,x,y)=>{
       if(room==='lower'){
         const raw=lowerWorld?.get(x,y);
-        return globalThis.DQ3Endgame?.terrain(s.quest,{room,x,y},raw)??raw;
+        const tile=globalThis.DQ3Endgame?.terrain(s.quest,{room,x,y},raw)??raw;
+        return roadShrine?.fieldTile(x,y,tile,room)??tile;
       }
       const raw=ext?.surface.get(x,y);
       const adjusted=globalThis.DQ3GreenSilver?.worldTile(x,y,raw,s.quest)??raw;
@@ -1436,7 +1437,8 @@
       if(romariaSlotAt(x,y))return false;
       if(campaign?.medalWellEntrance?.({...s,x,y}))return true;
       if(endor?.rooms[s.room])return endor.passable(s.room,x,y);
-      if(s.room===roadShrine?.id)return roadShrine.passable(x,y);
+      if(roadShrine?.rooms[s.room])return roadShrine.passable(x,y,s.room);
+      if(roadShrine?.entranceAt?.({...s,x,y}))return true;
       const rescue=fieldRescueActor();if(rescue?.x===x&&rescue?.y===y)return false;
       if(closedAliahanCastleDoor(x,y))return false;
       if(najimiFallAt(x,y))return true;
@@ -3459,18 +3461,23 @@
         (n.x===x&&n.y===y||x===39&&y===5&&s.dir==='down'&&n.x===39&&n.y===6));
     }
     function pachisiCounter(x,y){
-      const game=globalThis.DQ3Pachisi, p=roadShrine?.pachisi;
-      if(!game||comparisonOnly||s.checkpoint||s.room!==roadShrine?.id||x!==p?.x||y!==p?.y)return false;
+      const game=globalThis.DQ3Pachisi, venue=roadShrine?.venues?.[s.room];
+      const p=venue?.pachisi??(s.room===roadShrine?.id?roadShrine.pachisi:null),course=venue?.course??1,def=game?.course(course);
+      if(!game||comparisonOnly||s.checkpoint||!p||x!==p.x||y!==p.y)return false;
+      const claimId=id=>course===1?id:course+':'+id;
+      const foyer=claimId('foyer');
+      const rollLabel=def?String(def.count).replace(/[0-9]/g,n=>'０１２３４５６７８９'[n]):'１０';
       const inv=globalThis.DQ3FieldInventory;
       const saved=()=>game.claims(s.pachisiClaims);
       const claimed=id=>saved().includes(id);
       const mark=id=>{s.pachisiClaims=game.claims([...saved(),id]);};
       const award=(name,id=null)=>{
         if(id!==null&&claimed(id))return 'already';
+        if(name==='せかいじゅのは'&&holding(name))return false;
         const rows=fieldParty(),owner=rows.find(row=>row.items.length<8);
         if(owner){owner.items.push(name);if(!applyFieldParty(rows))return false;}
         else{
-          const got=addonBag&&reserve?.receive(s.reserveBag,name);
+          const got=addonBag&&reserve?.receive(s.reserveBag,name,{allowImportant:true});
           if(!got?.ok)return false;
           s.reserveBag=got.bag;
         }
@@ -3486,6 +3493,13 @@
         const taken=reserve?.take(s.reserveBag,game.ticket);
         if(!taken?.ok)return false;s.reserveBag=taken.bag;return true;
       };
+      const claimSet=(names,prefix)=>{
+        const pending=names.map((name,i)=>[name,claimId(prefix+i)]).filter(([,id])=>!claimed(id));
+        if(!pending.length)return {state:'claimed',received:[]};
+        const received=[];
+        for(const [name,id] of pending)if(award(name,id)===true)received.push(name);
+        return {state:received.length===pending.length?'paid':'full',received};
+      };
       const run=()=>{
         const entrant=fieldParty()[0];
         if(!entrant||entrant.hp<=0||['dead','paralyzed'].includes(entrant.condition)){
@@ -3499,7 +3513,9 @@
         const show=()=>{fieldPanel=panel;s.mode='fieldPanel';emit();};
         const flow=game.create({
           actor,gold:()=>s.gold,money,claimed,rng:opt.pachisiRandom??Math.random,sound,
-          item:award,goal:()=>{
+          item:award,mark,keyPrizes:()=>claimSet(['いのちのゆびわ','グリンガムのむち'],'key').state,
+          goal:()=>{
+            if(def){mark(claimId('cleared'));return claimSet(def.prizes,'prize').state;}
             if(claimed('goal-gold')&&claimed('goal-sword'))return 'claimed';
             if(!claimed('goal-gold')){money(500);mark('goal-gold');}
             return award('はがねのつるぎ','goal-sword')?'paid':'full';
@@ -3513,6 +3529,7 @@
           vitals:type=>{
             const rows=fieldParty(),a=rows.find(row=>row.id===actorId);
             if(type==='m')a.mp=Math.floor(a.mp/2);
+            else if(type==='mp0')a.mp=0;
             else if(type==='H')a.hp=Math.max(0,a.hp-Math.max(1,Math.floor(a.maxHp/3)));
             else {a.hp=a.maxHp;a.mp=a.maxMp;}
             if(!a.hp)a.condition='dead';applyFieldParty(rows);
@@ -3542,6 +3559,7 @@
             const pool=pools[kind]??pools.g;
             let id=pool[Math.min(pool.length-1,Math.floor(random()*pool.length))];
             if(kind==='dog'||kind==='merman')id=kind==='dog'?22:65;
+            if(kind==='mimic')id=e?.catalog()?.find(row=>row.name==='ミミック')?.id??99;
             const count=(kind==='dog'||kind==='merman')?2:1;
             const encounter=e?.field(Array(count).fill(id))??e?.make(Array(count).fill(id));
             if(!encounter)return false;
@@ -3551,18 +3569,27 @@
             });return true;
           },
           close:()=>{clearInputs();closeFieldPanel(false);s.goal='すごろくを　おえた';emit();}
-        });
+        },course);
         panel={kind:'pachisi',api:{...flow,draw:()=>flow.draw(c,fieldPaint())}};
         clearInputs();show();flow.open();
       };
-      if(claimed('goal-gold')&&!claimed('goal-sword')&&award('はがねのつるぎ','goal-sword')){
+      if(def&&claimed(claimId('cleared'))){
+        const pending=claimSet(def.prizes,'prize');
+        if(pending.received.length){
+          say('pachisi-prize',null,pending.received.map(name=>[name+'を','うけとった！']));return true;
+        }
+        if(pending.state==='full'){
+          say('pachisi-prize-full',null,[['けいひんを　あずかっているよ。','もちものに　あきを　つくってね。']]);return true;
+        }
+      }
+      if(!def&&claimed('goal-gold')&&!claimed('goal-sword')&&award('はがねのつるぎ','goal-sword')){
         say('pachisi-prize',null,[['おまちどうさま。','はがねのつるぎを　どうぞ。']]);return true;
       }
       const ask=()=>say('pachisi-counter',yes=>{if(yes===true)run();},[
-        {lines:['＊「サイコロは　１０かい。','　　ぴったりの　めで','　　ゴールを　めざしてね。']},
+        {lines:['＊「サイコロは　'+rollLabel+'かい。','　　ぴったりの　めで','　　ゴールを　めざしてね。']},
         {lines:['　　すごろくけん　１まいで','　　あそんでいくかい？'],choice:true}
       ]);
-      if(!claimed('foyer')&&award(game.ticket,'foyer')){
+      if(!claimed(foyer)&&!holding('ゴールドパス')&&award(game.ticket,foyer)){
         say('pachisi-foyer',ask,[['＊「ここは　すごろくば。','　　はじめての　おきゃくさん。','　　すごろくけんを　どうぞ。']]);return true;
       }
       ask();return true;
@@ -4343,12 +4370,13 @@
         } else if(bg&&!luidaInside()&&!campaign?.rooms[s.room]&&roofView()?.zone&&nativeData()?.image)
           globalThis.DQ3Interiors?.paint(c,bg,roofView(),camx,camy,nativeTile);
         else if(bg&&campaign?.rooms[s.room])campaign.draw(c,bg,s.room,camx,camy,s.quest,s);
-        else if(bg&&s.room===roadShrine?.id)roadShrine.draw(c,bg,camx,camy);
+        else if(bg&&roadShrine?.rooms[s.room])roadShrine.draw(c,bg,camx,camy,s.room);
         else if(bg&&worldLayer(s.room)){
           const grid=s.room==='lower'?lowerWorld:ext?.surface;
           grid?.draw(c,bg,camx,camy,(x,y)=>fieldTile(s.room,x,y));
         }
         else if(bg)c.drawImage(bg,bx,by);
+        roadShrine?.drawEntrance?.(c,camx,camy,s);
         if(!campaign?.rooms[s.room]){
          const changes=globalThis.DQ3FieldKeys?.edits(s.room,s.quest)||[];
          if(changes.length){
