@@ -1356,14 +1356,14 @@
         const move=rockMove?.actor==='reeve-rock'?rockMove:null,t=(walk?.n||0)/16;
         const x=move?move.from[0]+(move.to[0]-move.from[0])*t:v[0];
         const y=move?move.from[1]+(move.to[1]-move.from[1])*t:v[1];
-        return def?[mk(def.sprite,x,y,{id:'reeve-rock',phase:0,dir:def.dir})]:[];
+        return def?[mk(def.sprite,x,y,{id:'reeve-rock',talkable:false,phase:0,dir:def.dir})]:[];
       }
       if(s.room==='r78'){
         return (s.quest.rocks||[[3,10],[5,10],[7,10]]).map((v,i)=>{
          const def=(actorRows.r78||[]).find(r=>r.slot===i),tag='edinbear-rock:'+i;
          const c=rockMove?.actor===tag?rockMove:null,t=(walk?.n||0)/16;
          const x=c?c.from[0]+(c.to[0]-c.from[0])*t:v[0],y=c?c.from[1]+(c.to[1]-c.from[1])*t:v[1];
-         return mk(def?.sprite,x,y,{id:tag,dir:def?.dir,phase:0});
+         return mk(def?.sprite,x,y,{id:tag,talkable:false,dir:def?.dir,phase:0});
         });
       }
       if(s.room==='r24'){
@@ -1371,7 +1371,7 @@
         const def=(actorRows.r24||[]).find(r=>r.slot===1);
         const t=(walk?.n||0)/16,c=rockMove?.actor==='pirate-rock'?rockMove:null;
         const x=c?c.from[0]+(c.to[0]-c.from[0])*t:pos.x,y=c?c.from[1]+(c.to[1]-c.from[1])*t:pos.y;
-        return def?[mk(def.sprite,x,y,{id:'pirate-rock',dir:def.dir,phase:0})]:[];
+        return def?[mk(def.sprite,x,y,{id:'pirate-rock',talkable:false,dir:def.dir,phase:0})]:[];
       }
       if(s.room==='r15'&&chapterCut?.actor==='priest'){
        const q=chapterCut,a=q.coords[q.i],b=q.coords[q.i+1],t=b?Math.max(0,q.age)/q.frames:0;
@@ -3749,9 +3749,20 @@
         s.room==='king'&&x===11&&y===5?links.king?.['6']:
         null;
       if(exact&&!aliahanNight()&&dialogue(exact))return;
-      const n=npcs().find(n=>(n.cellX??n.x)===x&&(n.cellY??n.y)===y)
-        ||npcs().find(n=>n.walk?.x===x&&n.walk?.y===y&&Math.abs(n.x-x)+Math.abs(n.y-y)<=0.55)
-        ||(counter||prisonBars?npcs().find(n=>(n.cellX??n.x)===x+dx&&(n.cellY??n.y)===y+dy&&(!prisonBars||n.slot===0||n.slot===2)):null);
+      const speakers=npcs().filter(n=>n.talkable!==false);
+      const n=speakers.find(n=>(n.cellX??n.x)===x&&(n.cellY??n.y)===y)
+        ||speakers.find(n=>n.walk?.x===x&&n.walk?.y===y&&Math.abs(n.x-x)+Math.abs(n.y-y)<=0.55)
+        ||(counter||prisonBars?speakers.find(n=>(n.cellX??n.x)===x+dx&&(n.cellY??n.y)===y+dy&&(!prisonBars||n.slot===0||n.slot===2)):null);
+      // Service entrances above retain their original approach and dialogue.
+      // If spoken to from elsewhere, tell the player where to stand.
+      const otherSide=s.room==='registration'&&n?.sprite==='registrationClerk'?
+        ['＊「とうろくは　うけつけの','　　まえで　おねがいします。']:
+        s.room==='endorCasino'?({
+          'endor-actor-10':['＊「ポーカーの　おきゃくさま。','　　テーブルの　まえへ　どうぞ。'],
+          'endor-actor-14':['＊「けいひんの　こうかんは','　　まどぐちの　まえへ　どうぞ。'],
+          'endor-actor-15':['＊「コインを　おもとめなら','　　まどぐちの　まえへ　どうぞ。']
+        })[n?.id]:null;
+      if(otherSide){say('counter-approach',null,[otherSide]);return;}
       if(s.room==='r10'&&(n?.id==='r10actor2'||n?.id==='r10actor2night')){
         residents?.face(n.id,s.dir);
         // The visible pier bard is marked 'none' in both decoded town tables.
@@ -3933,7 +3944,10 @@
           }
         }
       }
-      if(n){say('nativeDialoguePending',null,[['この住人の　せりふは','原作と　照合中です。']]);return;}
+      if(n){
+        opt.onDialogueGap?.({room:s.room,actor:n.id??n.sprite??null,direction:s.dir});
+        say('noResponse',null,[['へんじが　ない。']]);return;
+      }
       say('nobody',null,[['そのほうこうには　だれも　いない。']]);
     }
     const crownCommands={
