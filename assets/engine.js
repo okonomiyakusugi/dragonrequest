@@ -3594,13 +3594,20 @@
           fight:(kind,finish,terrain)=>{
             const e=globalThis.DQ3DebugMonsters;
             const random=opt.pachisiRandom??Math.random;
-            const simple=kind==='mimic'?['ミミック']:Array.isArray(kind)?kind:null;
+            const formation=globalThis.DQ3PachisiFormation;
+            const simple=kind==='mimic'?['ミミック']:Array.isArray(kind)?formation?.card(course,kind)??kind:null;
             const norm=globalThis.DQ3MonsterMedals?.key;
             const catalog=simple?e?.debugCatalog()??[]:[];
-            const choice=simple?null:globalThis.DQ3PachisiFormation?.encounter(kind==='search'?terrain:kind,actor().level,random);
+            const choice=simple?null:formation?.encounter(kind==='search'?terrain:kind,actor().level,random,{night:s.quest.overworldNight===true});
             const ids=simple&&norm?simple.map(name=>catalog.find(row=>norm(row.name)===norm(name))?.id):choice?.ids;
             if(!ids?.length||ids.some(id=>!Number.isInteger(id)))return false;
-            const native=e?.field(ids)??(simple?e?.make(ids):null);
+            let native=e?.field(ids);
+            if(!native&&simple&&ids.some(id=>id>=e.COUNT))native=e.make(ids);
+            if(!native&&simple){
+              // Fixed SFC groups are not rendered at reduced sprite scale.
+              // The FC port displays the largest drawable prefix if the original group itself is too wide.
+              for(let n=ids.length-1;n>0&&!native;n--)native=e.field(ids.slice(0,n));
+            }
             const encounter=native&&choice?{...native,areaLevel:choice.aim,evidence:'SFC版の対戦レベル式を使用。FC画像に収まる編成。'}:native;
             if(!encounter)return false;
             beginScreenCut('battle',()=>{
