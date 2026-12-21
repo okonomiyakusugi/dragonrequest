@@ -2,11 +2,29 @@
 (function(g){
 'use strict';
 const catalog=[{"id":0,"item":"ひのきのぼう","price":5},{"id":1,"item":"こんぼう","price":30},{"id":2,"item":"どうのつるぎ","price":100},{"id":3,"item":"せいなるナイフ","price":200},{"id":4,"item":"てつのやり","price":750},{"id":5,"item":"てつのオノ","price":2500},{"id":6,"item":"はがねのつるぎ","price":1500},{"id":7,"item":"まどうしのつえ","price":1500},{"id":8,"item":"どくばり","price":10},{"id":9,"item":"てつのつめ","price":770},{"id":10,"item":"とげのむち","price":320},{"id":11,"item":"おおばさみ","price":3700},{"id":12,"item":"くさりがま","price":550},{"id":13,"item":"らいじんのけん","price":65000},{"id":14,"item":"ふぶきのつるぎ","price":15000},{"id":15,"item":"まじんのオノ","price":500},{"id":16,"item":"あまぐものつえ","price":0},{"id":17,"item":"ガイアのつるぎ","price":0},{"id":18,"item":"さざなみのつえ","price":7000},{"id":19,"item":"はかいのつるぎ","price":45000},{"id":20,"item":"もろはのつるぎ","price":5000},{"id":21,"item":"りりょくのつえ","price":2500},{"id":22,"item":"ゆうわくのけん","price":0},{"id":23,"item":"ゾンビキラー","price":9800},{"id":24,"item":"はやぶさのけん","price":25000},{"id":25,"item":"おおかなづち","price":6500},{"id":26,"item":"いなづまのけん","price":7500},{"id":27,"item":"いかづちのつえ","price":2500},{"id":28,"item":"おうじゃのけん","price":35000},{"id":29,"item":"くさなぎのけん","price":1000},{"id":30,"item":"ドラゴンキラー","price":15000},{"id":31,"item":"さばきのつえ","price":2700},{"id":32,"item":"ぬののふく","price":10},{"id":33,"item":"けいこぎ","price":80},{"id":34,"item":"かわのよろい","price":150},{"id":35,"item":"はでなふく","price":1300},{"id":36,"item":"てつのよろい","price":1100},{"id":37,"item":"はがねのよろい","price":2400},{"id":38,"item":"まほうのよろい","price":5800},{"id":39,"item":"みかわしのふく","price":2900},{"id":40,"item":"ひかりのよろい","price":0},{"id":41,"item":"てつのまえかけ","price":700},{"id":42,"item":"ぬいぐるみ","price":350},{"id":43,"item":"ぶとうぎ","price":800},{"id":44,"item":"まほうのほうい","price":4400},{"id":45,"item":"じごくのよろい","price":7000},{"id":46,"item":"みずのはごろも","price":12500},{"id":47,"item":"くさりかたびら","price":480},{"id":48,"item":"たびびとのふく","price":70},{"id":49,"item":"あぶないみずぎ","price":78000},{"id":50,"item":"まほうのビキニ","price":0},{"id":51,"item":"こうらのよろい","price":300},{"id":52,"item":"だいちのよろい","price":0},{"id":53,"item":"ドラゴンメイル","price":9800},{"id":54,"item":"やいばのよろい","price":0},{"id":55,"item":"てんしのローブ","price":3000},{"id":56,"item":"かわのたて","price":90},{"id":57,"item":"てつのたて","price":700},{"id":58,"item":"ちからのたて","price":15000},{"id":59,"item":"ゆうしゃのたて","price":0},{"id":60,"item":"なげきのたて","price":10},{"id":61,"item":"せいどうのたて","price":180},{"id":62,"item":"みかがみのたて","price":8800},{"id":63,"item":"きんのかんむり","price":0},{"id":64,"item":"てつかぶと","price":1000},{"id":65,"item":"ふしぎなぼうし","price":8},{"id":66,"item":"ふこうのかぶと","price":0},{"id":67,"item":"ターバン","price":160},{"id":68,"item":"はんにゃのめん","price":2},{"id":69,"item":"かわのぼうし","price":80},{"id":70,"item":"てっかめん","price":3500},{"id":71,"item":"せいなるまもり","price":0},{"id":72,"item":"いのちのゆびわ","price":0},{"id":73,"item":"しあわせのくつ","price":100},{"id":74,"item":"おうごんのつめ","price":15000},{"id":75,"item":"ほしふるうでわ","price":0},{"id":76,"item":"さとりのしょ","price":0},{"id":77,"item":"ちいさなメダル","price":0},{"id":78,"item":"いのりのゆびわ","price":2500},{"id":79,"item":"くろこしょう","price":0},{"id":80,"item":"けんじゃのいし","price":0},{"id":81,"item":"ラーのかがみ","price":0},{"id":82,"item":"かわきのつぼ","price":0},{"id":83,"item":"やみのランプ","price":0},{"id":84,"item":"へんげのつえ","price":0},{"id":85,"item":"いのちのいし","price":0},{"id":86,"item":"きえさりそう","price":300},{"id":87,"item":"まほうのたま","price":0},{"id":88,"item":"とうぞくのかぎ","price":0},{"id":89,"item":"まほうのかぎ","price":0},{"id":90,"item":"さいごのかぎ","price":0},{"id":91,"item":"ゆめみるルビー","price":0},{"id":92,"item":"めざめのこな","price":0},{"id":93,"item":"おうのてがみ","price":0},{"id":94,"item":"オリハルコン","price":30000},{"id":95,"item":"ちからのたね","price":240},{"id":96,"item":"すばやさのたね","price":80},{"id":97,"item":"スタミナのたね","price":120},{"id":98,"item":"ラックのたね","price":60},{"id":99,"item":"かしこさのたね","price":160},{"id":100,"item":"いのちのきのみ","price":200},{"id":101,"item":"やくそう","price":8},{"id":102,"item":"どくけしそう","price":10},{"id":103,"item":"せいすい","price":20},{"id":104,"item":"キメラのつばさ","price":25},{"id":105,"item":"せかいじゅのは","price":5},{"id":106,"item":"しのオルゴール","price":10},{"id":107,"item":"あいのおもいで","price":0},{"id":108,"item":"まんげつそう","price":30},{"id":109,"item":"みずでっぽう","price":20},{"id":110,"item":"ふなのりのほね","price":0},{"id":111,"item":"やまびこのふえ","price":0},{"id":112,"item":"ようせいのふえ","price":0},{"id":113,"item":"ぎんのたてごと","price":10},{"id":114,"item":"ひかりのたま","price":0},{"id":115,"item":"どくがのこな","price":500},{"id":116,"item":"まだらくもいと","price":35},{"id":117,"item":"たいようのいし","price":0},{"id":118,"item":"にじのしずく","price":0},{"id":119,"item":"シルバーオーブ","price":0},{"id":120,"item":"レッドオーブ","price":0},{"id":121,"item":"イエローオーブ","price":0},{"id":122,"item":"パープルオーブ","price":0},{"id":123,"item":"ブルーオーブ","price":0},{"id":124,"item":"グリーンオーブ","price":0},{"id":125,"item":"","price":370},{"id":126,"item":"","price":78000},{"id":127,"item":"","price":100}], stockIds=[[3,12,4,6,5],[21,25,23,38,44,61,70],[0,1,2,32,48,34,56],[3,10,12,33,34,56,69],[4,6,9,36,43,61,57],[23,30,31,38,44,53,62],[23,30,31,38,44,53,62],[5,11,39,67,64,21],[47,36,61,57,41,49],[6,5,11,36,39,37,57],[31,25,37,39,43,70],[3,4,5,25,39,44,70],[0,1,8,10,32,35,43],[9,31,23,30,38,62,7],[7,31,30,24,44,53,55],[6,25,53,46,62,70],[23,31,44,53,58,49],[24,19,39,38,62,70],[5,25,37,38,57,70],[12,4,6,34,51,47,61],[103,104,108,116,7,39],[78,86,104,115,116,55],[101,102,103,104,108,115],[101,102,104],[101,102,103,104,67],[101,102,103,104,108,41],[101,69],[101,103,104,69],[101,103,104,115,116,86],[101,103,104,115,116,86],[101,102,103,104,108,116],[102,108],[101,102,103,104,108,69],[101,102,103,104,108,69],[101,102,103,104,108],[101,102,103,104,108,116],[101,102,103,104,108,41],[101,102,103,104,108,115],[103,104,86],[101,102,103,104,108,115,86],[101,102,103,104,108,86],[101,103,104,108],[101,102,103,104,108,115],[101,102,103,104,108],[101,102,103,104,108,41,69],[101,103,104,108,28]], capacity=8;
+// Append remake gear without renumbering the FC catalog or rearranging its first page.
+const remakeStock={
+ 2:[['おなべのフタ',50]],
+ 3:[['ブロンズナイフ',80]],
+ 4:[['チェーンクロス',1000],['うろこのたて',600]],
+ 8:[['チェーンクロス',1000],['うろこのたて',600],['ホーリーランス',2300]],
+ 9:[['ホーリーランス',2300]],
+ 11:[['はがねのむち',3100],['パワーナックル',7100]],
+ 12:[['まほうのたて',2000],['バトルアックス',8700]],
+ 13:[['パワーナックル',7100],['ドラゴンシールド',3500]],
+ 14:[['パワーナックル',7100],['ドラゴンシールド',3500]],
+ 17:[['ドラゴンシールド',3500],['バスタードソード',31000]]
+};
+for(const [index,rows] of Object.entries(remakeStock))for(const [item,price] of rows){
+ let row=catalog.find(x=>x.item===item);
+ if(!row){row={id:catalog.length,item,price};catalog.push(row);}
+ stockIds[index].push(row.id);
+}
 const keyed=new Map(catalog.filter(r=>r.item).map(r=>[r.item.normalize('NFC'),r]));
 const aliases={'いなずまのけん':'いなづまのけん','オりハルコン':'オリハルコン','どくけしそう':'どくけしそう','ラーのかがみ':'ラーのかがみ','とうぞくのカギ':'とうぞくのかぎ','まほうのカギ':'まほうのかぎ','さいごのカギ':'さいごのかぎ','こしょう':'くろこしょう','ぎんのたてごと':'ぎんのたてごと'};
 const lookupItem=item=>keyed.get(aliases[item]||item?.normalize?.('NFC'));
 const salePrice=item=>{const p=lookupItem(item)?.price;return p>0?Math.max(1,Math.floor(p*3/4)):0;};
-const RESERVE='@reserve', RESERVE_PAGE=6;
+const RESERVE='@reserve', RESERVE_PAGE=6, STOCK_PAGE=7;
 function reserveSale(raw,tx){
  const reserve=g.DQ3ReserveBag,item=lookupItem(tx?.item);
  if(!reserve||!item||reserve.isProtected(tx.item)||reserve.isProtected(item.item)||
@@ -82,6 +100,8 @@ function create(cfg={}){
  const sellers=()=>[...party(),...(hasReserve()?[{id:RESERVE,name:'ふくろ'}]:[])];
  const ownReserve=()=>ownerId===RESERVE;
  const reservePage=()=>Math.floor(cursor/RESERVE_PAGE);
+ const stockSelection=()=>phase==='buyList'||phase==='bargainList';
+ const stockPage=()=>Math.floor((stockSelection()?cursor:Math.max(0,def?.stock.findIndex(x=>x.item===pending?.item)??0))/STOCK_PAGE);
  function backToSellers(){
   const i=sellers().findIndex(x=>x.id===ownerId);
   sellStart();cursor=Math.max(0,i);cfg.onChange?.(view());return view();
@@ -113,6 +133,7 @@ function create(cfg={}){
  function view(){return {shop:def?.id||null,kind:def?.kind||null,phase,cursor,ownerId,stocked,
   active:active(),gold:gold(),messageId,lines:dialogue.slice(),choices:choices().slice(),
   stock:def?.stock.map(x=>({...x,price:def.kind==='bargain'?x.price*(16>>haggle):x.price}))||[],pending:pending?{...pending}:null,lastTransaction:lastTransaction?{...lastTransaction}:null,
+  stockPage:stocked?stockPage():null,
   reservePage:ownReserve()&&phase==='sellList'?reservePage():null,
   preview:gearPreview(),yesNo:confirmPhases.has(phase),elapsed,native566:timedShop()&&messageId===566};}
  function commit(p,newGold,change){
@@ -138,7 +159,7 @@ function create(cfg={}){
   const p=who(id);if(!p)return moreBuy();ownerId=id;
   if(p.items.length>=capacity)return goto('full',wp()?547:562,{name:p.name});
   const eq=g.DQ3_FIELD_INVENTORY||g.DQ3FieldInventory||globalThis.DQ3FieldInventory;
-  if(eq?.iteminfo?.(pending.item)&&!eq.canEquip(pending.item,p.job))return goto('equipConfirm',wp()?550:561,{name:p.name});
+  if(eq?.iteminfo?.(pending.item)&&!eq.canEquip(pending.item,p.job,p.sex))return goto('equipConfirm',wp()?550:561,{name:p.name});
   return buy();
  }
  function buyReserve(){
@@ -212,6 +233,11 @@ function create(cfg={}){
    if(timedShop()&&messageId===566&&key==='a')cfg.onSound?.('dialogue-confirm');
    const opts=choices();
    if((key==='up'||key==='down')&&opts.length){cursor=Math.max(0,Math.min(opts.length-1,cursor+(key==='up'?-1:1)));return view();}
+   if(stockSelection()&&(key==='left'||key==='right')&&opts.length>STOCK_PAGE){
+     const page=Math.max(0,Math.min(Math.ceil(opts.length/STOCK_PAGE)-1,stockPage()+(key==='right'?1:-1)));
+     if(page!==stockPage())cursor=page*STOCK_PAGE;
+     return view();
+   }
    if(key!=='a'&&key!=='b')return view();
    const yes=key==='a'&&cursor===0, a=key==='a';
    if(key==='b'&&cfg.stepBack){
@@ -260,8 +286,13 @@ function create(cfg={}){
   const revealed=presentation.revealChoices!==false;
   const drawGold=()=>{box(160,16,64,32);text('G',168,32);const n=number(gold());text(n,216-n.length*8,32);};
   if(revealed&&(stocked||['sellList','sellConfirm','sold','moreSell','buyWho','equipConfirm'].includes(phase)))drawGold();
-  if(stocked&&revealed){box(32,16,128,16+16*def.stock.length);
-   def.stock.forEach((r,i)=>{const y=32+i*16,n=number(def.kind==='bargain'?r.price*(16>>haggle):r.price);text(r.item,48,y);text(n,152-n.length*8,y);});if(phase==='buyList'||phase==='bargainList')tri(40,32+cursor*16);}
+  if(stocked&&revealed){
+   const page=stockPage(),count=Math.ceil(def.stock.length/STOCK_PAGE),start=page*STOCK_PAGE,rows=def.stock.slice(start,start+STOCK_PAGE);
+   box(32,16,128,16+16*rows.length);
+   if(count>1){if(helpers.pageCounter)helpers.pageCounter(148,16,page,count);else text(number(page+1)+'の'+number(count),124,16);}
+   rows.forEach((r,i)=>{const y=32+i*16,n=number(def.kind==='bargain'?r.price*(16>>haggle):r.price);text(r.item,48,y);text(n,152-n.length*8,y);});
+   if(stockSelection())tri(40,32+(cursor-start)*16);
+  }
   box(48,144,160,80);(presentation.lines||dialogue).slice(-4).forEach((l,i)=>text(l,56,160+i*16));
   if(!revealed)return view();
   g.DQ3FieldInventory?.drawShopPreview(gearPreview(),{box,text,sign:helpers.sign});
