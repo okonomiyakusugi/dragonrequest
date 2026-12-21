@@ -859,6 +859,9 @@
       return false;
     }
     const heroLevel=()=>levels?.levelFor(debugActor('hero')?.job||'hero',s.experience)||1;
+    // Existing adventure books may retain the previous EXP track until the next transfer.
+    // The protagonist always keeps the Hero EXP track, even when choosing a different growth job.
+    const growthExperienceJob=member=>member.id==='hero'?debugActor('hero')?.job||'hero':member.careerGrowthJob||member.job;
     const growthFields=['str','agi','vit','int','luck','maxHp','maxMp'];
     const growthBooks=globalThis.DQ3GrowthBooks;
     const growthRates=id=>growthBooks?.rates(s.growthBooks,id);
@@ -982,8 +985,8 @@
          };
          if(levels)for(const r of rows){
           const member=memberById.get(r.id);if(!member||!r.alive)continue;
-          const growthJob=member.careerGrowthJob||member.job;
-          const from=member.level, to=levels.levelFor(growthJob,r.experience);
+          const growthJob=member.job;
+          const from=member.level, to=levels.levelFor(growthExperienceJob(member),r.experience);
           if(to<=from)continue;
           const saved=team?.roster.find(a=>a.id===r.id)?.stats;
           const sample=levels.sample(growthJob,from);
@@ -2853,7 +2856,7 @@
           if((i<0&&!(isHero&&mastery))||!snap.party.includes(id))return false;
           const visible=fieldParty().find(a=>a.id===id);
           if(!visible)return false;
-          const saved=isHero?{...visible,spells:undefined,careerGrowthJob:'hero'}:snap.roster[i];
+          const saved=isHero?{...visible,spells:undefined}:snap.roster[i];
           const fcRow={...visible,spells:saved.spells};
           const fcLearned=nativeSpellBook(fcRow);
           const learned=mastery?(globalThis.DQ3MasterySpells?.rows(visible)||[]):[];
@@ -3597,8 +3600,8 @@
           experience:n=>{
             const member=actor();
             if(!member||member.hp<=0||!levels)return ['けいけんちは　ふえなかった。'];
-            const key=member.careerGrowthJob||member.job;
-            const xp=Math.min(levels.maxExp,(member.experience??0)+n),from=member.level,to=levels.levelFor(key,xp);
+            const key=member.job;
+            const xp=Math.min(levels.maxExp,(member.experience??0)+n),from=member.level,to=levels.levelFor(growthExperienceJob(member),xp);
             const team=guild?.snapshot(),rec=team?.roster?.find(v=>v.id===actorId);
             const base=member.id==='hero'?heroCap().slice():growthFields.map((k,i)=>rec?.stats?.[k]??levels.sample(key,from)[i]);
             const cur=base.slice(),messages=[fullWidth(xp-(member.experience??0))+'の　けいけんちを','てにいれた！'];

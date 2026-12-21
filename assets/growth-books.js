@@ -37,6 +37,19 @@ function displayRanks(job,row){
   return 1+[.18,.38,.57,.83].filter(bound=>ratio>=bound).length;
  });
 }
+// A description of the visible growth profile, not a separate modifier.
+function temperament(ranks){
+ const [str,agi,vit,int,luck,hp,mp]=ranks;
+ const sentence=word=>word+'　せいかくですね。';
+ if(ranks.every(n=>n>=4))return sentence('なんでもこなす');
+ if(str>=5&&agi>=5)return sentence('たたかいむきの');
+ if(str>=5&&vit>=4&&hp>=4)return sentence('たくましい');
+ const types=[
+  [str,'ちからじまんの'],[agi,'みがるな'],[(vit+hp)/2,'からだのじょうぶな'],
+  [(int+mp)/2,'あたまのきれる'],[luck,'うんのつよい']
+ ].sort(([a],[b])=>b-a);
+ return sentence(types[0][0]>=4&&types[0][0]>types[1][0]?types[0][1]:'バランスのよい');
+}
 function plan(row,name){
  const effect=lookup(name);if(!effect)return null;
  const prior=restore(row),next=prior.map((n,i)=>clamp(n+effect[i]));
@@ -54,6 +67,6 @@ function reward(course,claimed,rng){
  if(course>=4&&!claimed&&rng()<0.25)return rare;
  return ordinary[Math.max(0,Math.min(ordinary.length-1,Math.floor(rng()*ordinary.length)))];
 }
-const api=Object.freeze({labels,effects,rare,rareClaim,ordinary,rates,lookup,restoreRecord,plan,displayRanks,growth,reward});
+const api=Object.freeze({labels,effects,rare,rareClaim,ordinary,rates,lookup,restoreRecord,plan,displayRanks,temperament,growth,reward});
 g.DQ3GrowthBooks=api;if(typeof module!=='undefined')module.exports=api;
 })(globalThis);
