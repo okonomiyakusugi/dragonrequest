@@ -4,6 +4,7 @@
 (()=>{
 'use strict';
 const p=(x,y,dir='down')=>({x,y,dir});
+const tower=globalThis.DQ3HiddenTower;
 const sections=[
  ['mystery01','なぞのどうくつ　ちか１かい','r168',p(60,8,'up'),p(17,39,'up'),[[13,9,'ちからのたね'],[31,23,'さざなみのつえ']],['サラマンダー','ゴールドマン','キングマーマン','ドラゴン','ドラゴンゾンビ']],
  ['mystery02','なぞのどうくつ　ちか２かい','r49',p(2,2,'right'),p(63,3,'up'),[],['サラマンダー','キングマーマン','ドラゴン','ドラゴンゾンビ']],
@@ -15,8 +16,9 @@ const sections=[
  ['mysteryJail','なぞのどうくつ　ちかろう','r96',p(17,5,'left'),p(3,1,'down'),[],[]],
  ['mysteryArena','なぞのどうくつ　とうぎじょう','r154',p(8,8,'up'),p(9,16,'up'),[[8,5,'すごろくけん']],[]],
  ['mysterySky','なぞのどうくつ　てんかいへのみち','r237',p(9,5,'down'),p(5,6,'right'),[],[]],
- ['zenithKeep','ゼニスのしろ','r113',p(14,28,'up'),null,[],[]],
+ ['zenithKeep','ゼニスのしろ','r113',p(14,28,'up'),tower?.keepGate??null,[],[]],
 ].map(([id,name,src,back,next,chests,enemies])=>({id,name,src,back,next,chests,enemies}));
+sections.push(...(tower?.sections||[]));
 const byId=new Map(sections.map(v=>[v.id,v]));
 const origin={room:'r35',x:14,y:4,dir:'up'}, branch=p(35,4,'up');
 const step=(to,at)=>({room:to,pos:[at.x,at.y],dir:at.dir,layer:'upper',stair:true,frames:80});
@@ -28,10 +30,12 @@ const main=sections.filter(a=>a.id!=='mysteryShrine');
 for(let i=1;i<main.length;i++){
  const a=main[i-1],b=main[i];set(a.id,a.next,b.id,b.back);set(b.id,b.back,a.id,a.next);
 }
+for(const [a,pos,b,target] of tower?.extra||[]){set(a,pos,b,target);set(b,target,a,pos);}
 set('mystery04',branch,'mysteryShrine',byId.get('mysteryShrine').back);
 set('mysteryShrine',byId.get('mysteryShrine').back,'mystery04',branch);
 set(main[0].id,main[0].back,origin.room,p(origin.x,origin.y+1));
 const isRoom=id=>byId.has(id);
+const isSky=id=>['towerApproach','towerTerrace','towerCrown','towerSummit'].includes(id);
 const isDungeon=id=>isRoom(id)&&id!=='zenithKeep';
 const transition=(s)=>isRoom(s.room)?portals.get(s.room+':'+s.x+','+s.y)||null:null;
 const isEntrance=s=>open(s)&&s.room===origin.room&&s.x===origin.x&&s.y===origin.y;
@@ -59,6 +63,19 @@ function install(data){
   const tiles0=r.tileIDs.map(x=>x.match(/../g).map(k=>parseInt(k,16)));
   const indoor=r.type<8, floor=indoor?8:0x13;
   const put=(x,y,t)=>{if(tiles0[y]?.[x]===undefined)throw Error('Outside hidden cave room');tiles0[y][x]=t;};
+  if(a.tower){
+   for(let y=0;y<r.h;y++)for(let x=0;x<r.w;x++)tiles0[y][x]=0x16;
+   for(const [l,t,R,B] of a.rects)for(let y=t;y<=B;y++)for(let x=l;x<=R;x++)put(x,y,a.id==='towerSummit'&&x>=13&&x<=15?0x03:0x08);
+   // Build the cliff/wall lip from FC geometry along all exposed sides.
+   const floors=tiles0.map(r=>r.slice());
+   for(let y=1;y<r.h-1;y++)for(let x=1;x<r.w-1;x++)if(floors[y][x]===0x16&&
+    [[x-1,y],[x+1,y],[x,y-1],[x,y+1]].some(([u,v])=>floors[v][u]!==0x16))put(x,y,0x0b);
+   for(const [x,y] of a.chests)put(x,y,0x0f);
+   for(const [A,pos,B,q] of tower.extra){
+    if(a.id===A)put(pos.x,pos.y,0x0a);
+    if(a.id===B)put(q.x,q.y,0x09);
+   }
+  }
   // Mask all unconnected original chambers rather than showing a second map
   // through a wall. The few reworked connectors use the same native floor.
   if(a.id==='mysteryArena')for(const [x,y] of [[8,10],[8,11]])put(x,y,floor);
@@ -73,7 +90,7 @@ function install(data){
   // Inherited stairs/chests do not link to the main-campaign maps or items.
   for(let y=0;y<r.h;y++)for(let x=0;x<r.w;x++){
    const t=tiles0[y][x],kind=r.properties[t&31]&15;
-   if((kind===1||kind===10||kind===3&&(t&31)===31)&&!((a.back.x===x&&a.back.y===y)||(a.next?.x===x&&a.next?.y===y)||(a.id==='mystery04'&&branch.x===x&&branch.y===y)))put(x,y,floor);
+   if(!a.tower&&(kind===1||kind===10||kind===3&&(t&31)===31)&&!((a.back.x===x&&a.back.y===y)||(a.next?.x===x&&a.next?.y===y)||(a.id==='mystery04'&&branch.x===x&&branch.y===y)))put(x,y,floor);
   }
   const up=indoor?0x0a:0x0f, down=indoor?0x09:0x0e;
   put(a.back.x,a.back.y,up);if(a.next)put(a.next.x,a.next.y,down);
@@ -85,8 +102,8 @@ function install(data){
   const can=(x,y)=>{
    const raw=cell(x,y);
    if(raw===undefined||x<=0||x>=r.w-1||y<=0||y>=r.h-1)return false;
-   if(isPortal(x,y))return true;
-   if(a.id==='zenithKeep'&&raw===0x16)return false;
+   if(isPortal(x,y)||a.tower&&a.chests.some(([i,j])=>i===x&&j===y))return true;
+   if((a.id==='zenithKeep'||a.tower)&&raw===0x16)return false;
    if((a.id==='mysteryJail'||a.id==='mysteryArena')&&(raw&31)===7)return false;
    if((a.id==='mystery01'||a.id==='mystery02')&&(raw&31)===30)return false;
    return !(properties[raw&31]&128);
@@ -100,7 +117,7 @@ function install(data){
    for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)
     if(cell(x+dx,y+dy)!==undefined)show.add((x+dx)+','+(y+dy));
   }
-  for(const end of [a.back,a.next,...(a.id==='mystery04'?[branch]:[])].filter(Boolean))
+  for(const end of [a.back,a.next,...(a.id==='mystery04'?[branch]:[]),...(tower?.extra||[]).flatMap(([A,p,B,q])=>A===a.id?[p]:B===a.id?[q]:[])].filter(Boolean))
     if(!walk.has(end.x+','+end.y))throw Error('Disconnected route '+a.id);
   for(const [x,y] of a.chests){
     if(!walk.has(x+','+y))throw Error('Unreachable treasure '+a.id+':'+x+','+y);
@@ -111,6 +128,7 @@ function install(data){
    image:r.image,properties,tileIDs:tiles0.map(y=>y.map(i=>i.toString(16).padStart(2,'0')).join(''))};
  }
  data.actors.mysteryShrine=[{id:'mystery-priest',sprite:'r72actor10',x:2,y:1,dir:'down',turn:false}];
+ if(tower)data.actors.towerSummit=[{id:'shinryu-actor',sprite:'shinryu-field',...tower.summit,dir:'down',turn:false}];
  data.actors.zenithKeep=[{id:'zenith-king',sprite:'r113actor4',x:14,y:7,dir:'down',turn:false}];
 }
 const roll=(id,rng,forced=false)=>{
@@ -121,9 +139,10 @@ const roll=(id,rng,forced=false)=>{
  const book=e.debugCatalog(), name=names[Math.min(names.length-1,Math.floor(rng()*names.length))],
  norm=globalThis.DQ3MonsterMedals?.key??(v=>v),
  chosen=book.find(r=>norm(r.name)===norm(name));
+ if(byId.get(id)?.tower&&name!=='はぐれメタル')return tower.field(name,rng()<.55?2:1);
  if(!chosen||chosen.id>=e.COUNT)return null;
  const size=name==='はぐれメタル'||name==='キングヒドラ'?1:rng()<.6?2:1;
  return e.field(Array(size).fill(chosen.id))||e.field([chosen.id]);
 };
-globalThis.DQ3HiddenCave=Object.freeze({install,sections,isRoom,isDungeon,at,pass,transition,isEntrance,atEntry,escape,claims,claimKey,chest,opened,roll,spring,drawSpring,origin});
+globalThis.DQ3HiddenCave=Object.freeze({install,sections,isRoom,isSky,isDungeon,at,pass,transition,isEntrance,atEntry,escape,claims,claimKey,chest,opened,roll,spring,drawSpring,origin});
 })();

@@ -17,7 +17,9 @@ const ordinary=Object.freeze(Object.keys(effects).filter(i=>i!==rare));
 const clamp=n=>Number.isSafeInteger(n)?Math.min(cap,Math.max(-cap,n)):0;
 const restore=row=>Array.isArray(row)?ZERO.map((_,i)=>clamp(row[i])):ZERO;
 const rates=(record,id)=>record&&Object.hasOwn(record,id)?restore(record[id]):ZERO;
-const lookup=name=>Object.hasOwn(effects,name)?effects[name]:null;
+// The postgame wish uses the remake's existing cumulative growth-book system.
+const privateBook=[5,5,0,-5,10,0,0];
+const lookup=name=>name==='エッチなほん'?privateBook:Object.hasOwn(effects,name)?effects[name]:null;
 function restoreRecord(raw,ids){
  const out=Object.create(null);
  for(const id of ids){const row=rates(raw,id);if(row.some(Boolean))out[id]=row;}

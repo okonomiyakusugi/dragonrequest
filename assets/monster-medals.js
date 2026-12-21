@@ -16,6 +16,7 @@ function catalog(){
    const name=r?.[0],k=key(name);if(!k||k==='おるてが'||found.has(k))continue;
    found.set(k,{key:k,name,id});
  }
+ for(const name of g.DQ3HiddenTower?.bookNames||[]){const k=key(name);if(!found.has(k))found.set(k,{key:k,name});}
  return found;
 }
 function restore(src){
