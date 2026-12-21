@@ -1,0 +1,95 @@
+/* GBC d26 maps (Pidlio 01–07), remapped to recolored FC tiles. The original
+   grade gates become two cumulative thresholds in the single-medal book. */
+(()=>{
+'use strict';
+const p=(x,y,dir='up')=>({x,y,dir});
+const r=(x,y,X,Y)=>[x,y,X,Y];
+const late=['シルバーベア','ホワイトライオン','キースドラゴン','パンドラボックス','アイアンナイト','ダースドラゴン','メタルハンド','ダースギズモ','はがねのきょぞう','キラークラブ'];
+const early=['まほうつかい','さそりばち','ホイミスライム','ひとくいばこ','くさったしたい','ゾンビマスター','ミミック','はぐれメタル'];
+const mid=['シルバーベア','ホワイトライオン','キースドラゴン','アイアンナイト','はぐれメタル','バラモスエビル','キラークラブ'];
+const data=[
+ ['ice01','こおりのどうくつ　ちか１かい',p(18,27),p(18,9),38,31,[
+  r(13,12,23,24),r(17,20,19,27),r(17,6,19,15),r(15,10,21,14),
+  r(3,5,8,7),r(6,7,11,10),r(9,10,14,13),r(22,11,28,13),r(27,8,31,11),r(30,5,35,9),
+  r(3,14,15,15),r(21,15,34,16),r(3,19,14,20),r(22,19,33,20),r(7,23,15,25),
+  r(6,23,8,27),r(22,23,28,25),r(27,23,29,27),r(22,24,24,29)],
+  [[4,5,'ミミック'],[15,15,'ほしふるうでわ'],[33,19,'めがみのゆびわ'],[23,29,'ふしぎなきのみ']],early],
+ ['ice02','こおりのどうくつ　ちか２かい',p(6,5,'right'),p(23,27),36,33,[
+  r(4,5,33,7),r(4,5,6,13),r(6,11,11,13),r(9,9,11,24),r(9,8,16,10),r(14,10,17,12),
+  r(11,21,16,23),r(16,23,23,25),r(3,19,5,28),r(3,26,12,28),r(5,18,9,20),
+  r(12,27,15,30),r(15,28,18,30),r(17,25,19,29),r(21,5,23,25),
+  r(18,15,23,16),r(23,12,29,13),r(18,18,23,19),r(23,21,28,22),
+  r(23,24,24,27),r(22,26,26,29),r(24,29,33,30),r(30,13,32,30),r(28,12,32,14)],
+  [[32,5,'いのちのゆびわ'],[10,11,'いのちのきのみ'],[15,11,'ごうけつのうでわ'],[18,18,'ちからのたね'],[27,22,'ふしぎなきのみ'],[5,27,'ちからのたね'],[25,28,'いのりのゆびわ']],mid],
+ ['ice03West','こおりのどうくつ　ちか３かい',p(11,23),p(24,10,'right'),27,28,[
+  r(9,22,12,24),r(5,21,9,24),r(4,10,6,23),r(5,8,12,11),r(9,12,11,16),
+  r(9,10,22,11),r(21,10,24,11)],[],mid],
+ ['iceBridge','こおりのどうくつ　こおりのはし',p(3,9,'right'),p(24,9,'right'),28,19,[r(3,8,24,10)],[],['はぐれメタル','ダースギズモ','メタルハンド']],
+ ['ice03East','こおりのどうくつ　ちか３かい',p(4,9,'right'),p(14,24,'down'),29,28,[
+  r(4,9,23,11),r(10,6,22,9),r(11,11,13,21),r(19,11,22,17),r(22,15,24,17),r(18,15,20,23),r(11,21,14,24)],
+  [[23,16,'ちからのたね']],mid],
+ ['ice04','こおりのどうくつ　ちか４かい',p(11,31,'up'),p(14,4,'up'),30,35,[
+  r(6,30,18,32),r(9,24,16,31),r(10,19,16,25),r(10,14,17,20),
+  r(12,10,16,14),r(9,7,19,12),r(12,4,16,8),r(8,4,11,6),r(17,4,20,6)],
+  [[16,28,'おうごんのティアラ']],late],
+ ['iceTemple','こおりのしんでん　ちか４かい',p(15,28),p(15,7),31,31,[
+  r(14,19,16,28),r(5,5,25,19)],[[8,13,'グリンガムのむち']],[]],
+ ['ice05','こおりのしんでん　ちか５かい',p(13,27),p(23,5),32,31,[
+  r(12,25,18,27),r(11,20,13,27),r(12,20,16,22),r(15,16,17,23),
+  r(16,24,19,27),r(18,9,20,26),r(20,9,26,11),r(25,10,26,14),r(22,13,26,15),
+  r(22,5,24,10),r(8,11,11,18),r(8,16,16,17),r(5,5,11,12),r(7,4,9,6)
+ ],[[7,4,'かいうんのしょ'],[11,23,'ちからのたね']],late],
+ ['ice06','こおりのしんでん　ちか６かい',p(10,31),null,23,35,[
+  r(7,28,14,31),r(6,24,15,27),r(8,26,12,30),r(9,19,11,25),r(7,16,14,19),
+  r(5,5,16,17),r(7,4,14,5)],[],[]]
+];
+const sections=data.map(([id,name,back,next,w,h,rects,chests,enemies])=>({id,name,back,next,w,h,rects,chests,enemies,src:'r113',ice:true}));
+const shrine={room:'r37',x:7,y:7,returnPos:[7,8]};
+const entry=sections[0];
+const destination=(room,pos,dir='up')=>({room,pos,dir,layer:'upper',cut:'travelDoor'});
+const atShrine=s=>s.rotoTitle===true&&!s.checkpoint&&s.quest?.iceCaveOpen===true&&s.room===shrine.room&&s.x===shrine.x&&s.y===shrine.y;
+const transition=s=>atShrine(s)?destination(entry.id,[entry.back.x,entry.back.y]):null;
+const escape=()=>({id:'ice-exit',name:'レイアムランド',room:shrine.room,pos:shrine.returnPos,dir:'down',layer:'upper'});
+const back=()=>destination(shrine.room,shrine.returnPos,'down');
+const gates={ice01:70,ice04:110};
+const needed=(room,x,y)=>{const s=sections.find(z=>z.id===room);return s?.next?.x===x&&s.next.y===y?gates[room]??0:0;};
+const count=medals=>Object.keys(globalThis.DQ3MonsterMedals.restore(medals).owned).length;
+const layout=(room,x,y,raw)=>room==='iceTemple'&&x>=7&&x<=23&&y>=6&&y<=17&&
+ [7,14,21].some(a=>x===a||x===a+2)&&[6,11,16].some(b=>y===b||y===b+1)?0x1b:
+ (room==='iceBridge'||(room==='ice03West'&&y===10&&x>=10&&x<=22)||(room==='ice05'&&x>=6&&x<=10&&y>=8&&y<=11))&&raw===8?0x03:raw;
+const alternate={
+  iceTemple:[[9,8,14,9],[15,8,20,9],[22,8,7,14],[9,13,21,18],[22,13,14,18],[9,18,21,13],[15,18,9,14],[22,18,14,12]]
+};
+const tilePortal=(s)=>alternate[s.room]?.find(([x,y])=>s.x===x&&s.y===y)??null;
+const slide=(room,x,y)=>room==='ice03West'&&y===10&&x>=11&&x<=20||
+ room==='ice05'&&x>=6&&x<=10&&y>=8&&y<=11;
+const palette='ice-atlas.png';
+const name='グランドラゴーン',fightId='grandragon-ice',actor=p(10,7),sword='ルビスのけん';
+const restore=q=>({iceCaveOpen:q?.iceCaveOpen===true,grandragonWon:q?.grandragonWon===true,
+ iceSwordTaken:q?.iceSwordTaken===true,iceSwordPending:q?.grandragonWon===true&&q?.iceSwordTaken!==true&&q?.iceSwordPending===true});
+const stats={
+ 'シルバーベア':[350,220,110,80,0,2500,140],'ホワイトライオン':[450,245,140,95,28,3500,140],
+ 'キースドラゴン':[550,260,170,77,0,4200,150],'パンドラボックス':[750,275,160,145,255,6000,400],
+ 'アイアンナイト':[300,210,190,73,0,3300,120],'ダースドラゴン':[700,290,200,90,0,4500,220],
+ 'メタルハンド':[180,200,400,150,0,2000,90],'ダースギズモ':[240,195,170,105,0,3200,100],
+ 'はがねのきょぞう':[1000,380,195,80,0,6500,450],'キラークラブ':[280,200,220,85,0,2500,110]
+};
+const field=(label,count)=>stats[label]?globalThis.DQ3HiddenTower?.encounter(label,stats[label],count,'ice-'+late.indexOf(label)):null;
+const spawn=id=>id===fightId?globalThis.DQ3HiddenTower?.encounter(name,[10000,420,360,150,255,0,0],1,fightId,true):null;
+const fire=(n,l,h)=>({type:'breath',name:n,power:[l,h]});
+const breath=fire('はげしいほのお',80,100),inferno=fire('しゃくねつのほのお',140,170);
+const actions={
+ [name]:[{type:'spell',id:'ionazun'},inferno,{type:'sweep'},{type:'bite'},{type:'sleep-glare'},{type:'dispel'},breath,null],
+ 'キースドラゴン':[null,breath],'ダースドラゴン':[null,inferno],'パンドラボックス':[null,{type:'spell',id:'zaraki'}],
+ 'ダースギズモ':[null,breath],'ホワイトライオン':[null,{type:'spell',id:'behoimi'}],'はがねのきょぞう':[null,{type:'critical'}],
+ 'メタルハンド':[null,{type:'flee'}]
+};
+const rules={
+ enemyActionCount:(a,rng)=>a.name===name&&rng()<.6?2:1,
+ enemyAction:({actor,rng})=>{const row=actions[actor.name];return row?.[Math.floor(rng()*row.length)]??null;}
+};
+const api={sections,atShrine,transition,entry,escape,back,shrine,gates,needed,count,layout,tilePortal,alternate,slide,palette,
+ bookNames:[name,...late],name,fightId,actor,sword,restore,field,spawn,rules,
+ supportsSpells:true,supportsItems:true,create:q=>globalThis.DQ3_NORMAL_BATTLE.create(q)};
+globalThis.DQ3IceCave=Object.freeze(api);
+})();

@@ -4,7 +4,7 @@
 (()=>{
 'use strict';
 const p=(x,y,dir='down')=>({x,y,dir});
-const tower=globalThis.DQ3HiddenTower;
+const tower=globalThis.DQ3HiddenTower,ice=globalThis.DQ3IceCave;
 const sections=[
  ['mystery01','なぞのどうくつ　ちか１かい','r168',p(60,8,'up'),p(17,39,'up'),[[13,9,'ちからのたね'],[31,23,'さざなみのつえ']],['サラマンダー','ゴールドマン','キングマーマン','ドラゴン','ドラゴンゾンビ']],
  ['mystery02','なぞのどうくつ　ちか２かい','r49',p(2,2,'right'),p(63,3,'up'),[],['サラマンダー','キングマーマン','ドラゴン','ドラゴンゾンビ']],
@@ -27,17 +27,28 @@ const open=s=>s?.rotoTitle===true&&!s.checkpoint;
 const portals=new Map();
 const set=(id,a,to,b)=>portals.set(id+':'+a.x+','+a.y,step(to,b));
 const main=sections.filter(a=>a.id!=='mysteryShrine');
+sections.push(...(ice?.sections||[]));for(const z of ice?.sections||[])byId.set(z.id,z);
 for(let i=1;i<main.length;i++){
  const a=main[i-1],b=main[i];set(a.id,a.next,b.id,b.back);set(b.id,b.back,a.id,a.next);
 }
 for(const [a,pos,b,target] of tower?.extra||[]){set(a,pos,b,target);set(b,target,a,pos);}
+if(ice){
+ for(let j=1;j<ice.sections.length;j++){
+  const a=ice.sections[j-1],b=ice.sections[j];set(a.id,a.next,b.id,b.back);set(b.id,b.back,a.id,a.next);
+ }
+ portals.set('ice01:'+ice.entry.back.x+','+ice.entry.back.y,ice.back());
+}
 set('mystery04',branch,'mysteryShrine',byId.get('mysteryShrine').back);
 set('mysteryShrine',byId.get('mysteryShrine').back,'mystery04',branch);
 set(main[0].id,main[0].back,origin.room,p(origin.x,origin.y+1));
 const isRoom=id=>byId.has(id);
 const isSky=id=>['towerApproach','towerTerrace','towerCrown','towerSummit'].includes(id);
 const isDungeon=id=>isRoom(id)&&id!=='zenithKeep';
-const transition=(s)=>isRoom(s.room)?portals.get(s.room+':'+s.x+','+s.y)||null:null;
+const transition=(s)=>{
+ const warp=ice?.tilePortal(s);
+ return warp?{room:s.room,pos:[warp[2],warp[3]],dir:s.dir,layer:'upper',cut:'travelDoor'}:
+   isRoom(s.room)?portals.get(s.room+':'+s.x+','+s.y)||null:null;
+};
 const isEntrance=s=>open(s)&&s.room===origin.room&&s.x===origin.x&&s.y===origin.y;
 const atEntry=()=>step(main[0].id,main[0].back);
 const springAt=Object.freeze([20,34]);
@@ -60,18 +71,23 @@ const pass=(id,x,y)=>tiles.get(id)?.walk.has(x+','+y);
 function install(data){
  for(const a of sections){
   const r=data.rooms[a.src];if(!r)throw Error('Hidden cave room missing: '+a.src);
-  const tiles0=r.tileIDs.map(x=>x.match(/../g).map(k=>parseInt(k,16)));
+  const W=a.w??r.w,H=a.h??r.h;
+  const tiles0=a.ice?Array.from({length:H},()=>Array(W).fill(0x16)):r.tileIDs.map(x=>x.match(/../g).map(k=>parseInt(k,16)));
   const indoor=r.type<8, floor=indoor?8:0x13;
   const put=(x,y,t)=>{if(tiles0[y]?.[x]===undefined)throw Error('Outside hidden cave room');tiles0[y][x]=t;};
-  if(a.tower){
-   for(let y=0;y<r.h;y++)for(let x=0;x<r.w;x++)tiles0[y][x]=0x16;
+  if(a.tower||a.ice){
+   for(let y=0;y<H;y++)for(let x=0;x<W;x++)tiles0[y][x]=0x16;
    for(const [l,t,R,B] of a.rects)for(let y=t;y<=B;y++)for(let x=l;x<=R;x++)put(x,y,a.id==='towerSummit'&&x>=13&&x<=15?0x03:0x08);
    // Build the cliff/wall lip from FC geometry along all exposed sides.
    const floors=tiles0.map(r=>r.slice());
-   for(let y=1;y<r.h-1;y++)for(let x=1;x<r.w-1;x++)if(floors[y][x]===0x16&&
+   for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++)if(floors[y][x]===0x16&&
     [[x-1,y],[x+1,y],[x,y-1],[x,y+1]].some(([u,v])=>floors[v][u]!==0x16))put(x,y,0x0b);
+   if(a.ice){
+    for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++)tiles0[y][x]=ice.layout(a.id,x,y,tiles0[y][x]);
+    for(const [x,y] of ice.alternate[a.id]||[])put(x,y,0x07);
+   }
    for(const [x,y] of a.chests)put(x,y,0x0f);
-   for(const [A,pos,B,q] of tower.extra){
+   for(const [A,pos,B,q] of a.tower?tower.extra:[]){
     if(a.id===A)put(pos.x,pos.y,0x0a);
     if(a.id===B)put(q.x,q.y,0x09);
    }
@@ -81,16 +97,16 @@ function install(data){
   if(a.id==='mysteryArena')for(const [x,y] of [[8,10],[8,11]])put(x,y,floor);
   if(a.id==='mysterySky')for(const [x,y] of [[6,6],[7,6],[8,6],[9,6],[9,5]])put(x,y,0x13);
   if(a.id==='zenithKeep'){
-   for(let y=0;y<r.h;y++)for(let x=0;x<r.w;x++){
+   for(let y=0;y<H;y++)for(let x=0;x<W;x++){
     tiles0[y][x]=x>=6&&x<=22&&y>=4&&y<=28?
       (x===6||x===22||y===4||y===28&&x!==14?0x0b:x>=13&&x<=15?0x03:0x08):0x16;
    }
    for(const [x,y] of [[9,8],[19,8],[9,17],[19,17]])put(x,y,0x04);
   }
   // Inherited stairs/chests do not link to the main-campaign maps or items.
-  for(let y=0;y<r.h;y++)for(let x=0;x<r.w;x++){
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
    const t=tiles0[y][x],kind=r.properties[t&31]&15;
-   if(!a.tower&&(kind===1||kind===10||kind===3&&(t&31)===31)&&!((a.back.x===x&&a.back.y===y)||(a.next?.x===x&&a.next?.y===y)||(a.id==='mystery04'&&branch.x===x&&branch.y===y)))put(x,y,floor);
+   if(!a.tower&&!a.ice&&(kind===1||kind===10||kind===3&&(t&31)===31)&&!((a.back.x===x&&a.back.y===y)||(a.next?.x===x&&a.next?.y===y)||(a.id==='mystery04'&&branch.x===x&&branch.y===y)))put(x,y,floor);
   }
   const up=indoor?0x0a:0x0f, down=indoor?0x09:0x0e;
   put(a.back.x,a.back.y,up);if(a.next)put(a.next.x,a.next.y,down);
@@ -101,9 +117,9 @@ function install(data){
   const isPortal=(x,y)=>portals.has(a.id+':'+x+','+y);
   const can=(x,y)=>{
    const raw=cell(x,y);
-   if(raw===undefined||x<=0||x>=r.w-1||y<=0||y>=r.h-1)return false;
-   if(isPortal(x,y)||a.tower&&a.chests.some(([i,j])=>i===x&&j===y))return true;
-   if((a.id==='zenithKeep'||a.tower)&&raw===0x16)return false;
+   if(raw===undefined||x<=0||x>=W-1||y<=0||y>=H-1)return false;
+   if(isPortal(x,y)||(a.tower||a.ice)&&a.chests.some(([i,j])=>i===x&&j===y))return true;
+   if((a.id==='zenithKeep'||a.tower||a.ice)&&raw===0x16)return false;
    if((a.id==='mysteryJail'||a.id==='mysteryArena')&&(raw&31)===7)return false;
    if((a.id==='mystery01'||a.id==='mystery02')&&(raw&31)===30)return false;
    return !(properties[raw&31]&128);
@@ -124,10 +140,15 @@ function install(data){
     // 0x1f is the native open chest. Live renderer selects unopened art when supported.
    }
   tiles.set(a.id,{walk,show});
-  data.rooms[a.id]={id:a.id,name:a.name,w:r.w,h:r.h,type:r.type,outside:r.outside,outer:false,pad:0,
-   image:r.image,properties,tileIDs:tiles0.map(y=>y.map(i=>i.toString(16).padStart(2,'0')).join(''))};
+  data.rooms[a.id]={id:a.id,name:a.name,w:W,h:H,type:r.type,outside:r.outside,outer:false,pad:0,
+   image:a.ice?'./assets/'+ice.palette:r.image,properties,tileIDs:tiles0.map(y=>y.map(i=>i.toString(16).padStart(2,'0')).join(''))};
  }
  data.actors.mysteryShrine=[{id:'mystery-priest',sprite:'r72actor10',x:2,y:1,dir:'down',turn:false}];
+ if(ice){
+  data.actors.ice01=[{id:'ice-gate-1',sprite:'r72actor10',x:19,y:8,dir:'down',turn:false}];
+  data.actors.ice04=[{id:'ice-gate-2',sprite:'r72actor10',x:15,y:5,dir:'down',turn:false}];
+  data.actors.ice06=[{id:'grandragon-actor',sprite:'grandragon-field',...ice.actor,dir:'down',turn:false}];
+ }
  if(tower)data.actors.towerSummit=[{id:'shinryu-actor',sprite:'shinryu-field',...tower.summit,dir:'down',turn:false}];
  data.actors.zenithKeep=[{id:'zenith-king',sprite:'r113actor4',x:14,y:7,dir:'down',turn:false}];
 }
@@ -139,6 +160,7 @@ const roll=(id,rng,forced=false)=>{
  const book=e.debugCatalog(), name=names[Math.min(names.length-1,Math.floor(rng()*names.length))],
  norm=globalThis.DQ3MonsterMedals?.key??(v=>v),
  chosen=book.find(r=>norm(r.name)===norm(name));
+ if(byId.get(id)?.ice){const ext=ice.field(name,rng()<.55?2:1)||tower.field(name,1);if(ext)return ext;}
  if(byId.get(id)?.tower&&name!=='はぐれメタル')return tower.field(name,rng()<.55?2:1);
  if(!chosen||chosen.id>=e.COUNT)return null;
  const size=name==='はぐれメタル'||name==='キングヒドラ'?1:rng()<.6?2:1;

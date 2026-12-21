@@ -526,7 +526,7 @@ function create(cfg={}){
    }else if(phase==='itemAction'){
      if(k==='b'){phase='items';target=itemRow;age=0;}
      if(k==='up'||k==='down')itemAction=k==='down'&&choiceItems[itemRow]?.canEquip?1:0;
-     if(k==='a'){phase='itemGroup';target=age=0;}
+     if(k==='a'){if(itemAction===0&&choiceItems[itemRow]?.allEnemies)record('item',null,choiceItems[itemRow].id);else{phase='itemGroup';target=age=0;}}
    }else if(phase==='itemGroup'){
      const rows=weaponGroups();
      if(k==='b'){const row=choiceItems[itemRow],direct=row.directIfUnequippable&&!row.canEquip;phase=direct?'items':'itemAction';target=direct?itemRow:0;age=0;}

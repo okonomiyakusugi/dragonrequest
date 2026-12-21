@@ -109,6 +109,7 @@
  function getGrid(m){if(!decoded.has(m))decoded.set(m,m.tileIDs.flatMap(l=>l.match(/../g).map(k=>parseInt(k,16))));return decoded.get(m);}
  function tile(room,x,y,q){
    const m=data.rooms[room];if(!m)return null;
+   if(globalThis.DQ3IceCave?.atShrine({room,x,y,rotoTitle:true,quest:q}))return 0x07;
    if(x<0||y<0||x>=m.w||y>=m.h)return m.outside;
    if(hidden?.isRoom(room)&&hidden.opened({room,x,y,quest:q})&&hidden.chest({room,x,y})&&
       [0x0f,0x12,0x1c].includes(getGrid(m)[y*m.w+x]&31))return 0x1f;
@@ -424,6 +425,7 @@
      const hiddenVoid=hidden?.isRoom(r)&&!hidden.at(r,x,y);
      if(hiddenVoid&&!hidden.isSky(r))continue;
      const raw=hiddenVoid?0x16:tile(r,x,y,q);
+     if(r.startsWith("ice")&&raw===0x16)continue;
      if(plane!==null&&(raw&0xE0)!==plane)continue;
      const i=inter?inter.tile(view,raw,x,y):(m.outer&&raw&32?32:raw&31);
      if(i==null)continue;

@@ -61,7 +61,7 @@
     const raw=opt.maps||globalThis.DQ3_MAPS||{};
     const ext=globalThis.DQ3Extension;
     const fieldPartyVisual=globalThis.DQ3PartyField?.create();
-    const hidden=globalThis.DQ3HiddenCave,tower=globalThis.DQ3HiddenTower;
+    const hidden=globalThis.DQ3HiddenCave,tower=globalThis.DQ3HiddenTower,ice=globalThis.DQ3IceCave;
     const campaign=globalThis.DQ3Campaign,shipQuest=globalThis.DQ3ShipQuest,levels=globalThis.DQ3Levels;
     const encounterSampler=opt.encounters===false?null:globalThis.DQ3_ENCOUNTERS?.create({rng:opt.battleRandom,grace:8,cooldown:6});
     const mid=globalThis.DQ3MidEncounters,midSampler=opt.encounters===false?null:mid?.create({rng:opt.battleRandom,grace:8,cooldown:6});
@@ -299,6 +299,7 @@
     const staffDuration=32; // Browser tuning until exact FC expiry is measured.
     let staffForm=null;
     const residentVisible=n=>{
+      if(s.room==='r37'&&n.id==='r37actor2'&&s.quest.iceCaveOpen)return false;
       if(assaram&&((s.room==='r12'&&n.id==='r12actor13night')||(s.room==='r122'&&n.id==='r122actor0night'&&assaram.father)))return false;
       if(s.room==='r204'&&[128,192].includes(s.quest.f60c5)&&[10,11,12,13].includes(n.slot)
         &&(s.event!=='quest:423'||s.page>=2))return false;
@@ -567,7 +568,7 @@
       c.putImageData(img,0,0);
     }
     const setScene=(id,pos,dir='down',stairs=false)=>{
-      if(id!==s.room){digs=0;if(hidden?.isDungeon(id))s.escapeAnchor=hidden.escape();}
+      if(id!==s.room){digs=0;if(hidden?.isDungeon(id))s.escapeAnchor=id.startsWith("ice")?ice.escape():hidden.escape();}
       // A retained palette is only for continuous drawing within one visit
       // (field clock changes). Re-entry must wait for the destination phase.
       if(!maps[id])return false;
@@ -797,7 +798,7 @@
       });
       clearInputs();emit();
     }
-    const storyControllers=()=>[tower,globalThis.DQ3_OROCHI_BATTLE,globalThis.DQ3_BOSS_TROLL_BATTLE,globalThis.DQ3Baramos,globalThis.DQ3EndgameBattle,globalThis.DQ3ZomaStatueBattle,globalThis.DQ3_BAHARATA_BATTLE,globalThis.DQ3FirstKandataBattle];
+    const storyControllers=()=>[ice,tower,globalThis.DQ3_OROCHI_BATTLE,globalThis.DQ3_BOSS_TROLL_BATTLE,globalThis.DQ3Baramos,globalThis.DQ3EndgameBattle,globalThis.DQ3ZomaStatueBattle,globalThis.DQ3_BAHARATA_BATTLE,globalThis.DQ3FirstKandataBattle];
     function startStoryBattle(id){
       const battleDef=storyControllers().map(c=>c?.spawn?.(id,c===globalThis.DQ3ZomaStatueBattle?((s.quest.f60c4||0)&96)>>5:undefined)).find(Boolean);
       if(!battleDef){doQuest('battleFinish',{battleId:id,outcome:'unavailable'});s.goal='この戦闘は準備中です。';emit();return false;}
@@ -1048,7 +1049,7 @@
         return true;
       }};
       const rules={...(usesNativePhysical?globalThis.DQ3_NATIVE_RULES?.create()||{}:{}),...(spells?{spells}:{}),...(useHerbs?{items:globalThis.DQ3BattleItems}:{}),...observedHunterFly?.rules,...observedNajimi?.rules,...observedForest,...observedAnt,...mage,
-        ...(observedHunterFly&&observedAnt?{enemyAction:q=>observedAnt.enemyAction(q)??observedHunterFly.rules.enemyAction(q)}:{}),...zomaMimic?.rules,...observedVampire,...observedHoimiSlime,...(story===tower?.fightId||encounter?.id?.startsWith("tower-")?tower.rules:{}),...(story?opt.storyBattleRules:{})};
+        ...(observedHunterFly&&observedAnt?{enemyAction:q=>observedAnt.enemyAction(q)??observedHunterFly.rules.enemyAction(q)}:{}),...zomaMimic?.rules,...observedVampire,...observedHoimiSlime,...((story===ice?.fightId||encounter?.id?.startsWith('ice-'))?ice.rules:story===tower?.fightId||encounter?.id?.startsWith('tower-')?tower.rules:{}),...(story?opt.storyBattleRules:{})};
       battle=controller.create({
         treasury,id:story,encounter,party:formation,onSound:sound,allowDebugSkills:!!debugSession,fighterSkills:!!debugSession||masteryLive()&&!zomaMimic,hdJobs:!!debugSession||opt.hdJobs===true&&!comparisonOnly&&!s.checkpoint&&!zomaMimic,skillsEnabled:opt.skillsEnabled===true&&!comparisonOnly&&!s.checkpoint&&!zomaMimic,nativeVictoryAudio:!story,nativeAllFled:!story,nativeDrops:!story&&!debugSession&&!zomaMimic&&!comparisonOnly&&!s.checkpoint,dropRng:opt.dropRandom,nativeDefeatAudio:!story&&!comparisonOnly&&!s.checkpoint,rng:opt.battleRandom,
         nativeCrowCadence:!story&&!comparisonOnly&&!s.checkpoint&&s.room==='surface'&&encounter.id==='crows-788'&&
@@ -1122,7 +1123,16 @@
           fieldPartyVisual?.reorder?.(s,displayParty());
           s.lastLevelUps=gains;s.mode='walk';
           s.goal=gains.length?gains.map(a=>a.name+'は　レベル'+fullWidth(a.level)+'に　なった！').join('　'):r.outcome==='victory'?'せんとうに　かった':'たびを　つづける';
-          if(story===tower?.fightId){
+          if(story===ice?.fightId){
+            if(r.outcome==='victory'){
+              s.quest.grandragonWon=true;
+              if(!s.quest.iceSwordTaken&&r.turn<=25)s.quest.iceSwordPending=true;
+              say('grandragon-result',s.quest.iceSwordPending?claimIceSword:null,[[
+                fullWidth(r.turn)+'ターンで　たおした！',
+                s.quest.iceSwordPending?'＊「ルビスのけんを　さずけよう。':s.quest.iceSwordTaken?'＊「みごとだ　ゆうしゃよ。':'＊「２５ターンいないに　たおせ。'
+              ]]);
+            }
+          }else if(story===tower?.fightId){
             if(r.outcome==='victory'){
               const allowed=tower.limit(s.quest);
               const met=tower.finish(s.quest,r.outcome,r.turn);
@@ -1290,6 +1300,12 @@
         else if(chapter.mapEntry||chapter.perimeter||worldLayer(id)!==worldLayer(chapter.room))crossMap(chapter.room,chapter.pos,chapter.dir,chapter.silentMapEntry===true);
         else setScene(chapter.room,chapter.pos,chapter.dir);
         return;
+      }
+      if(ice?.slide(id,x,y)){
+        const [dx,dy]=D[dir],nx=x+dx,ny=y+dy;
+        if(walkable(nx,ny)&&!npcs().some(n=>n.solid!==false&&n.x===nx&&n.y===ny)){
+          walk={x:nx,y:ny,n:0,forced:false};return;
+        }
       }
       if(hidden?.spring(s)){restoreHiddenSpring();return;}
       if(doQuest('step'))return;
@@ -1469,6 +1485,7 @@
       globalThis.DQ3OpenPerimeter?.transition({...s,x,y,dir,airborne:airborne()},(id,i,j,q)=>nativeTile(i,j,id,q));
     function walkable(x,y){
       if(romariaSlotAt(x,y))return false;
+      if(ice?.atShrine({...s,x,y}))return true;
       if(hidden?.isRoom(s.room))return hidden.pass(s.room,x,y);
       if(campaign?.medalWellEntrance?.({...s,x,y}))return true;
       if(endor?.rooms[s.room])return endor.passable(s.room,x,y);
@@ -1514,6 +1531,7 @@
       return ['.','1',1,true,'S'].includes(row[x]);
     }
     function chapterTransition(next){
+      const iceEntry=ice?.transition(next);if(iceEntry)return iceEntry;
       if(hidden?.isRoom(next.room))return hidden.transition(next);
       const extension=endor?.transition(next)||roadShrine?.transition(next);if(extension)return extension;
       if(next.room==='r8'&&next.x===25&&next.y===5&&!next.quest?.zomaStair)return null;
@@ -1535,6 +1553,10 @@
       const blocked=()=>opt.onBlocked?.(dir,state());
       s.dir=dir;if(s.flags.wake)s.flags.travelClothes=true;
       const [dx,dy]=D[dir],x=s.x+dx,y=s.y+dy;
+      const gate=ice?.needed(s.room,x,y);
+      if(gate&&ice.count(s.monsterMedals)<gate){
+        if(!forced)iceGateNotice(gate);return;
+      }
       if(!forced){
         if(assaram?.split&&assaram.backtrack&&s.room==='r12'&&s.x===7&&s.y===18&&['down','right'].includes(dir)){blocked();return;}
         if(s.room==='town'&&s.flags.escorted&&s.x===15&&s.y===23&&!s.complete){
@@ -3749,6 +3771,16 @@
       const c=hidden?.chest(s);
       if(!c||hidden.opened(s))return false;
       const id=hidden.claimKey(s),item=c[2];
+      if(item==='ミミック'&&s.room==='ice01'){
+        const lib=globalThis.DQ3DebugMonsters,row=lib?.catalog()?.find(a=>a.name==='ミミック');
+        const encounter=row&&lib.field([row.id]);
+        if(encounter){
+          say('ice-mimic',()=>startBattle(encounter,null,outcome=>{
+            if(outcome==='victory')s.quest.hiddenCaveClaims=[...hidden.claims(s.quest),id];
+          }),[{lines:['たからばこを　あけた！','なんと　ミミックだった！'],cue:'chest-open',blink:true}]);
+          return true;
+        }
+      }
       const grant=()=>{
         const rows=fieldParty(),who=rows.find(a=>a.items.length<8);
         if(who){who.items.push(item);if(!applyFieldParty(rows))return false;}
@@ -3788,6 +3820,7 @@
           const lines={
             pachisi:['ジパングの　いどに','すごろくばが　あらわれた！'],
             ortega:['オルテガが　いきかえった！','アリアハンの　いえに　かえった。'],
+            ice:['レイアムランドの　ほこらに','たびのとびらが　あらわれた！'],
             book:['エッチなほんを','てにいれた！']
           };
           say('shinryu-granted',null,[{lines:lines[wish],cue:'chest-open',blink:true}]);
@@ -3795,6 +3828,20 @@
       };
       fieldPanel={kind:'shinryu-wishes',api:{view:()=>({rows,cursor}),input,draw}};
       s.mode='fieldPanel';clearInputs();emit();
+    }
+    function iceGateNotice(n){
+      const owned=ice.count(s.monsterMedals);
+      const a=fullWidth(owned),b=fullWidth(n);
+      say('ice-seal',null,[[owned>=n?'＊「ふういんは　とけておる。':'＊「メダルが　'+b+'まい　ひつようじゃ。',
+          '　　いまは　'+a+'まい　もっておる。']]);
+    }
+    function claimIceSword(){
+      if(s.quest.iceSwordTaken||!s.quest.iceSwordPending)return;
+      if(awardPachisi(ice.sword)!==true){
+        say('ice-sword-full',null,[['もちものが　いっぱいだ。','あきを　つくって　また　おいで。']]);return;
+      }
+      s.quest.iceSwordPending=false;s.quest.iceSwordTaken=true;
+      say('ice-sword',null,[{lines:[ice.sword+'を','てにいれた！'],cue:'chest-open',blink:true}]);
     }
     function talk(){
       const towards=D[s.dir];
@@ -3837,6 +3884,14 @@
       if(s.room==='r2'&&s.x===13&&s.y===37&&s.dir==='up'&&dialogue(879))return;
       if(s.room==='r96'&&s.x===2&&s.y===4&&s.dir==='up'&&dialogue(1596))return;
       if(s.room==='mysteryShrine'&&x===2&&y===1&&openChurch(true))return;
+      if(s.room==='ice01'&&x===19&&y===8||s.room==='ice04'&&x===15&&y===5){iceGateNotice(ice.gates[s.room]);return;}
+      if(s.room==='ice06'&&x===ice?.actor.x&&y===ice.actor.y&&s.rotoTitle){
+        if(s.quest.iceSwordPending){claimIceSword();return;}
+        say('grandragon-challenge',yes=>{if(yes)startStoryBattle(ice.fightId);},[
+          {lines:['＊「わたしは　グランドラゴーン。','　　２５ターンいないに　たおせば','　　ルビスのけんを　さずけよう。']},
+          {lines:['　　いどんで　くるか？'],choice:true}
+        ]);return;
+      }
       if(s.room==='towerSummit'&&x===tower?.summit.x&&y===tower.summit.y&&s.rotoTitle){
         if(s.quest.shinryuPending){openShinryuWishes();return;}
         say('shinryu-challenge',yes=>{if(yes)startStoryBattle(tower.fightId);},[
@@ -4687,6 +4742,7 @@
               }
             }
             else if(n.key==='shinryu-field')tower?.fieldSprite(c,x,y);
+            else if(n.key==='grandragon-field')tower?.drawArt(c,globalThis.DQ3GbcMedalArt?.preview(ice.name),x-6,y-7,28);
             else if(n.key==='field-rescue-slime')globalThis.DQ3FieldRescue.draw(c,x,y);
             else if(n.key.startsWith('ramia:'))globalThis.DQ3RamiaArt?.draw(c,n.key.slice(6),n.dir||'down',n.phase??phase,x,y);
             else if(n.key==='ghostShip')globalThis.DQ3Boat?.draw(c,'down',phase,x,y,['','#d8dcfa','#f6f6ff','#6a5293']);
