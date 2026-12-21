@@ -69,7 +69,7 @@ function action(q,e){
   }
  }
  if(e.kind==='step'&&atOlivia(e)&&e.dir==='left'&&!(flags.f60b6&64)&&!e.oliviaPush)
-  return out(266,{after:'armOliviaPush'});
+  return out(266,{after:'armOliviaPush',fieldCue:'olivia-song'});
  if(e.kind==='armOliviaPush'&&atOlivia(e)&&!(flags.f60b6&64))
   return out(null,{oliviaPush:OLIVIA});
  if(use(LOVE)){
@@ -77,7 +77,7 @@ function action(q,e){
   return out([339,264],{substitute:LOVE,stopOliviaPush:true,after:'oliviaReunion'});
  }
  if(e.kind==='oliviaReunion'&&inOlivia(e)&&e.y===72&&e.x>=87&&e.x<=90&&items.includes(LOVE)&&!(flags.f60b6&64)){
-  flags.f60b6|=64;return out([267,265],{oliviaCleared:true});
+  flags.f60b6|=64;return out([267,265],{oliviaCleared:true,fieldCue:'olivia-reunion'});
  }
  const capacity=Math.min(8,Math.max(0,e.capacity??8));
  const chest=(name,id,after)=>{
