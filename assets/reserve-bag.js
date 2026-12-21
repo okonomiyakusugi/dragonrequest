@@ -34,7 +34,7 @@ const sortLabel='ふくろせいり';
 // not an intentional manual move via わたす.
 const questKeep=new Set(['きえさりそう']);
 const battleKeep=new Set(['やくそう','どくけしそう','せかいじゅのは','まんげつそう','けんじゃのいし','ひかりのたま','いのりのゆびわ',
- 'いのちのいし','どくがのこな','まだらくもいと','せいすい','まどうしのつえ','さばきのつえ','いかづちのつえ',
+ 'まふうじのつえ','いのちのいし','どくがのこな','まだらくもいと','せいすい','まどうしのつえ','さばきのつえ','いかづちのつえ',
  'さざなみのつえ','らいじんのけん','ふぶきのつるぎ','ゆうわくのけん','おうじゃのけん','くさなぎのけん','いなずまのけん','いなづまのけん','ちからのたて']);
 function organize({party=[],bag}={}){
  let rows=Array.isArray(party)?party.slice():[],stacks=restore(bag),moved=0,full=0;

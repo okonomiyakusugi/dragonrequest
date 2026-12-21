@@ -129,7 +129,7 @@ function create(cfg={}){
  const spellTargets=(s)=>allySpellTarget()?s.party:visibleGroups(s);
  const itemTargets=(s)=>(itemModule??cfg.rules?.items)?.targets?.(s.party,choiceItems[itemRow]?.item)??active(s);
  const itemView=()=>['items','itemTarget','itemAction','itemGroup'].includes(phase);
- const weaponGroups=(s=model.state())=>itemAction===1?visibleGroups(s):itemModule.toolGroups(s.groups,e.id);
+ const weaponGroups=(s=model.state())=>itemAction===1||choiceItems[itemRow]?.unrestrictedGroup?visibleGroups(s):itemModule.toolGroups(s.groups,e.id);
  const spellView=()=>['spells','spellTarget'].includes(phase);
  const SPELL_ROWS=4,SPELL_COLS=2,SPELL_PAGE=SPELL_ROWS*SPELL_COLS;
  const pageIndex=row=>Math.floor(row/SPELL_PAGE);

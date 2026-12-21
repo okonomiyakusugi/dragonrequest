@@ -1,7 +1,7 @@
 /* Exact recovered local geometry; only selected verified entrances are enabled. */
 (() => {
  const data=globalThis.DQ3_CHAPTER_DATA||{rooms:{},portals:{}};
- const hidden=globalThis.DQ3HiddenCave;hidden?.install(data);
+ const hidden=globalThis.DQ3HiddenCave,books=globalThis.DQ3Bookshop;hidden?.install(data);books?.install(data);
  // Optional HD-2D-inspired medal king extension, built with existing FC tiles.
  const medalWellId='medalWell',medalWellAt=[28,38],medalWellLadder=[3,3];
  if(data.rooms.r113){
@@ -109,6 +109,7 @@
  function getGrid(m){if(!decoded.has(m))decoded.set(m,m.tileIDs.flatMap(l=>l.match(/../g).map(k=>parseInt(k,16))));return decoded.get(m);}
  function tile(room,x,y,q){
    const m=data.rooms[room];if(!m)return null;
+   if(room===books?.origin&&x===books.enter[0]&&y===books.enter[1])return 0x09;
    if(globalThis.DQ3IceCave?.atShrine({room,x,y,rotoTitle:true,quest:q}))return 0x07;
    if(x<0||y<0||x>=m.w||y>=m.h)return m.outside;
    if(hidden?.isRoom(room)&&hidden.opened({room,x,y,quest:q})&&hidden.chest({room,x,y})&&
@@ -286,6 +287,7 @@
  }
  function transition(s){
    const {room,x,y,dir}=s;
+   const bookLink=books?.transition(s);if(bookLink)return bookLink;
    if(medalWellEntrance(s))return {room:medalWellId,pos:medalWellLadder,dir:'down',stair:true};
    if(room===medalWellId&&x===medalWellLadder[0]&&y===medalWellLadder[1])
      return {room:'town',pos:[28,37],dir:'up',stair:true};
@@ -425,7 +427,7 @@
      const hiddenVoid=hidden?.isRoom(r)&&!hidden.at(r,x,y);
      if(hiddenVoid&&!hidden.isSky(r))continue;
      const raw=hiddenVoid?0x16:tile(r,x,y,q);
-     if(r.startsWith("ice")&&raw===0x16)continue;
+     if((r.startsWith("ice")||r===books?.id)&&raw===0x16)continue;
      if(plane!==null&&(raw&0xE0)!==plane)continue;
      const i=inter?inter.tile(view,raw,x,y):(m.outer&&raw&32?32:raw&31);
      if(i==null)continue;
