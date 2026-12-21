@@ -1174,6 +1174,22 @@ function createBattle(cfg={}){
        combat(actor,target,guards,choice.type==='critical'||Math.floor(rnd()*256)<choice.threshold);
        return;
      }
+     if(choice?.type==='sweep'||choice?.type==='bite'){
+       const bite=choice.type==='bite';
+       add('effect',{actor:actor.id,lines:[actor.name+(bite?'は　かみくだいた！':'は　のしかかってきた！')]});
+       const victims=bite?[pickTarget(living(party),actor)]:living(party);
+       for(const u of victims){
+        if(!u?.hp)continue;
+        const v=coverTarget(actor,u,party,turn,special,add);
+        if(!v?.hp||special?.immune(v,turn))continue;
+        const n=Math.max(0,bite?150+Math.floor(rnd()*51):Math.floor(actor.attack/2-v.defense/4));
+        const d=stanceDamage(v,guards.has(v.id)?Math.floor(n/2):n,turn);
+        v.hp=Math.max(0,v.hp-d);
+        add('effectDamage',{actor:actor.id,target:v.id,damage:d,remainingHp:v.hp});
+        if(!v.hp)linkKnockout(v,turn,add);
+       }
+       return;
+     }
      if(choice?.type==='dispel'){
        add('effect',{actor:actor.id,lines:[actor.name+'は　いてつくはどうを','はなった！']});
        for(const u of living(party)){
@@ -1218,7 +1234,7 @@ function createBattle(cfg={}){
   .sort((a,b)=>b[3]-a[3]||b[1]-a[1]||(rules.laterInitiativeFirst?b[2]-a[2]:a[2]-b[2]));
  function repeatEnemy(actor,guards){
    if(actor.battleSpectacleAt===turn)return;
-   const n=rules.enemyActionCount?.(snapshot(actor))??1;
+   const n=rules.enemyActionCount?.(snapshot(actor),rnd)??1;
    if(!INT(n,1,3))throw new RangeError('Invalid enemy action count');
    for(let i=0;i<n&&activeEnemy(actor);i++)enemyAction(actor,guards);
  }

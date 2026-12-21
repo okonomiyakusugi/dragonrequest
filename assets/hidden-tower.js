@@ -51,12 +51,14 @@ const limit=q=>[35,25,15][Math.min(2,restore(q).shinryuWished)];
 const wishes=q=>[
  ...(!q.pachisi5Unlocked?[['pachisi','すごろくばを　つくって']]:[]),
  ...(!q.ortegaRevived?[['ortega','オルテガを　いきかえして']]:[]),
- ['book','エッチなほんが　ほしい']
+ ['book','エッチなほんが　ほしい'],
+ ...(!q.iceCaveOpen?[['ice','…………']]:[])
 ];
 function apply(q,wish,give){
  if(!q.shinryuPending||!wishes(q).some(([k])=>k===wish))return false;
  if(wish==='book'&&!give('エッチなほん'))return false;
  if(wish==='pachisi')q.pachisi5Unlocked=true;
+ if(wish==='ice')q.iceCaveOpen=true;
  if(wish==='ortega')q.ortegaRevived=true;
  q.shinryuPending=false;q.shinryuWished++;return true;
 }
@@ -118,7 +120,7 @@ const rules={
  enemyActionCount:a=>[name,'デーモンソード','バラモスエビル'].includes(a.name)?2:1,
  enemyAction:({actor,rng})=>{const list=actions[actor.name];return list?.[Math.floor(rng()*list.length)]??null;}
 };
-globalThis.DQ3HiddenTower=Object.freeze({sections,extra,bookNames:[name,...roster],keepGate:p(19,5),summit:p(14,7),name,restore,limit,wishes,apply,finish,fightId,spawn,field,rules,
+globalThis.DQ3HiddenTower=Object.freeze({sections,extra,bookNames:[name,...roster],keepGate:p(19,5),summit:p(14,7),name,restore,limit,wishes,apply,finish,fightId,spawn,field,encounter,drawArt,rules,
  supportsSpells:true,supportsItems:true,create:q=>globalThis.DQ3_NORMAL_BATTLE.create(q),
  fieldSprite:(c,x,y)=>drawArt(c,globalThis.DQ3GbcMedalArt?.preview(name),x-4,y-6,24)});
 })();

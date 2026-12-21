@@ -1,7 +1,7 @@
 /* One collectible per species. Reward milestones are cumulative, never spend medals. */
 (function(g){
 'use strict';
-const bossNames=['カンダタ','やまたのおろち','ボストロール','バラモス','キングヒドラ','バラモスブロス','バラモスゾンビ','ゾーマ','しんりゅう','ダークドレアム'];
+const bossNames=['カンダタ','やまたのおろち','ボストロール','バラモス','キングヒドラ','バラモスブロス','バラモスゾンビ','ゾーマ','しんりゅう','グランドラゴーン','ダークドレアム'];
 const key=name=>typeof name==='string'?name.normalize('NFC').replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60)).replace(/[\s　・]/g,''):'';
 const bossKeys=new Set(bossNames.map(key));
 const prizes=Object.freeze([
@@ -16,7 +16,7 @@ function catalog(){
    const name=r?.[0],k=key(name);if(!k||k==='おるてが'||found.has(k))continue;
    found.set(k,{key:k,name,id});
  }
- for(const name of g.DQ3HiddenTower?.bookNames||[]){const k=key(name);if(!found.has(k))found.set(k,{key:k,name});}
+ for(const name of [...(g.DQ3HiddenTower?.bookNames||[]),...(g.DQ3IceCave?.bookNames||[])]){const k=key(name);if(!found.has(k))found.set(k,{key:k,name});}
  return found;
 }
 function restore(src){
