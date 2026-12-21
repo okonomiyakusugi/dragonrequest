@@ -1984,6 +1984,7 @@
       if(r.stopOliviaPush){olivia=null;if(walk?.olivia)walk=null;clearInputs();}
       if(r.oliviaPush){olivia={...r.oliviaPush,i:0};clearInputs();s.goal='おしもどされる！ Aでどうぐを　えらぶ';emit();}
       if(r.oliviaCleared)s.goal='オリビアの　のろいが　とけた';
+      if(r.fieldCue)sound(r.fieldCue);
       if(r.got){const acquired=globalThis.DQ3MerchantQuest?.action(s.quest,{kind:'acquire',item:r.got});if(acquired)s.quest={...s.quest,...acquired.flags};}
       if(reserveChanged)s.reserveBag=reserveAfter;
       if(owner!=='reserve'&&r.removeBagSlot){
