@@ -68,8 +68,8 @@ function create(cfg={}){
  const HUD=g.DQ3_BATTLE_STATUS??(typeof module!=='undefined'?require('./battle-status.js'):null);
  const enemyArt=cfg.enemyArt??g.DQ3_ENCOUNTERS;
  if(!g.DQ3_WAR_RESEARCH||!enemyArt)throw new Error('Load battle-general.js and enemy art first');
- const e=cfg.encounter, p=cfg.party,skills=cfg.skillsEnabled===true&&!cfg.createModel,hd=cfg.hdJobs===true&&(!cfg.createModel||cfg.allowDebugSkills===true),fighterEnabled=(typeof cfg.fighterSkills==='boolean'?cfg.fighterSkills:hd)&&(!cfg.createModel||cfg.allowDebugSkills===true||cfg.allowFighterSkills===true);
- const model=(cfg.createModel??g.DQ3_WAR_RESEARCH.createBattle)({party:p,groups:e?.groups,encounterId:e.id,rng:cfg.rng,treasury:cfg.treasury,rules:cfg.rules,skillsEnabled:skills,hdJobs:hd,fighterSkills:fighterEnabled,debugSkillsEnabled:cfg.allowDebugSkills===true,
+ const e=cfg.encounter, p=cfg.party,skills=cfg.skillsEnabled===true&&(!cfg.createModel||cfg.sharedBossCommands===true),hd=cfg.hdJobs===true&&(!cfg.createModel||cfg.sharedBossCommands===true||cfg.allowDebugSkills===true),fighterEnabled=(typeof cfg.fighterSkills==='boolean'?cfg.fighterSkills:hd)&&(!cfg.createModel||cfg.allowDebugSkills===true||cfg.allowFighterSkills===true);
+ const model=(cfg.createModel??g.DQ3_WAR_RESEARCH.createBattle)({party:p,groups:e?.groups,sharedBossCommands:cfg.sharedBossCommands===true,encounterId:e.id,rng:cfg.rng,treasury:cfg.treasury,rules:cfg.rules,skillsEnabled:skills,hdJobs:hd,fighterSkills:fighterEnabled,debugSkillsEnabled:cfg.allowDebugSkills===true,
    canEscape:cfg.canEscape,nativeAllFled:cfg.nativeAllFled===true,nativeDrops:cfg.nativeDrops,dropRng:cfg.dropRng,allowBattleReturn:cfg.allowBattleReturn,onFinish:out=>cfg.onFinish?.({...out,encounter:e.id})});
  const spellModule=!cfg.createModel&&typeof cfg.rules?.spells?.list==='function'&&typeof cfg.rules.spells.validate==='function'&&typeof cfg.rules.spells.cast==='function'?cfg.rules.spells:null;
  const spellCommand=cfg.createModel?cfg.spellCommand:spellModule&&(cfg.spellCommand??(({actor,state})=>spellModule.list(actor,state?.turn)));
@@ -129,7 +129,7 @@ function create(cfg={}){
  const spellTargets=(s)=>allySpellTarget()?s.party:visibleGroups(s);
  const itemTargets=(s)=>(itemModule??cfg.rules?.items)?.targets?.(s.party,choiceItems[itemRow]?.item)??active(s);
  const itemView=()=>['items','itemTarget','itemAction','itemGroup'].includes(phase);
- const weaponGroups=(s=model.state())=>itemAction===1||choiceItems[itemRow]?.unrestrictedGroup?visibleGroups(s):itemModule.toolGroups(s.groups,e.id);
+ const weaponGroups=(s=model.state())=>itemAction===1||choiceItems[itemRow]?.unrestrictedGroup?visibleGroups(s):(itemModule??cfg.rules?.items)?.toolGroups?.(s.groups,e.id)??[];
  const spellView=()=>['spells','spellTarget'].includes(phase);
  const SPELL_ROWS=4,SPELL_COLS=2,SPELL_PAGE=SPELL_ROWS*SPELL_COLS;
  const pageIndex=row=>Math.floor(row/SPELL_PAGE);
@@ -266,6 +266,8 @@ function create(cfg={}){
        emit({frames:44,lines:[actorName+'は　こうげきを','うけながした！']});
      }else if(event.type==='breath-reflect'){
        emit({frames:45,lines:[actorName+'は　いきを','はねかえした！']});
+     }else if(event.type==='equipment-mp'){
+       if(Number.isFinite(event.remainingMp))mp[event.actor]=event.remainingMp;
      }else if(event.type==='item-thunder'){
        emit({frames:54,spellFx:'cast',lines:event.lines});
      }else if(event.type==='spell-banish'||event.type==='spell-death'){
@@ -446,7 +448,7 @@ function create(cfg={}){
          const s=model.state(),a=active(s)[actor];
          choiceItems=itemCommand?.({party:s.party,actor:a,state:s})?.filter(v=>v&&typeof v.label==='string'&&(typeof v.id==='string'||Number.isInteger(v.id)))??[];
          if(choiceItems.length){phase='items';itemRow=target=age=0;}
-         else{phase=itemModule?'no-usable-item':'not-yet';age=0;if(!itemModule)cfg.onUnsupported?.('items');}
+         else{phase=itemCommand?'no-usable-item':'not-yet';age=0;if(!itemCommand)cfg.onUnsupported?.('items');}
        }
      }
      if(k==='b'&&actor>0){const held=pending.pop();actor=Math.max(0,active().findIndex(x=>x.id===held?.actor));cursor=0;abilitySide='spell';}

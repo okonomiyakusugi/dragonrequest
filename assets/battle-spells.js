@@ -70,7 +70,7 @@ const hp=u=>Number(u?.hp)||0,ceil=u=>Math.max(1,Number(u?.maxHp)||hp(u)||1);
 const dead=u=>hp(u)<=0||u?.condition==='dead';
 const unable=u=>dead(u)||u?.battleSeal===true||['paralyzed','sleep','asleep','confused','silenced'].includes(u?.condition)||u?.spellSilenced===true;
 const living=rows=>rows.filter(u=>!dead(u));
-const spellCost=(s,caster)=>s.effect==='allMpDamage'?Math.max(1,Math.floor(Number(caster.mp)||0)):s.mp;
+const spellCost=(s,caster)=>s.effect==='allMpDamage'?Math.max(1,Math.floor(Number(caster.mp)||0)):globalThis.DQ3MedalCombat?.mpCost(caster,s.mp)??s.mp;
 function list(actor,round=actor?.linkTurn){
  if(!actor)return [];
  const job=globalThis.DQ3JobMastery?.spellBase(actor.job)||actor.job;
@@ -89,7 +89,7 @@ function normalize(input={}){
 }
 const echoToken=Symbol("linkSpellEcho");
 const itemToken=Symbol("equipmentSpell");
-const itemIds=new Set(['mahotone','rariho','behoimi','medapani']);
+const itemIds=new Set(['mahotone','rariho','behoimi','medapani','mera','bagi','hyadaruko','begiragon','rukanan','iora']);
 function validate(input){
  const {caster,party,groups,spellId,targetId,groupId,round,linkEcho,itemSource}=normalize(input);
  const fail=(reason,spell)=>({ok:false,reason,spell});
@@ -297,8 +297,8 @@ function confusedTarget(actor,same,other,rng=Math.random){
  return options.length?options[Math.floor(roll(rng)*options.length)]:null;
 }
 function blindMiss(actor,rng){return actor.blinded===true&&Math.floor(roll(rng)*256)<160;}
-function mitigateBreath(target,damage){
- damage=globalThis.DQ3MedalCombat?.reduce(target,damage,'breath')??damage;
+function mitigateBreath(target,damage,element){
+ damage=globalThis.DQ3MedalCombat?.reduce(target,damage,'breath',element)??damage;
  return target?.battleBreathWard?Math.floor(damage/2):damage;
 }
 function clearHeroDance(target){
@@ -322,7 +322,7 @@ function removeBuffs(target){
  if(target.battleMagicWardUntil!=null){delete target.battleMagicWardUntil;delete target.battleMagicWardStages;done=true;}
  return done;
 }
-const castItem=input=>cast({...input,itemSource:itemToken,spellWard:globalThis.DQ3SpecialSpells?.ward});
+const castItem=input=>cast({...input,itemSource:itemToken,spellWard:input.physicalItem?undefined:globalThis.DQ3SpecialSpells?.ward});
 const api=Object.freeze({castItem,catalog,list,sortBook,command,validate,validateSpell:validate,cast,useSpell:cast,mitigateBreath,mitigateMagic,removeBuffs,clearHeroDance,clearPolkaDefense,losesTurn,confusedTarget,blindMiss,
  provenance:'FC版の対象・MP・基本範囲。習得はレベル目安、個別耐性・乱数・バフ上限・復活成功率は仮。'});
 globalThis.DQ3BattleSpells=api;if(typeof module!=='undefined')module.exports=api;

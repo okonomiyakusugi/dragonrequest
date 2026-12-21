@@ -91,11 +91,8 @@ function prepare(e,base){
      emit('effect',{...meta,target:t.id,lines:[t.name+(death?'は　しななかった！':'は　ねむらなかった！')]});continue;
     }
     if(death){
-     const stone=t.items?.indexOf('いのちのいし')??-1;
-     if(stone>=0){
-      t.items.splice(stone,1);if(Array.isArray(t.equippedSlots))t.equippedSlots=t.equippedSlots.filter(i=>i!==stone).map(i=>i>stone?i-1:i);
-      emit('effect',{...meta,target:t.id,lines:['いのちのいしは　'+t.name+'の','みがわりとなり　くだけちった！']});continue;
-     }
+     const block=g.DQ3MedalCombat?.protectDeath(t,spell, rng);
+     if(block){emit('effect',{...meta,target:t.id,lines:block==='stone'?['いのちのいしは　'+t.name+'の','みがわりとなり　くだけちった！']:[t.name+'は　しななかった！']});continue;}
      t.hp=0;t.condition='dead';emit('spell-death',{...meta,target:t.id,remainingHp:0,status:'dead',lines:[t.name+'は　しんでしまった！']});emit('knockout',{actor:t.id,spell});
     }else{t.battleSleep=3;emit('spell-status',{...meta,target:t.id,condition:'sleep',status:'sleep'});}
    }else if(spell==='mahoutora'){

@@ -138,6 +138,8 @@ function resolve({s,caster,party,target,spellIds,groups,round,rng=Math.random,em
    const tier=sacrificeClass(u);
    const resists=immune(u,round)||tier===null||tier===3||(tier!==0&&Math.floor(rng()*256)<[0,77,179,255][tier]);
    if(resists){emit('spell-fail',{...meta,target:u.id,reason:'resisted'});continue;}
+   const block=g.DQ3MedalCombat?.protectDeath(u,'megante',rng);
+   if(block){emit('effect',{...meta,target:u.id,lines:[block==='stone'?'いのちのいしが　くだけちった！':u.name+'は　しななかった！']});continue;}
    u.hp=0;u.condition='dead';u.battleNoReward=true;affected.push(u.id);
    emit('spell-special',{...meta,kind:'smash',target:u.id,remainingHp:0});
   }
@@ -222,15 +224,16 @@ function clear(a){delete a.linkSupport;delete a.linkTurn;g.DQ3BattleSpells?.clea
 const rows=Object.freeze(entries.map(([id,name,mp,target,effect,_a,_b,level])=>Object.freeze({id,name,label:name,mp,target,effect,level})));
 function wrap(base){
  const byId=Object.fromEntries(rows.map(v=>[v.id,v]));
+ const cost=(a,n,t)=>{const v=g.DQ3MedalCombat?.mpCost(a,n)??n;return g.DQ3_LINK_SUPPORT?.mpCost(a,v,t)??v;};
  const book=a=>rows.filter(x=>Array.isArray(a?.spells)?a.spells.some(v=>v===x.id||v===x.name):(x.level[g.DQ3JobMastery?.spellBase(a?.job)||a?.job]??Infinity)<=Number(a?.level||0));
  const absent=x=>!x||x.hp<=0||x.battleSeal||['dead','asleep','sleep','paralyzed','confused','silenced'].includes(x.condition);
  function list(actor,round=actor?.linkTurn){
-  const choices=[...base.list(actor,round),...book(actor).map(s=>{const mp=g.DQ3_LINK_SUPPORT?.mpCost(actor,s.mp,round)??s.mp;return {...s,mp,enabled:!absent(actor)&&(actor.mp??0)>=mp};})];
+  const choices=[...base.list(actor,round),...book(actor).map(s=>{const mp=cost(actor,s.mp,round);return {...s,mp,enabled:!absent(actor)&&(actor.mp??0)>=mp};})];
   return base.sortBook?.(choices,actor)??choices;
  }
  function validate(q){
   const raw=byId[q.spellId];if(!raw)return base.validate(q);
-  const s={...raw,mp:g.DQ3_LINK_SUPPORT?.mpCost(q.caster,raw.mp,q.round??q.caster?.linkTurn)??raw.mp};
+  const s={...raw,mp:cost(q.caster,raw.mp,q.round??q.caster?.linkTurn)};
   if(absent(q.caster))return {ok:false,reason:'caster',spell:s};
   if(s.target==='allEnemies'&&!(q.groups||[]).some(gr=>gr.members.some(a=>a.hp>0)))return {ok:false,reason:'missing-target',spell:s};
   if(s.target==='member'&&!(q.party||[]).some(a=>a.id===q.targetId))return {ok:false,reason:'missing-target',spell:s};
