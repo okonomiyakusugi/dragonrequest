@@ -18,6 +18,7 @@ function reserveSale(raw,tx){
 }
 function stock(index){return(stockIds[index]||[]).map(id=>({...catalog[id]}));}
 const shops={
+ 'elf-items':{id:'elf-items',room:'r132',kind:'item',stockIndex:21,actor:[13,8],counter:[13,9],stand:[13,10]},
  'samanao-weapon':{id:'samanao-weapon',room:'r94',kind:'weapon',stockIndex:13,actor:[2,6],stand:[2,7],exactUp:true},
  'noaniels-items':{id:'noaniels-items',room:'r11',kind:'item',stockIndex:20,actor:[7,4],stand:[6,4]},
  'assaram-bargain-weapon':{id:'assaram-bargain-weapon',room:'r12',kind:'bargain',stockIndex:7,actor:[2,2],counter:[2,3],stand:[2,4],exactUp:true},

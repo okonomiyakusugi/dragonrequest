@@ -288,6 +288,15 @@
     if(gfx.actors&&globalThis.DQ3_CHAPTER_GFX)Object.assign(gfx.actors,globalThis.DQ3_CHAPTER_GFX);
     const roofAt=(x,y)=>!!(parseInt(room().tileIDs?.[y]?.slice(x*2,(x+1)*2)||'0',16)&32);
     let assaram=null,arenaVisit=null;
+    // Field-only temporary disguise. Never serialized into an adventure book.
+    const staffForms=Object.freeze([
+      ['ホビット','r47actor4'],['おんなのひと','r12actor5'],
+      ['おどりこ','r12actor8'],['おじいさん','r141actor4'],
+      ['しょうにん','r94actor4'],['あらくれ','r12actor9'],
+      ['まもの','r12actor11'],['スライム','field-rescue-slime']
+    ]);
+    const staffDuration=32; // Browser tuning until exact FC expiry is measured.
+    let staffForm=null;
     const residentVisible=n=>{
       if(assaram&&((s.room==='r12'&&n.id==='r12actor13night')||(s.room==='r122'&&n.id==='r122actor0night'&&assaram.father)))return false;
       if(s.room==='r204'&&[128,192].includes(s.quest.f60c5)&&[10,11,12,13].includes(n.slot)
@@ -598,6 +607,7 @@
       if(!['r12','r122'].includes(id)||!s.quest.overworldNight)assaram=null;
       if(assaram?.split&&s.room==='r122'&&id==='r12'&&assaram.stage==='inside')assaram.backtrack=true;
       const arrivedRegistration=id==='registration'&&s.room!=='registration';
+      if(id!==s.room)staffForm=null;
       s.room=id;[s.x,s.y]=pair(pos||room().spawn||room().start,[8,7]);s.dir=dir;
       if(id!=='registration')travelerOffer=null;
       else if(arrivedRegistration)chooseTraveler();
@@ -930,6 +940,7 @@
       ]),defeatMusic);
     }
     function startBattle(encounter,story,fieldAfter=null,soloId=null){
+      staffForm=null;
       const team=guild?.snapshot();
       const currentParty=fieldParty().filter(a=>!soloId||a.id===soloId);
       const experienceById=new Map(currentParty.map(a=>[a.id,a.experience??0]));
@@ -1705,7 +1716,7 @@
       return book.state==='ready'&&loadBook(book);
     }
     function loadBook(book,fromTitle=false){
-      assaram=null;arenaVisit=null;innWallet=false;
+      staffForm=null;assaram=null;arenaVisit=null;innWallet=false;
       const d=book.data;fieldGlow=null;s.heroCareer=cleanHeroCareer(d.heroCareer);s.sneakSteps=boundedSneak(d.sneakSteps);s.fieldRescue=globalThis.DQ3FieldRescue?.restore(d.fieldRescue)||[];
       expectedBookRaw=book.raw;++bookSession;
       if(d.rotoTitle===true)s.rotoTitle=true;
@@ -1980,7 +1991,7 @@
         ||(kind==='use'&&globalThis.DQ3FieldKeys?.itemRank(input.item)>=0&&['doorOpen','shrineDoor','caveDoors'].some(k=>!!r.flags[k]&&r.flags[k]!==previous[k]));
       if(openedDoor)sound('door-open');
       if(Number.isInteger(r.goldFound)&&r.goldFound>0){s.gold=Math.min(9999999,s.gold+r.goldFound);s.goal=fullWidth(r.goldFound)+'ゴールドを　てにいれた';}
-      if(r.ghostShipUnlocked)s.quest.ghost={at:[64,108],age:0};
+      if(r.ghostShipUnlocked){staffForm=null;s.quest.ghost={at:[64,108],age:0};}
       if(r.stopOliviaPush){olivia=null;if(walk?.olivia)walk=null;clearInputs();}
       if(r.oliviaPush){olivia={...r.oliviaPush,i:0};clearInputs();s.goal='おしもどされる！ Aでどうぐを　えらぶ';emit();}
       if(r.oliviaCleared)s.goal='オリビアの　のろいが　とけた';
@@ -2173,6 +2184,20 @@
           const [dy,dx]=info, parts=[dy?(dy<0?'きた':'みなみ')+'に'+fullWidth(Math.abs(dy)):null,dx?(dx<0?'にし':'ひがし')+'に'+fullWidth(Math.abs(dx)):null].filter(Boolean);
           closeFieldPanel(false);say('ghost-bearing',null,[['ふなのりのほねは',parts.join('　')||'すぐ　そばを　さしている。']]);return true;
         }
+      }
+      if(name===globalThis.DQ3SamanaoQuest?.STAFF&&ownsFieldItem(name)){
+        closeFieldPanel(false);
+        if(s.aboard||airborne()||s.quest.crownKing||s.remuolSteps){
+          fieldNotice(['しかし　なにも　おこらなかった！']);return true;
+        }
+        const actor=fromReserve?fieldParty().find(a=>a.hp>0):fieldParty().find(a=>a.id===owner);
+        const previous=staffForm?.form;
+        const variants=staffForms.filter(form=>form!==previous);
+        const draw=Number((opt.fieldRandom??Math.random)());
+        const form=variants[Math.max(0,Math.min(variants.length-1,Math.floor((Number.isFinite(draw)?draw:0)*variants.length)))];
+        const intro=campaign?.data.messages[339]?.map(lines=>lines.map(line=>line.replaceAll('ああああ',actor?.name||'ああああ').replaceAll('{F4}',name)));
+        fieldNotice([...(intro||[[name+'を　つかった！']]),['みんなは　'+form[0]+'の','すがたに　なった！']],null,'fc-spell-cast');
+        staffForm={form,steps:staffDuration};emit();return true;
       }
       if(doQuest('use',{owner,item:name,itemIndex:payload.slot})){closeFieldPanel(false);return true;}
       const rows=fieldParty(),id=payload.targetId||payload.target?.id||payload.target||(fromReserve?rows[0]?.id:owner);
@@ -3732,6 +3757,10 @@
         s.x===23&&s.y===19||s.x===22&&(s.y===18||s.y===20)
       )&&dialogue(1483))return;
       const shopSpec=globalThis.DQ3FieldShop?.lookup(s.room,s.x,s.y,x,y);
+      if(shopSpec?.id==='elf-items'){
+        if(staffForm?.form===staffForms[0]&&!s.remuolSteps&&openNativeShop(shopSpec))return;
+        say('elf-shop-refusal',null,[['＊「にんげんには','　　なにも　うれません。']]);return;
+      }
       if(shopSpec&&(s.room!=='r11'||(s.quest.f60b7&4))&&!aliahanNight()&&!(regionalShopClosures.has(s.room)&&regionalNight())&&openNativeShop(shopSpec))return;
       if(s.room==='r15'&&s.x===14&&s.y===43&&s.dir==='up'){lancelShop();return;}
       const bed=knownInns[s.room];
@@ -3778,6 +3807,9 @@
       if(nordInFront()){
         if(s.quest.f60b6&32){dialogue(421);return;}
         if(s.quest.nordLead){dialogue(420);return;}
+        if(staffForm?.form===staffForms[0]){
+          say('nord-hobbit',null,[['＊「おや　ホビットの　おきゃくさん。','　　こんなところまで　よくきなすった。']]);return;
+        }
         say('nord-greeting',null,[['＊「わしは　ホビットの　ノルド。','　　なんの　ようだね？','　　さあ　でてゆきなされ！']]);return;
       }
       if(n?.id==='medal-king'&&s.room==='medalWell'&&medals&&!comparisonOnly&&!s.checkpoint&&!debugSession){
@@ -4224,6 +4256,7 @@
             const countRepel=worldLayer(s.room)&&s.repelSteps>0;
             const countSneak=extraFieldOn()&&!s.aboard&&s.sneakSteps>0;
             if(s.remuolSteps>0){s.remuolSteps--;if(!s.remuolSteps){s.remuolFade=true;if(s.room==='r2')s.edinInvisible=false;}}
+            if(staffForm&&--staffForm.steps<=0)staffForm=null;
             fieldPartyVisual?.step?.(s,displayParty());
             if(s.complete&&!s.aboard){
               const party=fieldParty(),phases={},previous=s.medalBikiniSteps||{};let healed=false;
@@ -4528,11 +4561,12 @@
         const hideFallParty=screenCut?.kind==='najimi-fall'&&screenCut.age>=17&&s.room!=='surface';
         const heroLook=s.flags.travelClothes&&gfx.heroTravel?'heroTravel':'hero';
         const leadSprite=globalThis.DQ3PartyField?.spriteFor(lead);
-        const leadKey=s.quest.crownKing?'r74actor5':(lead?.id!=='hero'||leadSprite!=='hero')&&leadSprite||
-          heroLook;
+        const disguise=(key)=>key==='coffin'?key:staffForm?.form[1]||key;
+        const leadKey=s.quest.crownKing?'r74actor5':disguise((lead?.id!=='hero'||leadSprite!=='hero')&&leadSprite||
+          heroLook);
         if(!hideFallParty&&!airborne()&&!s.aboard&&roster.length>1&&!s.remuolSteps){
           const tail=fieldPartyVisual?.view?.(s,(walk?.n||0)/16,roster)||[];
-          people.push(...tail.filter(v=>(!globalThis.DQ3Interiors||globalThis.DQ3Interiors.visible(roofView(),v))&&(!['r161','r47','r48','medalWell'].includes(s.room)||campaign?.actorOnDisplayPlane?.(s.room,v,s.quest,s)!==false)).map(v=>({...v,key:v.id==='hero'&&v.sprite==='hero'?heroLook:v.sprite,phase:!walk&&s.mode==='walk'?Math.floor(frame/16)&1:v.phase})));
+          people.push(...tail.filter(v=>(!globalThis.DQ3Interiors||globalThis.DQ3Interiors.visible(roofView(),v))&&(!['r161','r47','r48','medalWell'].includes(s.room)||campaign?.actorOnDisplayPlane?.(s.room,v,s.quest,s)!==false)).map(v=>({...v,key:disguise(v.id==='hero'&&v.sprite==='hero'?heroLook:v.sprite),phase:!walk&&s.mode==='walk'?Math.floor(frame/16)&1:v.phase})));
         }
         if(!hideFallParty&&(!s.remuolSteps||airborne()||s.aboard))people.push({key:airborne()?'ramia:flight':s.aboard?'ship':leadKey,x:px/16,y:py/16,dir:s.dir});
         people.sort((a,b)=>a.y-b.y);
@@ -4629,7 +4663,7 @@
       clock=now;loop=requestAnimationFrame(update);
     }
     function reset(heroName='ああああ',starters=null){
-      digs=0;shoutReuse=0;
+      digs=0;shoutReuse=0;staffForm=null;
       assaram=null;arenaVisit=null;fieldGlow=null;debugSession=null;masteryRecord=Object.create(null);discoveredJobs=new Set();noteJobs(['hero']);travelerOffer=null;travelerVisit=0;
       ++bookSession;
       screenCut=null;
