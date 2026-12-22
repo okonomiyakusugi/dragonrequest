@@ -32,12 +32,13 @@ function char(c){
  const items=Array.isArray(c.items)?strings(c.items):equipment.slice();
  const condition=['poison','paralyzed','dead','norm','normal','confused','curse'].includes(c.condition)?c.condition:null;
  const equippedSlots=Array.isArray(c.equippedSlots)?c.equippedSlots.filter(i=>Number.isInteger(i)&&i>=0&&i<items.length).slice(0,8):undefined;
- const spells=Array.isArray(c.spells)?[...new Set(c.spells.filter(x=>typeof x==='string'&&x.length<=24))].slice(0,64):undefined;
- const retainedSpells=Array.isArray(c.retainedSpells)?[...new Set(c.retainedSpells.filter(x=>typeof x==='string'&&x.length<=24))].slice(0,64):undefined;
+ const spells=Array.isArray(c.spells)?[...new Set(c.spells.filter(x=>typeof x==='string'&&x.length<=24))].slice(0,128):undefined;
+ const retainedSpells=Array.isArray(c.retainedSpells)?[...new Set(c.retainedSpells.filter(x=>typeof x==='string'&&x.length<=24))].slice(0,128):undefined;
+ const retainedSkills=Array.isArray(c.retainedSkills)?[...new Set(c.retainedSkills.filter(x=>typeof x==='string'&&x.length<=40))].slice(0,256):[];
  const careerGrowthJob=Object.hasOwn(JOBS,c.careerGrowthJob)?c.careerGrowthJob:null;
- const careerSpells=Array.isArray(c.careerSpells)?[...new Set(c.careerSpells.filter(x=>typeof x==='string'&&x.length<=24))].slice(0,64):[];
+ const careerSpells=Array.isArray(c.careerSpells)?[...new Set(c.careerSpells.filter(x=>typeof x==='string'&&x.length<=24))].slice(0,128):[];
  const vocationLicenses=g.DQ3JobMastery?.cleanLicenses(c.vocationLicenses)||[];
- return {id:c.id,name:c.name,job:c.job,sex:c.sex==='female'?'female':'male',level:number(c.level)||1,stats,equipment,items,condition,equippedSlots,spells,...(careerGrowthJob?{careerGrowthJob,careerSpells,vocationLicenses}:{}),...(c.jobChanged?{jobChanged:true,retainedSpells:retainedSpells||[]}:{} )};
+ return {id:c.id,name:c.name,job:c.job,sex:c.sex==='female'?'female':'male',level:number(c.level)||1,stats,equipment,items,condition,equippedSlots,spells,...(retainedSkills.length?{retainedSkills}:{}),...(careerGrowthJob?{careerGrowthJob,careerSpells,vocationLicenses}:{}),...(c.jobChanged?{jobChanged:true,retainedSpells:retainedSpells||[]}:{} )};
 }
 const message={
  601:[['＊「ここは　ルイーダのみせ。'],['＊「たびびとたちが','なかまをもとめて　あつまる','であいと　わかれの　さかばよ。']],

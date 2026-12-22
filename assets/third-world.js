@@ -290,7 +290,7 @@ function transition(s){
  if(s.room===spiritRoom&&same(s,spiritExit))return go(castleHall,[4,4],'down',{stair:true,frames:80});
  if(s.room===castleHall&&same(s,hallExit))return go(castle,[13,5],'down',{stair:true,frames:80});
  if(s.room===castle&&s.y===castleExit[1]&&Math.abs(s.x-castleExit[0])<=1)return go(field,royalLand,'down',{mapEntry:true});
- if(s.room===field&&royalMarkers.some(p=>same(s,p)))return go(castle,[13,21],'up',{mapEntry:true});
+ if(s.room===field&&[royalMarker,royalEast].some(p=>same(s,p)))return go(castle,[13,21],'up',{mapEntry:true});
  if(s.room===village&&same(s,returnAt))return go(gate.room,gateLanding,'down',{cut:'travelDoor'});
  if(s.room===village&&same(s,villageExit))return go(field,villageLand,'down',{mapEntry:true});
  if(s.room===field&&same(s,villageMarker))return go(village,spawn,'up',{mapEntry:true});

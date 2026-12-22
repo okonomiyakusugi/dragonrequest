@@ -52,12 +52,19 @@ function restore(x,allowedIds){
   if(typeof id!=='string'||!Object.hasOwn(x,id)||x[id]===null||typeof x[id]!=='object')continue;
   const wins=Object.create(null);
   for(const j of Object.keys(config))if(Object.hasOwn(x[id],j)){
-   const v=Math.min(valid(x[id][j]),config[j].legacyCap);if(v>0)wins[j]=v;
+   const n=x[id][j];if(Number.isInteger(n)&&n>=0)wins[j]=Math.min(n,config[j].legacyCap);
   }
   if(Object.keys(wins).length)clean[id]=wins;
  }
  return clean;
 }
+// Explicit zero wins records a job actually held, including its rank-one skills.
+function rememberJob(state,id,job){
+ if(!entry(job)||typeof id!=='string'||!id)return;
+ if(!Object.hasOwn(state,id))state[id]=Object.create(null);
+ if(!Object.hasOwn(state[id],job))state[id][job]=0;
+}
+const hasRank=(actor,job,rank)=>!!actor&&!!entry(job)&&(actor.job===job||Object.hasOwn(actor.masteryWins||{},job))&&info(job,actor.masteryWins?.[job]).rank>=rank;
 function victory(state,fighters){
  for(const r of fighters){
   const c=entry(r.job);
@@ -106,5 +113,5 @@ const boosted=(actor,key,value)=>Math.floor(value*(100+perk(actor,key))/100);
 const discount=(actor,value)=>value>0?Math.max(1,Math.floor(value*(100-perk(actor,'mp'))/100)):value;
 const perkRows=actor=>Object.entries(perkValues(actor)).map(([id,value])=>({id,label:perkLabels[id],value,minus:id==='mp'}));
 const jobPerkRows=job=>Object.entries(perks[job]??{}).map(([id,value])=>({id,label:perkLabels[id],value,minus:id==='mp'}));
-g.DQ3JobMastery=Object.freeze({config,info,eligible,zenithianPrerequisites,zenithianMasters,zenithianClaims,base,spellBase,sprite,gear,restore,victory,advancedLabels,labelsFor,hiddenItems,cleanLicenses,perks,perk,stat,boosted,discount,perkRows,jobPerkRows});
+g.DQ3JobMastery=Object.freeze({config,info,hasRank,rememberJob,eligible,zenithianPrerequisites,zenithianMasters,zenithianClaims,base,spellBase,sprite,gear,restore,victory,advancedLabels,labelsFor,hiddenItems,cleanLicenses,perks,perk,stat,boosted,discount,perkRows,jobPerkRows});
 })(globalThis);

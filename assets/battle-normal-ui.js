@@ -73,8 +73,18 @@ function create(cfg={}){
  const aff=cfg.cycleBoss;
  if(aff)cfg={...cfg,encounter:g.DQ3CycleBosses.encounter(cfg.encounter,aff),rules:g.DQ3CycleBosses.rules(cfg.rules,aff)};
  const e=cfg.encounter, p=cfg.party,skills=cfg.skillsEnabled===true&&(!cfg.createModel||cfg.sharedBossCommands===true),hd=cfg.hdJobs===true&&(!cfg.createModel||cfg.sharedBossCommands===true||cfg.allowDebugSkills===true),fighterEnabled=(typeof cfg.fighterSkills==='boolean'?cfg.fighterSkills:hd)&&(!cfg.createModel||cfg.allowDebugSkills===true||cfg.allowFighterSkills===true);
+ const all=e.groups.flatMap(gr=>gr.members.map((m,i)=>({id:m.id??gr.id+':'+i,group:gr.id,w:enemyArt.art[gr.id]?.w??24})));
+ const gap=12, span=all.reduce((a,x)=>a+x.w,0)+gap*(all.length-1);
+ let offset=Math.max(16,Math.floor((256-span)/2));
+ const slots=Object.fromEntries(all.map(u=>{const v=[u.group,offset,enemyArt.art[u.group]?.baseY??120];offset+=u.w+gap;return [u.id,v];}));
+ // Native layout for the measured 2 slime + crow formation.
+ if(e.id==='slime-slime-crow'){slots['slime:0'][1]=88;slots['slime:1'][1]=112;slots['crow:0'][1]=136;}
+ for(const [id,[x,y]] of Object.entries(e.positions??{})){
+   if(slots[id]&&Number.isInteger(x)&&Number.isInteger(y)&&x>=0&&x<256&&y>=0&&y<144){slots[id][1]=x;slots[id][2]=y;}
+ }
+ let currentSlots=slots;
  const model=(cfg.createModel??g.DQ3_WAR_RESEARCH.createBattle)({party:p,groups:e?.groups,sharedBossCommands:cfg.sharedBossCommands===true,encounterId:e.id,cycleBoss:aff,rng:cfg.rng,treasury:cfg.treasury,rules:cfg.rules,skillsEnabled:skills,hdJobs:hd,fighterSkills:fighterEnabled,debugSkillsEnabled:cfg.allowDebugSkills===true,
-   nativeEnemyAI:cfg.nativeEnemyAI===true,nativeEnemyPrepare:cfg.nativeEnemyPrepare===true,nativeEnemyWidths:Object.fromEntries(Object.entries(enemyArt.art||{}).map(([k,v])=>[k,v.w])),canEscape:cfg.canEscape,allowSpectacle:cfg.allowSpectacle,nativeAllFled:cfg.nativeAllFled===true,nativeDrops:cfg.nativeDrops,dropRng:cfg.dropRng,allowBattleReturn:cfg.allowBattleReturn,onFinish:out=>cfg.onFinish?.({...out,encounter:e.id})});
+   nativeEnemyAI:cfg.nativeEnemyAI===true,nativeEnemyPrepare:cfg.nativeEnemyPrepare===true,nativeEnemyPositions:Object.fromEntries(Object.entries(slots).map(([id,[,x,y]])=>[id,[x,y]])),nativeEnemyWidths:Object.fromEntries(Object.entries(enemyArt.art||{}).map(([k,v])=>[k,v.w])),canEscape:cfg.canEscape,allowSpectacle:cfg.allowSpectacle,nativeAllFled:cfg.nativeAllFled===true,nativeDrops:cfg.nativeDrops,dropRng:cfg.dropRng,allowBattleReturn:cfg.allowBattleReturn,onFinish:out=>cfg.onFinish?.({...out,encounter:e.id})});
  const spellModule=!cfg.createModel&&typeof cfg.rules?.spells?.list==='function'&&typeof cfg.rules.spells.validate==='function'&&typeof cfg.rules.spells.cast==='function'?cfg.rules.spells:null;
  const spellCommand=cfg.createModel?cfg.spellCommand:spellModule&&(cfg.spellCommand??(({actor,state})=>spellModule.list(actor,state?.turn)));
  const itemModule=!cfg.createModel&&['list','targets','validate','use'].every(k=>typeof cfg.rules?.items?.[k]==='function')?cfg.rules.items:null;
@@ -88,9 +98,22 @@ function create(cfg={}){
    growthLog.push(row.line);
  }
  const showGrowth=rows=>shownGrowthLevels.size?rows.map(a=>shownGrowthLevels.has(a.id)?{...a,level:shownGrowthLevels.get(a.id)}:a):rows;
- const subjects={};let currentSpectacle=null;
+ const subjects={},enemyNames=new Map(),nameSeries=new Map();let currentSpectacle=null;
  for(const u of p)subjects[u.id]=u.name;
- for(const gr of e.groups)gr.members.forEach((m,j)=>subjects[m.id]=gr.name+(gr.members.length>1?'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[j]:''));
+ // A name's appearance order, not its current battlefield index, chooses
+ // the suffix. Dead and fled enemies keep their historical letter.
+ function registerEnemy(id,name){
+   if(enemyNames.get(id)===name)return;
+   enemyNames.set(id,name);
+   const series=nameSeries.get(name)??[];
+   series.push(id);nameSeries.set(name,series);
+   if(series.length===1)subjects[id]=name;
+   else{
+     if(series.length===2&&enemyNames.get(series[0])===name)subjects[series[0]]=name+'A';
+     subjects[id]=name+'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[(series.length-1)%26];
+   }
+ }
+ for(const gr of e.groups)gr.members.forEach((m,j)=>registerEnemy(m.id??gr.id+':'+j,m.name??gr.name));
  const visibleGroups=(s=model.state())=>s.groups.filter(gr=>gr.remaining>0);
  const active=(s=model.state())=>s.party.filter(u=>u.hp>0&&(cfg.rules?.spells?.special?.manual(u,[...s.party,...s.groups.flatMap(gr=>gr.members)],s.turn)??true));
  const who=id=>subjects[id]||'？';
@@ -98,7 +121,7 @@ function create(cfg={}){
  const standardCommands=s=>spellCommand&&spellbook(s).length
   ?['attack','spell',actor===0?'escape':'defend','item']:actor===0?baseCommands:['attack','defend','item'];
  const coverTargets=(s=model.state())=>s.party.filter(u=>u.hp>0&&u.id!==active(s)[actor]?.id);
- const canCover=s=>active(s)[actor]?.job==='warrior'&&coverTargets(s).length>0;
+ const canCover=s=>g.DQ3_WAR_RESEARCH.knowsCover(active(s)[actor],fighterEnabled)&&coverTargets(s).length>0;
  const isLinkSkill=id=>g.DQ3_WAR_RESEARCH.isLinkSkill(id);
  const reserved=id=>pending.some(x=>g.DQ3_WAR_RESEARCH.linkIds(x).includes(id));
  const linkPartners=(s=model.state(),id=chosenSkill?.id,selected=[])=>{
@@ -246,37 +269,56 @@ function create(cfg={}){
    const hp=Object.fromEntries([...before.party,...before.groups.flatMap(r=>r.members)].map(f=>[f.id,f.hp]));
    // Called enemies only become visible when the call event is shown.
    for(const gr of info.groups)for(const u of gr.members)if(!Object.hasOwn(hp,u.id)){
-     hp[u.id]=0;subjects[u.id]=u.name;
+     hp[u.id]=0;
    }
    const mp=Object.fromEntries(before.party.map(f=>[f.id,f.mp]));
    const conditions=Object.fromEntries(before.party.map(f=>[f.id,f.condition??null]));
-   let spectacle=currentSpectacle;
+   let spectacle=currentSpectacle,enemySlots=currentSlots;
+   const enemyMembers=info.groups.flatMap(gr=>gr.members.map(u=>({...u,group:u.group??gr.id})));
+   const newPosition=(id,x,group)=>{
+     if(!Number.isInteger(x))return;
+     const unit=enemyMembers.find(a=>a.id===id);group=group??unit?.group;
+     if(!group)return;
+     const art=enemyArt.art[group]??g.DQ3DebugMonsters?.portrait(unit?.nativeId);
+     const y=enemySlots[id]?.[2]??art?.baseY??136-(art?.h??art?.rows?.length??24);
+     const turned=spectacle?.find(a=>a.id===id);
+     if(turned)spectacle=spectacle.map(a=>a.id===id?{...a,x}:a);
+     enemySlots={...enemySlots,[id]:[group,x,y]};
+   };
    const abyssLights=Object.fromEntries(before.groups.flatMap(g=>g.members).filter(u=>u.abyssGuard).map(u=>[u.id,u.abyssLight===true]));
    const abyssSecondGuards=Object.fromEntries(before.groups.flatMap(g=>g.members).filter(u=>u.abyssGuard).map(u=>[u.id,u.abyssSecondGuard===true]));
    const abyssFinals=Object.fromEntries(before.groups.flatMap(g=>g.members).filter(u=>u.abyssGuard).map(u=>[u.id,u.abyssFinal===true]));
-   const emit=o=>out.push({...o,spectacle,hp:{...hp},mp:{...mp},conditions:{...conditions},abyssLights:{...abyssLights},abyssSecondGuards:{...abyssSecondGuards},abyssFinals:{...abyssFinals}});
+   const emit=o=>out.push({...o,spectacle,enemySlots,hp:{...hp},mp:{...mp},conditions:{...conditions},abyssLights:{...abyssLights},abyssSecondGuards:{...abyssSecondGuards},abyssFinals:{...abyssFinals}});
    let lastSpell=null,lastMpDance=null;
    const measuredCrow=cfg.nativeCrowCadence===true&&before.party.length===1&&e.groups.length===1&&e.groups[0].name==='おおがらす'&&e.groups[0].members.length===3;
    const partyIds=new Set(before.party.map(v=>v.id)),crowIds=new Set(e.groups[0].members.map(v=>v.id));
    const measuredStrike=v=>v?.type==='attack'&&v.damage>0&&v.remainingHp>0&&crowIds.has(v.actor)&&partyIds.has(v.target);
    for(const [eventIndex,event] of info.events.entries()){
      const actorName=who(event.actor), targetName=who(event.target);
+     const eventLines=event.lines?.map(line=>{
+       for(const [id,label] of [[event.actor,actorName],[event.target,targetName]]){
+         const raw=enemyNames.get(id);
+         if(raw&&label!==raw&&line.startsWith(raw)&&!line.startsWith(label)&&/^[はがのにをも]/u.test(line.slice(raw.length)))return label+line.slice(raw.length);
+       }
+       return line;
+     });
      if(event.type==='abyss-orb'){
        abyssLights[event.target]=true;
-       emit({frames:58,attackCue:'fc-spell-impact',orbCycle:true,noSkipUntil:reducedMotion()?0:32,lines:event.lines});
+       emit({frames:58,attackCue:'fc-spell-impact',orbCycle:true,noSkipUntil:reducedMotion()?0:32,lines:eventLines});
      }else if(event.type==='abyss-recloak'){
        abyssSecondGuards[event.target]=true;
        hp[event.target]=event.remainingHp;
-       emit({frames:65,attackCue:'battle-freezing-wave',noSkipUntil:24,lines:event.lines});
+       emit({frames:65,attackCue:'battle-freezing-wave',noSkipUntil:24,lines:eventLines});
      }else if(event.type==='abyss-final'){
        abyssSecondGuards[event.target]=false;
        abyssFinals[event.target]=true;
-       emit({frames:58,attackCue:'fc-spell-impact',lines:event.lines});
+       emit({frames:58,attackCue:'fc-spell-impact',lines:eventLines});
      }else if(event.type==='abyss-block'){
        emit({frames:37,lines:[abyssSecondGuards[event.target]?'ふしのころもに　さえぎられた！':'やみのころもに　さえぎられた！']});
      }else if(event.type==='enemy-summon'){
        hp[event.target]=event.hp;
-       emit({frames:54,lines:[event.name+'が　あらわれた！']});
+       registerEnemy(event.target,event.name);newPosition(event.target,event.enemySlotX,event.group);
+       emit({frames:54,lines:[who(event.target)+'が　あらわれた！']});
      }else if(event.type==='dream-swing'){
        emit({frames:43,attackCue:'party-attack',lines:[actorName+'の　こうげき！','ゆめみのけんが　ひかる！']});
      }else if(event.type==='dream-mend'){
@@ -307,7 +349,7 @@ function create(cfg={}){
      }else if(event.type==='spell'||event.type==='spell-cast'||event.type==='breath'||event.type==='item'){
        if(Number.isFinite(event.remainingMp))mp[event.actor]=event.remainingMp;
        const desc=event.type==='breath'?'は　ほのおをはいた！':(event.type==='spell'||event.type==='spell-cast')?'は　'+(event.name??event.spellName)+'を　となえた！':'は　'+event.name+'を　つかった！';
-       const cast=event.type==='spell'||event.type==='spell-cast',lines=event.lines??[actorName+desc];
+       const cast=event.type==='spell'||event.type==='spell-cast',lines=eventLines??[actorName+desc];
        lastSpell=cast||event.type==='item'&&event.spell?{actor:event.actor,id:event.spell,text:lines[0]}:null;
        const measuredCast=cast&&['mera','merami','merazoma','mahyado','メラ','メラミ','メラゾーマ','マヒャド'].some(v=>[event.spell,event.name,event.spellName].includes(v));
        const breath=event.type==='breath', freezingBreath=breath&&event.name==='こごえるふぶき';
@@ -319,11 +361,11 @@ function create(cfg={}){
      }else if(event.type==='equipment-mp'){
        if(Number.isFinite(event.remainingMp))mp[event.actor]=event.remainingMp;
      }else if(event.type==='item-thunder'){
-       emit({frames:74,spellFx:'cast',attackCue:'fc-spell-cast',castTextAt:15,lines:event.lines});
+       emit({frames:74,spellFx:'cast',attackCue:'fc-spell-cast',castTextAt:15,lines:eventLines});
      }else if(event.type==='spell-banish'||event.type==='spell-death'){
        hp[event.target]=0;
-       if(event.type==='spell-death'&&event.lines&&Object.hasOwn(conditions,event.target))conditions[event.target]='dead';
-       emit({frames:58,lines:event.lines??(event.type==='spell-banish'?(event.spell==='bashirura'?[targetName+'は','とおくへ　はねとばされた！']:[targetName+'は','ひかりのなかに　きえさった！']):[targetName+'は　たおれた！'])});
+       if(event.type==='spell-death'&&eventLines&&Object.hasOwn(conditions,event.target))conditions[event.target]='dead';
+       emit({frames:58,lines:eventLines??(event.type==='spell-banish'?(event.spell==='bashirura'?[targetName+'は','とおくへ　はねとばされた！']:[targetName+'は','ひかりのなかに　きえさった！']):[targetName+'は　たおれた！'])});
      }else if(event.type==='item-recover-mp'){
        mp[event.target]=event.remainingMp;
        emit({frames:58,lines:[targetName+'の MPが',japaneseDigits(event.amount)+'　かいふくした！']});
@@ -333,7 +375,7 @@ function create(cfg={}){
      }else if(['effectDamage','effectHeal','spell-damage','spell-heal'].includes(event.type)){
        hp[event.target]=event.remainingHp;
        const heals=event.type==='effectHeal'||event.type==='spell-heal';
-       const lines=event.lines??(heals?(event.spell==='hoimi'?[targetName+'の　きずが　かいふくした！']:[targetName+'の HPが',japaneseDigits(event.amount)+'　かいふくした。']):[targetName+'に　'+japaneseDigits(event.damage)+'のダメージ！']);
+       const lines=eventLines??(heals?(event.spell==='hoimi'?[targetName+'の　きずが　かいふくした！']:[targetName+'の HPが',japaneseDigits(event.amount)+'　かいふくした。']):[targetName+'に　'+japaneseDigits(event.damage)+'のダメージ！']);
        const isSpell=event.type.startsWith('spell-')||!!lastSpell&&lastSpell.actor===event.actor&&lastSpell.id===event.spell;
        const castLine=isSpell&&lastSpell?.actor===event.actor?lastSpell.text:null;
        emit({frames:58,lines:castLine?[castLine,...lines]:lines,
@@ -346,7 +388,7 @@ function create(cfg={}){
        if(event.type==='effect'&&['poison','paralyzed','sleep'].includes(event.condition)&&Object.hasOwn(conditions,event.target))conditions[event.target]=event.condition==='sleep'?'asleep':event.condition;
        if(Number.isFinite(event.remainingMp)&&Object.hasOwn(mp,event.target))mp[event.target]=event.remainingMp;
        const suffix={confused:'は　こんらんしている！',resisted:'には　きかなかった。',recovered:'は　しょうきに　もどった。'}[event.condition];
-       const lines=event.enemyGuard?[actorName+'は　みをまもっている。']:event.lines??(suffix?[targetName+suffix]:[]);
+       const lines=event.enemyGuard?[actorName+'は　みをまもっている。']:eventLines??(suffix?[targetName+suffix]:[]);
        if(lines.length){
         const paletteWave=lines.some(v=>v.includes('いてつくはどう'));
         if(lines.some(v=>v.includes('ふしぎな　おどり')))lastMpDance=event.actor;
@@ -355,6 +397,7 @@ function create(cfg={}){
        }
      }else if(event.type==='spell-status'){
        if(Number.isFinite(event.remainingHp))hp[event.target]=event.remainingHp;
+       if(event.condition==='revived')newPosition(event.target,event.enemySlotX);
        conditions[event.target]=event.condition==='revived'?'normal':event.condition;
        const label=event.condition==='blind'?'は　まぼろしに　つつまれた！':event.condition==='sleep'?'は　ねむって　しまった！':event.condition==='revived'?'は　いきかえった！':event.condition==='confused'?'は　あたまが　こんらんした。':event.condition==='silenced'?'は　じゅもんを　ふうじられた！':event.status==='cured'?'は　もとに　もどった！':'の　じょうたいが　かわった！';
        emit({frames:53,lines:[targetName+label]});
@@ -423,12 +466,7 @@ function create(cfg={}){
      else if(event.type==='spectacle-transform'){
        const updates=event.updates??[];
        spectacle=g.DQ3Spectacle?.layout(updates);
-       const seen=new Map();
-       for(const a of updates){
-        const i=seen.get(a.name)??0;seen.set(a.name,i+1);
-        subjects[a.id]=a.name+(updates.filter(x=>x.name===a.name).length>1?'ABCDEFGH'[i]:'');
-        hp[a.id]=a.hp;
-       }
+       for(const a of updates){registerEnemy(a.id,a.name);hp[a.id]=a.hp;}
        emit({frames:74,spellFx:'cast',attackCue:'fc-spell-cast',castTextAt:15,lines:[event.backfire?'まものが　あばれだした！':'まものが　へんしんした！']});
        currentSpectacle=spectacle;
      }
@@ -445,6 +483,7 @@ function create(cfg={}){
        ...(cfg.nativeVictoryAudio?{victoryMusic:true,noSkipUntil:79}:{}),lines:['てきを　やっつけた！']});
      else if(event.type==='defeated')emit({frames:70,defeatMusic:true,lines:['ぜんめつ　してしまった。']});
    }
+   currentSlots=enemySlots;currentSpectacle=spectacle;
    return out;
  }
  function record(c,group,item,abilityTarget,itemEquip=false,partner=null,partner2=null,partner3=null,secondSpell=null){
@@ -651,15 +690,6 @@ function create(cfg={}){
      if(k>0)gfx.drawTile(ctx,k,x,y);x+=8;
    }
  }
- const all=e.groups.flatMap(gr=>gr.members.map(m=>({id:m.id,group:gr.id,w:enemyArt.art[gr.id]?.w??24})));
- const gap=12, span=all.reduce((a,x)=>a+x.w,0)+gap*(all.length-1);
- let offset=Math.max(16,Math.floor((256-span)/2));
- const slots=Object.fromEntries(all.map(u=>{const v=[u.group,offset,enemyArt.art[u.group]?.baseY??120];offset+=u.w+gap;return [u.id,v];}));
- // Native layout for the measured 2 slime + crow formation.
- if(e.id==='slime-slime-crow'){slots['slime:0'][1]=88;slots['slime:1'][1]=112;slots['crow:0'][1]=136;}
- for(const [id,[x,y]] of Object.entries(e.positions??{})){
-   if(slots[id]&&Number.isInteger(x)&&Number.isInteger(y)&&x>=0&&x<256&&y>=0&&y<144){slots[id][1]=x;slots[id][2]=y;}
- }
  const reducedMotion=()=>(typeof cfg.reducedMotion==='function'?cfg.reducedMotion():cfg.reducedMotion)??g.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches??false;
  function draw(ctx,gfx=g.DQ3GFX){
    const reduced=reducedMotion();
@@ -688,17 +718,9 @@ function create(cfg={}){
    const win=(x,y,w,h,title)=>gfx.drawWindow(uiCtx,x,y,w,h,title?{title}:undefined);
    const sceneMembers=v.groups.flatMap(r=>r.members);
    const summonPortrait=u=>g.DQ3DebugMonsters?.portrait(u.nativeId);
-   const visible=u=>(renderHp?.[u.id]??u.hp)>0||box?.flash===u.id||box?.spellTarget===u.id;
-   const called=sceneMembers.some(u=>!slots[u.id]&&visible(u));
-   let drawSlots=slots;
-   if(called){
-     const live=sceneMembers.filter(visible);
-     const dims=u=>enemyArt.art[u.group]??summonPortrait(u)??{w:24,h:24,baseY:112};
-     const width=live.reduce((n,u)=>n+dims(u).w,0)+8*(live.length-1);
-     let x=Math.max(0,Math.floor((256-width)/2));
-     drawSlots={};
-     for(const u of live){const d=dims(u);drawSlots[u.id]=[u.group,x,d.baseY??136-d.h];x+=d.w+8;}
-   }
+   // Positions are event snapshots, not a freshly centered live-enemy
+   // list: defeating or fleeing only clears that enemy's own pixels.
+   const drawSlots=phase==='action'?(box?.enemySlots??currentSlots):currentSlots;
    // Original Mera/Mahyado briefly replace the entire field palette before
    // the caster caption. A single low-brightness pulse keeps the coverage
    // and ordering without reproducing the native 30 Hz strobe.

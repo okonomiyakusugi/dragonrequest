@@ -100,7 +100,7 @@ function createModel({party,groups,rng=Math.random,rules={},onFinish,fighterSkil
      if(!a||by.has(c.actor))throw new TypeError('Invalid Orochi command');
      const valid=c.type==='dragon'?special?.dragon(a,turn):c.type==='spell'?(g.DQ3DualCast?.validate(a,c,(b,v)=>spellRules?.validate(spellInput(b,v)))??spellRules?.validate(spellInput(a,c)))?.ok:
       c.type==='skill'?usable(a).some(v=>v.id===c.skill&&a.mp>=v.mp&&skills.validSkillMove(v,c,current,spellGroups)):
-      c.type==='cover'?skillsEnabled&&a.job==='warrior'&&current.some(x=>x.id===c.target&&x!==a):
+      c.type==='cover'?skillsEnabled&&skills?.knowsCover(a,fighterSkills)&&current.some(x=>x.id===c.target&&x!==a):
       c.type==='item'?itemRules?.validate(itemInput(a,c))?.ok:
       c.type==='attack'?c.group===gr.id:c.type==='defend'||c.type==='escape'||c.type==='linkWait'&&!!skills;
      if(!valid)throw new TypeError('Invalid Orochi command');

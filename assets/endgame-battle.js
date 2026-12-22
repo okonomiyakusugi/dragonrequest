@@ -158,7 +158,7 @@ function createModel(cfg){
     const v=moves.get(a.id);
     if(v.type==='skill'){const h=skillAPI?.hdSkills(a,{hd,fighter:fighterEnabled||debugEnabled}).find(x=>x.id===v.skill&&x.id!=='spectacle-show');
      if(!h||a.mp<h.mp||!skillAPI.validSkillMove(h,v,p,liveGroups))throw TypeError('Invalid battle skill');}
-    if(v.type==='cover'&&(!cfg.skillsEnabled||a.job!=='warrior'||!p.some(x=>x.id===v.target&&x!==a)))throw TypeError('Invalid cover target');
+    if(v.type==='cover'&&(!cfg.skillsEnabled||!skillAPI?.knowsCover(a,fighterEnabled)||!p.some(x=>x.id===v.target&&x!==a)))throw TypeError('Invalid cover target');
     if(v.type==='item'&&prizeItem(a,v)&&!items?.validate(prizeArgs(a,v))?.ok)throw TypeError('Invalid battle item for '+a.id);
     if(v.type==='spell'&&!(g.DQ3DualCast?.validate(a,v,validateSpell)??validateSpell(a,v))?.ok)
       throw TypeError('Invalid spell command for '+a.id);

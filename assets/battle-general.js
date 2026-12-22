@@ -194,12 +194,12 @@ const extraLinkHints=Object.freeze(Object.fromEntries(Object.values({...extraLin
 const catalog=Object.freeze({...hdCatalog,...fighterCatalog,...warriorCatalog,...expanded,...extraLinks,...finalLinks});
 const rankFor=(s,job)=>(s.spec?.some(([role])=>role==='any')?Math.min(...s.spec.filter(([role])=>role==='any'||(roleJobs[role]??[role]).includes(job)).map(x=>x[1])):s.ranks?.[job])??(s.id==='warrior-double'&&['hero','vocation-hero'].includes(job)?6:s.job===job?s.rank??hdRanks[s.id]:null);
 const jobWins=(j,r)=>g.DQ3JobMastery?.config[j]?.thresholds[r-1];
-// Career wins persist across transfer. Keep ordinary skills tied to the active
-// job; only cooperative techniques may draw on a previously learned role.
+// Career wins persist across transfer. All learned techniques remain available;
+// cooperative techniques also retain their original participant requirements.
 const careerJobs=a=>a?[...new Set([a.job,...Object.keys(a.masteryWins||{})])].filter(j=>Object.hasOwn(g.DQ3JobMastery?.config||{},j)):[];
 const earnedRole=(a,j,r,id)=>Number.isInteger(r)&&(
  Array.isArray(a?.debugSkills)?a.job===j&&a.debugSkills.includes(id):(a?.masteryWins?.[j]??0)>=(jobWins(j,r)??Infinity));
-const learnedLinkRole=(a,h)=>careerJobs(a).some(j=>earnedRole(a,j,rankFor(h,j),h.id));
+const learnedRole=(a,h)=>careerJobs(a).some(j=>earnedRole(a,j,rankFor(h,j),h.id));
 
 const requiredWins=s=>g.DQ3JobMastery?.config[s.job]?.thresholds[s.rank-1]??Math.round(s.baseWins*2/3);
 // FC jobs with no natural MP still need usable physical techniques.
@@ -220,16 +220,12 @@ const hdSkills=(a,{hd=true,fighter=hd}={})=>a?Object.values(catalog).filter(s=>{
  const ranked=s.rank!=null;
  if(ranked?!fighter:!hd&&!fighter)return false;
  if(Array.isArray(a.debugSkills))return a.debugSkills.includes(s.id);
- if(!fighter)return !ranked&&s.job===a.job&&(a.level??1)>=s.lv;
- if(isLinkSkill(s.id))return learnedLinkRole(a,s);
- if(s.job==='zenithian'&&a.job!=='zenithian'){
-  const required=jobWins('zenithian',s.rank);
-  return Number.isFinite(required)&&(a.masteryWins?.zenithian??0)>=required;
- }
- const rank=rankFor(s,a.job);
- return rank!=null&&(a.masteryWins?.[a.job]??0)>=(jobWins(a.job,rank)??(s.rank!=null&&s.baseWins!=null?requiredWins(s):Infinity));
+ if(!fighter)return !ranked&&(a.retainedSkills?.includes(s.id)||s.job===a.job&&(a.level??1)>=s.lv);
+ if(isLinkSkill(s.id))return learnedRole(a,s);
+ return a.retainedSkills?.includes(s.id)||learnedRole(a,s);
 }).map(s=>skillFor(s,a)):[];
-const masterySkills=a=>hdSkills(a,{hd:false,fighter:true}).filter(s=>!hdRanks[s.id]||['monster-wrangler','thief'].includes(a.job));
+const masterySkills=a=>hdSkills(a,{hd:false,fighter:true});
+const knowsCover=(a,mastery=false)=>a?.job==='warrior'||a?.retainedSkills?.includes('cover')||mastery&&g.DQ3JobMastery?.hasRank(a,'warrior',1);
 const fighterSkills=a=>masterySkills(a).filter(s=>s.job==='fighter');
 const skillDefinitions=()=>Object.values(catalog).map(s=>({id:s.id,label:s.label,job:s.job,...(s.rank!=null?{rank:s.rank,wins:requiredWins(s)}:{})}));
 // Stances expire when the round ends and do not alter save stats.
@@ -1030,6 +1026,7 @@ function fighter(v,side,base,abilities,items){
    if(side==='party'){
      if(Array.isArray(v.debugSkills))o.debugSkills=v.debugSkills.filter(i=>Object.hasOwn(catalog,i));
      if(typeof v.job==='string')o.job=v.job;
+     if(Array.isArray(v.retainedSkills))o.retainedSkills=v.retainedSkills.filter(k=>k==='cover'||Object.hasOwn(catalog,k));
      if(INT(v.level,1,v.thirdWorldUnlocked===true?255:99))o.level=v.level;
      if(v.thirdWorldUnlocked===true)o.thirdWorldUnlocked=true;
      if(INT(v.protectedCount,0,99))o.protectedCount=v.protectedCount;
@@ -1130,6 +1127,36 @@ function createBattle(cfg={}){
    return u;
  };
  foes.forEach(prepareEnemy);
+ // Keep the same initial art coordinates supplied by the renderer. The
+ // model reserves real horizontal intervals when accepting a summon.
+ const enemyX=new Map(),spectacleWidths=new Map();
+ const enemyWidth=u=>spectacleWidths.get(u.id)??cfg.nativeEnemyWidths?.[u.group]??g.DQ3DebugMonsters?.portrait(u.nativeId)?.w??24;
+ const gap=8,span=foes.reduce((n,u)=>n+enemyWidth(u)+gap,-gap);
+ let fallbackX=Math.max(0,Math.floor((256-span)/2));
+ for(const u of foes){
+   const proposed=cfg.nativeEnemyPositions?.[u.id]?.[0];
+   enemyX.set(u.id,Number.isInteger(proposed)?proposed:fallbackX);
+   fallbackX+=enemyWidth(u)+gap;
+ }
+ function freeEnemySlot(w,group,preferred){
+   if(!Number.isInteger(w)||w<1||w>256)return null;
+   const live=living(foes);
+   const fits=x=>Number.isInteger(x)&&x>=0&&x+w<=256&&live.every(u=>{
+     const left=enemyX.get(u.id),right=left+enemyWidth(u);
+     return x+w+gap<=left||x>=right+gap;
+   });
+   if(fits(preferred))return preferred;
+   // A matching defeated monster's vacancy is the most natural place to
+   // re-use. Keep all existing living monsters still, even after a call.
+   for(const u of foes)if(!u.hp&&u.group===group&&fits(enemyX.get(u.id)))return enemyX.get(u.id);
+   for(const u of foes)if(!u.hp&&fits(enemyX.get(u.id)))return enemyX.get(u.id);
+   // Otherwise search from the right edge of the formation, then anywhere
+   // in the visible battle field. No clipping or overlap is allowed.
+   const right=Math.max(0,...live.map(u=>enemyX.get(u.id)+enemyWidth(u)+gap));
+   if(fits(right))return right;
+   for(let x=0;x<=256-w;x++)if(fits(x))return x;
+   return null;
+ }
  let summonSerial=0;
  function summonInfo(species,actor){
    const same=species==='same';
@@ -1143,9 +1170,13 @@ function createBattle(cfg={}){
    if(live.length>=8||foes.length>=100)return null;
    const grpCount=groups.filter(v=>v.members.some(alive=>alive.hp>0)).length;
    if((!group||!group.members.some(u=>u.hp>0))&&grpCount>=4)return null;
-   const width=u=>cfg.nativeEnemyWidths?.[u.group]??g.DQ3DebugMonsters?.portrait(u.nativeId)?.w??24;
-   if(live.reduce((n,u)=>n+width(u)+8,0)+(same?width(actor):portrait.w)>240)return null;
-   return {row,fact,portrait,group,same,species};
+   // New arrivals in an existing group use that group's art, while a
+   // revival uses the original (possibly transformed) unit's own width.
+   const width=same&&!actor.hp?enemyWidth(actor):cfg.nativeEnemyWidths?.[group?.id]??(same?enemyWidth(actor):portrait.w);
+   if(live.reduce((n,u)=>n+enemyWidth(u)+gap,0)+width>240)return null;
+   const x=freeEnemySlot(width,group?.id,same&&!actor.hp?enemyX.get(actor.id):null);
+   if(x===null)return null;
+   return {row,fact,portrait,group,same,species,x};
  }
  function summonEnemy(species,actor){
    const found=summonInfo(species,actor);
@@ -1158,8 +1189,8 @@ function createBattle(cfg={}){
    if(!group){group={id:'called-'+species,name,experience,gold,members:[]};groups.push(group);}
    const id=group.id+':called-'+(++summonSerial);
    const u=prepareEnemy({...fighter({id,name,hp,maxHp:hp,attack,defense,agility,mp,maxMp:mp,nativeId:same?actor.nativeId:species},'enemy',group,spellRules),group:group.id});
-   group.members.push(u);foes.push(u);
-   add('enemy-summon',{actor:actor.id,target:id,species:found.species,name,hp,group:group.id});
+   group.members.push(u);foes.push(u);enemyX.set(id,found.x);
+   add('enemy-summon',{actor:actor.id,target:id,species:found.species,name,hp,group:group.id,enemySlotX:found.x});
    return true;
  }
  const voluntarilyFled=new Set(),banishedParty=[];
@@ -1188,6 +1219,9 @@ function createBattle(cfg={}){
      events:events.map(e=>({...e})),reward:award?{...award}:null,departure,finished:phase==='done'};
  }
  function add(type,extra={}){
+   if(type==='spectacle-transform'){
+     for(const a of g.DQ3Spectacle?.layout(extra.updates)??[]){enemyX.set(a.id,a.x);spectacleWidths.set(a.id,a.w);}
+   }
    const targetId=extra.target??(['knockout','enemy-flee'].includes(type)?extra.actor:null);
    const crossing=abyssCloakPending.has(targetId)?foes.find(u=>u.id===targetId):null;
    if(crossing){
@@ -1506,9 +1540,18 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>['ゆめみのけん','ゆめみ�
          party:choice.groupOnly?foes.filter(u=>u.group===actor.group):foes,groups:[{id:'party',members:party}],rng:rnd,emit:add,round:turn,enemyPower:choice.power,guardedTargets:guards,coverTarget:t=>choice.id==='bashirura'?t:coverTarget(actor,t,party,turn,special,add)};
        if(choice.id==='zaoral'||choice.id==='zaorik'){
          const revived=foes.find(u=>u.id===targetId&&!u.hp&&!u.fled);
-         if(revived&&foes.some(u=>u.id.includes(':called-'))&&!summonInfo('same',revived)){
-           add('spell-cast',{actor:actor.id,spell:choice.id,name:spell?.name??'ザオリク',remainingMp:actor.mp});
-           add('spell-fail',{actor:actor.id,spell:choice.id,reason:'missing-target'});return;
+         if(revived&&foes.some(u=>u.id.includes(':called-'))){
+           const reserve=summonInfo('same',revived);
+           if(!reserve){
+             add('spell-cast',{actor:actor.id,spell:choice.id,name:spell?.name??'ザオリク',remainingMp:actor.mp});
+             add('spell-fail',{actor:actor.id,spell:choice.id,reason:'missing-target'});return;
+           }
+           input.emit=(type,extra)=>{
+             if(type==='spell-status'&&extra?.target===revived.id&&extra.condition==='revived'){
+               enemyX.set(revived.id,reserve.x);
+               add(type,{...extra,enemySlotX:reserve.x});
+             }else add(type,extra);
+           };
          }
        }
        if(spellRules.validate(input)?.ok){
@@ -1581,7 +1624,7 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>['ゆめみのけん','ゆめみ�
        continue;
      }
      if(c?.type==='cover'){
-       if(!skills||actor.job!=='warrior'||!actors.some(v=>v!==actor&&v.id===c.target))throw new TypeError('Invalid cover target');
+       if(!skills||!knowsCover(actor,fighterEnabled)||!actors.some(v=>v!==actor&&v.id===c.target))throw new TypeError('Invalid cover target');
        continue;
      }
      if(c?.type==='dragon'&&special?.dragon(actor,turn))continue;
@@ -1751,7 +1794,7 @@ const observations=Object.freeze({
  slimeCrowSample:Object.freeze({fieldX:170,fieldY:224,slimeHp:Object.freeze([8,6]),crowHp:Object.freeze([8]),goldTotal:6,experienceTotal:13,heroFinalHp:3}),
  notes:'Early replay confirms candidate species and one group sample. No original zone table, encounter rate, escape odds, multi-party reward division, AI or damage formula implied.',
 });
-const api=Object.freeze({extraLinkHints,finalLinks,advanceLinkSupport,linkCombatStats,linkKnockout,linkCounter,hdSkills,fighterSkills,masterySkills,skillDefinitions,executeSkill,finishSkills,stanceDamage,skillPriority,protectionSkills,validSkillMove,bossCover,coverTarget,breathTarget,deflectTarget,beastActionCount,initiativeActor,aliveToRepeat,canLinkPartner,isLinkSkill,linkAffordable,linkCrewSize,linkIds,distinctLinkRoles,rewardWithLinks,validateLinks,finishFireLink,createBattle,createEncounterSampler,provisionalRules:APPROX,observations});
+const api=Object.freeze({extraLinkHints,finalLinks,knowsCover,advanceLinkSupport,linkCombatStats,linkKnockout,linkCounter,hdSkills,fighterSkills,masterySkills,skillDefinitions,executeSkill,finishSkills,stanceDamage,skillPriority,protectionSkills,validSkillMove,bossCover,coverTarget,breathTarget,deflectTarget,beastActionCount,initiativeActor,aliveToRepeat,canLinkPartner,isLinkSkill,linkAffordable,linkCrewSize,linkIds,distinctLinkRoles,rewardWithLinks,validateLinks,finishFireLink,createBattle,createEncounterSampler,provisionalRules:APPROX,observations});
 g.DQ3_WAR_RESEARCH=api;
 if(typeof module!=='undefined')module.exports=api;
 })(globalThis);
