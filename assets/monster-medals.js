@@ -175,5 +175,23 @@ function panel({getData,onClose,onClaim,kind='book',onSound=()=>{}}){
  }
  return {input,draw,view:status};
 }
-g.DQ3MonsterMedals=Object.freeze({key,prizes,restore,plan,apply,recoverBossMedals,bookRows,panel});
+// Separate ordinary small medals from the species collection. One ultra-rare
+// drop opportunity per defeated enemy, at most one extra item per fight, and
+// never overwrite an ordinary monster drop.
+const smallName='ちいさなメダル',smallRate=4096;
+const smallCount=x=>Number.isSafeInteger(x)&&x>=0?Math.min(x,999999):0;
+function rollSmall(defeated,rng=Math.random){
+ if(!Number.isSafeInteger(defeated)||defeated<=0)return null;
+ for(let i=0;i<Math.min(32,defeated);i++)if(rng()<1/smallRate)return {item:smallName,rare:true};
+ return null;
+}
+function smallTurnIn(party,bag){
+ const inv=g.DQ3FieldInventory,reserve=g.DQ3ReserveBag;
+ if(!inv||!reserve)return null;
+ let count=0;
+ const rows=(party||[]).map(row=>{let next={...row,items:[...(row.items||[])]};for(let i=next.items.length-1;i>=0;i--)if(next.items[i]===smallName){next=inv.removeBagSlot(next,i);count++;}return next;});
+ const stacks=reserve.restore(bag);const held=stacks.find(row=>row.item===smallName)?.count||0;
+ count+=held;return {count,party:rows,bag:stacks.filter(row=>row.item!==smallName)};
+}
+g.DQ3MonsterMedals=Object.freeze({key,prizes,restore,plan,apply,recoverBossMedals,bookRows,panel,smallName,smallRate,smallCount,rollSmall,smallTurnIn});
 })(globalThis);

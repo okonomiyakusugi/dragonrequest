@@ -1020,7 +1020,7 @@
       const planDrop=(party,drop)=>{
         if(!drop)return null;
         const receiver=party.find(a=>a.items?.length<8);
-        const location=receiver?'pocket':addonBag&&reserve?.receive(s.reserveBag,drop.item).ok?'bag':'exchange';
+        const location=receiver?'pocket':addonBag&&reserve?.receive(s.reserveBag,drop.item,{allowImportant:drop.item==='ちいさなメダル'}).ok?'bag':'exchange';
         return {...drop,location,receiver:receiver?.id??null};
       };
       function rewardPlan(party,reward,groups){
@@ -1089,7 +1089,7 @@
       const rules={...(usesNativePhysical?globalThis.DQ3_NATIVE_RULES?.create()||{}:{}),...(spells?{spells}:{}),...(useHerbs?{items:globalThis.DQ3BattleItems}:{}),...observedHunterFly?.rules,...observedNajimi?.rules,...observedForest,...observedAnt,...mage,
         ...(observedHunterFly&&observedAnt?{enemyAction:q=>observedAnt.enemyAction(q)??observedHunterFly.rules.enemyAction(q)}:{}),...zomaMimic?.rules,...observedVampire,...observedHoimiSlime,...((story===ice?.fightId||story===ice?.trialFightId||story===ice?.dreamFightId||encounter?.id?.startsWith('ice-'))?ice.rules:story===tower?.fightId||encounter?.id?.startsWith('tower-')?tower.rules:{}),...(story?opt.storyBattleRules:{})};
       battle=controller.create({
-        treasury,id:story,encounter,party:formation,onSound:sound,allowDebugSkills:!!debugSession,fighterSkills:!!debugSession||masteryLive()&&!zomaMimic,hdJobs:!!debugSession||opt.hdJobs===true&&!comparisonOnly&&!s.checkpoint&&!zomaMimic,skillsEnabled:opt.skillsEnabled===true&&!comparisonOnly&&!s.checkpoint&&!zomaMimic,nativeVictoryAudio:!story,nativeAllFled:!story,nativeDrops:!story&&!debugSession&&!zomaMimic&&!comparisonOnly&&!s.checkpoint,dropRng:opt.dropRandom,nativeDefeatAudio:!story&&!comparisonOnly&&!s.checkpoint,rng:opt.battleRandom,
+        treasury,id:story,encounter,party:formation,onSound:sound,allowDebugSkills:!!debugSession,fighterSkills:!!debugSession||masteryLive()&&!zomaMimic,hdJobs:!!debugSession||opt.hdJobs===true&&!comparisonOnly&&!s.checkpoint&&!zomaMimic,skillsEnabled:opt.skillsEnabled===true&&!comparisonOnly&&!s.checkpoint&&!zomaMimic,nativeVictoryAudio:!story,nativeAllFled:!story,nativeDrops:!story&&!debugSession&&!zomaMimic&&!comparisonOnly&&!s.checkpoint,dropRng:opt.dropRandom,smallMedalDrops:!story&&!debugSession&&!comparisonOnly&&!s.checkpoint,smallMedalRng:opt.smallMedalRandom,nativeDefeatAudio:!story&&!comparisonOnly&&!s.checkpoint,rng:opt.battleRandom,
         nativeEnemyAI:!story&&(!!debugSession||!comparisonOnly&&!s.checkpoint),nativeEnemyPrepare:!!story&&[tower?.fightId,ice?.fightId,ice?.trialFightId,ice?.dreamFightId].includes(story),
         nativeCrowCadence:!story&&!comparisonOnly&&!s.checkpoint&&s.room==='surface'&&encounter.id==='crows-788'&&
           formation.length===1&&formation[0].id==='hero'&&formation[0].level===1,
@@ -1146,7 +1146,7 @@
             const receiver=rows.find(a=>a.id===drop.receiver&&a.items.length<8);
             if(drop.location==='pocket'&&receiver){receiver.items.push(drop.item);applyFieldParty(rows);}
             else if(drop.location==='bag'&&addonBag&&reserve){
-              const saved=reserve.receive(s.reserveBag,drop.item);if(saved.ok)s.reserveBag=saved.bag;
+              const saved=reserve.receive(s.reserveBag,drop.item,{allowImportant:drop.item==='ちいさなメダル'});if(saved.ok)s.reserveBag=saved.bag;
             }
           }
           if(r.outcome==='victory'&&!debugSession&&r.reward?.loot?.length){
@@ -4195,6 +4195,24 @@
           say('nord-hobbit',null,[['＊「おや　ホビットの　おきゃくさん。','　　こんなところまで　よくきなすった。']]);return;
         }
         say('nord-greeting',null,[['＊「わしは　ホビットの　ノルド。','　　なんの　ようだね？','　　さあ　でてゆきなされ！']]);return;
+      }
+      if(n?.id==='small-medal-collector'&&s.room==='medalWell'&&medals&&!comparisonOnly&&!s.checkpoint&&!debugSession){
+        const offered=medals.smallTurnIn(fieldParty(),s.reserveBag);
+        const before=medals.smallCount(s.quest.smallMedalCount);
+        if(!offered?.count){
+          say('small-medal-greeting',null,[[before?'＊「いままで　'+fullWidth(before)+'まい。':'＊「わしは　ちいさなメダルが','　　たくさん　あつまると','　　うれしいものじゃのう。']]);return;
+        }
+        say('small-medal-offer',yes=>{
+          if(!yes)return;
+          const given=medals.smallTurnIn(fieldParty(),s.reserveBag);
+          if(!given?.count||!applyFieldParty(given.party))return;
+          s.reserveBag=given.bag;
+          s.quest.smallMedalCount=medals.smallCount(before+given.count);
+          say('small-medal-received',null,[
+            ['＊「おお！　'+fullWidth(given.count)+'まいも！','　　ありがたく　いただこう。'],
+            before?['＊「これで　'+fullWidth(s.quest.smallMedalCount)+'まい。','　　まだまだ　あつめたいのう。']:['＊「これから　わしも','　　たくさん　あつめてみようかのう。']
+          ]);return;
+        },[{lines:['＊「おお　それは　ちいさなメダル！','　　わしに　ゆずってくれぬか？'],choice:true}]);return;
       }
       if(n?.id==='medal-king'&&s.room==='medalWell'&&medals&&!comparisonOnly&&!s.checkpoint&&!debugSession){
         const count=Object.keys(medals.restore(s.monsterMedals).owned).length;

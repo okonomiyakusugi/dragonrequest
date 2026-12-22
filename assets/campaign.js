@@ -37,7 +37,8 @@
    image:data.rooms.r113.image,outside:0x16,properties,
    tileIDs:grid.map(row=>row.map(n=>n.toString(16).padStart(2,'0')).join(''))};
   data.actors??={};
-  data.actors[medalWellId]=[{id:'medal-king',sprite:'r113actor4',x:17,y:5,dir:'down',turnOnTalk:false}];
+  data.actors[medalWellId]=[{id:'medal-king',sprite:'r113actor4',x:17,y:5,dir:'down',turnOnTalk:false},
+   {id:'small-medal-collector',sprite:'r113actor4',x:11,y:4,dir:'down',turnOnTalk:false}];
  }
  const medalWellEntrance=s=>Boolean(data.rooms[medalWellId]&&s.room==='town'&&
   (s.complete||s.flags?.departed)&&!s.aboard&&!s.airborne&&s.x===medalWellAt[0]&&s.y===medalWellAt[1]);

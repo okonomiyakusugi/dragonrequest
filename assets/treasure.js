@@ -2,6 +2,8 @@
 (function(g){
 'use strict';
 const rows=[
+ // Hidden original-unused item: hinted in the Isis antiquarian shelf.
+ ['r144',3,4,null,'しのオルゴール'],
  ['castle',2,7,31,'キメラのつばさ'],['castle',3,7,31,128],
  ['castle',2,8,31,'ちからのたね'],['castle',3,8,31,336],
  ['castle',2,9,31,'すばやさのたね'],['castle',3,9,31,'けいこぎ'],
