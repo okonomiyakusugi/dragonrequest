@@ -24,17 +24,17 @@
    const {gold,coins}=current();
    if(kind==='buy'){
     const n=qty(),p=quote(n);
-    if(p===null)return error('なんまい　かうか　きめてね。');
-    if(coins+n>MAX)return error('これいじょう　コインを　もてない。');
-    if(gold<p)return error('ゴールドが　たりない。');
+    if(p===null)return error('＊「なんまい　おもとめになりますか？');
+    if(coins+n>MAX)return error('＊「もう　これいじょう　コインを　もてないようですね。');
+    if(gold<p)return error('＊「おや？　ゴールドが　たりないようですね。');
     set({gold:gold-p,coins:coins+n});
-    digits.fill(0);col=5;error(wide(n)+'まい　おまたせしました。');
+    digits.fill(0);col=5;error('＊「はい。'+wide(n)+'まいですね。\n　　ありがとうございました。');
    }else{
     const {price,item}=prizes[itemAt];
-    if(coins<price)return error('コインが　たりない。');
-    if(receive(item)!==true)return error('もちものが　いっぱいです。');
+    if(coins<price)return error('＊「コインが　たりないようですね。');
+    if(receive(item)!==true)return error('＊「おや？　もちものが　いっぱいのようですね。');
     set({gold,coins:coins-price});
-    error(item+'を　うけとった！');
+    error('＊「はい。'+item+'です。\n　　ありがとうございました。');
    }
   }
   function input(key){
@@ -57,6 +57,11 @@
   }
   return {view,input};
  }
+ // FC IV opening question follows the supplied screenshot, with this game's rate.
+ // Other lines are local FC-style wording, not claimed as ROM transcriptions.
+ function rows(text,width){
+  return text.split('\n').flatMap(line=>{const chars=Array.from(line),out=[];for(let i=0;i<chars.length;i+=width)out.push(chars.slice(i,i+width).join(''));return out;});
+ }
  function drawCoinSeller(c,h,v){
   const t=(s,x,y)=>h.text(s,x,y,true);
   // FC IV coin entry retains the town command panel over the room.
@@ -77,22 +82,18 @@
   h.windowBox(32,144,192,80);
   if(v.phase==='confirm'){
    t('＊「'+wide(v.quantity)+'まいですね。',40,152);
-   const price=wide(v.price);
-   if(price.length>6){
-    t('＊「それなら',40,168);
-    t('　'+price+'ゴールドに',40,184);
-   }else t('＊「それなら　'+price+'ゴールドに',40,168);
-   t('なりますが　いいですか？',48,price.length>6?200:184);
+   t('　　'+wide(v.price)+'ゴールドに',40,168);
+   t('　　なりますが　よろしいですか？',40,184);
    h.windowBox(160,48,48,48);
    t('はい',176,64);t('いいえ',176,80);
    h.cursor(168,v.yes?64:80);
   }else if(v.phase==='notice'){
-   const rows=Array.from(v.note);
-   for(let i=0;i<rows.length;i+=20)t(rows.slice(i,i+20).join(''),40,160+i/20*16);
+   rows(v.note,20).forEach((line,i)=>t(line,40,160+i*16));
   }else{
-   t('　'+wide(v.coins)+'まい　コインがあります。',40,160);
-   t('＊「１まい'+wide(TOKEN_RATE)+'ゴールドに　なりますが',40,176);
-   t('なんまい　おもとめになりますか？',48,192);
+   t('　'+wide(v.coins)+'まい　コインがあります。',40,152);
+   t('＊「１まい'+wide(TOKEN_RATE)+'ゴールドに',40,168);
+   t('　　なりますが',40,184);
+   t('　　なんまい　おもとめになりますか？',40,200);
   }
  }
  function draw(c,h,v){
@@ -108,10 +109,11 @@
   });
   h.windowBox(24,176,208,48);
   if(v.phase==='confirm'){
-   t('このけいひんで　よろしい？',40,188);
-   t('はい　　　いいえ',72,204);h.cursor(v.yes?64:120,204);
-  }else if(v.phase==='notice')t(v.note,40,192);
-  else t('A：けってい　　B：もどる',40,192);
+   t('＊「'+wide(v.price)+'まいの　コインと',40,184);
+   t('　　こうかんしますか？',40,196);
+   t('はい　　　いいえ',72,208);h.cursor(v.yes?64:120,208);
+  }else if(v.phase==='notice')rows(v.note,22).forEach((line,i)=>t(line,40,184+i*12));
+  else {t('＊「コインと　けいひんを',40,184);t('　　こうかんいたします。',40,196);t('　　どれに　なさいますか？',40,208);}
  }
  root.DQ3EndorCounters=Object.freeze({MAX,TOKEN_RATE,normalize,quote,prizes,create,draw});
 })(globalThis);

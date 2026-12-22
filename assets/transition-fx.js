@@ -13,10 +13,18 @@ function travelWave(t){
 }
 const mapCues=Object.freeze({gaiaEruption:[1954,1,'silent'],'aliahan-in':[90,85,'town'],'aliahan-out':[77,72,'field'],'romaria-in':[96,91,'r1'],'romaria-out':[91,86,'field']});
 const gaiaEnd=()=>g.DQ3GaiaEruption?.end??1954;
-const arrival=(kind,reduced)=>kind==='gaiaEruption'?gaiaEnd():reduced?5:kind==='travelDoor'?386:kind==='all-fled'?62:kind==='defeat'?91:kind==='aliahan-castle'?104:kind==='najimi-fall'?116:mapCues[kind]?.[0]??(kind==='giagaDrop'?43:kind==='battle'?115:kind==='map-in'?93:76);
-const frames=(kind,reduced)=>kind==='gaiaEruption'?gaiaEnd():kind==='travelDoor'&&!reduced?810:kind==='all-fled'&&!reduced?71:kind==='defeat'&&!reduced?107:kind==='najimi-fall'&&!reduced?130:kind==='aliahan-castle'&&!reduced?104:kind==='giagaDrop'&&!reduced?103:arrival(kind,reduced)+(reduced?1:9);
+const arrival=(kind,reduced)=>kind==='noanielsWake'?(reduced?5:24):kind==='gaiaEruption'?gaiaEnd():reduced?5:kind==='travelDoor'?386:kind==='all-fled'?62:kind==='defeat'?91:kind==='aliahan-castle'?104:kind==='najimi-fall'?116:mapCues[kind]?.[0]??(kind==='giagaDrop'?43:kind==='battle'?115:kind==='map-in'?93:76);
+const frames=(kind,reduced)=>kind==='noanielsWake'?(reduced?7:48):kind==='gaiaEruption'?gaiaEnd():kind==='travelDoor'&&!reduced?810:kind==='all-fled'&&!reduced?71:kind==='defeat'&&!reduced?107:kind==='najimi-fall'&&!reduced?130:kind==='aliahan-castle'&&!reduced?104:kind==='giagaDrop'&&!reduced?103:arrival(kind,reduced)+(reduced?1:9);
 function plan(kind,t,reduced=false){
  const a=Math.max(0,Math.floor(t)),n=arrival(kind,reduced);
+ // Noaniels: a single gentle palette wash on the powder reveal. The
+ // measured FC item routine supplies the two messages and quest flag; this
+ // short presentation is an authored transition, not a captured raster trace.
+ if(kind==='noanielsWake'){
+  if(reduced)return {scene:a<n?'old':'new',dark:0,done:a>=frames(kind,reduced)};
+  const flash=Math.max(0,.42*(a<n?a/n:(48-a)/(48-n)));
+  return {scene:a<n?'old':'new',dark:0,flash,done:a>=48};
+ }
  if(kind==='gaiaEruption')return {scene:'new',dark:0,done:a>=n};
  if(kind==='travelDoor'&&!reduced){
   // Rev0A contact-relative raster timings measured in the Romaria shrine.

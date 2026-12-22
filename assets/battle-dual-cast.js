@@ -188,7 +188,7 @@ function fuse(actor,recipe,groups,mp,{rng,emit,round=1,party=[]}){
   for(const step of recipe.steps){
    for(const target of step.side==='ally'?party:foes){
     if(step.op==='revive'){
-     if(!target.hp){target.hp=Math.max(1,Math.floor(target.maxHp*step.pct/100));target.condition='normal';for(const k of ['battleSleep','battleSeal','spellSilenced','battleConfused','blinded','battleLinkPoison'])delete target[k];state(target,'revived',{status:'revived',remainingHp:target.hp});}
+     if(!target.hp){target.hp=Math.max(1,Math.floor(target.maxHp*step.pct/100));g.DQ3BattleSpells.clearRevivalStatus(target);state(target,'revived',{status:'revived',remainingHp:target.hp});}
      continue;
     }
     if(!target.hp||step.side==='enemy'&&g.DQ3SpecialSpells?.immune(target,round))continue;
@@ -260,7 +260,7 @@ function fuse(actor,recipe,groups,mp,{rng,emit,round=1,party=[]}){
   for(const t of party){
    if(!t.hp){
     if(recipe.effect==='reviveHeal'||recipe.effect==='reviveHalf'){
-     t.hp=recipe.effect==='reviveHalf'?Math.max(1,Math.floor(t.maxHp/2)):t.maxHp;t.condition='normal';delete t.battleSleep;delete t.battleSeal;delete t.spellSilenced;delete t.battleConfused;delete t.blinded;delete t.battleLinkPoison;
+     t.hp=recipe.effect==='reviveHalf'?Math.max(1,Math.floor(t.maxHp/2)):t.maxHp;g.DQ3BattleSpells.clearRevivalStatus(t);
      emit('spell-status',{...meta,target:t.id,condition:'revived',status:'revived',remainingHp:t.hp});
     }
     continue;

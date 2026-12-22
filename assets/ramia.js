@@ -42,7 +42,7 @@ function action(saved,e){
   const color=itemColor(e.item),pad=pads.find(p=>same(p.at,x,y));
   if(!color)return null;
   const items=Array.isArray(e.items)?e.items.slice():[];
-  const index=Number.isInteger(e.itemIndex)?e.itemIndex:items.findIndex(item=>itemColor(item)===color);
+  const index=e.owner==='reserve'?0:Number.isInteger(e.itemIndex)?e.itemIndex:items.findIndex(item=>itemColor(item)===color);
   if(itemColor(items[index])!==color)return out({accepted:false,reason:'not-carried'});
   const refuse=reason=>out({accepted:false,reason,message:[199,64],substitute:color.name});
   if(!pad)return refuse('not-on-crown');

@@ -87,7 +87,7 @@ function castParupunte({caster,party,groups,round,rng,emit,meta,parupunteSpecial
  case 'revive':{
   const down=party.filter(a=>a.hp===0||a.condition==='dead');
   if(!down.length)return {affected:allies.map(heal),outcome};
-  for(const u of down){u.hp=u.maxHp;u.condition='normal';emit('spell-status',{...meta,target:u.id,condition:'revived',status:'revived',remainingHp:u.hp});}
+  for(const u of down){u.hp=u.maxHp;u.condition='normal';g.DQ3BattleSpells?.clearRevivalStatus(u);emit('spell-status',{...meta,target:u.id,condition:'revived',status:'revived',remainingHp:u.hp});}
   return {affected:down.map(u=>u.id),outcome};
  }
  case 'confuse':

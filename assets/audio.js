@@ -153,6 +153,10 @@
   }
   async function play(id, waitForEnd=false) {
     if(!enabled||muted)return;
+    // Extension panels request these actions by name. Keep the native
+    // samples and avoid muting the room BGM for a board-game inn or warp.
+    if(id==='decision')id='confirm';
+    if(id==='warp')id='rura-warp';
     if(id==='rura-spell-cast'){
       const playCast=play('native-rura-cast',true);
       ruraCastPending=playCast;
@@ -166,7 +170,7 @@
       if(ruraCastPending)await ruraCastPending;
       return play('rura-flight');
     }
-    if (id!=='confirm'&&id!=='dialogue-confirm'&&id!=='stairs'&&id!=='slot-jackpot'&&id!=='rura-flight'&&!Object.hasOwn(stepEffects,id)&&!Object.hasOwn(externalEffects,id)) return;
+    if (id!=='confirm'&&id!=='dialogue-confirm'&&id!=='stairs'&&id!=='slot-jackpot'&&id!=='rura-flight'&&id!=='inn'&&!Object.hasOwn(stepEffects,id)&&!Object.hasOwn(externalEffects,id)) return;
     // A/B page advance and A answer use the same native pulse as menu confirmation.
     // A separate output lets the next letters or question cue start without cancelling it.
     if(id==='dialogue-confirm'){
@@ -182,7 +186,7 @@
     else if(id==='confirm')voiceHoldUntil=0;
     const voice=['dialogue-voice','question','chest-open','wall-bump','confirm'].includes(id), request=voice?++voiceEpoch:0;
     try {
-      const pcm=await buffer(id==='dialogue-confirm'?'confirm':id==='slot-jackpot'?'victory':id);
+      const pcm=await buffer(id==='dialogue-confirm'?'confirm':id==='slot-jackpot'?'victory':id==='inn'?'inn-rest':id);
       if(muted||voice&&request!==voiceEpoch)return;
       if(voice&&voiceNode)try{voiceNode.stop(ctx.currentTime);}catch(_){}
       const node=ctx.createBufferSource(), gain=ctx.createGain();

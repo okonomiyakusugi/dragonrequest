@@ -5,7 +5,7 @@ const alive=a=>a&&a.hp>0;
 const active=(a,k,turn)=>(a?.linkSupport?.[k]??0)>=turn&&turn>0;
 const mark=(a,k,turn,n=3)=>{if(a){a.linkTurn=turn;a.linkSupport??={};a.linkSupport[k]=Math.max(a.linkSupport[k]??0,turn+n-1);}};
 const clear=(a,k)=>{if(a?.linkSupport)delete a.linkSupport[k];};
-const revive=(a)=>{if(!a||alive(a))return false;a.hp=Math.max(1,Math.floor((a.maxHp??1)/2));a.condition=null;delete a.battleSleep;delete a.battleConfused;return true;};
+const revive=(a)=>{if(!a||alive(a))return false;a.hp=Math.max(1,Math.floor((a.maxHp??1)/2));a.condition='normal';if(g.DQ3BattleSpells)g.DQ3BattleSpells.clearRevivalStatus(a);else{delete a.battleSleep;delete a.battleConfused;}return true;};
 const ids=Object.freeze(Object.fromEntries(["arcane-circle:7","miracle-zone:32","last-stand:39","ultima-shield:40","goddess-breath:48","archangel:49","mutual-cover:51","elder-vigor:56","beast-link:62","acrobat-star:63","archmage-link:67","speed-star:68","satan-mode:69","super-miracle:70","monster-zone:72","saint-proof:74","knight-proof:75","night-pride:78","holy-dragon:84"].map(x=>{const [k,v]=x.split(":");return [k,+v];})));
 function apply(id,{party=[],c,crew=[],roleOrder=null,op={},turn,add=()=>{}}={}){
  if(!c||!Number.isInteger(turn)||turn<1)return false;

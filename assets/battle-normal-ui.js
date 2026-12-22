@@ -487,6 +487,7 @@ function create(cfg={}){
      else if(event.type==='cover-hit')emit({frames:47,lines:[actorName+'が　'+targetName+'を　かばった！']});
      else if(event.type==='defend')emit({frames:47,lines:[actorName+'は　みをまもっている。']});
      else if(event.type==='sleep-turn')emit({frames:52,lines:[actorName+(event.woke?'は　めを　さました！':'は　ねむっている！')]});
+     else if(event.type==='inactive-turn'&&event.condition==='paralyzed')emit({frames:52,lines:[actorName+'は　からだが　しびれ','うごけない！']});
      else if(event.type==='fighter-ring-out'){hp[event.target]=0;emit({frames:54,lines:[targetName+'を　なげとばした！']});}
      else if(event.type==='enemy-flee'){hp[event.actor]=0;const last=info.phase==='enemies-fled'&&info.events[eventIndex+1]?.type==='enemies-fled';emit({frames:last?57:54,...(last?{noSkipUntil:57}:{}),lines:[actorName+'は　にげだした！']});}
      else if(event.type==='escape-attempt')emit({frames:54,lines:[actorName+'は　にげだした！']});
@@ -508,7 +509,11 @@ function create(cfg={}){
    if(actor<a.length){phase='command';cursor=target=age=0;abilitySide='spell';return;}
    const waits=pending.flatMap(q=>g.DQ3_WAR_RESEARCH.linkIds(q).map(id=>({actor:id,type:'linkWait',leader:q.actor})));
    const ordered=new Map([...pending,...waits].map(q=>[q.actor,q]));
-   const before=model.state();model.round(a.map(q=>ordered.get(q.id)));messages=renderingViews(before);action=-1;phase='action';advance();
+   const before=model.state(),commands=a.map(q=>ordered.get(q.id));
+   // Transformed or time-frozen members are omitted from the command UI,
+   // but the combat model still requires their automatic commands.
+   const completed=cfg.rules?.spells?.special?.completeCommands?.(commands,before.party.filter(q=>q.hp>0),before.turn,[...before.party,...before.groups.flatMap(gr=>gr.members)])??commands;
+   model.round(completed);messages=renderingViews(before);action=-1;phase='action';advance();
  }
  function input(k){
    if(k==='a'){
