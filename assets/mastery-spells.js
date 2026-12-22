@@ -29,14 +29,14 @@ function rows(actor,{includeUnsupported=false,known}={}){
  const names=[];
  for(const job of ['mage','cleric']){
   const wins=actor.masteryWins?.[job]??0;
-  if(actor.job!==job&&!(wins>0))continue;
+  if(actor.job!==job&&!Object.hasOwn(actor.masteryWins||{},job))continue;
   for(const name of SPELLS[job].slice(0,rank(job,wins)).flat()){
    if(includeUnsupported||defined(name))names.push(name);
   }
  }
  for(const [job,rows] of Object.entries(SUPPLEMENT)){
   const wins=actor.masteryWins?.[job]??0;
-  if(actor.job!==job&&!(wins>0))continue;
+  if(actor.job!==job&&!Object.hasOwn(actor.masteryWins||{},job))continue;
   for(const name of rows.slice(0,rank(job,wins)).flat())if(includeUnsupported||defined(name))names.push(name);
  }
  return [...new Set(names)];

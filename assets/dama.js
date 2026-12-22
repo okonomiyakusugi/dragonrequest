@@ -56,19 +56,21 @@ function promote(row,next,known=[],hdJobs=false,mastery={}){
    Object.assign(hand,inv.removeBagSlot(hand,idx));if(Object.hasOwn(api.hiddenItems,next))licenses.push(next);
   }
   hand.equippedSlots=hand.equippedSlots.filter(i=>inv.canEquip(hand.items[i],next));hand.equipment=hand.equippedSlots.map(i=>hand.items[i]);
-  const uniq=x=>[...new Set(x.filter(k=>typeof k==='string'&&k.length<=24))].slice(0,64);
+  const uniq=x=>[...new Set(x.filter(k=>typeof k==='string'&&k.length<=24))].slice(0,128);
   const {spells,...record}=hand;
+  const retainedSkills=[...new Set([...(row.retainedSkills||[]),...(mastery.learnedSkills||[])].filter(x=>typeof x==='string'&&x.length<=40))].slice(0,256);
   const reset={level:1,stats:resetStats(row,next),equipment:[],equippedSlots:[]};
   return {ok:true,consume:!!item,record:{...record,...reset,job:next,jobChanged:true,vocationLicenses:licenses,
-    careerGrowthJob:next,retainedSpells:uniq([...(row.retainedSpells||[]),...known]),
+    careerGrowthJob:next,retainedSkills,retainedSpells:uniq([...(row.retainedSpells||[]),...known]),
     careerSpells:uniq([...(row.careerSpells||[]),...(mastery.learned||[])])}};
  }
  const stats=resetStats(row,next);
  const items=[...(row.items||[])],consume=next==='sage'&&row.job!=='jester';
  if(consume)items.splice(items.indexOf(BOOK),1);
- const retainedSpells=row.job==='jester'?[]:[...new Set([...(row.retainedSpells||[]),...(row.spells||[]),...known].filter(x=>typeof x==='string'))];
+ const retainedSpells=[...new Set([...(row.retainedSpells||[]),...(row.spells||[]),...known].filter(x=>typeof x==='string'))].slice(0,128);
+ const retainedSkills=[...new Set([...(row.retainedSkills||[]),...(mastery.learnedSkills||[])].filter(x=>typeof x==='string'&&x.length<=40))].slice(0,256);
  const {spells,...base}=row;
- return {ok:true,consume,record:{...base,id:row.id,job:next,careerGrowthJob:next,level:1,stats,items,equipment:[],equippedSlots:[],jobChanged:true,retainedSpells}};
+ return {ok:true,consume,record:{...base,id:row.id,job:next,careerGrowthJob:next,level:1,stats,items,equipment:[],equippedSlots:[],jobChanged:true,retainedSpells,retainedSkills}};
 }
 function create(cfg){
  let mode='closed',cursor=0,page=0,id=null,target=null,next=null,pages=[],after;

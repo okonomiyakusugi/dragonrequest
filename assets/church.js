@@ -22,7 +22,7 @@ function create(cfg){
   phase=p;id=m;cursor=page=0;after=callback;
   const name=party().find(x=>x.id===target)?.name||'';
   const text=raw[m]?.replaceAll('{F5}',name).replaceAll('{F8}',full(price));
-  pages=(text||'').split(/\n{2,}/).filter(Boolean).map(b=>b.split('\n').map(x=>x.startsWith('＊')?x:'　　'+x));
+  pages=m==='revived'?[[name+'は　いきかえった！']]:(text||'').split(/\n{2,}/).filter(Boolean).map(b=>b.split('\n').map(x=>x.startsWith('＊')?x:'　　'+x));
   cfg.onChange?.();
  }
  function close(){phase='closed';cfg.onClose?.();}
@@ -49,11 +49,21 @@ function create(cfg){
     if(slot>=0&&remove){Object.assign(who,remove(who,slot));cfg.commit({party:next,gold:cfg.getGold()});}
     another();return;
    }
-   if(who&&(poison?who.condition==='poison':who.hp===0)){
-    if(!poison){who.hp=who.maxHp;who.mp=who.maxMp;}
-    who.condition=who.status=null;cfg.commit({party:next,gold:cfg.getGold()});
+   if(poison){
+    if(who?.condition==='poison'){
+     who.condition=who.status=null;cfg.commit({party:next,gold:cfg.getGold()});
+    }
+    another();return;
    }
-   if(poison)another();else set('notice',528,another);
+   // Finish the priest's prayer before restoring the dead member and playing the result.
+   set('notice',528,()=>{
+    const revived=party(),member=revived.find(x=>x.id===target);
+    if(!member||member.hp>0){another();return;}
+    member.hp=member.maxHp;member.mp=member.maxMp;member.condition=member.status=null;
+    if(!cfg.commit({party:revived,gold:cfg.getGold()})){another();return;}
+    cfg.onSound?.('fc-spell-impact');
+    set('notice','revived',another);
+   });
   });
  }
  function input(k){

@@ -447,13 +447,14 @@
       const debug=debugActor(id);
       const learned=globalThis.DQ3_WAR_RESEARCH?.hdSkills(debug?{...a,debugSkills:debug.skills}:a,{hd:hd||!!debug,fighter:masteryLive()||!!debug})||[];
       const travel=extraFieldOn()?fieldSkillList(a):[];
-      const cover=opt.skillsEnabled===true&&!comparisonOnly&&!s.checkpoint&&a.job==='warrior'?['かばう']:[];
+      const cover=opt.skillsEnabled===true&&!comparisonOnly&&!s.checkpoint&&globalThis.DQ3_WAR_RESEARCH?.knowsCover(a,masteryLive())?['かばう']:[];
       return [...new Set([...cover,...[...learned,...travel].map(s=>s.label)])];
     }
     function cleanHeroCareer(row){
       if(!row||row.job==='vocation-hero'||!Object.hasOwn(jobMastery?.config||{},row.job))return null;
-      const spells=list=>Array.isArray(list)?[...new Set(list.filter(x=>typeof x==='string'&&x.length<=24))].slice(0,64):[];
-      return {job:row.job,careerGrowthJob:row.careerGrowthJob===row.job?row.job:'hero',retainedSpells:spells(row.retainedSpells),careerSpells:spells(row.careerSpells),
+      const spells=list=>Array.isArray(list)?[...new Set(list.filter(x=>typeof x==='string'&&x.length<=24))].slice(0,128):[];
+      const retainedSkills=Array.isArray(row.retainedSkills)?[...new Set(row.retainedSkills.filter(x=>typeof x==='string'&&x.length<=40))].slice(0,256):[];
+      return {job:row.job,careerGrowthJob:row.careerGrowthJob===row.job?row.job:'hero',retainedSpells:spells(row.retainedSpells),careerSpells:spells(row.careerSpells),retainedSkills,
         vocationLicenses:jobMastery.cleanLicenses(row.vocationLicenses)};
     }
     function masteryBook(row,fc){
@@ -477,7 +478,7 @@
       return (assaram?.split?['hero']:(v?.party||['hero'])).map(id=>{
         if(id==='hero'){
           const row={...hero,...status,experience:status.exp,masteryWins:{...masteryRecord[id]},
-            ...(career?{jobChanged:true,careerGrowthJob:career.careerGrowthJob,retainedSpells:career.retainedSpells,careerSpells:career.careerSpells,vocationLicenses:career.vocationLicenses}:{})};
+            ...(career?{jobChanged:true,careerGrowthJob:career.careerGrowthJob,retainedSpells:career.retainedSpells,careerSpells:career.careerSpells,retainedSkills:career.retainedSkills,vocationLicenses:career.vocationLicenses}:{})};
           const fc=nativeSpellBook(row,h?.spells);
           return {...row,spells:debugActor('hero')?.spells??masteryBook(row,fc)};
         }
@@ -1029,7 +1030,7 @@
       const share=(party,reward)=>{const n=party.filter(a=>a.hp>0).length;return n?Math.floor(reward.experience/n):0;};
       const perkStat=(a,key,n)=>jobMastery?.stat(a,key,n)??n;
       const formation=currentParty.map(a=>({id:a.id,name:a.name,hp:a.hp,maxHp:Math.max(a.hp,a.maxHp||1),mp:a.mp||0,
-        side:'party',thirdWorldUnlocked:expandedGrowth(),job:a.job,sex:a.sex,level:a.level,spells:a.spells,protectedCount:s.fieldRescue?.length??0,masteryWins:a.masteryWins,debugSkills:debugActor(a.id)?.skills,items:a.items?.slice()||[],equippedSlots:(a.equippedSlots??globalThis.DQ3FieldInventory?.canonicalBag(a)?.equippedSlots)?.slice(),condition:a.condition??a.status??null,maxMp:a.maxMp,attack:perkStat(a,'attack',a.attack??a.stats?.attack??5),defense:perkStat(a,'defense',a.defense??a.stats?.defense??5),agility:perkStat(a,'agility',a.agi??a.stats?.agi??4),native07c:a.int??a.stats?.int??0,nativeLuck:perkStat(a,'luck',a.luck??a.stats?.luck??0),weaponScope:a.equipment?.map(name=>globalThis.DQ3FieldInventory?.weaponScope(name)).find(Boolean)}));
+        side:'party',thirdWorldUnlocked:expandedGrowth(),job:a.job,sex:a.sex,level:a.level,spells:a.spells,protectedCount:s.fieldRescue?.length??0,masteryWins:a.masteryWins,retainedSkills:a.retainedSkills,debugSkills:debugActor(a.id)?.skills,items:a.items?.slice()||[],equippedSlots:(a.equippedSlots??globalThis.DQ3FieldInventory?.canonicalBag(a)?.equippedSlots)?.slice(),condition:a.condition??a.status??null,maxMp:a.maxMp,attack:perkStat(a,'attack',a.attack??a.stats?.attack??5),defense:perkStat(a,'defense',a.defense??a.stats?.defense??5),agility:perkStat(a,'agility',a.agi??a.stats?.agi??4),native07c:a.int??a.stats?.int??0,nativeLuck:perkStat(a,'luck',a.luck??a.stats?.luck??0),weaponScope:a.equipment?.map(name=>globalThis.DQ3FieldInventory?.weaponScope(name)).find(Boolean)}));
       if(!formation.some(p=>p.hp)){if(story)doQuest('battleFinish',{battleId:story,outcome:'defeated'});return false;}
       const controller=story?storyControllers().find(a=>a?.spawn?.(story)):globalThis.DQ3_NORMAL_BATTLE;
       const canCast=!story||controller?.supportsSpells===true;
@@ -1944,11 +1945,11 @@
       if(!next.complete||next.aboard||next.airborne||next.flying||next.quest?.ramia?.aboard||
          !['surface','lower'].includes(next.room))return null;
       const world=globalThis.DQ3World,icon=world?.iconFootprint(world[next.room],next.x,next.y);
-      if(!icon)return null;
+      if(!icon||!icon.entrances.some(([x,y])=>x===next.x&&y===next.y))return null;
       const [dx,dy]=D[next.dir]||[0,0];
       // Moving between halves of the same landmark after leaving it is
       // not another entrance. Only an approach from outside is a new entry.
-      if(icon.cells.some(([x,y])=>x===next.x-dx&&y===next.y-dy))return null;
+      if(icon.entrances.some(([x,y])=>x===next.x-dx&&y===next.y-dy))return null;
       const [x,y]=icon.anchor;
       for(const dir of [next.dir,'up','right','down','left']){
         const here={...next,x,y,dir};
@@ -3148,8 +3149,8 @@
     const fieldSkillList=actor=>{
       if(debugActor(actor?.id))actor={...actor,debugSkills:debugActor(actor.id).skills};
       const opts={mastery:masteryLive()};
-      const canWhistle=actor?.hp>0&&(actor.debugSkills?.includes(whistle.id)||opts.mastery&&actor.job==='jester'&&jobMastery.info('jester',actor.masteryWins?.jester)?.rank>=2);
-      const merchant=actor?.hp>0?merchantField.filter(v=>actor.debugSkills?.includes(v.id)||opts.mastery&&actor.job==='merchant'&&(jobMastery.info('merchant',actor.masteryWins?.merchant)?.rank??1)>=v.rank):[];
+      const canWhistle=actor?.hp>0&&(actor.debugSkills?.includes(whistle.id)||actor.retainedSkills?.includes(whistle.id)||opts.mastery&&jobMastery.hasRank(actor,'jester',2));
+      const merchant=actor?.hp>0?merchantField.filter(v=>actor.debugSkills?.includes(v.id)||actor.retainedSkills?.includes(v.id)||opts.mastery&&jobMastery.hasRank(actor,'merchant',v.rank)):[];
       return [...(globalThis.DQ3ThiefField?.skills(actor,opts)||[]),...(globalThis.DQ3FieldRescue?.skills(actor,opts)||[]),...(canWhistle?[whistle]:[]),...merchant];
     };
     const rescueScope=()=>({enabled:extraFieldOn(),room:s.room,x:s.x,y:s.y,dir:s.dir,doorOpen:s.room==='r69'&&(nativeTile(8,5)&31)===8});
@@ -3486,10 +3487,14 @@
           if(!visible)return false;
           const saved=isHero?{...visible,stats:{...visible.stats,...Object.fromEntries(growthFields.map((k,i)=>[k,heroCap()[i]]))},spells:undefined}:snap.roster[i];
           const fcRow={...visible,spells:saved.spells};
-          const fcLearned=nativeSpellBook(fcRow);
+          const fcLearned=[...new Set([...nativeSpellBook(fcRow),...(visible.spells||[])])];
           const learned=mastery?(globalThis.DQ3MasterySpells?.rows(visible)||[]):[];
-          const changed=dama.promote(saved,job,fcLearned,(opt.hdJobs===true||mastery)&&!comparisonOnly&&!s.checkpoint,{enabled:mastery,wins:visible.masteryWins,learned});
+          const battleSkills=globalThis.DQ3_WAR_RESEARCH,hd=opt.hdJobs===true&&!comparisonOnly&&!s.checkpoint;
+          const learnedSkills=[...(battleSkills?.hdSkills(visible,{hd,fighter:mastery})||[]).filter(v=>!battleSkills.isLinkSkill(v.id)),...(extraFieldOn()?fieldSkillList(visible):[])].map(v=>v.id);
+          if(opt.skillsEnabled===true&&battleSkills?.knowsCover(visible,mastery))learnedSkills.push('cover');
+          const changed=dama.promote(saved,job,fcLearned,(opt.hdJobs===true||mastery)&&!comparisonOnly&&!s.checkpoint,{enabled:mastery,wins:visible.masteryWins,learned,learnedSkills});
           if(!changed.ok)return false;
+          if(mastery&&!debugSession&&!comparisonOnly){jobMastery.rememberJob(masteryRecord,id,visible.job);jobMastery.rememberJob(masteryRecord,id,job);}
           if(isHero){
             s.heroCareer=cleanHeroCareer(changed.record);
             s.experience=0;s.heroGrowthStats=growthFields.map(k=>changed.record.stats[k]);
@@ -3508,7 +3513,7 @@
       const api=church.create({
         getParty:fieldParty,getGold:()=>s.gold,getNight:()=>s.quest.overworldNight,
         commit:({party,gold})=>{if(!applyFieldParty(party))return false;s.gold=gold;return true;},
-        onClose:()=>closeFieldPanel(false),onChange:emit
+        onClose:()=>closeFieldPanel(false),onChange:emit,onSound:sound
       });
       fieldPanel={kind:'church',api};s.mode='fieldPanel';api.open();return true;
     }

@@ -101,7 +101,7 @@ function transition(s){
  if(s.room===first){if(at(s,exitAt))return go('ancientDarkSanctum',[11,4],'down');if(at(s,upperStair))return stair(second,[12,18]);}
  if(s.room===second){if(at(s,exitAt))return stair(first,[12,3],'down');if(at(s,upperStair))return go(continent,landStart);}
  if(s.room===continent){if(at(s,landExit))return go(second,[12,3],'down');if(at(s,landShrine))return go(shrine,shrineStart);
-  if([29,30].includes(s.x)&&[34,35].includes(s.y))return go(city,[24,42]);}
+  if([29,30].includes(s.x)&&s.y===35)return go(city,[24,42]);}
  if(s.room===city){
   if([15,16].includes(s.x)&&s.y===9)return go(castleFloor,[15,29],'up','aliahan-castle');
   if(([24,25].includes(s.x)&&s.y===43)||(s.x===0&&[29,30].includes(s.y)))return go(continent,capitalReturn,'down','map-out');

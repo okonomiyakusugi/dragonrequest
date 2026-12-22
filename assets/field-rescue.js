@@ -5,7 +5,7 @@ const roster=Object.freeze([a]),keen=Object.freeze({id:'wild-sense',label:'ã‚„ã
 const restore=v=>Array.isArray(v)&&v.includes(a.id)?[a.id]:[];
 const protectedId=(v,id)=>restore(v).includes(id);
 const on=s=>s?.enabled===true;
-const skills=(u,{mastery=false}={})=>(Array.isArray(u?.debugSkills)?u.debugSkills.includes(keen.id):u?.job==='monster-wrangler'&&(mastery?(g.DQ3JobMastery?.info(u.job,u.masteryWins?.[u.job])?.rank??1)>=keen.rank:u.level>=keen.level))&&u.hp>0&&u.condition!=='dead'?[keen]:[];
+const skills=(u,{mastery=false}={})=>(Array.isArray(u?.debugSkills)?u.debugSkills.includes(keen.id):u?.retainedSkills?.includes(keen.id)||(mastery?g.DQ3JobMastery?.hasRank(u,'monster-wrangler',keen.rank):u?.job==='monster-wrangler'&&u.level>=keen.level))&&u.hp>0&&u.condition!=='dead'?[keen]:[];
 const hint=(s,v)=>!on(s)?null:{room:s.room,known:roster.some(r=>r.room===s.room),count:roster.filter(r=>r.room===s.room&&!protectedId(v,r.id)).length};
 const actor=(s,v)=>on(s)&&s.room===a.room&&!protectedId(v,a.id)?a:null;
 const directions={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]};

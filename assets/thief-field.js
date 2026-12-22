@@ -7,8 +7,8 @@ const definitions=Object.freeze([
  Object.freeze({id:'remirama',label:'レミラーマ',rank:8,level:20,mp:2})
 ]);
 const mpOf=a=>Number(a?.mp??a?.stats?.mp??0);
-const eligible=a=>a?.job==='thief'&&(a.hp??a.stats?.hp??0)>0&&a.condition!=='dead'&&a.status!=='dead';
-const skills=(a,{mastery=false}={})=>Array.isArray(a?.debugSkills)?((a.hp??a.stats?.hp??0)>0&&a.condition!=='dead'&&a.status!=='dead'?definitions.filter(x=>a.debugSkills.includes(x.id)):[]):eligible(a)?definitions.filter(x=>mastery?(g.DQ3JobMastery?.info(a.job,a.masteryWins?.[a.job])?.rank??1)>=x.rank:Number(a.level)>=x.level):[];
+const eligible=a=>a&&(a.hp??a.stats?.hp??0)>0&&a.condition!=='dead'&&a.status!=='dead';
+const skills=(a,{mastery=false}={})=>Array.isArray(a?.debugSkills)?((a.hp??a.stats?.hp??0)>0&&a.condition!=='dead'&&a.status!=='dead'?definitions.filter(x=>a.debugSkills.includes(x.id)):[]):eligible(a)?definitions.filter(x=>a.retainedSkills?.includes(x.id)||(mastery?g.DQ3JobMastery?.hasRank(a,'thief',x.rank):a.job==='thief'&&Number(a.level)>=x.level)):[];
 function markers(room,quest,catalog=g.DQ3Treasure){
  if(!catalog?.entries||typeof catalog.inspect!=='function')return [];
  const found=new Map();

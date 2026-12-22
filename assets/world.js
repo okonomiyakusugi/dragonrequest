@@ -48,7 +48,10 @@
     else if(n===18||n===14){top=y-(n===14?1:0);pattern=[[0,0,18],[0,1,14]];anchor=[left,top+1];}
     else return null;
     if(!pattern.every(([i,j,t])=>valid(left+i,top+j)&&map.get(left+i,top+j)===t))return null;
-    return {anchor,cells:pattern.map(([i,j])=>[left+i,top+j])};
+    const cells=pattern.map(([i,j])=>[left+i,top+j]);
+    // The castle roof is decorative: only its two lower graphic tiles are doors.
+    const entrances=pattern.length===4?cells.slice(2):cells;
+    return {anchor,cells,entrances};
   }
   globalThis.DQ3World={open,surface,lower,iconFootprint};
 })();
