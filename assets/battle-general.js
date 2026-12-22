@@ -757,7 +757,8 @@ function executeSkill(c,op,{party,foes,groups,allowSpectacle=false,groupWithTarg
     }
     if(h.mode==='heal'){
       for(const t of (h.target==='self'?[c]:living(party))){
-        const n=Math.min(t.maxHp-t.hp,h.id==='hustle'?amount(70,80):h.n);
+        const raw=h.id==='hustle'?amount(70,80):h.n;
+        const n=Math.min(t.maxHp-t.hp,g.DQ3JobMastery?.boosted(c,'healing',raw)??raw);
         t.hp+=n;add('hd-heal',{actor:c.id,target:t.id,amount:n,remainingHp:t.hp});
       }
       return;
@@ -905,7 +906,7 @@ function executeSkill(c,op,{party,foes,groups,allowSpectacle=false,groupWithTarg
     }else if(h.kind==='breath'||h.kind==='rock'){
       if(h.kind==='rock'&&rnd()<.12){announce(t,'miss',false);continue;}
       const b=h.kind==='breath'?breathTarget(c,t,turn,{special},add):t;
-      if(b){const raw=amount(h.min,h.max);hurt(b,h.kind==='breath'?(g.DQ3BattleSpells?.mitigateBreath(b,raw,h.id==='ice'?'ice':'fire')??raw):raw);}
+      if(b){const n=amount(h.min,h.max),raw=h.kind==='breath'?(g.DQ3JobMastery?.boosted(c,'breath',n)??n):n;hurt(b,h.kind==='breath'?(g.DQ3BattleSpells?.mitigateBreath(b,raw,h.id==='ice'?'ice':'fire')??raw):raw);}
     }else{
       const impact=Math.max(0,rules.damage(snapshot(c),snapshot(t),rnd()));
       hurt(t,impact);
@@ -1182,7 +1183,8 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>a.items?.[i]==='ゆめみのけん
    const miss=!focus&&physicalMiss(attacker,actor);
    if(miss){add(miss,{actor:attacker.id,target:actor.id});return;}
    // Native party crits, where enabled, are rolled after the hit gates.
-   if(attacker.side==='party'&&(critOverride??(typeof rules.criticalDamage==='function'&&rules.playerCritical?.(snapshot(attacker),snapshot(actor),rnd)))){
+   const perkCrit=normalAttack?(g.DQ3JobMastery?.perk(attacker,'critical')??0):0;
+   if(attacker.side==='party'&&(critOverride??((perkCrit>0&&rnd()<perkCrit/100)||(typeof rules.criticalDamage==='function'&&rules.playerCritical?.(snapshot(attacker),snapshot(actor),rnd))))){
      return landCritical(attacker,actor,guards);
    }
    let amt=attacker.linkSupport||actor.linkSupport?rules.damage(snapshot(linkCombatStats(attacker,turn)),snapshot(linkCombatStats(actor,turn)),rnd()):estimate??rules.damage(snapshot(attacker),snapshot(actor),rnd());

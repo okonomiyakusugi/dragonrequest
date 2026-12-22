@@ -41,7 +41,7 @@ function list(member){
  if(supplied){for(const id of Object.keys(catalog))if(!ids.includes(id)&&supplied.some(x=>knownName(catalog[id],x)))ids.push(id);}
  return ids.map(id=>catalog[id]).filter(m=>supplied?supplied.some(x=>knownName(m,x)):(m.levels[job]??Infinity)<=Math.max(1,member.level||1));
 }
-const mpCost=(spell,context={})=>spell?.id==='rura'&&context.freeRura===true?0:spell?.mp??0;
+const mpCost=(spell,context={},member)=>{const n=spell?.id==='rura'&&context.freeRura===true?0:spell?.mp??0;return globalThis.DQ3JobMastery?.discount(member,n)??n;};
 const name=m=>m?.name||'';
 const dead=m=>m?.hp<=0||m?.condition==='dead';
 const NO='しかし　なにも　おこらなかった！';
@@ -62,7 +62,7 @@ function cast(input={}){
  const block=whyUnavailable(u);if(block)return f('caster',block);
  const spell=list(u).find(m=>knownName(m,spellId));if(!spell)return f('not-learned',[]);
  const {id,effect,target,min,max}=spell;
- const mp=mpCost(spell,context);
+ const mp=mpCost(spell,context,u);
  const v=target==='member'?party.find(m=>m.id===targetId):null;
  if(target==='member'&&!v)return f('target-required',[]);
  if((Number(u.mp)||0)<mp)return f('mp',['MPが　たりない！']);
@@ -91,7 +91,8 @@ function cast(input={}){
  if(effect==='heal'||effect==='healAllHP'){
   const living=(v?[v]:party).filter(m=>!dead(m));
   for(const a of living){
-   const amount=effect==='healAllHP'?a.maxHp:min+Math.floor(roll(rng)*(max-min+1));
+   const raw=effect==='healAllHP'?a.maxHp:min+Math.floor(roll(rng)*(max-min+1));
+   const amount=effect==='healAllHP'?raw:globalThis.DQ3JobMastery?.boosted(u,'healing',raw)??raw;
    a.hp=Math.max(a.hp,Math.min(a.maxHp,a.hp+amount));affected.push(a.id);
   }
   if(!living.length)lines.push(NO);

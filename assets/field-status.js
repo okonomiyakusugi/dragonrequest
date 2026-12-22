@@ -29,6 +29,8 @@ const width=n=>Math.max(64,16*Math.ceil((16+n*40)/16));
 function members(party=[]){
  return party.slice(0,4).filter(p=>p&&p.id).map(p=>{
   const stats=Object.fromEntries(known.map(k=>[k,p.stats?.[k]??p[k]??null]));
+  for(const [property,key] of [['attack','attack'],['defense','defense'],['agi','agility'],['luck','luck']])
+   stats[property]=g.DQ3JobMastery?.stat(p,key,stats[property])??stats[property];
   return {...p,name:title(p),stats,personality:medalTrait(p.equipment)?.[0]??null};
  });
 }
@@ -71,7 +73,7 @@ function create(cfg={}){
  let phase='closed',cursor=0,member=0,chosen=[],error='',onlyHero=false;
  let detailPages=[],page=-1,masteryRow=0;
  const noticePage=()=>detailPages[page];
- const reading=()=>['detail','spells','skills','mastery','growth','resistance'].includes(phase);
+ const reading=()=>['detail','spells','skills','mastery','growth','resistance','perks'].includes(phase);
  const groups=(rows,size)=>Array.from({length:Math.max(1,Math.ceil(rows.length/size))},(_,i)=>rows.slice(i*size,(i+1)*size));
  const known=(fn,id)=>{const rows=fn?.(id);return Array.isArray(rows)?rows.filter(s=>typeof s==='string'&&s.trim()):[];};
  function prepare(p){
@@ -92,6 +94,9 @@ function create(cfg={}){
   const resistance=g.DQ3MedalCombat?.resistancePages(a)??[];
   resistance.forEach((v,i)=>detailPages.push({type:'resistance',title:'たいせい',...v,i,total:resistance.length}));
   if(masteryEnabled){
+   const totals=g.DQ3JobMastery?.perkRows(a)??[];
+   const perkPages=groups(totals,7);
+   perkPages.forEach((rows,i)=>detailPages.push({type:'perks',title:'マスターとくてん',rows,i,total:perkPages.length}));
    const pages=groups(mastery(p),6);
    pages.forEach((rows,i)=>detailPages.push({type:'mastery',title:'じゅくれんど',rows,i,total:pages.length}));
   }
@@ -193,7 +198,7 @@ function create(cfg={}){
   }
   if(noticePage()&&reading()&&a){
    const v=noticePage();
-   w(32,32,192,['mastery','growth','resistance'].includes(phase)?176:112,a.name);
+   w(32,32,192,['mastery','growth','resistance','perks'].includes(phase)?176:112,a.name);
    t(v.title,48,48);
    if(v.total>1){
     const now=fmt(v.i+1,1),total=fmt(v.total,1);
@@ -202,7 +207,7 @@ function create(cfg={}){
     ctx.fillStyle='#fff';
     for(let j=0;j<6;j++)ctx.fillRect(slash+6-j,49+j,1,1);
    }
-   if(!v.rows.length)t(phase==='mastery'?'まだ　きろくが　ありません。':'おぼえていません。',48,80);
+   if(!v.rows.length)t(phase==='mastery'?'まだ　きろくが　ありません。':phase==='perks'?'まだ　とくてんは　ありません':'おぼえていません。',48,80);
    if(phase==='mastery'){
     v.rows.forEach((r,i)=>{
      const y=72+i*16;
@@ -213,9 +218,20 @@ function create(cfg={}){
     if(active&&!active.unknown){
      t('しょうり：'+fmt(active.wins,5),48,168);
      t(active.rank>=8?'さいこうランク':active.nextWins==null?'つぎ：－':'つぎまで：'+fmt(active.nextWins,5),48,184);
+     const perk=g.DQ3JobMastery?.jobPerkRows(active.job)||[];
+     const brief={attack:'こうげき',defense:'しゅび',critical:'かいしん',death:'そくし',agility:'すばやさ',luck:'うん',magic:'まりょく',healing:'かいふく',breath:'いき',mp:'ＭＰ',metal:'ぞくせい'};
+     if(perk.length)t(perk.map(p=>brief[p.id]+(p.minus?'－':'＋')+fmt(p.value,1)+'%').join(' '),48,196);
+
     }
+   }else if(phase==='perks'){
+    v.rows.forEach(({label,value,minus},i)=>{
+     const y=72+i*16;t(label,48,y);
+     ctx.fillStyle='#fff';ctx.fillRect(155,y+3,5,1);if(!minus)ctx.fillRect(157,y+1,1,5);
+     t(fmt(value,3)+'%',168,y);
+    });
+    t('てんしょくしても　ゆうこう',48,192);
    }else if(phase==='resistance'){
-    if(g.DQ3MedalCombat?.masteredMetal(a))star(ctx,81,48,true);
+    if(g.DQ3MedalCombat?.masteredMetal(a)||g.DQ3JobMastery?.perk(a,'death'))star(ctx,81,48,true);
     t(v.caption,48,64);
     t('ごうけい',128,72);t('そうび',176,72);
     v.rows.forEach(({label,total,bonus},i)=>{
