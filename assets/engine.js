@@ -1945,16 +1945,20 @@
       if(!next.complete||next.aboard||next.airborne||next.flying||next.quest?.ramia?.aboard||
          !['surface','lower'].includes(next.room))return null;
       const world=globalThis.DQ3World,icon=world?.iconFootprint(world[next.room],next.x,next.y);
-      if(!icon||!icon.entrances.some(([x,y])=>x===next.x&&y===next.y))return null;
+      if(!icon)return null;
+      // Older cached world.js versions exposed cells but not entrances.
+      const entrances=icon.entrances??(icon.cells.length===4?icon.cells.filter(([,y])=>y===icon.anchor[1]):icon.cells);
+      if(!entrances.some(([x,y])=>x===next.x&&y===next.y))return null;
       const [dx,dy]=D[next.dir]||[0,0];
       // Moving between halves of the same landmark after leaving it is
       // not another entrance. Only an approach from outside is a new entry.
-      if(icon.entrances.some(([x,y])=>x===next.x-dx&&y===next.y-dy))return null;
+      if(entrances.some(([x,y])=>x===next.x-dx&&y===next.y-dy))return null;
       const [x,y]=icon.anchor;
       for(const dir of [next.dir,'up','right','down','left']){
         const here={...next,x,y,dir};
         const route=chapterTransitionRaw(here)||ext?.transition(here);
-        if(route)return route;
+        // Legacy Aliahan transitions use loc, while chapter transitions use room.
+        if(route)return route.room?route:route.loc?{...route,room:route.loc,mapEntry:true}:null;
       }
       return null;
     }
