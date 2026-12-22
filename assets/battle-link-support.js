@@ -7,11 +7,12 @@ const mark=(a,k,turn,n=3)=>{if(a){a.linkTurn=turn;a.linkSupport??={};a.linkSuppo
 const clear=(a,k)=>{if(a?.linkSupport)delete a.linkSupport[k];};
 const revive=(a)=>{if(!a||alive(a))return false;a.hp=Math.max(1,Math.floor((a.maxHp??1)/2));a.condition=null;delete a.battleSleep;delete a.battleConfused;return true;};
 const ids=Object.freeze(Object.fromEntries(["arcane-circle:7","miracle-zone:32","last-stand:39","ultima-shield:40","goddess-breath:48","archangel:49","mutual-cover:51","elder-vigor:56","beast-link:62","acrobat-star:63","archmage-link:67","speed-star:68","satan-mode:69","super-miracle:70","monster-zone:72","saint-proof:74","knight-proof:75","night-pride:78","holy-dragon:84"].map(x=>{const [k,v]=x.split(":");return [k,+v];})));
-function apply(id,{party=[],c,crew=[],op={},turn,add=()=>{}}={}){
+function apply(id,{party=[],c,crew=[],roleOrder=null,op={},turn,add=()=>{}}={}){
  if(!c||!Number.isInteger(turn)||turn<1)return false;
  const participants=[...new Set([c,...crew].map(x=>typeof x==='object'?x:party.find(a=>a.id===x)).filter(alive))];
  const target=party.find(a=>a.id===(op.target?.id??op.target)&&alive(a))??c;
- const team=party.filter(alive), hero=participants.find(a=>['hero','vocation-hero'].includes(a.job))??c;
+ const team=party.filter(alive),hero=roleOrder?.[0]??participants.find(a=>['hero','vocation-hero'].includes(a.job))??c;
+ const role=(i,predicate)=>roleOrder?.[i]?[roleOrder[i]]:participants.filter(predicate).slice(0,1);
  let changes=[];
  const boost=(rows,k,d)=>{for(const a of rows){if(!alive(a))continue;mark(a,k,turn,d);changes.push(a.id);}};
  id=Object.hasOwn(ids,id)?ids[id]:Number(id);
@@ -23,21 +24,21 @@ function apply(id,{party=[],c,crew=[],op={},turn,add=()=>{}}={}){
   case 48:boost([target],'mpRegen',4);break;
   case 49:boost(team,'autoRevive',4);break;
   case 51:boost(participants,'guardPair',3);break;
-  case 56:{const sage=participants.find(a=>a.job==='sage')??c;boost([sage],'elderVigor',3);break;}
-  case 62:boost(participants.filter(a=>a.job==='thief').slice(0,1),'beast',3);break;
+  case 56:{const sage=role(0,a=>a.job==='sage')[0]??c;boost([sage],'elderVigor',3);break;}
+  case 62:boost(role(1,a=>a.job==='thief'),'beast',3);break;
   case 63:boost(team,'dodgeCounter',3);break;
-  case 67:boost(participants.filter(a=>a.job==='mage').slice(0,1),'spellEcho',3);break;
+  case 67:boost(role(1,a=>a.job==='mage'),'spellEcho',3);break;
   case 68:boost(team,'quick',3);break;
-  case 69:boost(participants.filter(a=>a.job==='fighter').slice(0,1),'satan',3);break;
+  case 69:boost(role(1,a=>a.job==='fighter'),'satan',3);break;
   case 70:boost(team,'freeMp',3);break;
-  case 72:boost(participants.filter(a=>['dancer','superstar','jester'].includes(a.job)).slice(0,1),'paralysisRecoil',3);break;
+  case 72:boost(role(2,a=>['dancer','superstar','jester'].includes(a.job)),'paralysisRecoil',3);break;
   case 74: for(const a of party){
    const before=alive(a)?a.hp:0;
    if(revive(a))add('spell-status',{actor:c.id,target:a.id,condition:'revived',remainingHp:a.hp});
    else a.hp=Math.min(a.maxHp??a.hp,a.hp+Math.max(1,Math.floor((a.maxHp??1)/2)));
    if(a.hp>before){changes.push(a.id);add('hd-heal',{actor:c.id,target:a.id,amount:a.hp-before,remainingHp:a.hp});}
   }break;
-  case 75:boost(participants.filter(a=>a.job==='warrior').slice(0,1),'immunity',3);break;
+  case 75:boost(role(2,a=>a.job==='warrior'),'immunity',3);break;
   case 78:boost([hero],'heroBoost',3);break;
   case 84:boost(team,'immunity',2);break;
   default:return false;

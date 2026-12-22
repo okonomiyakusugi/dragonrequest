@@ -453,7 +453,7 @@
     function cleanHeroCareer(row){
       if(!row||row.job==='vocation-hero'||!Object.hasOwn(jobMastery?.config||{},row.job))return null;
       const spells=list=>Array.isArray(list)?[...new Set(list.filter(x=>typeof x==='string'&&x.length<=24))].slice(0,64):[];
-      return {job:row.job,retainedSpells:spells(row.retainedSpells),careerSpells:spells(row.careerSpells),
+      return {job:row.job,careerGrowthJob:row.careerGrowthJob===row.job?row.job:'hero',retainedSpells:spells(row.retainedSpells),careerSpells:spells(row.careerSpells),
         vocationLicenses:jobMastery.cleanLicenses(row.vocationLicenses)};
     }
     function masteryBook(row,fc){
@@ -477,7 +477,7 @@
       return (assaram?.split?['hero']:(v?.party||['hero'])).map(id=>{
         if(id==='hero'){
           const row={...hero,...status,experience:status.exp,masteryWins:{...masteryRecord[id]},
-            ...(career?{jobChanged:true,careerGrowthJob:'hero',retainedSpells:career.retainedSpells,careerSpells:career.careerSpells,vocationLicenses:career.vocationLicenses}:{})};
+            ...(career?{jobChanged:true,careerGrowthJob:career.careerGrowthJob,retainedSpells:career.retainedSpells,careerSpells:career.careerSpells,vocationLicenses:career.vocationLicenses}:{})};
           const fc=nativeSpellBook(row,h?.spells);
           return {...row,spells:debugActor('hero')?.spells??masteryBook(row,fc)};
         }
@@ -945,10 +945,10 @@
       if(encounter){beginScreenCut('battle',()=>startBattle(encounter,null));return true;}
       return false;
     }
-    const heroLevel=()=>levels?.levelFor(debugActor('hero')?.job||'hero',s.experience,expandedGrowth())||1;
-    // Existing adventure books may retain the previous EXP track until the next transfer.
-    // The protagonist always keeps the Hero EXP track, even when choosing a different growth job.
-    const growthExperienceJob=member=>member.id==='hero'?debugActor('hero')?.job||'hero':member.careerGrowthJob||member.job;
+    const heroExperienceJob=()=>debugActor('hero')?.job||(masteryLive()?s.heroCareer?.careerGrowthJob:null)||'hero';
+    const heroLevel=()=>levels?.levelFor(heroExperienceJob(),s.experience,expandedGrowth())||1;
+    // Existing adventure books preserve their old EXP curve until their next transfer.
+    const growthExperienceJob=member=>member.id==='hero'?heroExperienceJob():member.careerGrowthJob||member.job;
     const growthFields=['str','agi','vit','int','luck','maxHp','maxMp'];
     const growthBooks=globalThis.DQ3GrowthBooks;
     const growthRates=id=>growthBooks?.rates(s.growthBooks,id);
@@ -1151,7 +1151,7 @@
           const gains=[];
           const heroPlan=growthPlan?.records.get('hero');
           const xp=r.outcome==='victory'?share(r.party,r.reward):0;
-          if(r.outcome==='victory'){s.gold+=r.reward.gold;if(hero?.hp>0)s.experience=levels.advance(debugActor('hero')?.job||'hero',s.experience,xp,expandedGrowth());}
+          if(r.outcome==='victory'){s.gold+=r.reward.gold;if(hero?.hp>0)s.experience=levels.advance(heroExperienceJob(),s.experience,xp,expandedGrowth());}
           if(heroPlan){
             s.heroGrowthStats=heroPlan.current.slice();
             // Seed gains were already included in the pre-roll current stats.
@@ -2234,8 +2234,8 @@
       const prehistoricSave=s.quest.thirdWorldUnlocked?ancient?.savedLocation(d.origin):null;
       if(prehistoricSave){
         s.layer='lower';setScene(prehistoricSave.room,prehistoricSave.pos,'up');
-      }else if(d.origin==='riftShrine'&&rift?.ready(s.quest)){s.layer='lower';setScene(rift.shrine,[10,17],'up');}else if(d.origin==='king'){s.layer='upper';s.quest.fieldClock=0;s.quest.overworldNight=false;setScene('king',[9,5],'up');}else if(d.origin==='isis'){s.layer='upper';s.quest.fieldClock=0;s.quest.overworldNight=false;setScene('r86',[10,5],'up');}else if(d.origin==='romaria'){s.layer='upper';s.quest.fieldClock=0;s.quest.overworldNight=false;setScene('r74',[18,4],'up');}else if(d.origin==='ladatorm'){s.layer='lower';setScene('r107',[10,5],'up');}else {setScene('town',[2,11],'up');s.flags.luidaInterior=true;}
-      if(fromTitle&&['king','romaria','isis','ladatorm'].includes(d.origin))royalContinue(d.origin);
+      }else if(d.origin==='riftShrine'&&rift?.ready(s.quest)){s.layer='lower';setScene(rift.shrine,[10,17],'up');}else if(d.origin==='king'){s.layer='upper';s.quest.fieldClock=0;s.quest.overworldNight=false;setScene('king',[9,5],'up');}else if(d.origin==='isis'){s.layer='upper';s.quest.fieldClock=0;s.quest.overworldNight=false;setScene('r86',[10,5],'up');}else if(d.origin==='romaria'){s.layer='upper';s.quest.fieldClock=0;s.quest.overworldNight=false;setScene('r74',[18,4],'up');}else if(d.origin==='ladatorm'){s.layer='lower';setScene('r107',[10,5],'up');}else if(d.origin==='dama'){s.layer='upper';setScene('r51',[15,37],'up');}else {setScene('town',[2,11],'up');s.flags.luidaInterior=true;}
+      if(fromTitle&&['king','romaria','isis','ladatorm','dama'].includes(d.origin))royalContinue(d.origin);
       emit();draw();return true;
     }
     const special=(key,fallback,more={})=>({...((globalThis.DQ3_NPC_DATA?.special||{})[key]||{lines:fallback}),...more});
@@ -2330,6 +2330,7 @@
         say('npc:1709',save,pages);
       };
       if(skipGreeting||origin==='ladatorm'||origin==='romaria'){expPage();return;}
+      if(origin==='dama'){say('npc:1734',expPage,campaign?.data.messages[1734]||[['＊「ダーマのしんでんに','よくぞきた！']]);return;}
       say('npc:1708',expPage,[special('kingReturnGreeting',['＊「よくぞ　きた！','わがアりアハンの　ゆうかんなる','わかものよ！'],{blink:true})]);
     }
     const chapterTracks={
@@ -3483,7 +3484,7 @@
           if((i<0&&!(isHero&&mastery))||!snap.party.includes(id))return false;
           const visible=fieldParty().find(a=>a.id===id);
           if(!visible)return false;
-          const saved=isHero?{...visible,spells:undefined}:snap.roster[i];
+          const saved=isHero?{...visible,stats:{...visible.stats,...Object.fromEntries(growthFields.map((k,i)=>[k,heroCap()[i]]))},spells:undefined}:snap.roster[i];
           const fcRow={...visible,spells:saved.spells};
           const fcLearned=nativeSpellBook(fcRow);
           const learned=mastery?(globalThis.DQ3MasterySpells?.rows(visible)||[]):[];
@@ -3491,6 +3492,8 @@
           if(!changed.ok)return false;
           if(isHero){
             s.heroCareer=cleanHeroCareer(changed.record);
+            s.experience=0;s.heroGrowthStats=growthFields.map(k=>changed.record.stats[k]);
+            s.hp=changed.record.stats.hp;s.mp=changed.record.stats.mp;delete s.heroSeedMods;
             s.items=changed.record.items.slice();s.equippedSlots=changed.record.equippedSlots.slice();s.equipment=changed.record.equipment.slice();
           }else {snap.roster[i]=changed.record;setGuild(snap);}
           if(!debugSession&&!comparisonOnly)noteJobs([visible.job,job]);
@@ -4822,6 +4825,7 @@
         if(offerZenithianSatori())return;
         say('zenith-welcome',restoreHiddenSpring,[['＊「よくぞ　まいった。','　　ここは　てんかいのしろ。'],['　　きたひがしの　かいだんから','　　なぞのとうへ　ゆけるぞ。']]);return;
       }
+      if(s.room==='r51'&&x===15&&y===36){kingLater('dama');return;}
       if(openDama()||openVault()||openChurch())return;
       // Native Kazave merchant: direct conversation from behind the
       // counter must take priority over the nearby shop lookup.
