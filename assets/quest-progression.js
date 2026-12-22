@@ -91,7 +91,7 @@ function action(q,e){
    if(has)return null;
    if(!to)return make([1565,1702]);
    const added=[...to.items,gift];
-   return make(1565,{got:gift,...(to.id===e.owner?{items:added}:{bagUpdates:{[to.id]:added}})});
+   return make(1565,{got:gift,muorGiftCarrier:to.name||'ああああ',...(to.id===e.owner?{items:added}:{bagUpdates:{[to.id]:added}})});
  }
  if(e.kind==='talk'){
   if(here(47,49,21,'right')&&(flags.f60b6&32))return make(421);

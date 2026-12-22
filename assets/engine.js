@@ -2585,6 +2585,9 @@
         lines:lines.map(line=>line.replaceAll('{F5}',guild?.snapshot().hero?.name||'ああああ').replaceAll('{F4}',r.substitute||r.got||quest.BALL).replaceAll('{F8}',Number.isInteger(r.goldDisplay)?fullWidth(r.goldDisplay):'{F8}')),choice:!!r.answer&&i===all.length-1,blink:(!r.answer||i<all.length-1)&&!r.animation,
         ...(r.animation?{wait:false,autoFrames:45}:{})
       }));
+      // The original silently adds Popota's gift; keep the two native pages
+      // and add an explicit receipt only when the gift actually fit.
+      if(r.muorGiftCarrier)pages.push({lines:[r.muorGiftCarrier+'は','みずでっぽうを　てにいれた！'],cue:'chest-open',blink:true});
       const ownerExtra=owner==='reserve'?{owner,reserveStoryItem:bagItem}:{owner};
       const done=yes=>{
         if(r.reserveAwarded){showReserveReceipt(r.reserveAwarded,()=>{if(r.after)doQuest(r.after,{...r.afterExtra,...ownerExtra});});return;}
@@ -5063,7 +5066,19 @@
           const pages=script[1593].map((lines,i,all)=>({lines,choice:i===all.length-1}));
           say('npc:1593',()=>say('npc:1594',null,script[1594]),pages);return;
         }
-        if(s.room==='r22'&&!regionalNight()&&n.slot===9){say('npc:1561,1560',null,[...script[1561],...script[1560]]);return;}
+        if(s.room==='r22'||s.room==='r137'){
+          const nativeLine=id=>script[id]||globalThis.DQ3NativeNpcDialogue?.lines(id);
+          // FC Rev 0A dispatches a second text record for these mistaken greetings.
+          const first=({r22actor7:1559,r22actor9:1561,r22actor5night:1562,r137actor3:1563,r137actor3night:1563})[n.id];
+          if(first){say('npc:'+first+',1560',null,[...nativeLine(first),...nativeLine(1560)]);return;}
+          const ask=({r22actor2:[1428,1441,1454],r22actor2night:[1428,1441,1454],r22actor6night:[1597,1594,1594]})[n.id];
+          if(ask){
+            const [question,yesId,noId]=ask;
+            say('npc:'+question,yes=>{const id=yes?yesId:noId;say('npc:'+id,null,nativeLine(id));},
+              nativeLine(question).map((lines,i,all)=>({lines,choice:i===all.length-1})));
+            return;
+          }
+        }
         if(s.room==='r17'&&n.slot===3&&ownsFieldItem('まほうのかぎ')&&dialogue(1628))return;
         if(s.room==='r17'&&n.slot===13&&script[1630]&&script[1631]){say('npc:1630,1631',null,[...script[1630],...script[1631]]);return;}
         const textID=(!regionalNight()?globalThis.DQ3Reeve?.message(s.room,n.slot,s.quest):null)??((s.flags.audience&&n.afterAudienceMessage)||(s.quest.overworldNight&&n.nightMessage)||n.message);
