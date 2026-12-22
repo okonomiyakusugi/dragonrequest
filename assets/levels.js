@@ -39,7 +39,19 @@ function roll(name,oldLevel,currentStats,randomByte){
  }
  return out;
 }
-g.DQ3Rev0AGrowth=Object.freeze({roll,curve,jobs:Object.freeze(jobs)});
+// The expanded retraining mode deliberately avoids the FC per-level
+// growth wall and the accumulator's byte-overflow quirks. Keep the same
+// native job/level bands as an expected growth tendency.
+function trainingMeans(name,oldLevel){
+ const job=jobs.indexOf(name);
+ if(job<0)return null;
+ const a=Array.from({length:5},(_,k)=>{
+   const x=tables[nativeOrder[k]][job],factor=x.bands.find(v=>oldLevel<=v[0])?.[1]??0;
+   return x.slope*factor/16;
+ });
+ return [...a,a[2]*2,job<4?a[3]*2:0];
+}
+g.DQ3Rev0AGrowth=Object.freeze({roll,curve,trainingMeans,jobs:Object.freeze(jobs)});
 })(globalThis);
 /* Native EXP requirements plus one Rev 0A growth trace per job. */
 (()=>{'use strict';
@@ -96,18 +108,45 @@ g.DQ3Rev0AGrowth=Object.freeze({roll,curve,jobs:Object.freeze(jobs)});
   const level=levelFor(job,experience,expanded),t=(expanded?extendedXp(job):optional[job]?.xp||data?.experience[job])?.[level];
   return Number.isFinite(t)?Math.max(0,t-(expanded&&level>=99?Math.max(maxExp,experience):experience)):0;
  }
- function roll(job,oldLevel,stats,randomByte,expanded=false){
+ // 0–2x, triangular distribution around 1x. Unlike a single saved
+ // reference-level trace this is a fresh result for every level/stat.
+ const variableGain=(mean,randomByte)=>{
+  if(!(mean>0))return 0;
+  const x=mean*(randomByte()+randomByte())/255,n=Math.floor(x);
+  return n+(x>n&&randomByte()/256<x-n?1:0);
+ };
+ function localMeans(job,oldLevel){
+  const start=Math.max(1,oldLevel-2),end=Math.min(99,oldLevel+3);
+  return gain(job,start,end).map(n=>n/Math.max(1,end-start));
+ }
+ function roll(job,oldLevel,stats,randomByte,expanded=false,retrained=false){
   const base=globalThis.DQ3JobMastery?.base(job)||job;
-  if(!expanded)return globalThis.DQ3Rev0AGrowth?.roll(base,oldLevel,stats,randomByte)??gain(base,oldLevel,oldLevel+1);
+  if(!expanded){
+   if(oldLevel>=99)return Array(7).fill(0);
+   if(!retrained){
+    const native=globalThis.DQ3Rev0AGrowth?.roll(base,oldLevel,stats,randomByte);
+    if(native)return native;
+   }
+   const nativeMeans=globalThis.DQ3Rev0AGrowth?.trainingMeans(base,oldLevel);
+   const means=nativeMeans??localMeans(base,oldLevel);
+   const out=means.map(n=>variableGain(n,randomByte));
+   // Original careers retain the stamina/wisdom relationship. If a
+   // career does not naturally gain MP, inherited MP is not increased.
+   if(nativeMeans){
+    if(means[5]>0)out[5]=Math.max(0,out[2]*2+Math.floor(5*randomByte()/256)-2);
+    if(means[6]>0)out[6]=Math.max(0,out[3]*2+Math.floor(5*randomByte()/256)-2);
+   }
+   return out;
+  }
   if(oldLevel>=255)return Array(7).fill(0);
   // Use each vocation's native early-growth trace as a preference rather
   // than wrapping byte-sized FC growth through Lv255. Preserve the random
-  // range (50–150%), job strengths and cumulative book modifiers.
+  // range (0–200%, concentrated near 100%), job strengths and cumulative book modifiers.
   const trend=gain(base,1,30).map(n=>n/29);
-  const draw=(mean)=>Math.max(0,Math.floor(mean*(.5+randomByte()/255)+.5));
+  const draw=mean=>variableGain(mean,randomByte);
   return trend.map((n,i)=>i===5?draw(20+3*n):i===6?(sample(base,30)[6]>0?draw(Math.max(2,n*2)):0):draw(1+2*n));
  }
- const api=Object.freeze({levelFor,sample,gain,roll,next,maxExp,expandedMaxExp,limitFor,xpLimit,statLimit,newThreshold,advance});
+ const api=Object.freeze({levelFor,sample,gain,roll,variableGain,localMeans,next,maxExp,expandedMaxExp,limitFor,xpLimit,statLimit,newThreshold,advance});
  globalThis.DQ3Levels=api;
  if(typeof module!=='undefined')module.exports=api;
 })();

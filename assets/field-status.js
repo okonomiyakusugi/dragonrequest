@@ -89,8 +89,10 @@ function create(cfg={}){
   const books=g.DQ3GrowthBooks;
   if(books&&typeof cfg.getGrowthRates==='function'){
    const rates=cfg.getGrowthRates(a.id);
-   const ranks=books.displayRanks(a.job,rates);
-   detailPages.push({type:'growth',title:'せいちょう',rows:books.labels.map((label,i)=>({label,stars:ranks[i],bonus:rates?.[i]??0})),remark:books.temperament(ranks),i:0,total:1});
+   const transfer=books.transferBoost(a);
+   const bonuses=books.totalBonuses(rates,transfer);
+   const ranks=books.displayRanks(a.job,rates,transfer);
+   detailPages.push({type:'growth',title:'せいちょう',rows:books.labels.map((label,i)=>({label,stars:ranks[i],bonus:Math.round(bonuses[i])})),remark:books.temperament(ranks),transfer,i:0,total:1});
   }
   const resistance=g.DQ3MedalCombat?.resistancePages(a)??[];
   resistance.forEach((v,i)=>detailPages.push({type:'resistance',title:'たいせい',...v,i,total:resistance.length}));
@@ -245,7 +247,7 @@ function create(cfg={}){
     });
     t(v.i===0?'いちじこうかは　のぞく':'うんのよさは　のぞく',48,194);
    }else if(phase==='growth'){
-    t('ほん',184,48);
+    t(v.transfer?'ほせい':'ほん',v.transfer?176:184,48);
     v.rows.forEach(({label,stars,bonus},i)=>{
      const y=72+16*i;t(label,48,y);
      for(let j=0;j<5;j++)star(ctx,128+j*8,y,j<stars);
@@ -256,6 +258,7 @@ function create(cfg={}){
      }
     });
     t(v.remark,48,192);
+    if(v.transfer)t('てんしょく　２０％ぞう',48,208);
    }else v.rows.forEach((label,i)=>{
     const x=48+Math.floor(i/ABILITY_ROWS)*88,y=64+(i%ABILITY_ROWS)*16;
     t(Array.from(label).slice(0,ABILITY_LABEL).join(''),x,y);

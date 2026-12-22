@@ -160,6 +160,7 @@
     for(const id of regionalNightRooms)nightBackgroundNames.add(id+'-atlas');
     const phasedBackground=(url,id=s.room)=>{
       if(typeof url!=='string')return url;
+      if(id==='r61'&&url.endsWith('/r61-atlas.png'))return url+'?v=1.0.274';
       if((id==='surface'||id===ancient?.field||id===rift?.continent)&&url.endsWith('/surface-atlas.png')){
         const phase=surfacePhase();
         return phase==='normal'?url:url.replace(/\.png$/,'-'+phase+'.png');
@@ -864,14 +865,14 @@
         if(member.id==='hero')s.experience=xp;else if(rec){rec.stats.exp=xp;changed=true;}
         if(to<=before)continue;
         const sample=levels.sample(member.job,before);
-        const base=member.id==='hero'?(s.heroGrowthStats??sample).slice():growthFields.map((k,i)=>rec?.stats?.[k]??sample[i]);
+        const base=member.id==='hero'?heroCap().slice():growthFields.map((k,i)=>rec?.stats?.[k]??sample[i]);
         const cur=base.slice();
         for(let lv=before+1;lv<=to;lv++){
-          const rolled=levels.roll?.(member.job,lv-1,cur.slice(),growthByte,expandedGrowth());
+          const rolled=levels.roll?.(member.job,lv-1,cur.slice(),growthByte,expandedGrowth(),growthBooks?.transferBoost(member)>0);
           const gains=modifiedGrowth(validGrowthStats(rolled)?rolled:levels.gain(member.job,lv-1,lv),member);
           gains.forEach((v,i)=>cur[i]=Math.min(growthLimit(i),cur[i]+Math.max(0,v)));
         }
-        if(member.id==='hero')s.heroGrowthStats=cur;
+        if(member.id==='hero'){s.heroGrowthStats=cur;delete s.heroSeedMods;}
         else if(rec){growthFields.forEach((k,i)=>rec.stats[k]=cur[i]);rec.level=to;rec.stats.attack=(rec.stats.attack??base[0])+cur[0]-base[0];rec.stats.defense=(rec.stats.defense??(base[1]>>1))+(cur[1]>>1)-(base[1]>>1);}
         messages.push(member.name+'は　レベルが　あがった！');
       }
@@ -955,7 +956,7 @@
     const growthRates=id=>growthBooks?.rates(s.growthBooks,id);
     function modifiedGrowth(deltas,member){
       const equipment=globalThis.DQ3FieldStatus?.medalGrowth(deltas,member.equipment,growthByte)??deltas;
-      return growthBooks?.growth(equipment,growthRates(member.id),growthByte)??equipment;
+      return growthBooks?.growth(equipment,growthRates(member.id),growthByte,growthBooks.transferBoost(member))??equipment;
     }
     const validGrowthStats=(v,expanded=expandedGrowth())=>Array.isArray(v)&&v.length===7&&v.every((n,i)=>Number.isInteger(n)&&n>=0&&n<=(levels?.statLimit(i,expanded)??(i<5?255:65535)));
     const baseHeroCap=()=>s.heroGrowthStats??levels?.sample(debugActor('hero')?.job||'hero',heroLevel())??[7,6,7,6,4,15,6];
@@ -1089,7 +1090,7 @@
           let known=knownAt(member,from);
           for(let n=from+1;n<=to;n++){
            growth.push({line:r.name+'は　レべルが　あがった！',head:true,id:r.id,level:n});
-           const measured=comparisonOnly||s.checkpoint?null:levels.roll?.(growthJob,n-1,current.slice(),growthByte,expandedGrowth());
+           const measured=comparisonOnly||s.checkpoint?null:levels.roll?.(growthJob,n-1,current.slice(),growthByte,expandedGrowth(),growthBooks?.transferBoost(member)>0);
            const deltas=validGrowthStats(measured)?measured:levels.gain(growthJob,n-1,n);
            const gains=comparisonOnly||s.checkpoint?deltas:modifiedGrowth(deltas,member);
            const amounts=gains.map((x,i)=>Math.max(0,Math.min(x,growthLimit(i)-current[i])));
@@ -4273,7 +4274,7 @@
             const base=member.id==='hero'?heroCap().slice():growthFields.map((k,i)=>rec?.stats?.[k]??levels.sample(key,from)[i]);
             const cur=base.slice(),messages=[fullWidth(Math.min(n,Math.max(0,xp-(member.experience??0))))+'の　けいけんちを','てにいれた！'];
             for(let level=from+1;level<=to;level++){
-              const m=levels.roll?.(key,level-1,cur.slice(),growthByte,expandedGrowth());
+              const m=levels.roll?.(key,level-1,cur.slice(),growthByte,expandedGrowth(),growthBooks?.transferBoost(member)>0);
               const steps=validGrowthStats(m)?m:levels.gain(key,level-1,level);
               const gains=modifiedGrowth(steps,member);
               gains.forEach((x,i)=>{cur[i]=Math.max(cur[i],Math.min(growthLimit(i),cur[i]+x));});

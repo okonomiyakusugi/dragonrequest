@@ -27,12 +27,14 @@ function restoreRecord(raw,ids){
 }
 // Show a job's normal growth tendency, compared using the same level range.
 const referenceJobs=['hero','warrior','fighter','mage','cleric','merchant','jester','sage'];
-function displayRanks(job,row){
+const transferBoost=actor=>actor?.jobChanged===true?20:0;
+const totalBonuses=(row,transfer=0)=>restore(row).map(n=>(100+n)*(100+transfer)/100-100);
+function displayRanks(job,row,transfer=0){
  const curve=g.DQ3Levels;
  if(!curve)return ZERO.map(()=>3);
  const baseline=curve.gain(job,1,30);
  const pool=referenceJobs.map(j=>curve.gain(j,1,30));
- const bonuses=restore(row);
+ const bonuses=totalBonuses(row,transfer);
  return labels.map((_,i)=>{
   const max=Math.max(1,...pool.map(x=>x[i]));
   const ratio=baseline[i]*(1+bonuses[i]/100)/max;
@@ -57,18 +59,19 @@ function plan(row,name){
  const prior=restore(row),next=prior.map((n,i)=>clamp(n+effect[i]));
  return {next,changes:labels.map((label,i)=>({label,delta:next[i]-prior[i]})).filter(r=>r.delta!==0)};
 }
-function growth(deltas,row,byte){
- const bonuses=restore(row);if(!bonuses.some(Boolean))return deltas;
+function growth(deltas,row,byte,transfer=0){
+ const bonuses=restore(row),multipliers=bonuses.map(n=>(100+n)*(100+transfer));
+ if(multipliers.every(n=>n===10000))return deltas;
  return deltas.map((d,i)=>{
-  if(!bonuses[i]||d<=0)return d;
-  const x=d*(100+bonuses[i]),tail=x%100;
-  return Math.floor(x/100)+(tail>0&&byte()*100<tail*256?1:0);
+  if(multipliers[i]===10000||d<=0)return d;
+  const x=d*multipliers[i],tail=x%10000;
+  return Math.floor(x/10000)+(tail>0&&byte()*10000<tail*256?1:0);
  });
 }
 function reward(course,claimed,rng){
  if(course>=4&&!claimed&&rng()<0.25)return rare;
  return ordinary[Math.max(0,Math.min(ordinary.length-1,Math.floor(rng()*ordinary.length)))];
 }
-const api=Object.freeze({labels,effects,rare,rareClaim,ordinary,rates,lookup,restoreRecord,plan,displayRanks,temperament,growth,reward});
+const api=Object.freeze({labels,effects,rare,rareClaim,ordinary,rates,lookup,restoreRecord,plan,displayRanks,temperament,growth,transferBoost,totalBonuses,reward});
 g.DQ3GrowthBooks=api;if(typeof module!=='undefined')module.exports=api;
 })(globalThis);
