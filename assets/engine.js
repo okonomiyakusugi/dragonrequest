@@ -1519,7 +1519,7 @@
     }
     function nativeTile(x,y,code=s.room,q=s.quest){
       if(campaign?.rooms[code])return campaign.tile(code,x,y,q);
-      const changed=globalThis.DQ3FieldKeys?.edits(code,q)?.find(v=>v[0]===x&&v[1]===y);
+      const changed=[...(globalThis.DQ3FieldKeys?.edits(code,q)||[]),...(globalThis.DQ3Treasure?.edits(code,q)||[])].find(v=>v[0]===x&&v[1]===y);
       if(changed)return changed[2];
       const v=maps[code]?.tileIDs?.[y]?.slice(x*2,(x+1)*2);
       return v?.length===2?parseInt(v,16):nativeData(code)?.outside??null;
@@ -2181,6 +2181,7 @@
             else delete s.quest.treasurePending;
           }));
         }
+        else if(r.nativeMimic){const encounter=globalThis.DQ3DebugMonsters?.field([98]);if(encounter)beginScreenCut('battle',()=>startBattle(encounter,null));}
         else if(r.arpTrap){const encounter=globalThis.DQ3ArpTrap?.encounter();if(encounter)beginScreenCut('battle',()=>startBattle(encounter,null));}
         else if(r.zomaMimic){
           const encounter=globalThis.DQ3ZomaMimic?.encounter({room:s.room,x:s.x,y:s.y,rng:opt.battleRandom});
@@ -2281,6 +2282,21 @@
       const fromReserve=owner==='reserve';
       if(fromReserve&&(!addonBag||reserve.restore(s.reserveBag)[payload.slot]?.item!==name))return false;
       if(name==='キメラのつばさ')return openChimeraWing(owner,payload.slot);
+      if(name==='やまびこのふえ'&&ownsFieldItem(name)){
+        const area=[['r32',1],['r24 r139 r140',2],['r117 r118',4],['r23 r53 r187',8],['r15 r54 r188 r189',16],['r21 r133 r134',32]];
+        const heard=area.some(([rooms,bit])=>rooms.split(' ').includes(s.room)&&!((s.quest.f60ce||0)&bit));
+        closeFieldPanel(false);sound('fc-spell-impact');
+        fieldNotice(heard?['ふえのねが　どこからともなく','こだました！']:['しかし　なんの　こたえも','かえってこなかった。']);return true;
+      }
+      if(name==='みずでっぽう'&&ownsFieldItem(name)){
+        closeFieldPanel(false);fieldNotice(['みずが　ぴゅっと　とびだした！']);return true;
+      }
+      if(name==='ぎんのたてごと'&&ownsFieldItem(name)){
+        if(s.aboard||airborne()||s.checkpoint)return false;
+        closeFieldPanel(false);sound('fc-spell-impact');
+        if(!startNormalEncounter([s.x,s.y],true))fieldNotice(['しかし　まものは','あらわれなかった！']);
+        return true;
+      }
       if(name===globalThis.DQ3SamanaoQuest?.BONE&&s.room==='surface'){
         const info=ghost?.bearing(s.quest,s.x,s.y);
         if(info){
@@ -2321,7 +2337,7 @@
         return true;
       };
       const applyUse=()=>{if(!applyFieldParty(rows))return false;if(reserveAfter)s.reserveBag=reserveAfter;return true;};
-      if(fromReserve&&name==='せいすい'&&worldLayer(s.room)&&!s.aboard&&useFromBag()&&applyUse()){
+      if(name==='せいすい'&&worldLayer(s.room)&&!s.aboard&&useFromBag()&&applyUse()){
         s.repelSteps=128;closeFieldPanel(false);fieldNotice(['せいすいを　つかった。']);return true;
       }
       if(name==='せいぎのそろばん'){
@@ -2332,6 +2348,14 @@
         return true;
       }
       const prayer=globalThis.DQ3BattleItems;
+      if(name==='まほうのせいすい'&&a&&target){
+        const recipient=fromReserve?target:a;
+        if(recipient.hp<=0||recipient.mp>=recipient.maxMp){closeFieldPanel(false);fieldNotice(['しかし　こうかが　なかった。']);return true;}
+        if(!useFromBag())return false;
+        const amount=Math.min(recipient.maxMp-recipient.mp,10+Math.floor((opt.battleRandom?.()??Math.random())*6));
+        recipient.mp+=amount;if(!applyUse())return false;
+        closeFieldPanel(false);fieldNotice([[recipient.name+'の MPが',fullWidth(amount)+'　かいふくした！']]);return true;
+      }
       if(name===prayer?.RING&&a&&target){
         const {amount,broken}=target.hp>0?prayer.prayer(target.mp,target.maxMp,opt.battleRandom):{amount:0,broken:false};
         if(!amount){closeFieldPanel(false);fieldNotice(['しかし　こうかが　なかった。']);return true;}
@@ -2365,6 +2389,7 @@
         const recipient=fromReserve?target:a;
         const slot=fromReserve?payload.slot:Number.isInteger(payload.slot)&&a.items[payload.slot]===name?payload.slot:a.items.indexOf(name);
         if(slot<0||!recipient)return false;
+        if(name==='ふしぎなきのみ'&&recipient.maxMp===0){closeFieldPanel(false);fieldNotice(['しかし　こうかが　なかった。']);return true;}
         const [key,label]=seed,delta=statItems.roll(name,opt.battleRandom);
         closeFieldPanel(false);
         fieldNotice([[a.name+'は　'+name+'を','つかった。'],[recipient.name+'の　'+label+'が',fullWidth(delta)+'ポイントふえた！']],()=>{
@@ -2378,7 +2403,7 @@
           }
           if(u.id==='hero'){
             const mods=statItems.restore(s.heroSeedMods);
-            mods[key]=((mods[key]||0)+delta)&(key==='maxHp'?65535:255);
+            mods[key]=((mods[key]||0)+delta)&(['maxHp','maxMp'].includes(key)?65535:255);
             s.heroSeedMods=mods;
           }else if(guild){
             const snap=guild.snapshot(),record=snap.roster.find(v=>v.id===u.id);
@@ -4890,7 +4915,7 @@
         roadShrine?.drawEntrance?.(c,camx,camy,s);
         if(bookshop?.id===s.room)bookshop.drawShelves(c,camx,camy);
         if(!campaign?.rooms[s.room]){
-         const changes=globalThis.DQ3FieldKeys?.edits(s.room,s.quest)||[];
+         const changes=[...(globalThis.DQ3FieldKeys?.edits(s.room,s.quest)||[]),...(globalThis.DQ3Treasure?.edits(s.room,s.quest)||[])];
          if(changes.length){
           const atlas=paletteBitmap(nativeData()?.image,true).usable?.image;
           if(atlas)for(const [x,y,raw] of changes)c.drawImage(atlas,0,(raw&31)*16,16,16,x*16-camx,y*16-camy,16,16);

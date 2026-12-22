@@ -2,6 +2,109 @@
 (function(g){
 'use strict';
 const rows=[
+ ['castle',2,7,31,'キメラのつばさ'],['castle',3,7,31,128],
+ ['castle',2,8,31,'ちからのたね'],['castle',3,8,31,336],
+ ['castle',2,9,31,'すばやさのたね'],['castle',3,9,31,'けいこぎ'],
+ ['town',6,17,63,null],['r42',7,8,31,null],
+ ['r117',2,4,63,240],['r117',6,4,63,'ラックのたね'],
+ ...Array.from({length:7},(_,i)=>['r12',20+i,1,31,null]),
+ // FC chest locations: matched original room tile positions and location/loot table.
+ ["r3",30,34,31,"まじんのオノ"],
+ ["r3",30,35,31,"いのりのゆびわ"],
+ ["r3",30,36,31,"ふこうのかぶと"],
+ ["r17",40,26,31,"いのちのゆびわ"],
+ ["r46",2,17,95,"キメラのつばさ"],
+ ["r46",24,23,159,288],
+ ["r52",19,2,127,232],
+ ["r52",29,2,159,"せいすい"],
+ ["r52",39,2,95,null,null,null,true],
+ ["r52",14,6,127,"やくそう"],
+ ["r52",43,6,95,552],
+ ["r52",8,61,63,null,null,null,true],
+ ["r54",36,22,159,"だいちのよろい"],
+ ["r54",3,41,223,248],
+ ["r54",26,41,127,null,null,null,"nativeMimic"],
+ ["r54",3,49,127,null,null,null,"nativeMimic"],
+ ["r54",26,49,159,"かしこさのたね"],
+ ["r57",37,14,95,1016],
+ ["r57",43,25,127,"いのりのゆびわ"],
+ ["r53",38,34,95,"はんにゃのめん"],
+ ["r61",32,31,63,"かしこさのたね"],
+ ["r64",16,16,31,null,null,null,"nativeMimic"],
+ ["r64",19,16,31,1016],
+ ["r85",6,6,95,64],
+ ["r85",7,6,95,72],
+ ["r85",29,6,95,"たびびとのふく"],
+ ["r85",30,6,95,"いのちのきのみ"],
+ ["r85",6,7,95,"キメラのつばさ"],
+ ["r85",7,7,95,"かしこさのたね"],
+ ["r85",29,7,95,"どくがのこな"],
+ ["r85",30,7,95,80],
+ ["r105",2,12,31,null],
+ ["r105",2,13,31,null],
+ ["r105",2,14,31,null],
+ ["r139",1,4,31,"ちからのたね"],
+ ["r139",2,5,31,"キメラのつばさ"],
+ ["r144",2,4,31,"ぎんのたてごと"],
+ ["r157",12,41,127,128],
+ ["r157",13,41,127,136],
+ ["r157",14,41,127,144],
+ ["r157",12,42,127,null,null,null,"nativeMimic"],
+ ["r157",13,42,127,"まんげつそう"],
+ ["r163",26,5,127,"ちからのたね"],
+ ["r163",2,11,95,"せいなるナイフ"],
+ ["r164",18,9,63,"いのちのきのみ"],
+ ["r164",15,25,95,"せいすい"],
+ ["r164",3,29,63,224],
+ ["r164",15,30,127,48],
+ ["r164",39,31,95,80],
+ ["r167",4,19,63,null,null,null,"nativeMimic"],
+ ["r167",5,19,63,"じごくのよろい"],
+ ["r167",35,29,127,"きえさりそう"],
+ ["r168",13,9,127,784],
+ ["r168",31,23,127,"いなづまのけん"],
+ ["r168",3,28,127,"やいばのよろい"],
+ ["r178",4,4,63,"ちからのたね"],
+ ["r178",5,4,63,"いのちのきのみ"],
+ ["r178",4,5,63,"かしこさのたね"],
+ ["r178",5,5,63,"すばやさのたね"],
+ ["r189",28,14,95,"やくそう"],
+ ["r190",32,3,159,null,null,null,"nativeMimic"],
+ ["r190",34,3,159,null,null,null,"nativeMimic"],
+ ["r190",11,4,191,"いのちのきのみ"],
+ ["r190",20,4,191,"やくそう"],
+ ["r190",27,4,191,320],
+ ["r190",32,6,159,null,null,null,"nativeMimic"],
+ ["r190",34,6,159,null,null,null,"nativeMimic"],
+ ["r190",8,8,191,24],
+ ["r190",29,13,191,128],
+ ["r190",10,14,191,568],
+ ["r190",20,16,191,56],
+ ["r190",26,16,191,"ちからのたね"],
+ ["r190",14,17,191,"キメラのつばさ"],
+ ["r190",41,21,127,null,null,null,"nativeMimic"],
+ ["r190",44,21,127,null,null,null,"nativeMimic"],
+ ["r190",51,25,159,null,null,null,"nativeMimic"],
+ ["r190",54,25,159,"いのちのいし"],
+ ["r190",40,26,63,"やくそう"],
+ ["r190",32,30,63,"スタミナのたね"],
+ ["r190",36,30,63,24],
+ ["r190",52,31,95,null,null,null,"nativeMimic"],
+ ["r191",9,17,63,"ぬいぐるみ"],
+ ["r197",10,6,31,"いのちのいし",0x609e,32],
+ ["r197",4,10,31,null,0x609e,8,"nativeMimic"],
+ ["r220",28,2,31,248],
+ ["r220",28,19,31,null,null,null,true],
+ ["r222",20,20,31,"てつかぶと"],
+ ["r240",17,13,63,"まんげつそう"],
+ ["r240",18,13,63,null,null,null,"nativeMimic"],
+ ["r240",17,14,63,null,null,null,"nativeMimic"],
+ ["r240",18,14,63,960],
+ ["r240",17,27,63,"いのちのきのみ"],
+ ["r240",18,27,63,"スタミナのたね"],
+ ["r240",17,28,63,"いのちのきのみ"],
+ ["r240",18,28,63,"いのちのきのみ"],
+ ["r241",7,2,63,null,null,null,"nativeMimic"],
  // Both cave entrances use the same physical chests and claim flags.
  ['r47',35,4,0x5f,'けいこぎ'],
  ['r47',36,4,0x5f,'こんぼう'],
@@ -106,8 +209,9 @@ function action(q,e){
  if(e.kind==='treasureRubyNote'&&e.room==='r165'&&e.x===17&&e.y===19&&restore(q).treasureClaims.includes('r165:17,19'))
   return {flags:q,items:(e.items||[]).slice(),message:331};
  if(!['search','treasureOpen','treasureClaim','treasureGuardWin'].includes(e.kind))return null;
- const box=bySite.get(caveRoom(e.room)+':'+e.x+','+e.y);
+ let box=bySite.get(caveRoom(e.room)+':'+e.x+','+e.y);
  if(!box)return null;
+ if(box.room==='r117'&&(q?.f60cd&128))box={...box,item:undefined,gold:undefined,empty:true};
  const flags={...q,...restore(q)},items=(e.items||[]).slice(),owner=e.owner||'hero';
  const out=(message,more={})=>({flags,items,message,...more});
  if(flags.treasureClaims.includes(box.id))return e.kind==='search'?out([327,326]):null;
@@ -149,6 +253,7 @@ function action(q,e){
  delete flags.treasurePending;
  remember(flags,box);
  if(box.trap==='zomaMimic')return out(428,{zomaMimic:true,displayLines:[['{F5}は　たからばこを　あけた！','なんと　たからばこは','ミミックだった！']]});
+ if(box.trap==='nativeMimic')return out(428,{nativeMimic:true,displayLines:[['なんと　たからばこは','ミミックだった！']]});
  if(box.trap===true)return out(429,{arpTrap:true});
  if(box.empty)return out(329,{open:true});
  if(!box.item)return out(38,{goldDisplay:box.gold,goldFound:box.gold,open:true});

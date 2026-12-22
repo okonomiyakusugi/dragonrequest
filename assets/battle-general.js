@@ -1449,7 +1449,7 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>a.items?.[i]==='ゆめみのけん
  function enemyTurn(guards){
    const order=turnOrder(living(foes));
    rules.reserveEnemy?.({foes:clone(living(foes)),party:clone(living(party)),rng:rnd,turn});
-   for(const [e] of order){if(!living(party).length)break;if(flinch.delete(e.id)){add('hd-flinch',{actor:e.id});continue;}if(!sleepUsesTurn(e)&&!confusion(e,guards))repeatEnemy(e,guards);}
+   for(const [e] of order){if(!living(party).length)break;if(flinch.delete(e.id)||e.battleSmile){delete e.battleSmile;add('hd-flinch',{actor:e.id});continue;}if(!sleepUsesTurn(e)&&!confusion(e,guards))repeatEnemy(e,guards);}
  }
  function round(commands){
    if(phase!=='command')throw new Error('Battle is not awaiting commands');
@@ -1499,7 +1499,7 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>a.items?.[i]==='ゆめみのけん
      actions:for(const [c] of order){
        if(!c.hp||!living(party).length||!living(foes).length||special?.immune(c,turn)||special&&!special.canAct(c,[...party,...foes],turn))continue;
        if(by.get(c.id)?.type==='linkWait')continue;
-       if(c.side==='enemy'&&flinch.delete(c.id)){add('hd-flinch',{actor:c.id});continue;}
+       if(c.side==='enemy'&&(flinch.delete(c.id)||c.battleSmile)){delete c.battleSmile;add('hd-flinch',{actor:c.id});continue;}
        if(special?.immune(c,turn)||sleepUsesTurn(c))continue;
        if(c.side==='party'&&medal?.has(c,'はんにゃのめん'))c.battleConfused=true;
        if(confusion(c,guards))continue;
