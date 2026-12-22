@@ -392,7 +392,7 @@ function create(cfg={}){
        if(lines.length){
         const paletteWave=lines.some(v=>v.includes('いてつくはどう'));
         if(lines.some(v=>v.includes('ふしぎな　おどり')))lastMpDance=event.actor;
-        const actionCue=lines.some(v=>/かみくだいた|のしかかってきた/.test(v))?'enemy-attack':lines.some(v=>/ふしぎな　おどり|なかまを　よんだ/.test(v))?'fc-spell-impact':null;
+        const actionCue=lines.some(v=>/かみくだいた|のしかかってきた/.test(v))?'enemy-attack':lines.some(v=>/ふしぎな　おどり/.test(v))?'fc-spell-impact':null;
         emit({frames:event.frames??(paletteWave?70:54),lines,paletteWave,attackCue:actionCue,noSkipUntil:paletteWave?54:actionCue?12:0,...(paletteWave?{timedCue:'battle-freezing-wave',timedCueAt:53}:{})});
        }
      }else if(event.type==='spell-status'){

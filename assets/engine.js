@@ -3210,7 +3210,7 @@
       if(id==='whistle'){
         if(!fieldSkillList(actor).some(v=>v.id===id)||s.aboard||airborne()||s.checkpoint)return false;
         closeFieldPanel(false);
-        sound('fc-spell-impact');if(!startNormalEncounter([s.x,s.y],true))fieldNotice(['しかし　まものは','あらわれなかった！']);
+        sound('fc-spell-cast');if(!startNormalEncounter([s.x,s.y],true))fieldNotice(['しかし　まものは','あらわれなかった！']);
         return true;
       }
       if(id==='wild-sense'){
@@ -5690,7 +5690,7 @@
           heroLook);
         if(!abyssEpilogueScene&&!hideFallParty&&!airborne()&&!s.aboard&&roster.length>1&&!s.remuolSteps){
           const tail=fieldPartyVisual?.view?.(s,(walk?.n||0)/16,roster)||[];
-          people.push(...tail.filter(v=>(!globalThis.DQ3Interiors||globalThis.DQ3Interiors.visible(roofView(),v))&&(!['r161','r47','r48','medalWell'].includes(s.room)||campaign?.actorOnDisplayPlane?.(s.room,v,s.quest,s)!==false)).map(v=>({...v,key:disguise(v.id==='hero'&&v.sprite==='hero'?heroLook:v.sprite),phase:!walk&&s.mode==='walk'?Math.floor(frame/16)&1:v.phase})));
+          people.push(...tail.filter(v=>(!globalThis.DQ3Interiors||globalThis.DQ3Interiors.visible(roofView(),v))&&(!['r161','r47','r48','r219','medalWell'].includes(s.room)||campaign?.actorOnDisplayPlane?.(s.room,v,s.quest,s)!==false)).map(v=>({...v,key:disguise(v.id==='hero'&&v.sprite==='hero'?heroLook:v.sprite),phase:!walk&&s.mode==='walk'?Math.floor(frame/16)&1:v.phase})));
         }
         if(!abyssEpilogueScene&&!hideFallParty&&(!s.remuolSteps||airborne()||s.aboard))people.push({key:airborne()?'ramia:flight':s.aboard?'ship':leadKey,x:px/16,y:py/16,dir:s.dir});
         people.sort((a,b)=>a.y-b.y);
