@@ -98,6 +98,7 @@ function createModel(cfg){
      const target=ward?.target||member;
      if(ward?.blocked){add('spell-special',{actor:enemy.id,target:target.id,kind:'iron-hit'});continue;}
      const geared=range(lo,hi);
+     if(tag==='spell'&&ward?.reflected&&g.DQ3BattleResistance?.resists(target,element,rng)){add('spell-fail',{actor:enemy.id,target:target.id,reason:'resisted'});continue;}
      const raw=tag==='spell'?(g.DQ3BattleSpells?.mitigateMagic?.(target,geared,turn,action==='ice'?'ice':'blast')??medal?.reduce(target,geared,'spell',action==='ice'?'ice':'blast')??geared):geared;
      const amount=tag==='breath'?spellRules?.mitigateBreath?.(target,raw,element)??medal?.reduce(target,raw,'breath',element)??raw:raw;
      suffer(enemy,target,amount,guards,'effectDamage');

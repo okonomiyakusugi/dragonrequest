@@ -85,9 +85,10 @@ function prepare(e,base){
    if(ward?.reflected)emit('spell-special',{...meta,target:incoming.id,kind:'reflected',reflectedTo:t.id});
    if(ward?.blocked){emit('spell-special',{...meta,target:t.id,kind:'iron-hit'});continue;}
    if(!active(t))continue;
+   if(ward?.reflected&&g.DQ3BattleResistance?.resists(t,{zaraki:'death',rariho:'sleep',mahoutora:'mpDrain',merami:'fire'}[spell],rng,spell)){emit('spell-fail',{...meta,target:t.id,reason:'resisted'});continue;}
    if(spell==='zaraki'||spell==='rariho'){
     const death=spell==='zaraki';
-    if(byte(rng)>=threshold(t.nativeLuck,death?32:96)||!death&&(Number.isInteger(t.battleSleep)||g.DQ3MedalCombat?.protects(t,'sleep',rng))){
+    if(!ward?.reflected&&byte(rng)>=threshold(t.nativeLuck,death?32:96)||!death&&(Number.isInteger(t.battleSleep)||g.DQ3MedalCombat?.protects(t,'sleep',rng))){
      emit('effect',{...meta,target:t.id,lines:[t.name+(death?'は　しななかった！':'は　ねむらなかった！')]});continue;
     }
     if(death){
