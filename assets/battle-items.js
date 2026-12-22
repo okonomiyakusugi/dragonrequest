@@ -44,7 +44,7 @@ function recordId(target,group,encounterId){
  return g.DQ3BattleResistance?.record(target)??null;
 }
 function toolGroups(groups=[],encounterId){
- return groups.filter(group=>group.members.some(v=>!dead(v))&&group.members.every(v=>dead(v)||recordId(v,group,encounterId)!==null));
+ return groups.filter(group=>group.members.some(v=>!dead(v)));
 }
 function canEquipTool(actor,name){
  if(name===temptation||name===STAFF&&!['mage','sage'].includes(actor.job))return false;

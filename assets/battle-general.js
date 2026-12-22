@@ -1206,6 +1206,10 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>a.items?.[i]==='ゆめみのけん
    if(spellRules?.special?.immune(actor,turn)||g.DQ3_LINK_SUPPORT?.immune(actor,turn)){add('spell-special',{actor:attacker.id,target:actor.id,kind:'iron-hit'});return;}
    if(attacker.side==='enemy'&&actor.side==='party'&&((fighterDodge.get(actor.id)??0)>=turn&&rnd()<.5||g.DQ3_LINK_SUPPORT?.evasion(actor,turn,rnd)||medal?.evade(actor,rnd))){add('dodge',{actor:attacker.id,target:actor.id});linkCounter(actor,attacker,{dodge:true},turn,add,rules,rnd,spellRules?.special);return;}
    const eq=normalAttack&&attacker.side==='party'?medal?.weapon(attacker):null;
+   if(eq==='アサシンダガー'&&cfg.canEscape!==false&&medal?.assassination(actor,rnd)){
+    const damage=actor.hp;actor.hp=0;
+    add('spell-death',{actor:attacker.id,target:actor.id,damage,remainingHp:0,lines:[actor.name+'の　きゅうしょを　ついた！']});linkKnockout(actor,turn,add);return damage;
+   }
    if(eq==='どくばり'){
     const fatal=actor.side==='enemy'&&!medal.boss(actor)&&cfg.canEscape!==false&&rnd()<1/8;
     const damage=fatal?actor.hp:1;

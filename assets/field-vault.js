@@ -2,7 +2,7 @@
 (function(g){
 'use strict';
 const unit=1000,itemCap=120,storageCap=itemCap,memberCap=8,walletCap=999999,bankCap=65535000;
-const knownCurses=new Set(['はかいのつるぎ','もろはのつるぎ','じごくのよろい','なげきのたて','ふこうのかぶと','はんにゃのめん']);
+const knownCurses=new Set(['はかいのつるぎ','もろはのつるぎ','じごくのよろい','なげきのたて','ふこうのかぶと','はんにゃのめん','にげにげリング','いしのかつら']);
 const aliases={'とうぞくのかぎ':'とうぞくのカギ','まほうのカギ':'まほうのかぎ','さいごのカギ':'さいごのかぎ','にじのしづく':'にじのしずく','いなずまのけん':'いなづまのけん','ラーの鏡':'ラーのかがみ'};
 const name=x=>typeof x==='string'&&x.length&&x.length<=24?aliases[x]||x.normalize('NFC'):null;
 const ordered=items=>{

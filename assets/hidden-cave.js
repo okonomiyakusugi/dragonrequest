@@ -6,14 +6,14 @@
 const p=(x,y,dir='down')=>({x,y,dir});
 const tower=globalThis.DQ3HiddenTower,ice=globalThis.DQ3IceCave;
 const sections=[
- ['mystery01','なぞのどうくつ　ちか１かい','r168',p(60,8,'up'),p(17,39,'up'),[[13,9,'ちからのたね'],[31,23,'さざなみのつえ']],['サラマンダー','ゴールドマン','キングマーマン','ドラゴン','ドラゴンゾンビ']],
- ['mystery02','なぞのどうくつ　ちか２かい','r49',p(2,2,'right'),p(63,3,'up'),[],['サラマンダー','キングマーマン','ドラゴン','ドラゴンゾンビ']],
- ['mystery03','なぞのどうくつ　ちか３かい','r53',p(33,8,'down'),p(21,33,'up'),[[38,34,'ガイアのつるぎ']],['はぐれメタル','キングヒドラ']],
- ['mystery04','なぞのどうくつ　ちか４かい','r209',p(25,35,'left'),p(14,4,'up'),[],['バルログ','ドラゴンゾンビ','マントゴーア']],
+ ['mystery01','なぞのどうくつ　ちか１かい','r168',p(60,8,'up'),p(17,39,'up'),[[13,9,'さざなみのつえ'],[31,23,'ちからのたね'],[3,28,'ミミック']],["サラマンダー", "ゴールドマン", "キングマーマン", "ドラゴン", "ドラゴンゾンビ", "デビルウィザード", "キラークラブ", "ダークトロル", "バラモスエビル"]],
+ ['mystery02','なぞのどうくつ　ちか２かい','r49',p(2,2,'right'),p(63,3,'up'),[],["サラマンダー", "ゴールドマン", "キングマーマン", "ドラゴン", "ドラゴンゾンビ", "デビルウィザード", "キラークラブ", "ダークトロル", "バラモスエビル"]],
+ ['mystery03','なぞのどうくつ　ちか３かい','r53',p(33,8,'down'),p(21,33,'up'),[[38,34,'ガイアのつるぎ']],["はぐれメタル", "キングヒドラ", "キラークラブ", "ダークトロル", "デーモンソード"]],
+ ['mystery04','なぞのどうくつ　ちか４かい','r209',p(25,35,'left'),p(14,4,'up'),[],["バルログ", "ドラゴンゾンビ", "マントゴーア", "メタルキメラ", "デビルウィザード", "デーモンソード"]],
  ['mysteryShrine','なぞのどうくつ　ほこら','r106',p(5,3,'left'),null,[[2,3,'ふしぎなきのみ']],[]],
- ['mystery05','なぞのどうくつ　ちか５かい','r163',p(6,2,'down'),p(22,36,'up'),[[25,5,'なげきのたて']],['はぐれメタル','キングヒドラ']],
+ ['mystery05','なぞのどうくつ　ちか５かい','r163',p(6,2,'down'),p(22,36,'up'),[[25,5,'なげきのたて']],["はぐれメタル", "キングヒドラ", "キラークラブ", "ダークトロル", "デーモンソード"]],
  ['mystery06','なぞのどうくつ　ちか６かい','r50',p(29,8,'left'),p(3,2,'right'),[[22,8,'ちからのたね'],[18,8,'いのちのきのみ']],[]],
- ['mysteryJail','なぞのどうくつ　ちかろう','r96',p(17,5,'left'),p(3,1,'down'),[],[]],
+ ['mysteryJail','なぞのどうくつ　ちかろう','r96',p(17,5,'left'),p(3,1,'down'),[[3,2,'ごうけつのしょ']],[]],
  ['mysteryArena','なぞのどうくつ　とうぎじょう','r154',p(8,8,'up'),p(9,16,'up'),[[8,5,'すごろくけん']],[]],
  ['mysterySky','なぞのどうくつ　てんかいへのみち','r237',p(9,5,'down'),p(5,6,'right'),[],[]],
  ['zenithKeep','ゼニスのしろ','r113',p(14,28,'up'),tower?.keepGate??null,[],[]],
@@ -62,7 +62,43 @@ function drawSpring(c,camx,camy){
  c.fillStyle='#d8f2ff';c.fillRect(x+6,y+6,4,1);c.fillRect(x+4,y+9,3,1);c.fillRect(x+9,y+11,2,1);
 }
 const chest=s=>byId.get(s.room)?.chests.find(c=>c[0]===s.x&&c[1]===s.y)||null;
-const claims=q=>Array.isArray(q?.hiddenCaveClaims)?q.hiddenCaveClaims.filter(id=>typeof id==='string'&&sections.some(a=>a.chests.some(([x,y])=>id===a.id+':'+x+','+y))):[];
+// A sequence of three riddles, adapted to reachable FC tiles rather than copying
+// SFC coordinates.  Heard/solved flags reuse the save-compatible claims array.
+const riddles=Object.freeze([
+ {room:'r21',x:28,y:19,day:true,item:'まじゅうのツメ',lines:['ほろびし　まち。','いのりの　しるしの　したに','たからは　ねむる。']},
+ {room:'r16',x:20,y:14,item:'やみのころも',lines:['やみの　せかいの','かこまれた　まち。','はなの　なかに　ひかりあり。']},
+ {room:'r130',x:4,y:7,item:'けんじゃのいし',lines:['ほしを　みあげる　もの。','その　かたわらに','たからが　ねむる。']}
+]);
+const heard=i=>'zenith-riddle-heard:'+i,solved=i=>'zenith-riddle-solved:'+i;
+const potKey='zenith-elder-pot';
+const extraClaims=new Set([...riddles.flatMap((_,i)=>[heard(i),solved(i)]),potKey]);
+const claims=q=>Array.isArray(q?.hiddenCaveClaims)?[...new Set(q.hiddenCaveClaims.filter(id=>typeof id==='string'&&(extraClaims.has(id)||sections.some(a=>a.chests.some(([x,y])=>id===a.id+':'+x+','+y)))))]:[];
+const riddleNpc={x:20,y:9},elderNpc={x:8,y:19};
+function nextRiddle(q,medals){
+ const got=claims(q),i=riddles.findIndex((_,i)=>!got.includes(solved(i)));
+ if(i<0){
+  const owned=Object.keys(globalThis.DQ3MonsterMedals?.restore(medals)?.owned||{}).length;
+  return {key:null,pages:[['＊「すべての　なぞを','　　といてしまうとは……。'],['　　まものの　メダルも','　　いま　'+String(owned).replace(/[0-9]/g,k=>'０１２３４５６７８９'[+k])+'しゅるい　あるようだ。'],['　　まだみぬ　まものも','　　どこかに　いるじゃろう。']]};
+ }
+ return {key:got.includes(heard(i))?null:heard(i),pages:[['＊「'+['ひとつめ','ふたつめ','さいご'][i]+'の　なぞじゃ。'],riddles[i].lines]};
+}
+function riddleReward(s,night){
+ if(!s.rotoTitle||s.checkpoint)return null;
+ const got=claims(s.quest);
+ if(s.room==='zenithKeep'&&s.x===10&&s.y===17&&s.dir==='up'&&!got.includes(potKey))return {key:potKey,item:'にげにげリング'};
+ const i=riddles.findIndex((r,j)=>r.room===s.room&&r.x===s.x&&r.y===s.y&&(!r.day||!night)&&got.includes(heard(j))&&!got.includes(solved(j)));
+ return i<0?null:{key:solved(i),item:riddles[i].item};
+}
+// FC town atlas has no flower tile. Decorate the walkable grass near
+// Melkido's central garden with 8-bit flowers using its native palette.
+function drawRiddleGarden(c,room,x,y,px,py){
+ if(room!=='r16'||![[19,14],[20,14],[20,15]].some(a=>a[0]===x&&a[1]===y))return;
+ for(const [fx,fy] of [[3,4],[10,9]]){
+  c.fillStyle='#00882c';c.fillRect(px+fx,py+fy+2,1,4);
+  c.fillStyle='#d70a68';c.fillRect(px+fx-1,py+fy,3,3);
+  c.fillStyle='#ffda9a';c.fillRect(px+fx,py+fy+1,1,1);
+ }
+}
 const claimKey=s=>s.room+':'+s.x+','+s.y;
 const opened=s=>claims(s.quest).includes(claimKey(s));
 const tiles=new Map();
@@ -104,13 +140,20 @@ function install(data){
     tiles0[y][x]=x>=6&&x<=22&&y>=4&&y<=28?
       (x===6||x===22||y===4||y===28&&x!==14?0x0b:x>=13&&x<=15?0x03:0x08):0x16;
    }
-   for(const [x,y] of [[9,8],[19,8],[9,17],[19,17]])put(x,y,0x04);
+   for(const [x,y] of [[9,8],[19,17]])put(x,y,0x04);
+   // Eastern bard's room and western elder's room. Both connect to the hall.
+   for(let y=6;y<=12;y++)if(y!==10)put(17,y,0x0b);
+   for(let x=17;x<22;x++){put(x,6,0x0b);put(x,12,0x0b);}
+   for(let y=15;y<=23;y++)if(y!==20)put(12,y,0x0b);
+   for(let x=7;x<=12;x++){put(x,15,0x0b);if(x!==10)put(x,23,0x0b);}
+   put(10,16,0x10);put(11,16,0x10);
   }
   // Inherited stairs/chests do not link to the main-campaign maps or items.
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){
    const t=tiles0[y][x],kind=r.properties[t&31]&15;
    if(!a.tower&&!a.ice&&(kind===1||kind===10||kind===3&&(t&31)===31)&&!((a.back.x===x&&a.back.y===y)||(a.next?.x===x&&a.next?.y===y)||(a.id==='mystery04'&&branch.x===x&&branch.y===y)))put(x,y,floor);
   }
+  if(a.id==='mystery05'){put(25,5,0x12);put(26,5,floor);put(2,11,floor);}
   const up=indoor?0x0a:0x0f, down=indoor?0x09:0x0e;
   put(a.back.x,a.back.y,[ice?.trial.id,ice?.dream.id].includes(a.id)?0x07:up);if(a.next)put(a.next.x,a.next.y,down);
   if(a.id==='mystery04')put(branch.x,branch.y,down);
@@ -155,21 +198,20 @@ function install(data){
   data.actors[ice.dream.id]=[{id:'dark-dream-final-actor',sprite:'dark-dream-field',...ice.dream.actor,dir:'down',turn:false}];
  }
  if(tower)data.actors.towerSummit=[{id:'shinryu-actor',sprite:'shinryu-field',...tower.summit,dir:'down',turn:false}];
- data.actors.zenithKeep=[{id:'zenith-king',sprite:'r113actor4',x:14,y:7,dir:'down',turn:false}];
+ data.actors.zenithKeep=[{id:'zenith-king',sprite:'r113actor4',x:14,y:7,dir:'down',turn:false},{id:'zenith-bard',sprite:'r19actor6',...riddleNpc,dir:'down',turn:false},{id:'zenith-elder',sprite:'r72actor10',...elderNpc,dir:'down',turn:false}];
 }
 const roll=(id,rng,forced=false)=>{
  const names=byId.get(id)?.enemies;
- if(!names?.length||!forced&&rng()>=1/24)return null;
+ if(!names?.length||!forced&&(id==='iceBridge'||rng()>=1/24))return null;
  const e=globalThis.DQ3DebugMonsters;
  if(!e)return null;
  const book=e.debugCatalog(), name=names[Math.min(names.length-1,Math.floor(rng()*names.length))],
  norm=globalThis.DQ3MonsterMedals?.key??(v=>v),
- chosen=book.find(r=>norm(r.name)===norm(name));
- if(byId.get(id)?.ice){const ext=ice.field(name,rng()<.55?2:1)||tower.field(name,1);if(ext)return ext;}
- if(byId.get(id)?.tower&&name!=='はぐれメタル')return tower.field(name,rng()<.55?2:1);
+ chosen=Number.isInteger(name)?book[name]:book.find(r=>norm(r.name)===norm(name));
+ if(!Number.isInteger(name)){const n=name==='メタルキメラ'?1:rng()<.55?2:1;const ext=ice?.field(name,n)||tower?.field(name,n);if(ext)return ext;}
  if(!chosen||chosen.id>=e.COUNT)return null;
- const size=name==='はぐれメタル'||name==='キングヒドラ'?1:rng()<.6?2:1;
+ const size=Number.isInteger(name)||name==='はぐれメタル'||name==='キングヒドラ'?1:rng()<.6?2:1;
  return e.field(Array(size).fill(chosen.id))||e.field([chosen.id]);
 };
-globalThis.DQ3HiddenCave=Object.freeze({install,sections,isRoom,isSky,isDungeon,at,pass,transition,isEntrance,atEntry,escape,claims,claimKey,chest,opened,roll,spring,drawSpring,origin});
+globalThis.DQ3HiddenCave=Object.freeze({install,sections,isRoom,isSky,isDungeon,at,pass,transition,isEntrance,atEntry,escape,claims,claimKey,chest,opened,roll,spring,drawSpring,origin,riddles,riddleNpc,elderNpc,nextRiddle,riddleReward,drawRiddleGarden});
 })();

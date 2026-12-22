@@ -38,11 +38,16 @@ const remakeGear=Object.freeze({
  'ふこうのかぶと':[3,35,17],'はんにゃのめん':[3,255,255],'せいなるまもり':[4,0,1],
  'ねむりのつえ':[0,30,14],'けんじゃのつえ':[0,50,14],'ゆうわくのけん':[0,50,432],
  'おなべのフタ':[2,2,511],'うろこのたて':[2,12,445],
- 'まほうのたて':[2,25,447],'ドラゴンシールド':[2,32,273]
+ 'まほうのたて':[2,25,447],'ドラゴンシールド':[2,32,273],'にげにげリング':[4,0,511],
+ 'おしゃぶり':[4,0,511],'ルーズソックス':[4,5,511],'いしのかつら':[4,15,511],
+ 'うさぎのしっぽ':[4,0,511],'モヒカンのけ':[4,3,511],'ぎんのロザリオ':[4,4,511],
+ 'うさみみバンド':[3,15,160],'シルクハット':[3,20,160],'きのぼうし':[3,6,445],
+ 'はがねのはりせん':[0,31,160],'パーティドレス':[1,40,384],'アサシンダガー':[0,25,258],
+ 'まじゅうのツメ':[0,95,320],'やみのころも':[1,78,448]
 });
 const medalBonuses=Object.freeze({
  'ごうけつのうでわ':{attack:15},'ルビーのうでわ':{defense:3},'しあわせのくつ':{luck:50},'いのちのゆびわ':{vitality:25},'めがみのゆびわ':{intelligence:33},'ちからのゆびわ':{attack:9},'インテリめがね':{intelligence:15},
- 'はやてのリング':{agility:22},'パワーベルト':{attack:13},
+ 'はやてのリング':{agility:22},'にげにげリング':{agility:7},'うさぎのしっぽ':{luck:8},'パワーベルト':{attack:13},
  'はやてのベスト':{agility:30},'しっぷうのバンダナ':{agility:36}
 });
 const medalWeaponScopes=Object.freeze({
@@ -53,6 +58,7 @@ const accessory=item=>iteminfo(item)?.[0]===4;
 function equipAccessory(a,slot){
  const p=clean(a),name=p.items[slot];
  if(!accessory(name)||!wearable(name,iteminfo(name),a))return null;
+ if(p.equippedSlots.some(i=>i!==slot&&accessory(p.items[i])&&(p.cursed||g.DQ3Church?.cursed||[]).includes(p.items[i])))return null;
  const equippedSlots=[...p.equippedSlots.filter(i=>!accessory(p.items[i])),slot];
  return {...p,equippedSlots,equipment:equippedSlots.map(i=>p.items[i])};
 }
@@ -91,19 +97,19 @@ const gearEffects=Object.freeze({
  'まどうしのつえ':'せんとうで　メラ','あまぐものつえ':'せんとうで　マホトーン',
  'さばきのつえ':'せんとうで　バギ','ふぶきのつるぎ':'せんとうで　ヒャダルコ',
  'いなずまのけん':'せんとうで　イオラ','らいじんのけん':'せんとうで　ベギラゴン',
- 'くさなぎのけん':'せんとうで　ルカナン','ねむりのつえ':'せんとうで　ラリホー','けんじゃのつえ':'せんとうで　ベホイミ','さざなみのつえ':'せんとうで　マホカンタ','ゆうわくのけん':'せんとうで　メダパニ','チェーンクロス':'グループこうげき','はがねのむち':'グループこうげき','まほうのたて':'じゅもんダメージをへらす','ドラゴンシールド':'ほのお・ふぶきを　ふせぐ','ルビスのけん':'せんとうで　ギガデイン','ルビスのけん＋':'せんとうで　ギガデイン','ゆめみのけん':'ぜんたいこうげき・みかたのＨＰかいふく','いのちのゆびわ':'たいりょく＋２５／１ほでＨＰ＋１','まふうじのつえ':'せんとうで　マホトーン','マジカルスカート':'こうげきじゅもんに　つよい','モーニングスター':'てき１グループをこうげき','ひかりのドレス':'じゅもんと　いきに　つよい','ふっかつのつえ':'せんとうで　ザオラル','しんぴのビキニ':'５ほで　HPが１かいふく','せいぎのそろばん':'しょうにんが　Gをかぞえる','とげのむち':'てき１グループをこうげき','やいばのブーメラン':'てきぜんたいをこうげき','ドラゴンテイル':'１グループ・りゅうに　つよい','しのびのふく':'こうげきを　よけやすい','ほのおのブーメラン':'ぜんたいに　ほのおのこうげき','バスターウィップ':'てき１グループをこうげき','ドラゴンクロウ':'りゅうに　つよい','ドラゴンローブ':'ほのお・ふぶきを　へらす','めがみのたて':'じゅもんと　いきに　つよい','グリンガムのむち':'てき１グループをこうげき','そうてんのトーガ':'じゅもん・どく・ねむり・マヒに つよい','ほしふるうでわ':'すばやさが　２ばい','いかづちのつえ':'せんとうで　ベギラマ','おうじゃのけん':'せんとうで　バギクロス', 'おうごんのつめ':'ピラミッドで　てきがふえる','ひかりのよろい':'じゅもんと　いきに　つよい','ゆうしゃのたて':'いきに　つよい','はかいのつるぎ':'のろいあり','もろはのつるぎ':'のろい・こうげきの　はんどう','じごくのよろい':'のろいあり','なげきのたて':'のろいあり','ふこうのかぶと':'のろいあり','はんにゃのめん':'のろいあり'});
+ 'くさなぎのけん':'せんとうで　ルカナン','ねむりのつえ':'せんとうで　ラリホー','けんじゃのつえ':'せんとうで　ベホイミ','さざなみのつえ':'せんとうで　マホカンタ','ゆうわくのけん':'せんとうで　メダパニ','チェーンクロス':'グループこうげき','はがねのむち':'グループこうげき','まほうのたて':'じゅもんダメージをへらす','ドラゴンシールド':'ほのお・ふぶきを　ふせぐ','ルビスのけん':'せんとうで　ギガデイン','ルビスのけん＋':'せんとうで　ギガデイン','ゆめみのけん':'ぜんたいこうげき・みかたのＨＰかいふく','いのちのゆびわ':'たいりょく＋２５／１ほでＨＰ＋１','まふうじのつえ':'せんとうで　マホトーン','マジカルスカート':'こうげきじゅもんに　つよい','モーニングスター':'てき１グループをこうげき','ひかりのドレス':'じゅもんと　いきに　つよい','ふっかつのつえ':'せんとうで　ザオラル','しんぴのビキニ':'５ほで　HPが１かいふく','せいぎのそろばん':'しょうにんが　Gをかぞえる','とげのむち':'てき１グループをこうげき','やいばのブーメラン':'てきぜんたいをこうげき','ドラゴンテイル':'１グループ・りゅうに　つよい','しのびのふく':'こうげきを　よけやすい','ほのおのブーメラン':'ぜんたいに　ほのおのこうげき','バスターウィップ':'てき１グループをこうげき','ドラゴンクロウ':'りゅうに　つよい','ドラゴンローブ':'ほのお・ふぶきを　へらす','めがみのたて':'じゅもんと　いきに　つよい','グリンガムのむち':'てき１グループをこうげき','そうてんのトーガ':'じゅもん・どく・ねむり・マヒに つよい','ほしふるうでわ':'すばやさが　２ばい','いかづちのつえ':'せんとうで　ベギラマ','おうじゃのけん':'せんとうで　バギクロス', 'おうごんのつめ':'もっていると　てきがふえる','ひかりのよろい':'じゅもん・いきに　つよくＨＰかいふく','ゆうしゃのたて':'いきに　つよい','はかいのつるぎ':'かいしん・のろいで　うごけないことも','もろはのつるぎ':'のろい・こうげきの　はんどう','じごくのよろい':'じゅもんに　つよいが　のろい','なげきのたて':'なかまにも　ダメージ','ふこうのかぶと':'うんのよさが　０になる','はんにゃのめん':'のろいで　こんらんする','にげにげリング':'すばやさ＋７／のろいあり','いしのかつら':'しゅび＋１５／のろいあり','うさぎのしっぽ':'うんのよさ＋８','アサシンダガー':'ときどき　てきをいちげきでたおす','やみのころも':'こうげきを４ぶんの１で　よける','しあわせのくつ':'うん＋５０／あるくと　けいけんち','めがみのゆびわ':'かしこさ＋３３／あるくとＭＰかいふく'});
 function equipmentBonuses(equipment=[],job){
  job=gearJob(job);
- let attack=0,defense=0,agility=0,intelligence=0,vitality=0;
+ let attack=0,defense=0,agility=0,intelligence=0,vitality=0,luck=0;
  const used=new Set();
  for(const item of equipment||[]){
   const row=iteminfo(item);
   if(!row||used.has(row[0]))continue;
   used.add(row[0]);if(row[0]===0)attack+=job==='fighter'&&Number.isInteger(row[3])?row[3]:row[1];else defense+=row[1];
   const extra=medalBonuses[item];
-  attack+=extra?.attack??0;agility+=extra?.agility??0;intelligence+=extra?.intelligence??0;vitality+=extra?.vitality??0;
+  attack+=extra?.attack??0;defense+=extra?.defense??0;luck+=extra?.luck??0;agility+=extra?.agility??0;intelligence+=extra?.intelligence??0;vitality+=extra?.vitality??0;
  }
- return {attack,defense,...(agility?{agility}:{}),...(intelligence?{intelligence}:{}),...(vitality?{vitality}:{})};
+ return {attack,defense,...(agility?{agility}:{}),...(intelligence?{intelligence}:{}),...(vitality?{vitality}:{}),...(luck?{luck}:{})};
 }
 function allowed(row,job){
  job=gearJob(job);
@@ -112,7 +118,8 @@ function allowed(row,job){
  const jobs=['hero','mage','cleric','sage','warrior','merchant','fighter','jester'];
  const idx=jobs.indexOf(job);return idx<0||!!(row[2]&(1<<idx));
 }
-const sexRestrictedGear=new Set(['ゆうわくのけん','あぶないみずぎ','まほうのみずぎ','まほうのビキニ','かわのドレス','ガーターベルト','マジカルスカート','しんぴのビキニ','ひかりのドレス']);
+const sexRestrictedGear=new Set(['ゆうわくのけん','あぶないみずぎ','まほうのみずぎ','まほうのビキニ','かわのドレス','ガーターベルト','マジカルスカート','しんぴのビキニ','ひかりのドレス','ルーズソックス','うさみみバンド','パーティドレス']);
+const maleRestrictedGear=new Set(['シルクハット']);
 function itemAllowed(item,row,job){
  if(!Object.hasOwn(remakeGear,item))return allowed(row,job);
  const base=g.DQ3JobMastery?.gear(job)||job;
@@ -120,7 +127,7 @@ function itemAllowed(item,row,job){
  const i=jobs.indexOf(base==='monster-wrangler'?'merchant':base);
  return i>=0&&!!(row[2]&(1<<i));
 }
-const wearable=(item,row,a)=>itemAllowed(item,row,a.job)&&(!sexRestrictedGear.has(item)||a.sex==='female');
+const wearable=(item,row,a)=>itemAllowed(item,row,a.job)&&(!sexRestrictedGear.has(item)||a.sex==='female')&&(!maleRestrictedGear.has(item)||a.sex==='male');
 function clean(p){
  const items=(p.items||[]).filter(v=>typeof v==='string').slice(0,capacity);
  const equipped=[];
@@ -140,7 +147,7 @@ function strongestHeld(p){
  const job=gearJob(p.job);
  if(!jobs.includes(job)||!Array.isArray(p.items)||p.items.length>8||p.items.some(x=>typeof x!=='string'))return p;
  const old=clean(p).equippedSlots,keep=new Set(),lock=new Set(),best=new Map();
- const bad=new Set(['はかいのつるぎ','もろはのつるぎ','じごくのよろい','なげきのたて','ふこうのかぶと','はんにゃのめん',...(Array.isArray(p.cursed)?p.cursed:[])]);
+ const bad=new Set(['はかいのつるぎ','もろはのつるぎ','じごくのよろい','なげきのたて','ふこうのかぶと','はんにゃのめん','にげにげリング','いしのかつら',...(Array.isArray(p.cursed)?p.cursed:[])]);
  const valid=r=>Array.isArray(r)&&Number.isInteger(r[0])&&r[0]>=0&&r[0]<4&&Number.isInteger(r[1]);
  for(const i of old){
   const item=p.items[i],r=iteminfo(item);

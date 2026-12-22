@@ -36,7 +36,7 @@ const tables=[
   rect(8,21,20,24),rect(9,13,19,21),rect(10,7,18,13),rect(11,5,17,8)]]
 ];
 const sections=tables.map(([id,name,back,next,chests,rects])=>({id,name,src:'r113',tower:true,back,next,chests,rects,
- enemies:id==='towerSummit'?[]:roster}));
+ enemies:id==='towerSummit'?[]:roster.filter(n=>['towerApproach','towerTerrace','towerCrown','tower05'].includes(id)?n!=='はぐれメタル':n!=='メタルキメラ')}));
 const extra=[
  ['towerApproach',p(21,8),'tower02',p(21,20)],
  ['towerTerrace',p(6,8),'tower04',p(4,22,'right')]

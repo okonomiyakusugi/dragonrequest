@@ -41,7 +41,7 @@ function list(member){
  if(supplied){for(const id of Object.keys(catalog))if(!ids.includes(id)&&supplied.some(x=>knownName(catalog[id],x)))ids.push(id);}
  return ids.map(id=>catalog[id]).filter(m=>supplied?supplied.some(x=>knownName(m,x)):(m.levels[job]??Infinity)<=Math.max(1,member.level||1));
 }
-const mpCost=(spell,context={},member)=>{const n=spell?.id==='rura'&&context.freeRura===true?0:spell?.mp??0;return globalThis.DQ3JobMastery?.discount(member,n)??n;};
+const mpCost=(spell,context={},member)=>{const n=spell?.id==='rura'&&context.freeRura===true?0:spell?.mp??0;return globalThis.DQ3MedalCombat?.mpCost(member,n)??globalThis.DQ3JobMastery?.discount(member,n)??n;};
 const name=m=>m?.name||'';
 const dead=m=>m?.hp<=0||m?.condition==='dead';
 const NO='しかし　なにも　おこらなかった！';

@@ -127,8 +127,12 @@
     if (output) output.gain.setTargetAtTime(muted?0:0.74,ctx.currentTime,0.015);
     return muted;
   }
+  const directTracks=new Set(['cave','tower','shrine','pyramid','village','ghost-ship','book-select']);
   function scene(id) {
-    const key=String(id||'');const next=rooms[key]||(/castle|king|throne/i.test(key)?'castle':/home|upstairs|downstairs|town/i.test(key)?'town':'silent');
+    const key=String(id||'');
+    // Hosts can request a music track directly (e.g. postgame dungeon).
+    // Do not treat known music names as room ids and accidentally mute them.
+    const next=rooms[key]||(directTracks.has(key)?key:key==='isisBookshop'?'town':key==='medalWell'?'castle':/^pachisi/i.test(key)?'shrine':/^ice|^mystery/i.test(key)?'cave':/castle|king|throne/i.test(key)?'castle':/home|upstairs|downstairs|town/i.test(key)?'town':'silent');
     if (next===selection) return;
     selection=next;
     if(next!=='sea')areaCue=null;

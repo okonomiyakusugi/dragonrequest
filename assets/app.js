@@ -79,7 +79,7 @@ const watching=arena?.kind==='arena'&&(
  (arena.phase==='transition'&&arena.frame>=138)||
  ['appearance','battle','result','leaveText','leaveConfirm','leaveReply'].includes(arena.phase)
 );
-const areaTrack=watching?'battle':s.airborne?'ramia':place==='zenithKeep'?'castle':globalThis.DQ3HiddenCave?.isDungeon(place)?'cave':place==='r156'||place==='r157'?place:s.aboard?'sea':(scene==='surface'||scene==='lower')?'field':s.event==='story'||(s.event==='wake'&&s.page===0)?'silent':scene;
+const areaTrack=watching?'battle':s.airborne?'ramia':place==='zenithKeep'?'castle':place==='mysteryShrine'?'shrine':/^tower/.test(place)?'tower':globalThis.DQ3HiddenCave?.isDungeon(place)?'cave':place==='r156'||place==='r157'?place:s.aboard?'sea':(scene==='surface'||scene==='lower')?'field':s.event==='story'||(s.event==='wake'&&s.page===0)?'silent':scene;
 const track=s.mode==='ending'?'silent':s.innMusic?'inn-rest':s.mapMusic?s.mapMusic:s.battleTransitionMusic&&s.mode!=='battle'?'battle':s.mode==='battle'?
  (s.battleMusicCue==='defeat'?'defeat':s.battleMusicCue==='victory'?'victory':s.battleMusicCue==='level-up'?'level-up':s.battleMusicCue==='area'?areaTrack:(s.encounter?.encounter==='zoma'?'zoma':'battle')):areaTrack;if(soundOn)useSound(()=>audio?.scene(track));}
 function useSound(fn){try{const p=fn?.();p?.catch?.(()=>{});}catch{}}
@@ -322,10 +322,12 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)releasePad(
     el.onload=()=>done(!!window[check]);el.onerror=()=>done(false);
     document.head.appendChild(el);
   });
-  const sfcEncounterAreas=standardPlay&&options.get('encounters')!=='fc';
+  const sfcEncounterAreas=standardPlay;
+  // Exact FC profiles are the default. The previous SFC regional override is deliberately selectable for comparison.
+  const nativeEncountersPrecise=options.get('encounters')!=='sfc';
   const [nativeReady,clawReady,localDungeonReady,noanielsReady]=await Promise.all([
     (standardPlay||compareEncounter||compareDungeon||debug.enabled)&&loadEncounterScript('encounters-native-candidate?v=1.0.165','DQ3NativeEncounters'),
-    compareDungeon&&loadEncounterScript('encounter-golden-claws','DQ3GoldenClawEncounter'),
+    (standardPlay||compareDungeon)&&loadEncounterScript('encounter-golden-claws','DQ3GoldenClawEncounter'),
     (sfcEncounterAreas||compareDungeon||debug.enabled)&&loadEncounterScript('encounters-upper-dungeons-observed','DQ3UpperDungeonObserved'),
     (sfcEncounterAreas||compareDungeon||debug.enabled)&&loadEncounterScript('encounters-noaniels-observed','DQ3NoanielsDungeonObserved')
   ]);
@@ -347,7 +349,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)releasePad(
      (compareEncounter||compareDungeon)?Promise.resolve(true):loadEncounterScript('encounters-noaniels-observed','DQ3NoanielsDungeonObserved')
     ]).then(flags=>{if(!flags.every(Boolean))lowerLoad=null;});
   }
-  game=await window.DQ3.create(canvas,{goldenClawsResearch:standardPlay||compareDungeon,reserveBag:bagRequested,hdJobs:hdJobsRequested,registrationSeeds:seedsRequested,equipmentExtras:equipRequested,settingsEnabled:standardPlay,fieldSettings:{bgm:volume(audioPreference.bgm),se:volume(audioPreference.se),travelers:travelersRequested,mastery:standardPlay&&(options.has('mastery')?options.get('mastery')!=='0':userSettings.mastery!==false),textSpeed:userSettings.textSpeed,battleSpeed:userSettings.battleSpeed,bag:bagRequested,equip:equipRequested,mantan:standardPlay&&userSettings.mantan!==false},onSettingsChange:settings=>{updateVolumes(settings);if(standardPlay)try{window.localStorage.setItem(settingsKey,JSON.stringify(settings));}catch{}},stepBack:true,bDash:standardPlay,skillsEnabled:!comparisonRun&&!compareEncounter&&!compareDungeon&&options.get('skills')==='1',dangerRed:options.get('red')==='1',nativeEncounters:compareEncounter&&nativeReady,upperDungeonEncounters:dungeonReady,nativeLowerField:!comparisonRun,najimiLive:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeHoimiSlime:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeHunterFly:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeBaharataAnt:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeNoanielsEntrances:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeForestBasement:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeCapeCave:!comparisonRun&&!compareEncounter&&!compareDungeon,measuredBattle:!(compareEncounter&&nativeReady),requireBookSelection:!comparisonRun,startPaused:!comparisonRun,sfcEncounterAreas,worldEncounters:standardPlay,comparisonOnly:comparisonRun,debugMode:debug.enabled,onChange:show,onStairLanding:stopAssist,onAssetState:k=>{
+  game=await window.DQ3.create(canvas,{goldenClawsResearch:standardPlay||compareDungeon,reserveBag:bagRequested,hdJobs:hdJobsRequested,registrationSeeds:seedsRequested,equipmentExtras:equipRequested,settingsEnabled:standardPlay,fieldSettings:{bgm:volume(audioPreference.bgm),se:volume(audioPreference.se),travelers:travelersRequested,mastery:standardPlay&&(options.has('mastery')?options.get('mastery')!=='0':userSettings.mastery!==false),textSpeed:userSettings.textSpeed,battleSpeed:userSettings.battleSpeed,bag:bagRequested,equip:equipRequested,mantan:standardPlay&&userSettings.mantan!==false},onSettingsChange:settings=>{updateVolumes(settings);if(standardPlay)try{window.localStorage.setItem(settingsKey,JSON.stringify(settings));}catch{}},stepBack:true,bDash:standardPlay,skillsEnabled:!comparisonRun&&!compareEncounter&&!compareDungeon&&options.get('skills')==='1',dangerRed:options.get('red')==='1',nativeEncounters:compareEncounter&&nativeReady,upperDungeonEncounters:dungeonReady,nativeLowerField:!comparisonRun,najimiLive:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeHoimiSlime:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeHunterFly:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeBaharataAnt:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeNoanielsEntrances:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeForestBasement:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeCapeCave:!comparisonRun&&!compareEncounter&&!compareDungeon,measuredBattle:!standardPlay&&!(compareEncounter&&nativeReady),requireBookSelection:!comparisonRun,startPaused:!comparisonRun,sfcEncounterAreas,nativeEncountersPrecise,worldEncounters:standardPlay,comparisonOnly:comparisonRun,debugMode:debug.enabled,onChange:show,onStairLanding:stopAssist,onAssetState:k=>{
     mapAssetState=k;
     if(game)show(game.state());
   },onBlocked:()=>stopAssist(),onSound:k=>{if(soundOn)useSound(()=>k==='olivia-song'||k==='olivia-reunion'?audio?.fieldCue(k):audio?.play(k));},onScene:k=>{if(['lower','r46','r163','r60','r214','r215','r151','r159','r45'].includes(k))prepareLowerField();scene=({upstairs:'home',downstairs:'home',home_up:'home',home_down:'home',king:'castle',throne:'castle',registration:'town'})[k]||k;},onFinish:show});
@@ -368,7 +370,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)releasePad(
    title();
   }
   window.DQ3_PLAY=game;show(game.state());
-  const s=document.createElement('script');s.src='./assets/audio.js?v=1.0.216';s.async=true;
+  const s=document.createElement('script');s.src='./assets/audio.js?v=1.0.235';s.async=true;
   s.onload=()=>{
    audio=window.DQ3Audio;
    if(audio){

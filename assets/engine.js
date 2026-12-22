@@ -441,7 +441,7 @@
       const career=masteryLive()?s.heroCareer:null;
       const calc=globalThis.DQ3FieldInventory?.equipmentBonuses,heroJob=debugActor('hero')?.job||career?.job||'hero';
       if(calc){
-        const e=calc(equipment,heroJob);status.agi=Math.min(255,status.agi+(e.agility??0));status.int=Math.min(255,status.int+(e.intelligence??0));status.vit=Math.min(255,status.vit+(e.vitality??0));status.attack=Math.max(0,c[0]+e.attack+(s.checkpoint&&!s.checkpointKit?32:0));status.defense=Math.floor(status.agi/2)+e.defense+(s.checkpoint&&!s.checkpointKit?34:0);
+        const e=calc(equipment,heroJob);status.agi=Math.min(255,status.agi+(e.agility??0));status.int=Math.min(255,status.int+(e.intelligence??0));status.vit=Math.min(255,status.vit+(e.vitality??0));status.luck=equipment.includes('ふこうのかぶと')?0:Math.min(255,status.luck+(e.luck??0));status.attack=Math.max(0,c[0]+e.attack+(s.checkpoint&&!s.checkpointKit?32:0));status.defense=Math.floor(status.agi/2)+e.defense+(s.checkpoint&&!s.checkpointKit?34:0);
       }else{status.attack=c[0]+12+(s.checkpoint&&!s.checkpointKit?32:0);status.defense=11+Math.floor((c[1]-6)/2)+(s.checkpoint&&!s.checkpointKit?34:0);}
       if(s.checkpointId==='zoma'&&!debugActor('hero')){if(!s.checkpointKit){status.attack=258;status.defense=190;}status.agi=180;status.maxHp=Math.max(s.hp,720);status.maxMp=Math.max(s.mp,144);}
       const hero={id:'hero',name:h?.name||'ああああ',job:heroJob,sex:h?.sex||'male',level:heroLevel(),
@@ -456,7 +456,7 @@
         const a=v.roster.find(x=>x.id===id), stats={...a.stats};
         if(Number.isFinite(stats.agi))stats.agi=bangleAgi(stats.agi,a);
         if(calc&&(!s.checkpoint||s.checkpointKit)){
-          const native=calc(a.equipment||[],a.job);stats.agi=Math.min(255,(stats.agi||0)+(native.agility??0));stats.int=Math.min(255,(stats.int||0)+(native.intelligence??0));stats.vit=Math.min(255,(stats.vit||0)+(native.vitality??0));stats.attack=Math.max(0,(stats.str??stats.attack??0)+native.attack);
+          const native=calc(a.equipment||[],a.job);stats.agi=Math.min(255,(stats.agi||0)+(native.agility??0));stats.int=Math.min(255,(stats.int||0)+(native.intelligence??0));stats.vit=Math.min(255,(stats.vit||0)+(native.vitality??0));stats.luck=(a.equipment||[]).includes('ふこうのかぶと')?0:Math.min(255,(stats.luck||0)+(native.luck??0));stats.attack=Math.max(0,(stats.str??stats.attack??0)+native.attack);
           stats.defense=Math.floor((stats.agi||0)/2)+native.defense;
         }
         const spells=nativeSpellBook({...a,...stats});
@@ -819,6 +819,35 @@
       beginScreenCut(measured??(worldLayer(id)?'map':'map-in'),()=>setScene(id,pos,dir));
     };
     let sfcAreaSampler=null;
+    // FC Happy Shoes: experience only where a natural encounter profile exists.
+    function happyShoeStep(){
+      if(!levels||s.aboard)return false;
+      const team=guild?.snapshot(), messages=[];
+      let changed=false;
+      for(const member of fieldParty()){
+        if(member.hp<=0||!member.equipment?.includes('しあわせのくつ'))continue;
+        const xp=Math.min(levels.maxExp,(member.experience??0)+1);
+        if(xp===member.experience)continue;
+        const rec=team?.roster?.find(v=>v.id===member.id);
+        const before=member.level,to=levels.levelFor(growthExperienceJob(member),xp);
+        if(member.id==='hero')s.experience=xp;else if(rec){rec.stats.exp=xp;changed=true;}
+        if(to<=before)continue;
+        const sample=levels.sample(member.job,before);
+        const base=member.id==='hero'?(s.heroGrowthStats??sample).slice():growthFields.map((k,i)=>rec?.stats?.[k]??sample[i]);
+        const cur=base.slice();
+        for(let lv=before+1;lv<=to;lv++){
+          const rolled=levels.roll?.(member.job,lv-1,cur.slice(),growthByte);
+          const gains=modifiedGrowth(validGrowthStats(rolled)?rolled:levels.gain(member.job,lv-1,lv),member);
+          gains.forEach((v,i)=>cur[i]=Math.min(i<5?255:65535,cur[i]+Math.max(0,v)));
+        }
+        if(member.id==='hero')s.heroGrowthStats=cur;
+        else if(rec){growthFields.forEach((k,i)=>rec.stats[k]=cur[i]);rec.level=to;rec.stats.attack=(rec.stats.attack??base[0])+cur[0]-base[0];rec.stats.defense=(rec.stats.defense??(base[1]>>1))+(cur[1]>>1)-(base[1]>>1);}
+        messages.push(member.name+'は　レベルが　あがった！');
+      }
+      if(changed)setGuild(team);
+      if(messages.length){fieldNotice(messages,undefined,'level-up');return true;}
+      return false;
+    }
     function startNormalEncounter(prev,forced=false){
       if(airborne()||!encounterSampler||!globalThis.DQ3_NORMAL_BATTLE||!s.complete)return;
       const spot={room:s.room,x:s.x,y:s.y,heroLead:(guild?.snapshot()?.party?.[0]??'hero')==='hero',terrain:worldLayer(s.room)?fieldTile(s.room,s.x,s.y):nativeTile(s.x,s.y),aboard:s.aboard,night:!!s.quest.overworldNight};
@@ -827,12 +856,20 @@
       const measuredDungeon=!s.aboard&&(noanielsDungeonSampler&&noanielsDungeonRules.scope(spot)?[noanielsDungeonSampler,noanielsDungeonRules]:
         upperDungeonSampler&&upperDungeonRules.scope(spot)?[upperDungeonSampler,upperDungeonRules]:standardNajimi(spot)||standardNoaniels(spot)||standardForest(spot)||standardCape(spot)||standardLower(spot));
       const sfc=globalThis.DQ3SfcAreas;
-      const useSfc=opt.sfcEncounterAreas===true;
+      const useSfc=opt.sfcEncounterAreas===true,precise=opt.nativeEncountersPrecise!==false;
+      // Original rate modifiers apply to every decoded encounter profile, not
+      // only the earlier research-only floor branches.
+      if(!worldLayer(s.room)){
+        const lastRaw=Array.isArray(prev)?nativeTile(...prev):null;
+        spot.encounterBoost=Number.isInteger(lastRaw)&&Number.isInteger(spot.terrain)&&(lastRaw&224)!==(spot.terrain&224);
+      }
+      spot.encounterAttractor=globalThis.DQ3GoldenClawEncounter?.inActiveBags(fieldParty())===true;
       const fullWorld=opt.worldEncounters===true&&worldLayer(spot.room);
+      if(!forced&&!s.aboard&&(hidden?.sections?.some(room=>room.id===spot.room&&room.enemies?.length)||useSfc&&sfc?.scope(spot,{sfc:useSfc,precise})||fullWorld&&sfc?.worldScope(spot)||measuredDungeon||mid?.zone(spot)||nativeSampler?.zone(spot)||spot.room==='surface'&&globalThis.DQ3_ENCOUNTERS?.early(spot))&&happyShoeStep())return true;
       if(hidden?.isRoom(spot.room))encounter=hidden.roll(spot.room,opt.encounterRandom??opt.battleRandom??Math.random,forced);
       else if(!comparisonOnly&&!s.checkpoint&&globalThis.DQ3DebugMonsters&&
-         (useSfc&&sfc?.scope(spot)||fullWorld&&sfc?.worldScope(spot))){
-        sfcAreaSampler??=sfc.create({rng:opt.encounterRandom??opt.battleRandom,sfc:useSfc});
+         (useSfc&&sfc?.scope(spot,{sfc:useSfc,precise})||fullWorld&&sfc?.worldScope(spot))){
+        sfcAreaSampler??=sfc.create({rng:opt.encounterRandom??opt.battleRandom,sfc:useSfc,precise});
         const result=sfcAreaSampler.step({...spot,storyLate:s.quest.f60c5,storyBaramos:s.quest.f60cb},{forced});
         if(result.kind==='battle')encounter=result.encounter;
       }else if(s.aboard)return;
@@ -2684,10 +2721,10 @@
           actor.mp-=free?0:move.mp;
           if(!applyFieldParty(rows))return false;
           if(free)shoutReuse=48;
-          closeFieldPanel(false);return openTravelService();
+          closeFieldPanel(false);sound('fc-spell-impact');return openTravelService();
         }
         closeFieldPanel(false);
-        const roll=digs++<5?travelRandom():1;
+        sound('fc-spell-impact');const roll=digs++<5?travelRandom():1;
         if(roll>=.125){fieldNotice(['しかし　なにも','みつからなかった。']);return true;}
         if(roll<.04){
           const inv=globalThis.DQ3FieldInventory;
@@ -2705,7 +2742,7 @@
       if(id==='whistle'){
         if(!fieldSkillList(actor).some(v=>v.id===id)||s.aboard||airborne()||s.checkpoint)return false;
         closeFieldPanel(false);
-        if(!startNormalEncounter([s.x,s.y],true))fieldNotice(['しかし　まものは','あらわれなかった！']);
+        sound('fc-spell-impact');if(!startNormalEncounter([s.x,s.y],true))fieldNotice(['しかし　まものは','あらわれなかった！']);
         return true;
       }
       if(id==='wild-sense'){
@@ -2730,7 +2767,7 @@
       if(id==='treasure-nose')fieldNotice(out.count?['このフロアに　たからが','あと　'+fullWidth(out.count)+'こ　のこっている。']:['しらべられる　たからは','もう　のこっていない。']);
       if(id==='sneak')fieldNotice(['しばらく　まものに','みつかりにくく　なった。']);
       if(id==='remirama'&&!out.points.length)fieldNotice(['ひかる　たからは','みつからなかった。']);
-      if(id==='remirama'&&out.points.length)sound('confirm');
+      sound('fc-spell-impact');
       emit();return true;
     }
     function basicSpellMenu(){
@@ -3826,10 +3863,11 @@
         say('hidden-passage',()=>stairScene(dest.room,dest.pos,dest.dir,dest.frames),[['ひかりの　なかに','かくしつうろが　あらわれた！']]);
         return true;
       }
-      const c=hidden?.chest(s);
-      if(!c||hidden.opened(s))return false;
-      const id=hidden.claimKey(s),item=c[2];
-      if(item==='ミミック'&&s.room==='ice01'){
+      const reward=hidden?.riddleReward?.(s,s.quest.overworldNight===true);
+      const c=reward?[s.x,s.y,reward.item]:hidden?.chest(s);
+      if(!c||(!reward&&hidden.opened(s)))return false;
+      const id=reward?.key??hidden.claimKey(s),item=c[2];
+      if(item==='ミミック'){
         const lib=globalThis.DQ3DebugMonsters,row=lib?.catalog()?.find(a=>a.name==='ミミック');
         const encounter=row&&lib.field([row.id]);
         if(encounter){
@@ -3838,6 +3876,7 @@
           }),[{lines:['たからばこを　あけた！','なんと　ミミックだった！'],cue:'chest-open',blink:true}]);
           return true;
         }
+        fieldNotice(['しかし　たからばこは','まだ　ひらかなかった！']);return true;
       }
       const grant=()=>{
         const rows=fieldParty(),who=rows.find(a=>a.items.length<8);
@@ -3849,7 +3888,7 @@
         }
         s.quest.hiddenCaveClaims=[...hidden.claims(s.quest),id];return true;
       };
-      if(grant())say('mystery-treasure',null,[{lines:[item+'を','てにいれた！'],cue:'chest-open',blink:true}]);
+      if(grant())say('mystery-treasure',null,[{lines:[item+'を','てにいれた！'],...(reward?{}:{cue:'chest-open',blink:true})}]);
       else fieldNotice(['これいじょう　どうぐを','もてない。']);
       return true;
     }
@@ -4058,6 +4097,14 @@
       }
       if(s.room==='upstairs'&&s.quest.ortegaRevived&&x===2&&y===4){
         ortegaHome();return;
+      }
+      if(s.room==='zenithKeep'&&x===hidden?.riddleNpc?.x&&y===hidden?.riddleNpc?.y&&s.rotoTitle&&!s.checkpoint){
+        const clue=hidden.nextRiddle(s.quest,s.monsterMedals);
+        say('zenith-riddle',()=>{if(clue.key)s.quest.hiddenCaveClaims=[...new Set([...hidden.claims(s.quest),clue.key])];},clue.pages);
+        return;
+      }
+      if(s.room==='zenithKeep'&&x===hidden?.elderNpc?.x&&y===hidden?.elderNpc?.y){
+        say('zenith-elder',null,[['＊「ながい　たびだったろう。','　　ここの　つぼに　あるものは','　　もっていくがよい。」']]);return;
       }
       if(s.room==='zenithKeep'&&x===14&&y===7){
         say('zenith-welcome',restoreHiddenSpring,[['＊「よくぞ　まいった。','　　ここは　てんかいのしろ。'],['　　きたひがしの　かいだんから','　　なぞのとうへ　ゆけるぞ。']]);return;
@@ -4574,7 +4621,11 @@
               const party=fieldParty(),phases={},previous=s.medalBikiniSteps||{};let healed=false;
               for(const a of party){
                 if(a.hp<=0)continue;
-                if(a.equipment.includes('いのちのゆびわ')){
+                if(a.equipment.includes('めがみのゆびわ')){
+                  const key=a.id+':mp',step=((previous[key]||0)+1)%(worldLayer(s.room)?4:8);phases[key]=step;
+                  if(step===0&&a.mp<a.maxMp){a.mp++;healed=true;}
+                }
+                if(a.equipment.includes('いのちのゆびわ')||a.equipment.includes('ひかりのよろい')){
                   if(a.hp<a.maxHp){a.hp++;healed=true;}
                   continue;
                 }
