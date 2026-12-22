@@ -336,6 +336,10 @@
       1466:[['＊「まあ　おそかったのねっ。','でも　ぶじで　ほんとうに','よかったわ！'],['＊「もう　うえにいって','おやすみなさい。']]
     };
     const phaseResidents=(id,rows)=>{
+      // FC Rev0A r51 actor table: slots 0–3 have both day/night flags;
+      // slots 4–9 are day-only. Four visitors reappear in the inn's own
+      // native night table (r92), so never render them twice.
+      if(id==='r51'&&s.quest.overworldNight===true)return rows.filter(r=>r.slot>=0&&r.slot<=3);
       if(id==='r86')return rows.filter(r=>r.phase===(s.quest.overworldNight?'night':'day'));
       // Town tables are compact and independent, not alternate poses of day slots.
       if(regionalNightRooms.has(id)){

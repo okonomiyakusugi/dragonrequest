@@ -290,6 +290,7 @@ function create(cfg={}){
    const abyssFinals=Object.fromEntries(before.groups.flatMap(g=>g.members).filter(u=>u.abyssGuard).map(u=>[u.id,u.abyssFinal===true]));
    const emit=o=>out.push({...o,spectacle,enemySlots,hp:{...hp},mp:{...mp},conditions:{...conditions},abyssLights:{...abyssLights},abyssSecondGuards:{...abyssSecondGuards},abyssFinals:{...abyssFinals}});
    let lastSpell=null,lastMpDance=null;
+   const missCopy=['ミス！','ダメージをあたえられない！'];
    const measuredCrow=cfg.nativeCrowCadence===true&&before.party.length===1&&e.groups.length===1&&e.groups[0].name==='おおがらす'&&e.groups[0].members.length===3;
    const partyIds=new Set(before.party.map(v=>v.id)),crowIds=new Set(e.groups[0].members.map(v=>v.id));
    const measuredStrike=v=>v?.type==='attack'&&v.damage>0&&v.remainingHp>0&&crowIds.has(v.actor)&&partyIds.has(v.target);
@@ -328,7 +329,7 @@ function create(cfg={}){
        const isParty=before.party.some(q=>q.id===event.actor);
        const targetParty=before.party.some(q=>q.id===event.target);
        const direct=event.type==='attack'&&isParty!==targetParty;
-       const cues=isParty!==targetParty?{attackCue:event.type==='critical-hit'?'arena-critical':isParty?'party-attack':'enemy-attack',impactCue:event.damage>0?(targetParty?'party-impact':'enemy-impact'):isParty&&cfg.nativeMiss?'party-miss':null}:{};
+       const cues=isParty!==targetParty?{attackCue:event.type==='critical-hit'?'arena-critical':isParty?'party-attack':'enemy-attack',impactCue:event.damage>0?(targetParty?'party-impact':'enemy-impact'):isParty?'party-miss':null}:{};
        const nativeCadence=measuredCrow&&measuredStrike(event)&&measuredStrike(info.events[eventIndex+1])&&event.actor!==info.events[eventIndex+1].actor;
        const beforeHit={...hp},hold=nativeCadence?53:isParty?58:56;
        const attack=event.type==='critical-hit'?(isParty?'かいしんの　いちげき！':actorName+'の　つうこんのいちげき！'):actorName+'の　こうげき！';
@@ -339,11 +340,11 @@ function create(cfg={}){
          :targetName+'に　'+japaneseDigits(event.damage)+'のダメージ！';
        if(event.dreamSwing){
          emit({frames:25,beforeHit,impactCue:event.damage>0?'enemy-impact':null,lines:event.damage?
-           [...(event.type==='critical-hit'?['かいしんの　いちげき！']:[]),damageCopy]:[targetName+'には　きかなかった。'],flash:event.damage>0?event.target:null});
+           [...(event.type==='critical-hit'?['かいしんの　いちげき！']:[]),damageCopy]:missCopy,flash:event.damage>0?event.target:null});
          continue;
        }
-       emit(event.damage===0&&cfg.nativeMiss
-         ? {frames:hold+62,hold,beforeHit,...cues,lines:[attack,'ミス！',targetName+'から　ダメージをうばえない！']}
+       emit(event.damage===0
+         ? {frames:hold+62,hold,beforeHit,...cues,lines:[attack,...missCopy]}
          : {frames:nativeCadence?138:hold+62,hold,beforeHit,...cues,lines:[attack,damageCopy],flash:event.target,partyImpact:!isParty&&event.damage>0,
              ...(nativeCadence?{attackTextAt:4,damageTextAt:60}:{})});
      }else if(event.type==='spell'||event.type==='spell-cast'||event.type==='breath'||event.type==='item'){
@@ -375,11 +376,11 @@ function create(cfg={}){
      }else if(['effectDamage','effectHeal','spell-damage','spell-heal'].includes(event.type)){
        hp[event.target]=event.remainingHp;
        const heals=event.type==='effectHeal'||event.type==='spell-heal';
-       const lines=eventLines??(heals?(event.spell==='hoimi'?[targetName+'の　きずが　かいふくした！']:[targetName+'の HPが',japaneseDigits(event.amount)+'　かいふくした。']):[targetName+'に　'+japaneseDigits(event.damage)+'のダメージ！']);
        const isSpell=event.type.startsWith('spell-')||!!lastSpell&&lastSpell.actor===event.actor&&lastSpell.id===event.spell;
+       const lines=!heals&&event.damage===0?(isSpell?[targetName+'には　きかなかった。']:missCopy):eventLines??(heals?(event.spell==='hoimi'?[targetName+'の　きずが　かいふくした！']:[targetName+'の HPが',japaneseDigits(event.amount)+'　かいふくした。']):[targetName+'に　'+japaneseDigits(event.damage)+'のダメージ！']);
        const castLine=isSpell&&lastSpell?.actor===event.actor?lastSpell.text:null;
        emit({frames:58,lines:castLine?[castLine,...lines]:lines,
-         spellFx:isSpell&&!heals?'hit':null,...(!heals&&event.damage>0?{timedCue:isSpell?'fc-spell-impact':partyIds.has(event.target)?'party-impact':'enemy-impact',timedCueAt:1}:{}),spellTarget:isSpell&&!heals?event.target:null,meraHit:event.spell==='mera'&&!heals,flash:isSpell||heals?null:event.target,partyImpact:!heals&&event.damage>0&&before.party.some(a=>a.id===event.target)});
+         spellFx:isSpell&&!heals&&event.damage>0?'hit':null,...(!heals&&event.damage>0?{timedCue:isSpell?'fc-spell-impact':partyIds.has(event.target)?'party-impact':'enemy-impact',timedCueAt:1}:{}),spellTarget:isSpell&&!heals&&event.damage>0?event.target:null,meraHit:event.spell==='mera'&&!heals&&event.damage>0,flash:isSpell||heals||event.damage===0?null:event.target,partyImpact:!heals&&event.damage>0&&before.party.some(a=>a.id===event.target)});
      }else if(event.type==='spell-special'){
        if(Number.isFinite(event.remainingHp))hp[event.target]=event.remainingHp;
        const lines={mirror:[targetName+'のまえに','ひかりのかべが　あらわれた！'],iron:[actorName+'たちは','てつのかたまりに　なった！'],'iron-hit':['しかし　こうかが　なかった！'],'iron-end':['アストロンの　ききめがなくなった！'],morph:[actorName+'は　'+targetName+'に','へんしんした！'],dragon:[actorName+'は','おおきな　りゅうに　すがたをかえた！'],smash:[targetName+'は　くだけちった！'],sacrifice:[actorName+'は','ちからつき　いきたえた。'],reflected:[targetName+'は　じゅもんを','はねかえした！'],terror:[targetName+'は　にげだした！'],leave:[targetName+'は　さっていった。'],seal:['あたりは　くらやみに','おおわれた！'],critical:['すばらしい　こうげきりょくが','そなわった！'],time:['じかんが　とまった！'],surprise:['ふいを　ついた！'],order:['からだが　いれかわった！'],echo:['しかし　やまびこと　なって','かえってきた！'],nothing:['しかし　なにも　おこらなかった！']}[event.kind];
@@ -416,7 +417,7 @@ function create(cfg={}){
        const party=before.party.some(q=>q.id===event.actor),targetParty=before.party.some(q=>q.id===event.target),hold=party?58:56;
        const attackCue=party!==targetParty?(party?'party-attack':'enemy-attack'):null;
        const impactCue=event.type==='dodge'&&targetParty&&!party?'party-dodge':event.type==='attack-miss'&&party&&!targetParty?'party-miss':null;
-       emit({frames:hold+55,hold,attackCue,impactCue,lines:[actorName+'の　こうげき！',...(event.type==='dodge'?[targetName+'は　みをかわした！']:['ミス！',targetName+'から　ダメージをうばえない！'])]});
+       emit({frames:hold+55,hold,attackCue,impactCue,lines:[actorName+'の　こうげき！',...(event.type==='dodge'?[targetName+'は　みをかわした！']:missCopy)]});
      }
      else if(event.type==='knockout'&&!event.banished&&!['zaki','zaraki'].includes(event.spell)){
        if(before.party.some(q=>q.id===event.actor))conditions[event.actor]='dead';
@@ -428,6 +429,7 @@ function create(cfg={}){
        const slash=/(?:ぎり|きり|斬り|斬撃|いっせん|ぶんまわし|づき|げり|なぐり|たたき|おとし|ムチ|アタック|スラッシュ)/u.test(label);
        const attackCue=['fire','parabreath','ice'].includes(event.skillId)||/(?:いき|ブレス|ふぶき|かえん)/u.test(label)?'battle-breath':
         ['clear-wave','clear-ripple','zenith-wave'].includes(event.skillId)?'battle-freezing-wave':
+        ['lick','biglick'].includes(event.skillId)?null:
         slash?(partyIds.has(event.actor)?'party-attack':'enemy-attack'):'fc-spell-impact';
        emit({frames:47,attackCue,paletteWave:event.skillId==='zenith-wave',noSkipUntil:attackCue==='battle-breath'?38:12,lines:[actorName+'は　'+label+'を','つかった！',...(event.goldSpent?[japaneseDigits(event.goldSpent)+'ゴールドを　しはらった！']:[])]});
      }
@@ -435,10 +437,20 @@ function create(cfg={}){
      else if(event.type==='hd-skill-mp')emit({frames:47,lines:[actorName+'は　ＭＰがたりない！']});
      else if(event.type==='hd-mp-restored'){mp[event.actor]=event.remainingMp;emit({frames:47,lines:[actorName+'の　ＭＰが',japaneseDigits(event.amount)+'かいふく！']});}
      else if(event.type==='hd-heal'){hp[event.target]=event.remainingHp;emit({frames:47,lines:[targetName+'の　ＨＰが',' '+japaneseDigits(event.amount)+'かいふく！']});}
-     else if(event.type==='hd-hurt'){hp[event.target]=event.remainingHp;const partyImpact=before.party.some(q=>q.id===event.target)&&event.damage>0;emit({frames:47,attackCue:event.damage>0?(partyImpact?'party-impact':'enemy-impact'):null,partyImpact,flash:event.damage>0?event.target:null,lines:[targetName+'に　'+japaneseDigits(event.damage)+'のダメージ！']});}
+     else if(event.type==='hd-hurt'){hp[event.target]=event.remainingHp;const partyImpact=before.party.some(q=>q.id===event.target)&&event.damage>0;emit({frames:47,attackCue:event.damage>0?(partyImpact?'party-impact':'enemy-impact'):null,partyImpact,flash:event.damage>0?event.target:null,lines:event.damage===0?missCopy:[targetName+'に　'+japaneseDigits(event.damage)+'のダメージ！']});}
      else if(event.type==='hd-skill-effect'){
        const effects={sand:'は　まぼろしに　つつまれた！',flinch:'は　ひるんだ！',biglick:'は　ひるんで　しゅびカがさがった！',blade:'の　こうげきカが　さがった！',sleep:'は　ねむってしまった！',paralysis:'は　まひした！',paraHit:'は　まひした！','fighter-evade':'は　すばやく　みをかわす！','warrior-focus':'は　きあいを　ためた！','expanded-cleanse':'は　しょうきに　もどった！','expanded-confuse':'は　こんらんした！','magic-focus':'の　まりょくが　たかまった！',dispel:'の　ほじょこうかが　きえた！','deflect':'は　うけながす　かまえをとった！','beast-mode':'は　やせいのちからを　ときはなった！','stand-in':'は　なかまのまえに　たちはだかった！','tailwind':'の　まわりに　かぜが　ふきはじめた！','great-guard':'は　かたく　みをまもった！','mp-focus':'は　せいしんを　とういつした！','black-fog':'の　くろいきりが　ひろがった！','magic-frailty':'は　じゅもんに　よわくなった！'};
-       emit({frames:47,lines:[targetName+(event.ok?effects[event.kind]||'に　きいた！':event.kind==='miss'?'には　あたらなかった！':'には　きかなかった。')]});
+       const lines=event.ok&&event.kind==='biglick'?[targetName+'は　ひるんだ！','しゅびりょくが　さがった！']:
+        event.ok&&event.kind==='flinch'?[targetName+'は','ひるんだ！']:
+        [targetName+(event.ok?effects[event.kind]||'に　きいた！':event.kind==='miss'?'には　あたらなかった！':'には　きかなかった。')];
+       // The FC action window has 22 character cells and three rows. A long
+       // monster name must not draw through its border.
+       const wrapped=lines.flatMap(text=>{
+        const chars=Array.from(text);if(chars.length<=22)return [text];
+        if(text.startsWith(targetName)&&Array.from(targetName).length<=22&&text.length-targetName.length<=22)return [targetName,text.slice(targetName.length)];
+        return [chars.slice(0,22).join(''),chars.slice(22,44).join('')];
+       });
+       emit({frames:47,lines:wrapped});
      }
      else if(event.type==='hd-flinch')emit({frames:47,lines:[actorName+'は　うごけない！']});
      else if(event.type==='link-begin'){
