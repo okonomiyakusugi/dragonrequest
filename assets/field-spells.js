@@ -2,6 +2,7 @@
 (()=>{'use strict';
 const H='hero',M='mage',C='cleric',S='sage';
 const core={
+ celesheal:['セレスヒール',45,'party','celestialHeal',260,320,{}],
  hoimi:['ホイミ',3,'member','heal',30,39,{[H]:4,[C]:1,[S]:2}],
  rura:['ルーラ',8,'destination','return',0,0,{[H]:8,[M]:14,[S]:14}],
  relemith:['リレミト',8,'none','escape',0,0,{[H]:16,[M]:11,[S]:11}],
@@ -31,7 +32,7 @@ const order={
  [S]:'hoimi kiary behoimi kiarik zaoral behoma behomalar zaorik relemith rura impas tramana ranaruta shanaku remuol abacam'
 };
 const knownName=(m,x)=>x===m.id||x===m.name;
-const usableCore=new Set(['heal','healAllHP','revivePartial','reviveOne','reviveFull','poison','paralyzed','return','escape']);
+const usableCore=new Set(['heal','healAllHP','celestialHeal','revivePartial','reviveOne','reviveFull','poison','paralyzed','return','escape']);
 function list(member){
  if(!member)return [];
  const job=globalThis.DQ3JobMastery?.spellBase(member.job)||member.job;
@@ -88,15 +89,16 @@ function cast(input={}){
  }
  u.mp-=mp;
  let lines=[phrase],affected=[];
- if(effect==='heal'||effect==='healAllHP'){
+ if(effect==='heal'||effect==='healAllHP'||effect==='celestialHeal'){
   const living=(v?[v]:party).filter(m=>!dead(m));
   for(const a of living){
    const raw=effect==='healAllHP'?a.maxHp:min+Math.floor(roll(rng)*(max-min+1));
    const amount=effect==='healAllHP'?raw:globalThis.DQ3JobMastery?.boosted(u,'healing',raw)??raw;
    a.hp=Math.max(a.hp,Math.min(a.maxHp,a.hp+amount));affected.push(a.id);
+   if(effect==='celestialHeal'&&['poison','poisoned','paralyzed','sleep','asleep','confused','silenced','blind','blinded','venom','toxic'].includes(a.condition))a.condition='normal';
   }
   if(!living.length)lines.push(NO);
-  else lines.push((v?name(v):name(party[0])+'たち')+'の　キズが　かいふくした！');
+  else {lines.push((v?name(v):name(party[0])+'たち')+'の　キズが　かいふくした！');if(effect==='celestialHeal')lines.push('わるい　じょうたいも　なおった！');}
  }else if(effect==='poison'||effect==='paralyzed'){
   if(v.condition===effect&&!dead(v)){
    v.condition='normal';affected.push(v.id);lines.push(name(v)+(effect==='poison'?'の　からだの　どくが　きえた！':'の　からだのしびれが　きえた'));

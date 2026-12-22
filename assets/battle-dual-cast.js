@@ -169,7 +169,9 @@ function fuse(actor,recipe,groups,mp,{rng,emit,round=1,party=[]}){
   emit('spell-damage',{...meta,target:actor.id,damage:price,amount:price,remainingHp:actor.hp,lines:[actor.name+'は　いのちを　けずった！','HPが　'+price+'　へった！']});
  }
  if(recipe.effect==='multi'){
-  const foes=groups.flatMap(gr=>gr.members);
+  const allFoes=groups.flatMap(gr=>gr.members);
+  const foes=allFoes.filter(u=>!(u.abyssGuard===true&&(u.abyssLight!==true||u.abyssSecondGuard===true)));
+  for(const u of allFoes)if(!foes.includes(u)&&recipe.steps?.some(s=>s.side==='enemy'))emit('abyss-block',{...meta,target:u.id});
   const full=(target,flag)=>{const old=target[flag]??0;const cap=flag==='hp'?target.maxHp:target.maxMp??old;return {old,cap};};
   const state=(target,condition,extra={})=>emit('spell-status',{...meta,target:target.id,condition,...extra});
   const stat=(target,key,value)=>{
@@ -295,6 +297,7 @@ function fuse(actor,recipe,groups,mp,{rng,emit,round=1,party=[]}){
   // Forbidden combinations intentionally ignore normal resistance tiers, but not damage-free Astron.
   if(recipe.enemyEffect&&['dimension','dream','sealBreak','timeWind'].includes(recipe.effect)){
    for(const target of groups.flatMap(gr=>gr.members).filter(t=>t.hp>0)){
+    if(target.abyssGuard===true&&(target.abyssLight!==true||target.abyssSecondGuard===true)){emit('abyss-block',{...meta,target:target.id});continue;}
     if(g.DQ3SpecialSpells?.immune(target,round))continue;
     if(recipe.effect==='dimension'){
      if(g.DQ3MedalCombat?.boss(target)){
@@ -328,6 +331,7 @@ function fuse(actor,recipe,groups,mp,{rng,emit,round=1,party=[]}){
   const live=alive();if(!live.length)break;
   const incoming=recipe.all?recipients[i]:live[Math.floor(rng()*live.length)];
   if(!incoming?.hp)continue;
+  if(incoming.abyssGuard===true&&(incoming.abyssLight!==true||incoming.abyssSecondGuard===true)){emit('abyss-block',{...meta,target:incoming.id});continue;}
   const ward=g.DQ3SpecialSpells?.ward({id:recipe.id,caster:actor,target:incoming,round});
   const target=ward?.target??incoming;
   if(ward?.reflected)emit('spell-special',{...meta,target:incoming.id,kind:'reflected',reflectedTo:target.id});

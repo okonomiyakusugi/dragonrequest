@@ -20,14 +20,15 @@ const rows=[
  ['superstar','スーパースター',[10,15,15,30,40,50,60],'jester',['dancer','jester'],null,'superstar','ス'],
  ['vocation-hero','ゆうしゃ',[8,12,20,20,30,30,30],'hero',['battle-master','sage','ranger','superstar'],'hero','hero','ゆ'],
  ['dragon','ドラゴン',[10,20,20,35,45,60,90],'warrior',[],null,'dragon','ド'],
- ['liquid-metal','はぐれメタル',[10,10,10,20,50,100,100],'fighter',[],null,'liquid-metal','は']
+ ['liquid-metal','はぐれメタル',[10,10,10,20,50,100,100],'fighter',[],null,'liquid-metal','は'],
+ ['zenithian','てんくうびと',[15,20,30,35,45,55,70],'hero',[],'hero','zenithian','て']
 ];
 const config=Object.freeze(Object.fromEntries(rows.map(([job,label,step,base,requirements=[],spellBase,sprite,symbol])=>{
  let n=0;const thresholds=Object.freeze([0,...step.map(x=>Math.round((n+=x)*2/3))]);
  return [job,Object.freeze({label,base,requirements:Object.freeze(requirements),thresholds,legacyCap:n,spellBase:spellBase||job,sprite:sprite||job,symbol})];
 })));
 const entry=j=>Object.hasOwn(config,j)?config[j]:null;
-const hiddenItems=Object.freeze({dragon:'ドラゴンのさとり','liquid-metal':'はぐれのさとり'});
+const hiddenItems=Object.freeze({dragon:'ドラゴンのさとり','liquid-metal':'はぐれのさとり',zenithian:'てんくうのさとり'});
 const cleanLicenses=v=>Array.isArray(v)?[...new Set(v.filter(x=>Object.hasOwn(hiddenItems,x)))]:[];
 const valid=v=>Number.isInteger(v)&&v>=0?v:0;
 function info(job,wins){
@@ -36,7 +37,11 @@ function info(job,wins){
  const i=c.thresholds.findIndex(x=>x>n);const rank=i<0?8:i;
  return {job,label:c.label,rank,wins:n,nextWins:i<0?null:c.thresholds[i]-n};
 }
+const zenithianPrerequisites=Object.freeze(['battle-master','sage','armamentalist','paladin','ranger','superstar']);
+const zenithianMasters=wins=>zenithianPrerequisites.filter(id=>info(id,wins?.[id])?.rank===8).length;
+const zenithianClaims=q=>Array.isArray(q?.zenithianClaims)?[...new Set(q.zenithianClaims.filter(id=>typeof id==='string'&&id.length>0&&id.length<=64))].slice(0,256):[];
 function eligible(job,wins={}){
+ if(job==='zenithian')return zenithianMasters(wins)>=2;
  const c=entry(job);return !!c?.requirements.length&&c.requirements.every(id=>info(id,wins?.[id])?.rank===8);
 }
 function restore(x,allowedIds){
@@ -77,9 +82,9 @@ const perks=Object.freeze({
  merchant:{luck:15},jester:{luck:20},dancer:{agility:10},'monster-wrangler':{breath:10},thief:{agility:10},
  'battle-master':{attack:10,critical:5},armamentalist:{magic:10},paladin:{defense:10,death:30},
  sage:{mp:20,dual:1},ranger:{defense:10},superstar:{healing:10},dragon:{breath:20},
- 'liquid-metal':{metal:100}
+ 'liquid-metal':{metal:100},zenithian:{mp:20,element:30}
 });
-const perkLabels={attack:'こうげきカ',defense:'しゅびカ',agility:'すばやさ',luck:'うんのよさ',magic:'まりょく',healing:'かいふく',breath:'いきのいりょく',mp:'じゅもんＭＰ',critical:'かいしんついか',death:'そくしたいせい',metal:'ぞくせいたいせい',dual:'れんぞくじゅもん'};
+const perkLabels={attack:'こうげきカ',defense:'しゅびカ',agility:'すばやさ',luck:'うんのよさ',magic:'まりょく',healing:'かいふく',breath:'いきのいりょく',mp:'じゅもんＭＰ',critical:'かいしんついか',death:'そくしたいせい',metal:'ぞくせいたいせい',dual:'れんぞくじゅもん',element:'ぞくせいたいせい'};
 function perkValues(actor){
  const out={};
  if(!actor||actor.side==='enemy')return out;
@@ -100,5 +105,5 @@ const boosted=(actor,key,value)=>Math.floor(value*(100+perk(actor,key))/100);
 const discount=(actor,value)=>value>0?Math.max(1,Math.floor(value*(100-perk(actor,'mp'))/100)):value;
 const perkRows=actor=>Object.entries(perkValues(actor)).map(([id,value])=>({id,label:perkLabels[id],value,minus:id==='mp'}));
 const jobPerkRows=job=>Object.entries(perks[job]??{}).map(([id,value])=>({id,label:perkLabels[id],value,minus:id==='mp'}));
-g.DQ3JobMastery=Object.freeze({config,info,eligible,base,spellBase,sprite,gear,restore,victory,advancedLabels,labelsFor,hiddenItems,cleanLicenses,perks,perk,stat,boosted,discount,perkRows,jobPerkRows});
+g.DQ3JobMastery=Object.freeze({config,info,eligible,zenithianPrerequisites,zenithianMasters,zenithianClaims,base,spellBase,sprite,gear,restore,victory,advancedLabels,labelsFor,hiddenItems,cleanLicenses,perks,perk,stat,boosted,discount,perkRows,jobPerkRows});
 })(globalThis);

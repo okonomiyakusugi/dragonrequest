@@ -9,7 +9,7 @@ const equipment=row=>Array.isArray(row?.equippedSlots)?row.equippedSlots.map(i=>
 const has=(row,key)=>equipment(row).includes(key);
 const enhancedWeapon=new Set(['どくばり','アサシンダガー','はやぶさのけん','まじんのオノ','はかいのつるぎ','りりょくのつえ','ドラゴンキラー','ゾンビキラー','ドラゴンテイル','ドラゴンクロウ','ほのおのブーメラン','もろはのつるぎ']);
 const weapon=row=>equipment(row).find(k=>globalThis.DQ3FieldInventory?.iteminfo(k)?.[0]===0||enhancedWeapon.has(k));
-const boss=row=>row?.battleBoss===true||((row?.nativeId??row?.monsterRecordId??-1)>=129&&(row?.nativeId??row?.monsterRecordId??-1)<=138)||/^(カンダタ|やまたのおろち|ボストロール|バラモス(?!エビル)|ゾーマ|キングヒドラ|しんりゅう|グランドラゴーン|ダークドレアム|グランドラグーン)/.test(row?.name||'');
+const boss=row=>row?.battleBoss===true||((row?.nativeId??row?.monsterRecordId??-1)>=129&&(row?.nativeId??row?.monsterRecordId??-1)<=138)||/^(カンダタ|やまたのおろち|ボストロール|バラモス(?!エビル)|ゾーマ|しん[・]?ゾーマ|キングヒドラ|しんりゅう|グランドラゴーン|ダークドレアム|グランドラグーン)/.test(row?.name||'');
 const banishable=(row,rng)=>!boss(row)&&!(g.DQ3BattleResistance?.resists(row,'banish',rng)??((row?.resistances?.banish??0)>0&&rng()>=([1,.70,.30,0][row.resistances.banish]??0)));
 function mpCost(row,cost){
  if(cost<=0)return cost;
@@ -47,10 +47,11 @@ const metalJob='liquid-metal';
 const masteredMetal=row=>row?.side!=='enemy'&&g.DQ3JobMastery?.info(metalJob,row?.masteryWins?.[metalJob])?.rank===8;
 function damageFactor(target,kind,element,gear=true){
   if(masteredMetal(target)&&(kind==='breath'||kind==='spell'&&elementFamily(element)))return [0,1];
-  if(!gear)return [1,1];
+  const elementPerk=(kind==='breath'||kind==='spell'&&elementFamily(element))?(g.DQ3JobMastery?.perk(target,'element')??0):0;
+  if(!gear)return elementPerk?[Math.max(0,100-elementPerk),100]:[1,1];
   const thermal=kind==='breath'||kind==='elemental-weapon'&&element==='fire';
   const majorSpell=kind==='spell'&&['fire','ice','wind','lightning','blast','gira','mera'].includes(element);
-  let numerator=1,denominator=1;
+  let numerator=elementPerk?Math.max(0,100-elementPerk):1,denominator=elementPerk?100:1;
   if(kind==='spell'){
    if(has(target,'じごくのよろい'))denominator*=4;
    else if(['まほうのよろい','まほうのほうい','ひかりのよろい','みずのはごろも'].some(n=>has(target,n))){numerator*=2;denominator*=3;}

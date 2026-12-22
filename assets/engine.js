@@ -61,7 +61,7 @@
     const raw=opt.maps||globalThis.DQ3_MAPS||{};
     const ext=globalThis.DQ3Extension;
     const fieldPartyVisual=globalThis.DQ3PartyField?.create();
-    const hidden=globalThis.DQ3HiddenCave,tower=globalThis.DQ3HiddenTower,ice=globalThis.DQ3IceCave;
+    const hidden=globalThis.DQ3HiddenCave,tower=globalThis.DQ3HiddenTower,ice=globalThis.DQ3IceCave,abyss=globalThis.DQ3ZomaAbyss;
     const campaign=globalThis.DQ3Campaign,shipQuest=globalThis.DQ3ShipQuest,levels=globalThis.DQ3Levels;
     const encounterSampler=opt.encounters===false?null:globalThis.DQ3_ENCOUNTERS?.create({rng:opt.battleRandom,grace:8,cooldown:6});
     const mid=globalThis.DQ3MidEncounters,midSampler=opt.encounters===false?null:mid?.create({rng:opt.battleRandom,grace:8,cooldown:6});
@@ -568,7 +568,7 @@
       c.putImageData(img,0,0);
     }
     const setScene=(id,pos,dir='down',stairs=false)=>{
-      if(id!==s.room){digs=0;if(hidden?.isDungeon(id))s.escapeAnchor=id.startsWith("ice")?ice.escape():hidden.escape();}
+      if(id!==s.room){digs=0;if(abyss?.isRoom(id))s.escapeAnchor=abyss.escape();else if(hidden?.isDungeon(id))s.escapeAnchor=id.startsWith("ice")?ice.escape():hidden.escape();}
       // A retained palette is only for continuous drawing within one visit
       // (field clock changes). Re-entry must wait for the destination phase.
       if(!maps[id])return false;
@@ -798,7 +798,7 @@
       });
       clearInputs();emit();
     }
-    const storyControllers=()=>[ice,tower,globalThis.DQ3_OROCHI_BATTLE,globalThis.DQ3_BOSS_TROLL_BATTLE,globalThis.DQ3Baramos,globalThis.DQ3EndgameBattle,globalThis.DQ3ZomaStatueBattle,globalThis.DQ3_BAHARATA_BATTLE,globalThis.DQ3FirstKandataBattle];
+    const storyControllers=()=>[abyss,ice,tower,globalThis.DQ3_OROCHI_BATTLE,globalThis.DQ3_BOSS_TROLL_BATTLE,globalThis.DQ3Baramos,globalThis.DQ3EndgameBattle,globalThis.DQ3ZomaStatueBattle,globalThis.DQ3_BAHARATA_BATTLE,globalThis.DQ3FirstKandataBattle];
     function startStoryBattle(id){
       const battleDef=storyControllers().map(c=>c?.spawn?.(id,c===globalThis.DQ3ZomaStatueBattle?((s.quest.f60c4||0)&96)>>5:undefined)).find(Boolean);
       if(!battleDef){doQuest('battleFinish',{battleId:id,outcome:'unavailable'});s.goal='この戦闘は準備中です。';emit();return false;}
@@ -866,6 +866,7 @@
       spot.encounterAttractor=globalThis.DQ3GoldenClawEncounter?.inActiveBags(fieldParty())===true;
       const fullWorld=opt.worldEncounters===true&&worldLayer(spot.room);
       if(!forced&&!s.aboard&&(hidden?.sections?.some(room=>room.id===spot.room&&room.enemies?.length)||useSfc&&sfc?.scope(spot,{sfc:useSfc,precise})||fullWorld&&sfc?.worldScope(spot)||measuredDungeon||mid?.zone(spot)||nativeSampler?.zone(spot)||spot.room==='surface'&&globalThis.DQ3_ENCOUNTERS?.early(spot))&&happyShoeStep())return true;
+      if(abyss?.isRoom(spot.room))return;
       if(hidden?.isRoom(spot.room))encounter=hidden.roll(spot.room,opt.encounterRandom??opt.battleRandom??Math.random,forced);
       else if(!comparisonOnly&&!s.checkpoint&&globalThis.DQ3DebugMonsters&&
          (useSfc&&sfc?.scope(spot,{sfc:useSfc,precise})||fullWorld&&sfc?.worldScope(spot))){
@@ -1087,10 +1088,10 @@
         return true;
       }};
       const rules={...(usesNativePhysical?globalThis.DQ3_NATIVE_RULES?.create()||{}:{}),...(spells?{spells}:{}),...(useHerbs?{items:globalThis.DQ3BattleItems}:{}),...observedHunterFly?.rules,...observedNajimi?.rules,...observedForest,...observedAnt,...mage,
-        ...(observedHunterFly&&observedAnt?{enemyAction:q=>observedAnt.enemyAction(q)??observedHunterFly.rules.enemyAction(q)}:{}),...zomaMimic?.rules,...observedVampire,...observedHoimiSlime,...((story===ice?.fightId||story===ice?.trialFightId||story===ice?.dreamFightId||encounter?.id?.startsWith('ice-'))?ice.rules:story===tower?.fightId||encounter?.id?.startsWith('tower-')?tower.rules:{}),...(story?opt.storyBattleRules:{})};
+        ...(observedHunterFly&&observedAnt?{enemyAction:q=>observedAnt.enemyAction(q)??observedHunterFly.rules.enemyAction(q)}:{}),...zomaMimic?.rules,...observedVampire,...observedHoimiSlime,...(story===abyss?.fightId?abyss.rules:{}),...((story===ice?.fightId||story===ice?.trialFightId||story===ice?.dreamFightId||encounter?.id?.startsWith('ice-'))?ice.rules:story===tower?.fightId||encounter?.id?.startsWith('tower-')?tower.rules:{}),...(story?opt.storyBattleRules:{})};
       battle=controller.create({
         treasury,id:story,encounter,party:formation,onSound:sound,allowDebugSkills:!!debugSession,fighterSkills:!!debugSession||masteryLive()&&!zomaMimic,hdJobs:!!debugSession||opt.hdJobs===true&&!comparisonOnly&&!s.checkpoint&&!zomaMimic,skillsEnabled:opt.skillsEnabled===true&&!comparisonOnly&&!s.checkpoint&&!zomaMimic,nativeVictoryAudio:!story,nativeAllFled:!story,nativeDrops:!story&&!debugSession&&!zomaMimic&&!comparisonOnly&&!s.checkpoint,dropRng:opt.dropRandom,smallMedalDrops:!story&&!debugSession&&!comparisonOnly&&!s.checkpoint,smallMedalRng:opt.smallMedalRandom,nativeDefeatAudio:!story&&!comparisonOnly&&!s.checkpoint,rng:opt.battleRandom,
-        nativeEnemyAI:!story&&(!!debugSession||!comparisonOnly&&!s.checkpoint),nativeEnemyPrepare:!!story&&[tower?.fightId,ice?.fightId,ice?.trialFightId,ice?.dreamFightId].includes(story),
+        nativeEnemyAI:!story&&(!!debugSession||!comparisonOnly&&!s.checkpoint),nativeEnemyPrepare:!!story&&[abyss?.fightId,tower?.fightId,ice?.fightId,ice?.trialFightId,ice?.dreamFightId].includes(story),
         nativeCrowCadence:!story&&!comparisonOnly&&!s.checkpoint&&s.room==='surface'&&encounter.id==='crows-788'&&
           formation.length===1&&formation[0].id==='hero'&&formation[0].level===1,
         ...(!story||!comparisonOnly&&!s.checkpoint?{rewardLedger:rewardPlan}:{}),enemyArt:encounter?.enemyArt,dangerRed:()=>addonDanger,reducedMotion,
@@ -1162,7 +1163,12 @@
           fieldPartyVisual?.reorder?.(s,displayParty());
           s.lastLevelUps=gains;s.mode='walk';
           s.goal=gains.length?gains.map(a=>a.name+'は　レベル'+fullWidth(a.level)+'に　なった！').join('　'):r.outcome==='victory'?'せんとうに　かった':'たびを　つづける';
-          if(story===ice?.fightId){
+          if(story===abyss?.fightId){
+            if(r.outcome==='victory'){
+              const best=abyss.finish(s.quest,r.outcome,r.turn);
+              finishAbyssVictory(r.turn,best);
+            }
+          }else if(story===ice?.fightId){
             if(r.outcome==='victory'){
               s.quest.grandragonWon=true;
               if(!s.quest.iceSwordTaken&&r.turn<=25)s.quest.iceSwordPending=true;
@@ -1213,6 +1219,68 @@
         }
       });
       clearInputs();credits.delete('battle');priorBattleCue=null;s.mode='battle';s.goal=story?'たたかい':s.room==='lower'?'アレフガルドで　せんとう':'たたかい';emit();return true;
+    }
+    // The postgame tale shows the second body, not a return of the player party.
+    // The original ending/clear flags are untouched; this cinematic restores
+    // the exact starting room, position and world afterwards.
+    let abyssEpilogueScene=null,splitHeroDir='down';
+    function finishAbyssVictory(turns,best){
+      const score=[fullWidth(turns)+'ターンで　たおした！',...(best?['さいこうきろくを　こうしんした！']:[])];
+      if(s.quest.abyssSplitHero===true){
+        say('abyss-zoma-victory',null,[score,['やみの　さんちょうに','しずけさが　もどった。']]);return;
+      }
+      say('abyss-zoma-victory',abyssSecretLight,[score,
+        ['しんゾーマ「……フフフ……。','　　わたしの　つめで　せかいは','　　ふたつに　ひきさかれた！'],
+        ['　　なにを　かんがえておる。','　　おまえの　からださえも','　　ふたつに　ひきさいたのだ！'],
+        ['　　おまえたちは　にどと','　　ふるさとに　かえれぬ！','　　その　なげきこそが　よい！'],
+        ['　　ひとが　にくみあう　かぎり','　　その　にくしみから','　　わたしは　また　うまれる！'],
+        ['　　あいするものに　あえず','　　くるしみ　いきるが　いい！','　　フハハハ……！」'],
+        ['しんゾーマの　すがたが　きえた。','だが　ゆうしゃの　からだから','ひとすじの　ひかりが　こぼれた。']
+      ]);
+    }
+    function abyssSecretLight(){
+      if(!s.rotoTitle||s.checkpoint||!s.quest.abyssZomaBest||s.quest.abyssSplitHero)return;
+      say('abyss-secret-light',abyssReturnHome,[
+        {lines:['ひかりのたまと　せいけんが','しずかに　かがやきだした。'],cue:'fc-spell-cast'},
+        ['ルビス「せかいだけでなく','　　あなたの　からだまでも','　　ふたつに　わけられました。'],
+        ['　　けれど　どちらの　あなたも','　　おなじ　いのちなのです。'],
+        ['　　かたほうは　たたかいの','　　きおくを　うしないながらも','　　ふるさとへ　かえるでしょう。'],
+        ['　　もうひとりの　あなたは','　　これからも　ロトとして','　　この　せかいを　まもるのです。']
+      ]);
+    }
+    function abyssReturnHome(){
+      if(!s.rotoTitle||s.checkpoint||!s.quest.abyssZomaBest||s.quest.abyssSplitHero)return;
+      const saved={room:s.room,pos:[s.x,s.y],dir:s.dir,layer:s.layer,anchor:s.escapeAnchor,fieldArrival:s.fieldArrival,night:s.quest.overworldNight,clock:s.quest.fieldClock};
+      const cut=(scene,room,pos,dir,callback)=>{
+        beginScreenCut('map-in',()=>{
+          abyssEpilogueScene=scene;s.layer='upper';s.aboard=false;s.escapeAnchor=null;s.fieldArrival=null;
+          s.quest.overworldNight=false;s.quest.fieldClock=0;s.flags.departed=true;s.flags.wake=true;
+          setScene(room,pos,dir);
+          if(scene==='home')residents?.face('motherHome','up');
+        },callback);
+      };
+      const finish=()=>beginScreenCut('map-in',()=>{
+        abyssEpilogueScene=null;s.layer=saved.layer;s.quest.overworldNight=saved.night;s.quest.fieldClock=saved.clock;
+        s.quest.abyssHomecoming=true;s.quest.abyssSplitHero=true;
+        setScene(saved.room,saved.pos,saved.dir);s.escapeAnchor=saved.anchor;s.fieldArrival=saved.fieldArrival;
+      },()=>say('abyss-secret-legend',null,[
+        ['アリアハンの　ゆうしゃは','かぞくと　しずかに　くらした。'],
+        ['そして　もうひとりの　ゆうしゃは','ロトとして　たびを　つづけた。'],
+        ['ふたりの　ゆうしゃの　ひみつは','とおい　とおい　のちの　よには','つたわることは　なかった……。']
+      ]));
+      const audience=()=>cut('king','king',[9,5],'up',()=>say('abyss-secret-royal',finish,[
+        ['＊「アリアハンの　えいゆうよ。','　　よくぞ　もどってきた。'],
+        ['　　そなたは　もう　つるぎを','　　とらずとも　よいのじゃ。'],
+        ['　　そなたと　かぞくの　くらしは','　　この　アリアハンの　おうが','　　こころを　こめて　まもろう！'],
+        ['＊「……ありがとうございます。','　　もう　どこへも　いかず','　　ここで　くらしたいです。」']
+      ]));
+      const reunion=()=>say('abyss-secret-reunion',audience,[
+        ['＊「……ああああ？','　　ほんとうに　あなたなのね。'],
+        ['＊「おかあさん……。','　　なんだか　ながい　ゆめを','　　みていた　きがします。」'],
+        ['＊「おかえりなさい。','　　もう　こわいことは','　　なんにも　ないのよ。」'],
+        ['＊「ただいま……。','　　これからは　みんなと','　　しずかに　くらします。」']
+      ]);
+      sound('rura-flight');cut('home','upstairs',[4,4],'down',reunion);
     }
     function stairScene(id,at,dir,frames,cue=frames!==744,warpAnchor=null){
       if(cue)sound('stairs');
@@ -1511,6 +1579,14 @@
       const known=(chapterCut?.actor==='kandata'&&chapterCut.scene.room===s.room)?[]:residents?.view(residentVisible)||[];
       const fixed=[...legacyNpcs(),...assaramActors()];
       if(s.room==='upstairs'&&s.quest.ortegaRevived)fixed.push({id:'ortega-home',sprite:'r72actor6',x:2,y:4,dir:'down'});
+      if(s.room==='upstairs'&&(s.quest.abyssSplitHero||abyssEpilogueScene==='home')){
+        fixed.push({id:'abyss-upper-hero',sprite:gfx.heroTravel?'heroTravel':'hero',
+          x:abyssEpilogueScene==='home'?4:5,y:abyssEpilogueScene==='home'?4:2,
+          dir:abyssEpilogueScene==='home'?'down':splitHeroDir,solid:true});
+      }
+      if(s.room==='king'&&abyssEpilogueScene==='king')
+        fixed.push({id:'abyss-upper-hero',sprite:gfx.heroTravel?'heroTravel':'hero',x:9,y:5,dir:'up',solid:false});
+
       const replaced=globalThis.DQ3_NPC_DATA?.replaces?.[s.room]||[];
       return [...fixed.filter(n=>!replaced.includes(n.sprite)),...known].filter(n=>!globalThis.DQ3Interiors||globalThis.DQ3Interiors.visible(roofView(),n));
     }
@@ -1596,6 +1672,7 @@
       return ['.','1',1,true,'S'].includes(row[x]);
     }
     function chapterTransition(next){
+      const abyssEntry=abyss?.transition(next);if(abyssEntry)return abyssEntry;
       const iceEntry=ice?.transition(next);if(iceEntry)return iceEntry;
       if(hidden?.isRoom(next.room))return hidden.transition(next);
       const extension=endor?.transition(next)||roadShrine?.transition(next);if(extension)return extension;
@@ -1819,7 +1896,7 @@
       return book.state==='ready'&&loadBook(book);
     }
     function loadBook(book,fromTitle=false){
-      staffForm=null;assaram=null;arenaVisit=null;innWallet=false;
+      abyssEpilogueScene=null;splitHeroDir='down';staffForm=null;assaram=null;arenaVisit=null;innWallet=false;
       const d=book.data;fieldGlow=null;s.heroCareer=cleanHeroCareer(d.heroCareer);s.sneakSteps=boundedSneak(d.sneakSteps);s.fieldRescue=globalThis.DQ3FieldRescue?.restore(d.fieldRescue)||[];
       expectedBookRaw=book.raw;++bookSession;
       if(d.rotoTitle===true)s.rotoTitle=true;
@@ -1857,6 +1934,14 @@
     }
     function motherVisit(){
       if(!s.flags.audience){say('reminder');return;}
+      if(s.quest.abyssSplitHero){
+        say('abyss-split-mother',()=>beginMotherRest(false),[
+          ['＊「おかえりなさい。','　　あのこは　とても　おだやかに','　　くらしているわ。'],
+          ['　　おうさまが　よくして','　　くださるの。しんぱいないわ。'],
+          ['　　ふたりとも　わたしの','　　たいせつな　こどもですよ。','　　あなたも　やすんでいきなさい。']
+        ]);return;
+      }
+
       say('motherWelcome',()=>beginMotherRest(false),[
         special('motherWelcome',['＊「おかえりなさい','わたしのかわいい　ああああ。'],{blink:true}),
         special('motherRest',['わたしのかわいい　ああああ。','＊「さぞや　つかれたでしょう。','さあ　もう　おやすみ。'],{carry:true,wait:false})
@@ -2569,7 +2654,7 @@
     function spellContext(){
       const openSky=travelSky()&&!airborne()&&!s.quest.crownKing;
       const travel=wingContext();
-      const dungeon=hidden?.isDungeon(s.room)||[...newEscapeEntrances,'r45','r62','r228','r229','r230','r231','r46','r163','r164','r165','r47','r48','r52','r59','r60','r151','r152','r159','r160','r161','r162','r178','r207','r208','r209','r210','r211','r212','r213','r214','r215','r216','r237','r8','r57','r167','r64','r239','r240','r241','r242','r200','r201','r202','r203'].includes(s.room);
+      const dungeon=abyss?.isRoom(s.room)||hidden?.isDungeon(s.room)||[...newEscapeEntrances,'r45','r62','r228','r229','r230','r231','r46','r163','r164','r165','r47','r48','r52','r59','r60','r151','r152','r159','r160','r161','r162','r178','r207','r208','r209','r210','r211','r212','r213','r214','r215','r216','r237','r8','r57','r167','r64','r239','r240','r241','r242','r200','r201','r202','r203'].includes(s.room);
       const sealing=['r197','r195','r56'].includes(s.room);
       const escapeBlocked=sealing||['r204','r7','r146','r147','r83'].includes(s.room)||worldLayer(s.room)&&!s.aboard;
       return {room:s.room,x:s.x,y:s.y,surface:s.room==='surface',outdoors:openSky,
@@ -2983,6 +3068,30 @@
         onClose:()=>closeFieldPanel(false),onChange:emit
       });
       fieldPanel={kind:'vault',api};s.mode='fieldPanel';api.open();return true;
+    }
+    function offerZenithianSatori(){
+      const api=globalThis.DQ3JobMastery;
+      if(!masteryLive()||s.checkpoint||!api||!(s.quest.shinryuWins>0))return false;
+      const name=api.hiddenItems.zenithian,quest=s.quest;
+      const pending=row=>api.eligible('zenithian',row.masteryWins)&&
+        !api.zenithianClaims(quest).includes(row.id)&&
+        !api.cleanLicenses(row.vocationLicenses).includes('zenithian')&&!row.items.includes(name);
+      const rows=fieldParty(),candidates=rows.filter(pending);
+      if(!candidates.length){
+        say('zenith-satori-lore',restoreHiddenSpring,[['＊「ふたつの　たかみを　きわめし','　　ものに　てんくうの　みちが','　　ひらかれるであろう。」']]);return true;
+      }
+      const chosen=candidates.find(r=>r.items.length<8&&r.hp>0);
+      if(!chosen){say('zenith-satori-full',restoreHiddenSpring,[['＊「どうぐに　あきを　つくり','　　また　おいでなされ。」']]);return true;}
+      say('zenith-satori-offer',yes=>{
+        if(s.quest!==quest)return;
+        if(!yes){restoreHiddenSpring();return;}
+        const current=fieldParty(),row=current.find(r=>r.id===chosen.id);
+        if(!row||!pending(row)||row.items.length>=8)return;
+        row.items=[...row.items,name];
+        if(!applyFieldParty(current))return;
+        quest.zenithianClaims=[...api.zenithianClaims(quest),row.id];
+        fieldNotice([row.name+'は',name+'を　てにいれた！'],restoreHiddenSpring);
+      },[{lines:['＊「おぬしは　ふたつの　みちを','　　きわめたようじゃな。']},{lines:[chosen.name+'に　てんくうの','さとりを　さずけよう。','　　うけとるかね？'],choice:true}]);return true;
     }
     function offerDamaSatori(){
       if(!masteryLive())return false;
@@ -4131,7 +4240,25 @@
       if(s.room==='zenithKeep'&&x===hidden?.elderNpc?.x&&y===hidden?.elderNpc?.y){
         say('zenith-elder',null,[['＊「ながい　たびだったろう。','　　ここの　つぼに　あるものは','　　もっていくがよい。」']]);return;
       }
+      if(abyss?.isRoom(s.room)&&x===abyss.actor.x&&y===abyss.actor.y&&s.rotoTitle&&!s.checkpoint){
+        // Refuse a challenge with no usable key for either invulnerable phase.
+        // Held and equipped weapons count; a dead holder or the field reserve does not.
+        const carried=new Set(fieldParty().filter(a=>a.hp>0).flatMap(a=>a.items||[]));
+        if(!carried.has('ひかりのたま')||!['ルビスのけん','ルビスのけん＋','ゆめみのけん'].some(k=>carried.has(k))){
+          const lines=!carried.has('ひかりのたま')?
+            ['　　ひかりのたま　さえも','　　もたぬものに　ようはない。']:
+            ['　　ルビスのけんか　ゆめみのけん。','　　それを　たずさえてくるがよい。'];
+          say('abyss-zoma-unready',null,[['しんゾーマ「それでは　わたしに','　　かつことなど　できぬぞ。'],lines]);return;
+        }
+        say('abyss-zoma-challenge',yes=>{if(yes)startStoryBattle(abyss.fightId);},[
+          ['しんゾーマ「やみは　ほろびぬ。','　　いまの　わたしこそが','　　しんの　だいまおうだ。」'],
+          ['　　あの　まおうのつめあとを','　　きざんだのは　ほかならぬ','　　この　わたしなのだ。'],
+          ['　　この　やみのころもには','　　どんな　ちからも','　　とどかぬぞ！」'],
+          {lines:[...(s.quest.abyssZomaBest?['さいこうきろく　'+fullWidth(s.quest.abyssZomaBest)+'ターン']:[]),'　　わたしに　いどむか？'],choice:true}
+        ]);return;
+      }
       if(s.room==='zenithKeep'&&x===14&&y===7){
+        if(offerZenithianSatori())return;
         say('zenith-welcome',restoreHiddenSpring,[['＊「よくぞ　まいった。','　　ここは　てんかいのしろ。'],['　　きたひがしの　かいだんから','　　なぞのとうへ　ゆけるぞ。']]);return;
       }
       if(openDama()||openVault()||openChurch())return;
@@ -4155,6 +4282,10 @@
       if(s.room==='king'&&!aliahanNight()&&s.dir==='up'&&x===9&&y===4){
         if(!s.flags.audience)audience();
         else if(s.flags.kingFarewell)say('kingReturn',null,[special('kingRetalk',['＊「では　また　あおう！','ああああ　よ！'],{blink:true})]);
+        else if(s.quest.abyssSplitHero)say('abyss-split-king',()=>kingLater(),[
+          ['＊「あの　ゆうしゃのことは','　　わしに　まかせるがよい。'],
+          ['　　かぞくと　へいわに','　　くらせるよう　わしが','　　しっかり　まもるからのう。」']
+        ]);
         else kingLater();
         return;
       }
@@ -4249,6 +4380,14 @@
         bitmap(source('upstairs'));
         say('npc:1466',()=>beginMotherRest(true),aliahanNightText[1466].map(lines=>({lines,blink:true})));
         return;
+      }
+      if(n?.id==='abyss-upper-hero'&&s.quest.abyssSplitHero){
+        splitHeroDir=({up:'down',down:'up',left:'right',right:'left'})[s.dir]||'down';
+        say('abyss-upper-hero-talk',null,[
+          ['＊「こんにちは。','　　あなたは　たびのひと？'],
+          ['　　なぜだか　なつかしい','　　きがします。'],
+          ['　　たたかった　きおくは','　　ないんです。でも　いまは','　　かぞくと　しあわせです。」']
+        ]);return;
       }
       if(n?.id==='motherHome'){residents?.face(n.id,s.dir);motherVisit();return;}
       if(n?.id){
@@ -4972,11 +5111,11 @@
         const disguise=(key)=>key==='coffin'?key:staffForm?.form[1]||key;
         const leadKey=s.quest.crownKing?'r74actor5':disguise((lead?.id!=='hero'||leadSprite!=='hero')&&leadSprite||
           heroLook);
-        if(!hideFallParty&&!airborne()&&!s.aboard&&roster.length>1&&!s.remuolSteps){
+        if(!abyssEpilogueScene&&!hideFallParty&&!airborne()&&!s.aboard&&roster.length>1&&!s.remuolSteps){
           const tail=fieldPartyVisual?.view?.(s,(walk?.n||0)/16,roster)||[];
           people.push(...tail.filter(v=>(!globalThis.DQ3Interiors||globalThis.DQ3Interiors.visible(roofView(),v))&&(!['r161','r47','r48','medalWell'].includes(s.room)||campaign?.actorOnDisplayPlane?.(s.room,v,s.quest,s)!==false)).map(v=>({...v,key:disguise(v.id==='hero'&&v.sprite==='hero'?heroLook:v.sprite),phase:!walk&&s.mode==='walk'?Math.floor(frame/16)&1:v.phase})));
         }
-        if(!hideFallParty&&(!s.remuolSteps||airborne()||s.aboard))people.push({key:airborne()?'ramia:flight':s.aboard?'ship':leadKey,x:px/16,y:py/16,dir:s.dir});
+        if(!abyssEpilogueScene&&!hideFallParty&&(!s.remuolSteps||airborne()||s.aboard))people.push({key:airborne()?'ramia:flight':s.aboard?'ship':leadKey,x:px/16,y:py/16,dir:s.dir});
         people.sort((a,b)=>a.y-b.y);
         const phase=s.room==='upstairs'&&!s.flags.wake&&!sequence?.mx&&!sequence?.my?0:walk?Math.floor((frame+12)/16)%2:Math.floor(frame/16)%2;
         for(const n of people){
@@ -4993,6 +5132,7 @@
                 else sprite('r72actor6',n.dir||'down',phase,x,y);
               }
             }
+            else if(n.key==='zoma-abyss-field')abyss?.fieldSprite(c,x,y);
             else if(n.key==='shinryu-field')tower?.fieldSprite(c,x,y);
             else if(n.key==='dark-dream-field')ice?.drawDream(c,x-7,y-9,30);
             else if(n.key==='grandragon-field')tower?.drawArt(c,globalThis.DQ3GbcMedalArt?.preview(ice.name),x-6,y-7,28);
@@ -5085,7 +5225,7 @@
       endingPlayer?.release();endingPlayer=null;
       innWallet=false;
       dlg=walk=sequence=townCut=battle=guild=registration=shop=stairsCut=restCut=sealCut=itemPanel=fieldPanel=chapterCut=rescuePose=rockMove=innCut=lateCut=olivia=null;mainReveal?.clear();panelReveal?.clear();
-      clearInputs();encounterSampler?.reset();midSampler?.reset();sfcAreaSampler?.reset();frame=menu=elderAge=elderStep=0;elderX=112;elderY=80;elderTarget=null;elderDir='left';
+      abyssEpilogueScene=null;splitHeroDir='down';clearInputs();encounterSampler?.reset();midSampler?.reset();sfcAreaSampler?.reset();frame=menu=elderAge=elderStep=0;elderX=112;elderY=80;elderTarget=null;elderDir='left';
       s={monsterMedals:medals?.restore(),goldenClawsResearch:opt.goldenClawsResearch===true,room:'upstairs',x:4,y:6,dir:'down',mode:'walk',event:null,page:-1,goal:'おかあさんの　はなしをきく',quest:quest?.restore()||{},complete:false,aboard:false,checkpoint:false,visited:['aliahan'],gold:0,casinoCoins:0,hp:15,mp:6,experience:0,items:initialEquipment.slice(),equipment:initialEquipment.slice(),reserveBag:[],vault:{gold:0,items:[]},vaultPending:[],vaultMerchantMigrated:false,condition:null,flags:{},referenceFrame:null};
       if(heroName!=='ああああ'||starters)setGuild({hero:{name:heroName},...(starters?{roster:starters}:{})});
       setScene(maps.upstairs?'upstairs':Object.keys(maps)[0],[4,6],'left');

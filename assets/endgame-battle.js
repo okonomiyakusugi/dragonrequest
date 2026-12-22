@@ -91,7 +91,7 @@ function createModel(cfg){
      if(tag==='breath'&&skillAPI){
       const target=skillAPI.breathTarget(enemy,member,turn,spellRules,add);if(!target)continue;
       const raw=range(lo,hi);
-      suffer(enemy,target,spellRules?.mitigateBreath?.(target,raw,element)??medal?.reduce(target,raw,'breath',element)??raw,guards,'effectDamage');continue;
+      suffer(enemy,target,spellRules?.mitigateBreath?.(target,raw,element,turn)??medal?.reduce(target,raw,'breath',element)??raw,guards,'effectDamage');continue;
      }
      const ward=special?.ward({id:action==='ice'?'mahyado':'ionazun',caster:enemy,target:member,kind:tag,round:turn});
      if(ward?.reflected)add('spell-special',{actor:enemy.id,target:member.id,kind:'reflected'});
@@ -100,7 +100,7 @@ function createModel(cfg){
      const geared=range(lo,hi);
      if(tag==='spell'&&ward?.reflected&&g.DQ3BattleResistance?.resists(target,element,rng)){add('spell-fail',{actor:enemy.id,target:target.id,reason:'resisted'});continue;}
      const raw=tag==='spell'?(g.DQ3BattleSpells?.mitigateMagic?.(target,geared,turn,action==='ice'?'ice':'blast')??medal?.reduce(target,geared,'spell',action==='ice'?'ice':'blast')??geared):geared;
-     const amount=tag==='breath'?spellRules?.mitigateBreath?.(target,raw,element)??medal?.reduce(target,raw,'breath',element)??raw:raw;
+     const amount=tag==='breath'?spellRules?.mitigateBreath?.(target,raw,element,turn)??medal?.reduce(target,raw,'breath',element)??raw:raw;
      suffer(enemy,target,amount,guards,'effectDamage');
     }
    }
