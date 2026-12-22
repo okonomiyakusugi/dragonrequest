@@ -410,7 +410,7 @@
    return globalThis.DQ3OpenPerimeter?.transition(s,tile)||null;
  }
  // Multi-level indoor Rev0A maps hide every other high-three-bit class.
- const mixedDisplayPlanes=new Set(['r29','r95','r52','r54','r161','r47','r48','r219',medalWellId]);
+ const mixedDisplayPlanes=new Set(['r29','r95','r52','r54','r161','r46','r163','r164','r47','r48','r219',medalWellId]);
  function actorOnDisplayPlane(r,actor,q,source){
    if(hidden?.isRoom(r))return hidden.at(r,actor.cellX??Math.round(actor.x),actor.cellY??Math.round(actor.y));
    if(!mixedDisplayPlanes.has(r)||!Number.isInteger(source?.x)||!Number.isInteger(source?.y))return true;

@@ -21,31 +21,30 @@
  function add(key,name,lines,spawn,exit,{course,clerk,cave=false,link=null}={}){
   const w=lines[0].length,h=lines.length;
   if(lines.some(row=>row.length!==w))throw new Error('Pachisi layout width: '+key+' '+lines.map((r,i)=>r.length!==w?i+':'+r.length:'').filter(Boolean).join(','));
-  const pachisi=clerk?Object.freeze({id:'pachisi-attendant'+(course===1?'':course),sprite:'r113actor4',x:clerk[0],y:clerk[1],dir:'down'}):null;
+  const pachisi=clerk?Object.freeze({id:'pachisi-attendant'+(course===1?'':course),sprite:'r113actor4',x:clerk[0],y:clerk[1],dir:clerk[2]||'down'}):null;
   const npcs=pachisi?[pachisi]:[];
   rooms[key]=Object.freeze({npcs,name,w,h,pad:0,spawn,image:'./assets/'+(cave==='rock'?'r47':cave?'r29':'r42')+'-atlas.png'});
   layouts[key]={lines,spawn,exit,link,cave};
   if(course)venues[key]=Object.freeze({course,pachisi});
  }
- // Course 1: long carpeted hall, attendant at the north end, side stations.
- add(id,'かいどうのほこら',[
- '               ',
- '  ############ ',
- '  #bbO.#O.P#   ',
- '  #....#...#   ',
- '  #....CC..#   ',
- '  #....+...#   ',
- '  #....+...#   ',
- '  #....+...#   ',
- '  #....+...#   ',
- '  #....+...#   ',
- '  #....+...#   ',
- '  #....+...#   ',
- '  #....+...#   ',
- '      #+#      ',
- '      #+#      ',
- '               '
- ],[7,11],[7,14],{course:1,clerk:[7,5]});
+ // The SFC foyer's two wings: left runner and basins, one crossing,
+ // a shorter right room. This is just the building, never the board.
+ const foyer=Array.from({length:28},()=>Array(19).fill(' '));
+ for(let y=1;y<=25;y++)for(let x=2;x<=16;x++){
+  if(x>9&&y>=24)continue;
+  foyer[y][x]=y===1||x===2||x===16||x===9&&(y<=10||y>=13)||x>9&&y===23?'#':'.';
+ }
+ for(let y=9;y<=26;y++)for(let x=4;x<=7;x++)foyer[y][x]='+';
+ for(let x=2;x<=9;x++)if(x!==5)foyer[26][x]='#';
+ for(const x of [4,7]){
+  for(let y=4;y<=7;y++)foyer[y][x]=y===4||y===7?'R':'~';
+ }
+ for(const y of [10,15,20,25])for(const x of [3,8])foyer[y][x]='I';
+ for(const y of [3,8,15,21])for(const x of [11,15])foyer[y][x]='I';
+ for(let y=15;y<=21;y++)for(let x=12;x<=14;x++)foyer[y][x]='+';
+ for(let x=12;x<=14;x++)foyer[19][x]='C';
+ for(let y=5;y<=8;y++)for(let x=12;x<=14;x++)foyer[y][x]='+';
+ add(id,'かいどうのほこら',foyer.map(row=>row.join('')),[5,25],[5,26],{course:1,clerk:[13,18,'up']});
  // Course 2: broad, symmetric reception with central runner and pillars.
  add('pachisi2','だい２すごろくば',[
  '                 ',
@@ -250,7 +249,7 @@
  const rock={'#':0x00,'.':0x04,'+':0x12,C:0x0c,P:0x0a,I:0x16,O:0x0c,U:0x0e};
  function draw(ctx,atlas,camx,camy,room=id,claims=[]){
   const z=layouts[room];if(!z)return;
-  const indices=z.cave==='rock'?rock:z.cave?cavern:normal,left=Math.floor(camx/16),top=Math.floor(camy/16);
+  const indices=room===id?{...normal,'.':0x08,'+':0x08,R:0x0b,'~':0x1c}:z.cave==='rock'?rock:z.cave?cavern:normal,left=Math.floor(camx/16),top=Math.floor(camy/16);
   ctx.fillStyle='#000';ctx.fillRect(0,0,256,240);
   for(let y=top;y<=top+15;y++)for(let x=left;x<=left+16;x++){
    const ch=tile(room,x,y),t=rewards[room];
@@ -258,6 +257,19 @@
    const prizeRock=z.cave==='rock'&&!!rewards[room];
    const i=portal?indices.U:prizeRock&&['.','F','B','~'].includes(ch)?0x13:ch==='F'?0x0f:ch==='B'?0x0c:indices[ch];if(i===undefined)continue;
    ctx.drawImage(atlas,0,i*16,16,16,x*16-camx,y*16-camy,16,16);
+   if(room===id&&ch==='+'){
+    // Carry a single rug border along adjoining cells instead of tiling
+    // separate mats; gaps at the side are real passable floor.
+    const px=x*16-camx,py=y*16-camy;
+    ctx.fillStyle='#881044';ctx.fillRect(px,py,16,16);
+    ctx.fillStyle='#a82448';
+    for(let j=1;j<16;j+=4)for(let k=(j&4)?1:3;k<16;k+=4)ctx.fillRect(px+k,py+j,1,1);
+    ctx.fillStyle='#ec844c';
+    if(tile(room,x-1,y)!=='+')ctx.fillRect(px,py,2,16);
+    if(tile(room,x+1,y)!=='+')ctx.fillRect(px+14,py,2,16);
+    if(tile(room,x,y-1)!=='+')ctx.fillRect(px,py,16,2);
+    if(tile(room,x,y+1)!=='+')ctx.fillRect(px,py+14,16,2);
+   }
    if(prizeRock){
     const px=x*16-camx,py=y*16-camy;
     const rect=(color,a,b,w,h)=>{ctx.fillStyle=color;ctx.fillRect(px+a,py+b,w,h);};

@@ -363,6 +363,11 @@
         const c=purple.actors.find(a=>a.slot===v.slot);
         return c?{...v,x:c.x,y:c.y,dir:c.facing,sprite:s.room+'actor'+c.type,turn:false,wander:false}:v;
       });
+      // Rev0A has the same resident positions before and after the powder.
+      // Their dialogues identify the lone awake elder in the west house.
+      if(!(s.quest.f60b7&4)&&['r11','r120'].includes(s.room))
+        base=base.map(n=>({...n,sleeping:true}));
+      if(s.room==='r119')base=base.map(n=>n.slot===0?{...n,wander:true,bounds:[2,1,6,4]}:n);
       const edit=globalThis.DQ3LowerRoute?.actorEdits(s.room,s.quest);
       if(edit&&s.room==='r35')base=base.map(a=>a.slot===0?{...a,id:'queen-egg',sprite:'r35actor7',turn:false,wander:false}:a);
       // The Sun Stone passage depends on this guard taking real steps.
@@ -5862,7 +5867,7 @@
           heroLook);
         if(!abyssEpilogueScene&&!hideFallParty&&!airborne()&&!s.aboard&&!boatTransit&&roster.length>1&&!s.remuolSteps){
           const tail=fieldPartyVisual?.view?.(s,(walk?.n||0)/16,roster)||[];
-          people.push(...tail.filter(v=>(!globalThis.DQ3Interiors||globalThis.DQ3Interiors.visible(roofView(),v))&&(!['r161','r47','r48','r219','medalWell'].includes(s.room)||campaign?.actorOnDisplayPlane?.(s.room,v,s.quest,s)!==false)).map(v=>({...v,key:disguise(v.id==='hero'&&v.sprite==='hero'?heroLook:v.sprite),phase:!walk&&s.mode==='walk'?Math.floor(frame/16)&1:v.phase})));
+          people.push(...tail.filter(v=>(!globalThis.DQ3Interiors||globalThis.DQ3Interiors.visible(roofView(),v))&&(!['r161','r46','r163','r164','r47','r48','r219','medalWell'].includes(s.room)||campaign?.actorOnDisplayPlane?.(s.room,v,s.quest,s)!==false)).map(v=>({...v,key:disguise(v.id==='hero'&&v.sprite==='hero'?heroLook:v.sprite),phase:!walk&&s.mode==='walk'?Math.floor(frame/16)&1:v.phase})));
         }
         if(boatTransit&&!s.remuolSteps)people.push(...boatTransitActors().map(v=>({...v,key:disguise(v.id==='hero'&&v.sprite==='hero'?heroLook:v.sprite)})));
         if(!abyssEpilogueScene&&!hideFallParty&&(!s.remuolSteps||airborne()||s.aboard))people.push({key:airborne()?'ramia:flight':s.aboard&&!walk?.boatExit?'ship':leadKey,x:px/16,y:py/16,dir:s.dir});
@@ -5891,7 +5896,7 @@
             else if(n.key==='field-rescue-slime')globalThis.DQ3FieldRescue.draw(c,x,y);
             else if(n.key.startsWith('ramia:'))globalThis.DQ3RamiaArt?.draw(c,n.key.slice(6),n.dir||'down',n.phase??phase,x,y);
             else if(n.key==='ghostShip')globalThis.DQ3Boat?.draw(c,'down',phase,x,y,['','#d8dcfa','#f6f6ff','#6a5293']);
-            else sprite(n.key,n.dir||'down',n.phase??phase,x,y);
+            else sprite(n.key,n.dir||'down',n.sleeping?0:n.phase??phase,x,y);
           }
         }
         c.fillStyle='#000';c.fillRect(0,0,8,240);
