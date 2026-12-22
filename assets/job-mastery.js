@@ -76,10 +76,10 @@ const perks=Object.freeze({
  warrior:{attack:10},fighter:{agility:10},mage:{magic:20},cleric:{healing:20},
  merchant:{luck:15},jester:{luck:20},dancer:{agility:10},'monster-wrangler':{breath:10},thief:{agility:10},
  'battle-master':{attack:10,critical:5},armamentalist:{magic:10},paladin:{defense:10,death:30},
- sage:{mp:20},ranger:{defense:10},superstar:{healing:10},dragon:{breath:20},
+ sage:{mp:20,dual:1},ranger:{defense:10},superstar:{healing:10},dragon:{breath:20},
  'liquid-metal':{metal:100}
 });
-const perkLabels={attack:'こうげきカ',defense:'しゅびカ',agility:'すばやさ',luck:'うんのよさ',magic:'まりょく',healing:'かいふく',breath:'いきのいりょく',mp:'じゅもんＭＰ',critical:'かいしんついか',death:'そくしたいせい',metal:'ぞくせいたいせい'};
+const perkLabels={attack:'こうげきカ',defense:'しゅびカ',agility:'すばやさ',luck:'うんのよさ',magic:'まりょく',healing:'かいふく',breath:'いきのいりょく',mp:'じゅもんＭＰ',critical:'かいしんついか',death:'そくしたいせい',metal:'ぞくせいたいせい',dual:'れんぞくじゅもん'};
 function perkValues(actor){
  const out={};
  if(!actor||actor.side==='enemy')return out;

@@ -267,7 +267,7 @@ function cast(input={}){
   if(stat&&delta){notify('spell-buff',u,{stat,amount:delta,delta});affected.push(u.id);}
  }
  if(!affected.length&&!notifiedFailure&&rows.every(v=>!v?.resistances?.[s.element]))notify('spell-fail',null,{reason:'no-effect'});
- if(!fromItem&&args.linkEcho!==echoToken&&eff!=='allMpDamage'&&(eff.includes('Damage')||eff==='heal'||eff==='fullHeal')&&globalThis.DQ3_LINK_SUPPORT?.extraSpell(caster,args.round??1)){
+ if(!fromItem&&!args.noLinkEcho&&args.linkEcho!==echoToken&&eff!=='allMpDamage'&&(eff.includes('Damage')||eff==='heal'||eff==='fullHeal')&&globalThis.DQ3_LINK_SUPPORT?.extraSpell(caster,args.round??1)){
   const again=cast({...args,linkEcho:echoToken,emit:(type,x)=>{if(type!=='spell-no-target')emit(type,x);}});
   affected.push(...(again.affected??[]));
  }

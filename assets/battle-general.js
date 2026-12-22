@@ -297,7 +297,7 @@ function validateLinks(commands,actors,turn,special){
  for(const c of commands)if(c?.type==='linkWait'&&!used.has(c.actor))throw new TypeError('Unpaired link command');
 }
 const beastActive=(actor,turn)=>(actor.battleBeastFrom??Infinity)<=turn&&(actor.battleBeastUntil??0)>=turn;
-const beastActionCount=(actor,cmd,turn)=>(beastActive(actor,turn)||g.DQ3_LINK_SUPPORT?.active(actor,'beast',turn))&&['attack','spell','skill'].includes(cmd.type)&&cmd.skill!=='beast-mode'&&!isLink(cmd)&&!(cmd.type==='spell'&&g.DQ3_LINK_SUPPORT?.extraSpell(actor,turn))?2:1;
+const beastActionCount=(actor,cmd,turn)=>cmd.secondSpell?1:(beastActive(actor,turn)||g.DQ3_LINK_SUPPORT?.active(actor,'beast',turn))&&['attack','spell','skill'].includes(cmd.type)&&cmd.skill!=='beast-mode'&&!isLink(cmd)&&!(cmd.type==='spell'&&g.DQ3_LINK_SUPPORT?.extraSpell(actor,turn))?2:1;
 const initiativeActor=(actor,turn)=>{
  if(!beastActive(actor,turn)&&!actor.linkSupport)return actor;
  return {...actor,agility:Math.max(beastActive(actor,turn)?Math.min(255,Math.floor((actor.agility||0)*1.5)):0,g.DQ3_LINK_SUPPORT?.speed(actor,turn)??actor.agility)};
@@ -1222,7 +1222,7 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>a.items?.[i]==='ゆめみのけん
    if(healed.length)add('dream-mend',{actor:c.id,healed});
  }
  function spellInput(caster,c){
-   return {caster,spellId:c.spell,targetId:c.target,groupId:c.group,party,groups,rng:rnd,emit:add,round:turn,allowBattleReturn:cfg.allowBattleReturn===true};
+   return {caster,spellId:c.spell,targetId:c.target,groupId:c.group,party,groups,rng:rnd,emit:add,round:turn,noLinkEcho:c.noLinkEcho,allowBattleReturn:cfg.allowBattleReturn===true};
  }
  function itemInput(actor,c){
    return {actor,itemSlot:c.item,targetId:c.target,party,groups,groupId:c.group,encounterId:cfg.encounterId,equip:c.itemEquip===true,rng:rnd,emit:add,round:turn,allowBattleReturn:cfg.allowBattleReturn===true};
@@ -1345,7 +1345,7 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>a.items?.[i]==='ゆめみのけん
      }
      if(c?.type==='dragon'&&special?.dragon(actor,turn))continue;
      if(c?.type==='spell'&&spellRules){
-       const validation=spellRules.validate(spellInput(actor,c));
+       const validation=g.DQ3DualCast?.validate(actor,c,(a,v)=>spellRules.validate(spellInput(a,v)))??spellRules.validate(spellInput(actor,c));
        if(!validation?.ok)throw new TypeError('Invalid spell or target for '+actor.id);
        if(c.group&&['enemyGroup','group','enemy'].includes(validation.spell?.target))enemySpells.add(actor.id);
      }else if(c?.type==='item'&&itemRules){
@@ -1403,6 +1403,12 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>a.items?.[i]==='ゆめみのけん
        }
        if(op.type==='defend'){add('defend',{actor:c.id});continue;}
        if(op.type==='spell'){
+        if(op.secondSpell){
+         const out=g.DQ3DualCast.play(c,op,groups,(a,v)=>spellRules.validate(spellInput(a,v)),(a,v)=>spellRules.cast(spellInput(a,v)),a=>!special?.immune(a,turn),{rng:rnd,emit:add,round:turn});
+         if(out?.departure==='rura'){departure='rura';phase='escaped';return state();}
+         if(out?.interruptRound)break actions;
+         continue;
+        }
         let spellOp=op;
         if(enemySpells.has(c.id)){
          const group=groupWithTargets(op.group);
