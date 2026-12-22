@@ -3273,23 +3273,29 @@
           if(stage==='owner'&&member){
             const why=globalThis.DQ3FieldSpells?.whyUnavailable?.(member),spellRows=spells(member),skillRows=skills(member);
             const skillOnly=!spellRows.length&&skillRows.length>0&&member.hp>0&&!['dead','paralyzed','confused'].includes(member.condition);
-            if(why&&!skillOnly)fieldNotice(why);
-            else if(!spellRows.length&&!skillRows.length)fieldNotice([member.name+'は　いどうちゅうの','じゅもんを　おぼえていない。']);
-            else{stage='list';book=spellRows.length?'spells':'skills';choice=0;}
+            if(why&&!skillOnly){sound('dialogue-confirm');fieldNotice(why);}
+            else if(!spellRows.length&&!skillRows.length){sound('dialogue-confirm');fieldNotice([member.name+'は　いどうちゅうの','じゅもんを　おぼえていない。']);}
+            else{sound('confirm');stage='list';book=spellRows.length?'spells':'skills';choice=0;}
           }else if(stage==='list'&&ss[choice]){
-            if(book==='skills'){sound('confirm');castJobFieldSkill(ss[choice].id,member.id);return;}
+            // Accepted A presses get exactly one decision cue. Use the
+            // native confirmation pulse on a separate voice path if a
+            // spell message follows, so its first letter cannot cut it off.
+            if(book==='skills'){sound('dialogue-confirm');castJobFieldSkill(ss[choice].id,member.id);return;}
             const spell=ss[choice], context=spellContext();
-            if(member.mp<globalThis.DQ3FieldSpells.mpCost(spell,context,member)){fieldNotice(['ＭＰが　たりない！']);return;}
+            if(member.mp<globalThis.DQ3FieldSpells.mpCost(spell,context,member)){sound('dialogue-confirm');fieldNotice(['ＭＰが　たりない！']);return;}
             if(spell.target==='destination'){
-              if(context.returnBlockedText){fieldNotice([context.returnBlockedText]);return;}
+              if(context.returnBlockedText){sound('dialogue-confirm');fieldNotice([context.returnBlockedText]);return;}
               if((context.canReturn||context.blockedReturnSpends)&&context.returnDestinations.length){
-                ds=context.returnDestinations;stage='destination';targ=0;
-              }else fieldNotice(['いまは　いけるところが　ない。']);
+                sound('confirm');ds=context.returnDestinations;stage='destination';targ=0;
+              }else{sound('dialogue-confirm');fieldNotice(['いまは　いけるところが　ない。']);}
             }
-            else if(['ally','member','single','living','dead','single-ally'].includes(ss[choice].target)){stage='target';targ=0;}
-            else castFieldSpell(rows[owner].id,ss[choice].id);
-          }else if(stage==='target')castFieldSpell(rows[owner].id,ss[choice].id,rows[targ].id);
-          else if(stage==='destination'&&ds[targ])castFieldSpell(rows[owner].id,ss[choice].id,ds[targ].id);
+            else if(['ally','member','single','living','dead','single-ally'].includes(ss[choice].target)){sound('confirm');stage='target';targ=0;}
+            else{sound('dialogue-confirm');castFieldSpell(rows[owner].id,ss[choice].id);}
+          }else if(stage==='target'&&member&&ss[choice]&&rows[targ]){
+            sound('dialogue-confirm');castFieldSpell(member.id,ss[choice].id,rows[targ].id);
+          }else if(stage==='destination'&&member&&ss[choice]&&ds[targ]){
+            sound('dialogue-confirm');castFieldSpell(member.id,ss[choice].id,ds[targ].id);
+          }
         }
         emit();
       }
