@@ -215,7 +215,7 @@ function create(cfg={}){
      t(active.rank>=8?'さいこうランク':active.nextWins==null?'つぎ：－':'つぎまで：'+fmt(active.nextWins,5),48,184);
     }
    }else if(phase==='resistance'){
-    if(a.job!=='liquid-metal'&&g.DQ3MedalCombat?.masteredMetal(a))t('ひきつぎ',104,48);
+    if(g.DQ3MedalCombat?.masteredMetal(a))star(ctx,81,48,true);
     t(v.caption,48,64);
     t('ごうけい',128,72);t('そうび',176,72);
     v.rows.forEach(({label,total,bonus},i)=>{
