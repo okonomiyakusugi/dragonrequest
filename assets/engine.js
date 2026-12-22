@@ -3818,6 +3818,8 @@
       if(applyFieldParty(party))fieldNotice(['いずみの　ちからで','ＨＰとＭＰが　かいふくした！'],null,'fc-spell-cast');
     }
     function hiddenSearch(){
+      const bookHint=bookshop?.hintAt(s);
+      if(bookHint){say('isis-old-spellbook',null,bookHint);return true;}
       if(hidden?.isEntrance(s)&&!comparisonOnly&&!debugSession){
         const dest=hidden.atEntry();
         say('hidden-passage',()=>stairScene(dest.room,dest.pos,dest.dir,dest.frames),[['ひかりの　なかに','かくしつうろが　あらわれた！']]);

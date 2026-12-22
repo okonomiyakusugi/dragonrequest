@@ -76,6 +76,7 @@ function create(cfg={}){
  const itemModule=!cfg.createModel&&['list','targets','validate','use'].every(k=>typeof cfg.rules?.items?.[k]==='function')?cfg.rules.items:null;
  const itemCommand=cfg.createModel?cfg.itemCommand:(itemModule?(({actor})=>itemModule.list(actor,{groups:model.state().groups,encounterId:e.id})):cfg.itemCommand);
  let age=0, phase='appearance',cursor=0, target=0, actor=0, pending=[], messages=[], box=null, action=0, choiceItems=[], choiceSpells=[], spellRow=0, noSpellMp=0, itemRow=0,itemAction=0,spellHeader=false,spellEnemyTarget=false,spellTargetHeader=false,abilitySide='spell';
+ let dualFirst=null,dualMode=false,dualFirstRow=0,dualFirstTarget=0,dualFirstSides=false,dualFirstHadTarget=false;
  let ledgerCache=null,growthIndex=0,growthLog=[];const levelMusicFrames=136;
  const shownGrowthLevels=new Map();
  function appendGrowth(row){
@@ -89,7 +90,7 @@ function create(cfg={}){
  const visibleGroups=(s=model.state())=>s.groups.filter(gr=>gr.remaining>0);
  const active=(s=model.state())=>s.party.filter(u=>u.hp>0&&(cfg.rules?.spells?.special?.manual(u,[...s.party,...s.groups.flatMap(gr=>gr.members)],s.turn)??true));
  const who=id=>subjects[id]||'？';
- const spellbook=(s)=>spellCommand?.({party:s.party,actor:active(s)[actor],state:s})?.filter(v=>v&&(typeof v.id==='string'||Number.isInteger(v.id))&&typeof (v.label??v.name)==='string')??[];
+ const spellbook=(s,mp)=>spellCommand?.({party:s.party,actor:mp==null?active(s)[actor]:{...active(s)[actor],mp},state:s})?.filter(v=>v&&(typeof v.id==='string'||Number.isInteger(v.id))&&typeof (v.label??v.name)==='string')??[];
  const standardCommands=s=>spellCommand&&spellbook(s).length
   ?['attack','spell',actor===0?'escape':'defend','item']:actor===0?baseCommands:['attack','defend','item'];
  const coverTargets=(s=model.state())=>s.party.filter(u=>u.hp>0&&u.id!==active(s)[actor]?.id);
@@ -131,6 +132,28 @@ function create(cfg={}){
  const itemView=()=>['items','itemTarget','itemAction','itemGroup'].includes(phase);
  const weaponGroups=(s=model.state())=>itemAction===1||choiceItems[itemRow]?.unrestrictedGroup?visibleGroups(s):(itemModule??cfg.rules?.items)?.toolGroups?.(s.groups,e.id)??[];
  const spellView=()=>['spells','spellTarget'].includes(phase);
+ const dualAPI=()=>g.DQ3DualCast;
+ const startSpell=(dual)=>{
+   dualMode=dual;dualFirst=null;dualFirstRow=dualFirstTarget=0;dualFirstHadTarget=false;
+   const s=model.state();choiceSpells=spellbook(s).filter(x=>!dual||dualAPI()?.allowed(x.id));
+   if(choiceSpells.length){phase='spells';target=age=spellRow=noSpellMp=0;spellHeader=false;}
+ };
+ function chooseSpell(group,spell,targetId){
+   const selected=choiceSpells[spellRow];
+   const cmd={spell,group,target:targetId};
+   if(!dualMode){record('spell',group,spell,targetId);return;}
+   if(!dualFirst){
+    dualFirst={...cmd,mp:selected.mp};dualFirstRow=spellRow;dualFirstTarget=target;dualFirstSides=spellEnemyTarget;
+    dualFirstHadTarget=phase==='spellTarget';
+    const s=model.state(),member=active(s)[actor];
+    choiceSpells=spellbook(s,Math.max(0,member.mp-selected.mp)).filter(x=>dualAPI()?.allowed(x.id));
+    phase='spells';spellRow=target=age=noSpellMp=0;spellHeader=spellEnemyTarget=spellTargetHeader=false;
+   }else{
+    const {mp,...first}=dualFirst;
+    record('spell',first.group,first.spell,first.target,false,null,null,null,cmd);
+    dualFirst=null;dualMode=false;
+   }
+ }
  const SPELL_ROWS=4,SPELL_COLS=2,SPELL_PAGE=SPELL_ROWS*SPELL_COLS;
  const pageIndex=row=>Math.floor(row/SPELL_PAGE);
  const pageStart=row=>pageIndex(row)*SPELL_PAGE;
@@ -160,7 +183,7 @@ function create(cfg={}){
  }
  const announce=id=>{if(id)cfg.onSound?.(id);};
  const acknowledge=()=>{phase='done';model.acknowledge();};
- const choose=()=>{phase='command';cursor=target=actor=age=spellRow=noSpellMp=0;spellHeader=skillHeader=false;skillRow=0;abilitySide='spell';pending=[];};
+ const choose=()=>{phase='command';cursor=target=actor=age=spellRow=noSpellMp=0;spellHeader=skillHeader=false;skillRow=0;abilitySide='spell';dualMode=false;dualFirst=null;pending=[];};
  const advance=()=>{action++;age=0;if(action>=messages.length){box=null;
    const s=model.state();
    if(s.phase==='command'&&model.canAutoRound?.()){
@@ -196,7 +219,7 @@ function create(cfg={}){
    const all=row.id==='madante'||row.id==='sacrifice-dance';
    const current=active(s)[actor]?.mp;
    const hint=(spell?spellHints:skillHints)[row.id];
-   return {mp:[all&&Number.isInteger(current)?current:row.mp],all,...(hint?{hint}:{})};
+   return {mp:[all&&Number.isInteger(current)?current:dualMode?(dualFirst?.mp??0)+row.mp:row.mp],all,...(spell&&dualMode?{hint:'れんぞく'+(dualFirst?'２':'１')}:(hint?{hint}:{}))};
  };
  function state(){
    const s=model.state(),ledger=ledgerFor(s),abilityCost=mpCostView(s);return {...s,party:showGrowth(HUD?.enrich(s.party,p)??s.party),modelPhase:s.phase,phase,age,cursor,target,actor,
@@ -205,7 +228,7 @@ function create(cfg={}){
      ...(phase==='itemTarget'?{itemTargets:itemTargets(s).map(v=>({id:v.id,label:v.name}))}:{}),
      ...((skills||hd)&&phase==='runMenu'?{runOptions:['にげる']}:{}),
      ...(skillView()?{skillRow,skillHeader,skillPage:pageIndex(skillRow),skillOptions:phase==='skills'?skillRows(s).map(v=>confirmedName(v.label)):phase==='hdTarget'?hdTargets(s).map(v=>v.name):phase==='linkPartner'?currentLinkPartners(s).map(v=>v.name):phase==='hdNoMp'?['ＭＰがたりない']:phase==='hdNoGold'?['ゴールドがたりない']:coverTargets(s).map(v=>v.name)}:{}),
-     ...(spellCommand||skills||hd||fighterEnabled?{commandOptions:commands(s).map(v=>caption[v]),...((skills||hd||fighterEnabled)?{commandLabels:commands(s).map(v=>abilityLabel(s,v)),canRun:canRun()}: {}),...(spellView()?{spellChoices:choiceSpells.map(v=>({...v})),spellRow,spellHeader,spellPage:Math.floor(spellRow/SPELL_PAGE),noSpellMp:!!noSpellMp}:{}),...(phase==='spellTarget'?{spellTargets:spellTargets(s).map(a=>({id:a.id,label:a.name})),...(hasSpellTargetSides()?{spellTargetHeader,spellEnemyTarget}:{})}:{} )}:{}),
+     ...(spellCommand||skills||hd||fighterEnabled?{commandOptions:commands(s).map(v=>caption[v]),...((skills||hd||fighterEnabled)?{commandLabels:commands(s).map(v=>abilityLabel(s,v)),canRun:canRun()}: {}),...(spellView()?{spellChoices:choiceSpells.map(v=>({...v})),spellRow,spellHeader,spellPage:Math.floor(spellRow/SPELL_PAGE),noSpellMp:!!noSpellMp,dualMode,dualStep:dualMode?(dualFirst?2:1):0,dualFirst:dualFirst?{...dualFirst}:null}:{}),...(phase==='spellTarget'?{spellTargets:spellTargets(s).map(a=>({id:a.id,label:a.name})),...(hasSpellTargetSides()?{spellTargetHeader,spellEnemyTarget}:{})}:{} )}:{}),
      encounter:e.id,evidence:e.evidence,step:e.step??null,
      ...(ledger?{rewardLedger:ledger}:{}),
      ...(phase==='dropText'?{dropPage,dropLines:dropCopy(ledger.drop)[dropPage]}:{}),...(phase==='medalText'?{medalPage,medalLines:medalLines()}:{}),...(phase==='levelUp'?{levelUp:growthLog.at(-1),levelUpLines:growthLog.slice(-3),levelUpIndex:growthIndex}:{}),
@@ -394,8 +417,8 @@ function create(cfg={}){
    }
    return out;
  }
- function record(c,group,item,abilityTarget,itemEquip=false,partner=null,partner2=null,partner3=null){
-   const s=model.state(), a=active(s);pending.push({actor:a[actor].id,type:c,group,...(c==='item'?{item,target:abilityTarget,...(itemEquip?{itemEquip:true}:{})}:c==='spell'?{spell:item,target:abilityTarget}:c==='cover'?{target:abilityTarget}:c==='skill'?{skill:item,target:abilityTarget,...(partner?{partner}:{}),...(partner2?{partner2}:{}),...(partner3?{partner3}:{})}:{})});
+ function record(c,group,item,abilityTarget,itemEquip=false,partner=null,partner2=null,partner3=null,secondSpell=null){
+   const s=model.state(), a=active(s);pending.push({actor:a[actor].id,type:c,group,...(c==='item'?{item,target:abilityTarget,...(itemEquip?{itemEquip:true}:{})}:c==='spell'?{spell:item,target:abilityTarget,...(secondSpell?{secondSpell}:{})}:c==='cover'?{target:abilityTarget}:c==='skill'?{skill:item,target:abilityTarget,...(partner?{partner}:{}),...(partner2?{partner2}:{}),...(partner3?{partner3}:{})}:{})});
    if(c==='escape'){
      // Solo case verified; party escape commits the round provisionally.
      for(let i=actor+1;i<a.length;i++)if(!reserved(a[i].id))pending.push({actor:a[i].id,type:'defend'});
@@ -430,6 +453,9 @@ function create(cfg={}){
    }
    if(phase==='command'){
      const view=model.state(),choices=commands(view);
+     if(k==='left'&&choices[cursor]==='spell'&&dualAPI()?.eligible(active(view)[actor])&&spellbook(view).some(v=>dualAPI().allowed(v.id))){
+       startSpell(true);age=0;return state();
+     }
      if(k==='left'&&canRun()){phase='runMenu';age=0;return state();}
      if(k==='right'&&dualAbility(view)&&['spell','skill'].includes(choices[cursor])){
        abilitySide=choices[cursor]==='spell'?'skill':'spell';age=0;return state();
@@ -442,8 +468,7 @@ function create(cfg={}){
        else if(selected==='defend')record('defend');
        else if(selected==='skill'){phase='skills';skillRow=target=age=0;skillHeader=false;}
        else if(selected==='spell'){
-         choiceSpells=spellbook(model.state());
-         if(choiceSpells.length){phase='spells';target=age=spellRow=noSpellMp=0;spellHeader=false;}
+         startSpell(false);
        }else if(selected==='item'){
          const s=model.state(),a=active(s)[actor];
          choiceItems=itemCommand?.({party:s.party,actor:a,state:s})?.filter(v=>v&&typeof v.label==='string'&&(typeof v.id==='string'||Number.isInteger(v.id)))??[];
@@ -503,7 +528,12 @@ function create(cfg={}){
    }else if(phase==='spells'){
      if(k==='b'){
        if(noSpellMp){noSpellMp=0;age=0;return state();}
-       phase='command';age=noSpellMp=0;return state();
+       if(dualMode&&dualFirst){
+         dualFirst=null;choiceSpells=spellbook(model.state()).filter(x=>dualAPI()?.allowed(x.id));
+         spellRow=dualFirstRow;target=dualFirstTarget;spellHeader=false;spellEnemyTarget=dualFirstSides;spellTargetHeader=false;
+         phase=dualFirstHadTarget?'spellTarget':'spells';age=noSpellMp=0;return state();
+       }
+       dualMode=false;dualFirst=null;phase='command';age=noSpellMp=0;return state();
      }
      [spellRow,spellHeader]=moveList(k,spellRow,spellHeader,choiceSpells.length);
      if(['up','down','left','right'].includes(k))noSpellMp=0;
@@ -512,7 +542,7 @@ function create(cfg={}){
        const sel=choiceSpells[spellRow];
        if(!sel||sel.enabled===false){noSpellMp=42;return state();}
        if(['enemyGroup','group','enemy','member','ally'].includes(sel.target)){phase='spellTarget';target=age=0;spellEnemyTarget=spellTargetHeader=false;}
-       else if(['self','party','allEnemies'].includes(sel.target))record('spell',undefined,sel.id);
+       else if(['self','party','allEnemies'].includes(sel.target))chooseSpell(undefined,sel.id);
      }
    }else if(phase==='spellTarget'){
      if(k==='b'){phase='spells';age=0;spellEnemyTarget=spellTargetHeader=false;}
@@ -525,8 +555,8 @@ function create(cfg={}){
        if(spellTargetHeader){spellEnemyTarget=!spellEnemyTarget;spellTargetHeader=false;target=age=0;return state();}
        const sel=choiceSpells[spellRow],to=spellTargets(model.state())[target];
        if(!to)return state();
-       if(allySpellTarget())record('spell',undefined,sel.id,to.id);
-       else record('spell',to.id,sel.id);
+       if(allySpellTarget())chooseSpell(undefined,sel.id,to.id);
+       else chooseSpell(to.id,sel.id);
      }
    }else if(phase==='items'){
      if(k==='b'){phase='command';age=0;}

@@ -94,7 +94,7 @@ function create(cfg={}){
   const resistance=g.DQ3MedalCombat?.resistancePages(a)??[];
   resistance.forEach((v,i)=>detailPages.push({type:'resistance',title:'たいせい',...v,i,total:resistance.length}));
   if(masteryEnabled){
-   const totals=g.DQ3JobMastery?.perkRows(a)??[];
+   const totals=(g.DQ3JobMastery?.perkRows(a)??[]).filter(p=>p.id!=='dual');
    const perkPages=groups(totals,7);
    perkPages.forEach((rows,i)=>detailPages.push({type:'perks',title:'マスターとくてん',rows,i,total:perkPages.length}));
    const pages=groups(mastery(p),6);
@@ -218,7 +218,7 @@ function create(cfg={}){
     if(active&&!active.unknown){
      t('しょうり：'+fmt(active.wins,5),48,168);
      t(active.rank>=8?'さいこうランク':active.nextWins==null?'つぎ：－':'つぎまで：'+fmt(active.nextWins,5),48,184);
-     const perk=g.DQ3JobMastery?.jobPerkRows(active.job)||[];
+     const perk=(g.DQ3JobMastery?.jobPerkRows(active.job)||[]).filter(p=>p.id!=='dual');
      const brief={attack:'こうげき',defense:'しゅび',critical:'かいしん',death:'そくし',agility:'すばやさ',luck:'うん',magic:'まりょく',healing:'かいふく',breath:'いき',mp:'ＭＰ',metal:'ぞくせい'};
      if(perk.length)t(perk.map(p=>brief[p.id]+(p.minus?'－':'＋')+fmt(p.value,1)+'%').join(' '),48,196);
 
