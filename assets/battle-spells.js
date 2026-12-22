@@ -186,7 +186,7 @@ function cast(input={}){
     ??globalThis.DQ3BattleResistance?.resists(u,s.element,rng,s.id)
     ??(s.id==='manusa'?(caster.side==='enemy'&&u.side==='party'?manusaPartyResists(u,rng):u.side==='enemy'&&!bossProtection?manusaFoeResists(u,rng):undefined):undefined)
     ??(bossProtection||(extra?.resists(u,s,rng)??resists(u,s.element,rng)));
-  if(s.element&&eff!=='cure'&&(resisted()||globalThis.DQ3MedalCombat?.protects(u,s.element,rng))){notify('spell-fail',u,{reason:'resisted'});notifiedFailure=true;continue;}
+  if(s.element&&eff!=='cure'&&(resisted()||s.element!=='death'&&globalThis.DQ3MedalCombat?.protects(u,s.element,rng))){notify('spell-fail',u,{reason:'resisted'});notifiedFailure=true;continue;}
   if((u.battleLinkDampen??0)>=(args.round??1)&&['attackUp','agilityUp','defenseUp','breathWard','magicWard'].includes(eff)){
     notify('spell-fail',u,{reason:'dampened'});notifiedFailure=true;continue;
   }
@@ -300,6 +300,7 @@ function confusedTarget(actor,same,other,rng=Math.random){
 function blindMiss(actor,rng){return actor.blinded===true&&Math.floor(roll(rng)*256)<160;}
 function mitigateBreath(target,damage,element){
  if(target?.side==='enemy')damage=globalThis.DQ3BattleResistance?.scale(target,element,damage,'breath')??damage;
+ if(globalThis.DQ3MedalCombat?.masteredMetal(target))return 0;
  if(target?.battleBreathWard)return Math.floor(damage*2/3);
  return globalThis.DQ3MedalCombat?.reduce(target,damage,'breath',element)??damage;
 }

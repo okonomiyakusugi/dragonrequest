@@ -97,13 +97,13 @@ function prepare(e,base){
      t.hp=0;t.condition='dead';emit('spell-death',{...meta,target:t.id,remainingHp:0,status:'dead',lines:[t.name+'は　しんでしまった！']});emit('knockout',{actor:t.id,spell});
     }else{t.battleSleep=3;emit('spell-status',{...meta,target:t.id,condition:'sleep',status:'sleep'});}
    }else if(spell==='mahoutora'){
-    const amount=Math.min(t.mp||0,5+((6*byte(rng))>>8));
+    const amount=g.DQ3MedalCombat?.protects(t,'mpDrain',rng)?0:Math.min(t.mp||0,5+((6*byte(rng))>>8));
     if(!amount){emit('spell-fail',{...meta,target:t.id,reason:'resisted'});continue;}
     t.mp-=amount;const cap=caster.maxMp??10,before=caster.mp;caster.mp=Math.min(cap,caster.mp+amount);
     emit('spell-drain-mp',{...meta,target:t.id,amount,gained:caster.mp-before,remainingMp:t.mp,casterMp:caster.mp});
    }else {
     const rolled=52+((10*byte(rng))>>8);
-    let damage=g.DQ3MedalCombat?.reduce(t,rolled,'spell','fire')??rolled;
+    let damage=g.DQ3BattleSpells?.mitigateMagic(t,rolled,round??1,'fire')??rolled;
     if(guardedTargets?.has(t.id))damage>>=1;
     t.hp=Math.max(0,t.hp-damage);
     emit('spell-damage',{...meta,target:t.id,amount:damage,damage,remainingHp:t.hp,lines:[t.name+'は　'+String(damage).replace(/[0-9]/g,n=>'０１２３４５６７８９'[+n])+'のダメージをうけた！！']});

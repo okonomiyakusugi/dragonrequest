@@ -71,7 +71,7 @@ function create(cfg={}){
  let phase='closed',cursor=0,member=0,chosen=[],error='',onlyHero=false;
  let detailPages=[],page=-1,masteryRow=0;
  const noticePage=()=>detailPages[page];
- const reading=()=>['detail','spells','skills','mastery','growth'].includes(phase);
+ const reading=()=>['detail','spells','skills','mastery','growth','resistance'].includes(phase);
  const groups=(rows,size)=>Array.from({length:Math.max(1,Math.ceil(rows.length/size))},(_,i)=>rows.slice(i*size,(i+1)*size));
  const known=(fn,id)=>{const rows=fn?.(id);return Array.isArray(rows)?rows.filter(s=>typeof s==='string'&&s.trim()):[];};
  function prepare(p){
@@ -89,6 +89,8 @@ function create(cfg={}){
    const ranks=books.displayRanks(a.job,rates);
    detailPages.push({type:'growth',title:'せいちょう',rows:books.labels.map((label,i)=>({label,stars:ranks[i],bonus:rates?.[i]??0})),remark:books.temperament(ranks),i:0,total:1});
   }
+  const resistance=g.DQ3MedalCombat?.resistancePages(a)??[];
+  resistance.forEach((v,i)=>detailPages.push({type:'resistance',title:'たいせい',...v,i,total:resistance.length}));
   if(masteryEnabled){
    const pages=groups(mastery(p),6);
    pages.forEach((rows,i)=>detailPages.push({type:'mastery',title:'じゅくれんど',rows,i,total:pages.length}));
@@ -191,7 +193,7 @@ function create(cfg={}){
   }
   if(noticePage()&&reading()&&a){
    const v=noticePage();
-   w(32,32,192,phase==='mastery'||phase==='growth'?176:112,a.name);
+   w(32,32,192,['mastery','growth','resistance'].includes(phase)?176:112,a.name);
    t(v.title,48,48);
    if(v.total>1){
     const now=fmt(v.i+1,1),total=fmt(v.total,1);
@@ -212,6 +214,18 @@ function create(cfg={}){
      t('しょうり：'+fmt(active.wins,5),48,168);
      t(active.rank>=8?'さいこうランク':active.nextWins==null?'つぎ：－':'つぎまで：'+fmt(active.nextWins,5),48,184);
     }
+   }else if(phase==='resistance'){
+    t(v.caption,48,64);
+    t('ごうけい',128,72);t('そうび',176,72);
+    v.rows.forEach(({label,total,bonus},i)=>{
+     const y=88+i*12;t(label,48,y);
+     t(fmt(total,3)+'%',128,y);
+     if(bonus){
+      ctx.fillStyle='#fff';ctx.fillRect(169,y+3,5,1);ctx.fillRect(171,y+1,1,5);
+     }
+     t(fmt(bonus,3)+'%',176,y);
+    });
+    t(v.i===0?'いちじこうかは　のぞく':'うんのよさは　のぞく',48,194);
    }else if(phase==='growth'){
     t('ほん',184,48);
     v.rows.forEach(({label,stars,bonus},i)=>{
