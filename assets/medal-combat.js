@@ -15,7 +15,7 @@ function mpCost(row,cost){
  if(cost<=0)return cost;
  const hat=has(row,'ふしぎなぼうし')?Math.min(cost,Math.floor(cost*3/4)+1):cost;
  const robe=has(row,'ふしぎなボレロ')?Math.min(cost,Math.floor(cost/2)+1):cost;
- return Math.min(hat,robe);
+ const raw=Math.min(hat,robe);return g.DQ3JobMastery?.discount(row,raw)??raw;
 }
 function protectDeath(row,spell,rng=Math.random){
  if(row?.side!=='party')return null;
@@ -79,8 +79,9 @@ const covered=new Set(['poison','sleep','paralysis','confuse','blind','seal','de
 function statusRate(target,raw,gear=true){
  const kind=statusKind(raw);
  if(masteredMetal(target)&&covered.has(kind))return 100;
- if(!gear)return 0;
- if(kind==='death')return has(target,'せいなるまもり')?100:raw==='zaki'&&has(target,'てんしのローブ')?50:0;
+ const career=kind==='death'?(g.DQ3JobMastery?.perk(target,'death')??0):0;
+ if(!gear)return career;
+ if(kind==='death')return has(target,'せいなるまもり')?100:raw==='zaki'&&has(target,'てんしのローブ')?100-(100-career)*.5:career;
  const rates=[];
  if(['poison','sleep','paralysis'].includes(kind)&&has(target,'そうてんのトーガ'))rates.push(30);
  if(kind==='sleep'&&has(target,'めざましリング'))rates.push(50);
@@ -130,15 +131,17 @@ function bossAttack(actor,foe,{rng,emit,hit,direct}){
   if(r<1/4){direct(globalThis.DQ3_NATIVE_RULES?.criticalDamage(actor.attack,Math.floor(rng()*256))??actor.attack,'critical-hit');return;}
  }
  if(eq==='はかいのつるぎ'&&rng()<1/16){direct(globalThis.DQ3_NATIVE_RULES?.criticalDamage(actor.attack,Math.floor(rng()*256))??actor.attack,'critical-hit');return;}
+ const critical=g.DQ3JobMastery?.perk(actor,'critical')??0;
+ const strike=()=>{if(critical&&eq!=='まじんのオノ'&&eq!=='はかいのつるぎ'&&rng()<critical/100)direct(g.DQ3_NATIVE_RULES?.criticalDamage(actor.attack,Math.floor(rng()*256))??actor.attack,'critical-hit');else hit();};
  const before=foe.hp;
- hit();
+ strike();
  if(foe.hp<before&&actor.hp&&has(actor,'もろはのつるぎ')){
   const damage=Math.floor((before-foe.hp)/4)+1;
   actor.hp=Math.max(0,actor.hp-damage);
   emit('effectDamage',{actor:actor.id,target:actor.id,damage,remainingHp:actor.hp,lines:[actor.name+'は　けんの　はんどうを　うけた！']});
   if(!actor.hp){actor.condition='dead';emit('knockout',{actor:actor.id});}
  }
- if(eq==='はやぶさのけん'&&foe.hp&&actor.hp)hit();
+ if(eq==='はやぶさのけん'&&foe.hp&&actor.hp)strike();
 }
 function bossShield(target,damage){return has(target,'なげきのたて')?Math.floor(damage/2):damage;}
 function bossShieldEcho(target,damage,party,rng,emit){

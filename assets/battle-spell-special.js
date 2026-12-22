@@ -207,7 +207,7 @@ function completeCommands(commands,actors,round,all=actors){
 function dragonBreath(actor,targets,round,{rng=Math.random,emit=()=>{},hit,scheduled=false}={}){
  if(!scheduled&&!dragon(actor,round))return false;
  emit('breath',{actor:actor.id,name:'ほのお',lines:[actor.name+'は　ほのおをはいた！']});
- for(const target of targets)if(target.hp>0)hit?.(target,scaleFlame(target,170+Math.floor(rng()*20)));
+ for(const target of targets)if(target.hp>0){const raw=170+Math.floor(rng()*20);hit?.(target,scaleFlame(target,g.DQ3JobMastery?.boosted(actor,'breath',raw)??raw));}
  return true;
 }
 function clearForm(a){

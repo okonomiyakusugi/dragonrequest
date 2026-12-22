@@ -70,5 +70,35 @@ const labelsFor=(w={},jobsEnabled=true,actor={})=>rows.filter(([id])=>
  (actor.id==='hero'?id!=='vocation-hero':actor.id!=null?id!=='hero':id!=='vocation-hero')&&
  (!Object.hasOwn(hiddenItems,id)||w[id]||actor.vocationLicenses?.includes(id)||actor.items?.includes(hiddenItems[id]))&&
  (jobsEnabled||!['thief','monster-wrangler'].includes(id)||w[id])).map(([id])=>info(id,w[id]));
-g.DQ3JobMastery=Object.freeze({config,info,eligible,base,spellBase,sprite,gear,restore,victory,advancedLabels,labelsFor,hiddenItems,cleanLicenses});
+// Remake-original, permanent ★8 career perks, derived from the one per-character win history.
+const perks=Object.freeze({
+ hero:{attack:5,defense:5},'vocation-hero':{attack:5,defense:5},
+ warrior:{attack:10},fighter:{agility:10},mage:{magic:20},cleric:{healing:20},
+ merchant:{luck:15},jester:{luck:20},dancer:{agility:10},'monster-wrangler':{breath:10},thief:{agility:10},
+ 'battle-master':{attack:10,critical:5},armamentalist:{magic:10},paladin:{defense:10,death:30},
+ sage:{mp:20},ranger:{defense:10},superstar:{healing:10},dragon:{breath:20},
+ 'liquid-metal':{metal:100}
+});
+const perkLabels={attack:'こうげきカ',defense:'しゅびカ',agility:'すばやさ',luck:'うんのよさ',magic:'まりょく',healing:'かいふく',breath:'いきのいりょく',mp:'じゅもんＭＰ',critical:'かいしんついか',death:'そくしたいせい',metal:'ぞくせいたいせい'};
+function perkValues(actor){
+ const out={};
+ if(!actor||actor.side==='enemy')return out;
+ for(const [job,row] of Object.entries(perks)){
+  if(job==='vocation-hero'&&info('hero',actor.masteryWins?.hero)?.rank===8)continue;
+  if(info(job,actor.masteryWins?.[job])?.rank!==8)continue;
+  for(const [k,v] of Object.entries(row))out[k]=(out[k]??0)+v;
+ }
+ return out;
+}
+const perk=(actor,key)=>perkValues(actor)[key]??0;
+function stat(actor,key,value){
+ if(!Number.isFinite(value))return value;
+ const cap=key==='agility'||key==='luck'?255:999;
+ const n=perk(actor,key);return n?Math.min(cap,Math.floor(value*(100+n)/100)):value;
+}
+const boosted=(actor,key,value)=>Math.floor(value*(100+perk(actor,key))/100);
+const discount=(actor,value)=>value>0?Math.max(1,Math.floor(value*(100-perk(actor,'mp'))/100)):value;
+const perkRows=actor=>Object.entries(perkValues(actor)).map(([id,value])=>({id,label:perkLabels[id],value,minus:id==='mp'}));
+const jobPerkRows=job=>Object.entries(perks[job]??{}).map(([id,value])=>({id,label:perkLabels[id],value,minus:id==='mp'}));
+g.DQ3JobMastery=Object.freeze({config,info,eligible,base,spellBase,sprite,gear,restore,victory,advancedLabels,labelsFor,hiddenItems,cleanLicenses,perks,perk,stat,boosted,discount,perkRows,jobPerkRows});
 })(globalThis);

@@ -196,7 +196,8 @@ function cast(input={}){
   if(eff.includes('Damage')){
    const span=args.enemyPower;
    const power=caster.side==='enemy'&&Array.isArray(span)&&span.length===2&&span.every(Number.isInteger)&&span[0]>=0&&span[1]>=span[0]&&span[1]<=999?{min:span[0],max:span[1]}:s;
-   const rolled=eff==='allMpDamage'?s.mp*2:amount(power,rng);
+   const raw=eff==='allMpDamage'?s.mp*2:amount(power,rng);
+   const rolled=!fromItem&&eff!=='allMpDamage'?(globalThis.DQ3JobMastery?.boosted(caster,'magic',raw)??raw):raw;
    const powered=eff!=='allMpDamage'&&(caster.battleMagicBoostUntil??0)>=(args.round??1)?rolled*2:rolled;
    const turn=args.round??1,fieldBonus=(s.element==='fire'&&(u.battleFireLink?.until??0)>=turn||(u.battleElementField?.until??0)>=turn&&u.battleElementField.elements.includes(s.element))?1.25:1;
    const base=mitigateMagic(u,(eff==='allMpDamage'?powered:(support?.spellDamage(caster,powered,turn)??powered))*fieldBonus,turn,globalThis.DQ3MedalCombat?.spellElement(s.id,s.element));
@@ -208,7 +209,9 @@ function cast(input={}){
   if(eff==='heal'||eff==='fullHeal'){
    if(dead(u))continue;
    const boost=(caster.battleHolyPrayerUntil??0)>=(args.round??1)?1.5:1;
-   const old=hp(u),next=Math.max(old,Math.min(ceil(u),old+(eff==='fullHeal'?ceil(u):Math.floor(amount(s,rng)*boost))));
+   const rawHeal=eff==='fullHeal'?ceil(u):amount(s,rng);
+   const heal=eff==='fullHeal'||fromItem?rawHeal:globalThis.DQ3JobMastery?.boosted(caster,'healing',rawHeal)??rawHeal;
+   const old=hp(u),next=Math.max(old,Math.min(ceil(u),old+(eff==='fullHeal'?heal:Math.floor(heal*boost))));
    u.hp=next;
    notify('spell-heal',u,{amount:next-old,healed:next-old,remainingHp:next});
    affected.push(u.id);continue;
