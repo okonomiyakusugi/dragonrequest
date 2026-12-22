@@ -384,12 +384,14 @@
          // After a wipe the party approaches the waiting scene from the north.
          // Leave both story sprites visible; only clear the east passage on the retry.
          const yieldPassage=s.room==='r178'&&baharataNorthRetry&&s.quest.baharataStage===3&&[4,8].includes(v.slot);
-         return pos?{...v,x:pos[0],y:pos[1],...(yieldPassage?{solid:false}:{})}:v;
+         const facingExit=s.room==='r178'&&[5,6].includes(v.slot)&&s.quest.baharataStage>=2;
+         return pos?{...v,x:pos[0],y:pos[1],...(facingExit?{dir:'up'}:{}),...(yieldPassage?{solid:false}:{})}:v;
         });
       if(s.room==='r14'&&layout.gupta?.[0]===5){
        const g=(actorRows.r14||[]).find(v=>v.x===11&&v.y===26);
        if(g)rows.push({...g,id:'gupta-merchant',x:5,y:24,dir:'up',turn:false,wander:false});
       }
+      if(s.room==='r125')rows.push(...(shipQuest?.upstairsResidents(s.quest)||[]));
       const seedMerchant=globalThis.DQ3KazaveSeedMerchant?.placement;
       if(s.room===seedMerchant?.room&&!comparisonOnly)rows.push({...seedMerchant,solid:true,zone:'chapter'});
       residents=globalThis.DQ3Residents?.create(rows.map(n=>sleepingResidentLines.has(regionalNight(s.room)?n.nightMessage??n.message:n.message)?{...n,sleeping:true}:n),(x,y,n)=>walkable(x,y)&&(!n||!globalThis.DQ3Interiors||globalThis.DQ3Interiors.samePlane(roofView(),n.x,n.y,x,y)))||null;
@@ -1136,7 +1138,7 @@
       const rules={...(usesNativePhysical?globalThis.DQ3_NATIVE_RULES?.create()||{}:{}),...(spells?{spells}:{}),...(useHerbs?{items:globalThis.DQ3BattleItems}:{}),...observedHunterFly?.rules,...observedNajimi?.rules,...observedForest,...observedAnt,...mage,
         ...(observedHunterFly&&observedAnt?{enemyAction:q=>observedAnt.enemyAction(q)??observedHunterFly.rules.enemyAction(q)}:{}),...zomaMimic?.rules,...observedVampire,...observedHoimiSlime,...(story===abyss?.fightId?abyss.rules:{}),...(trials?.rulesFor(story)||{}),...(story===nizelpha?.id?nizelpha.rules:{}),...(story===rift?.finalFight||rift?.findFight(story)||encounter?.id?.startsWith('rift-encounter-')?rift.rules:{}),...((story===ice?.fightId||story===ice?.trialFightId||story===ice?.dreamFightId||encounter?.id?.startsWith('ice-'))?ice.rules:story===tower?.fightId||encounter?.id?.startsWith('tower-')?tower.rules:{}),...(story?opt.storyBattleRules:{})};
       battle=controller.create({
-        treasury,id:story,encounter,party:formation,cycleBoss:story&&!comparisonOnly&&!debugSession&&!s.checkpoint?globalThis.DQ3CycleBosses?.assess(story,formation,s.allstarCycle):null,onSound:sound,allowDebugSkills:!!debugSession,fighterSkills:!!debugSession||masteryLive()&&!zomaMimic,hdJobs:!!debugSession||opt.hdJobs===true&&!comparisonOnly&&!s.checkpoint&&!zomaMimic,skillsEnabled:opt.skillsEnabled===true&&!comparisonOnly&&!s.checkpoint&&!zomaMimic,nativeVictoryAudio:!story,nativeAllFled:!story,nativeDrops:!story&&!debugSession&&!zomaMimic&&!comparisonOnly&&!s.checkpoint,dropRng:opt.dropRandom,smallMedalDrops:!story&&!debugSession&&!comparisonOnly&&!s.checkpoint,smallMedalRng:opt.smallMedalRandom,nativeDefeatAudio:!story&&!comparisonOnly&&!s.checkpoint,rng:opt.battleRandom,
+        treasury,id:story,encounter,party:formation,cycleBoss:story&&!comparisonOnly&&!debugSession&&!s.checkpoint?globalThis.DQ3CycleBosses?.assess(story,formation,s.allstarCycle):null,onSound:sound,allowDebugSkills:!!debugSession,fighterSkills:!!debugSession||masteryLive()&&!zomaMimic,hdJobs:!!debugSession||opt.hdJobs===true&&!comparisonOnly&&!s.checkpoint&&!zomaMimic,skillsEnabled:opt.skillsEnabled===true&&!comparisonOnly&&!s.checkpoint&&!zomaMimic,nativeVictoryAudio:!story||!comparisonOnly,nativeAllFled:!story,nativeDrops:!story&&!debugSession&&!zomaMimic&&!comparisonOnly&&!s.checkpoint,dropRng:opt.dropRandom,smallMedalDrops:!story&&!debugSession&&!comparisonOnly&&!s.checkpoint,smallMedalRng:opt.smallMedalRandom,nativeDefeatAudio:!story&&!comparisonOnly&&!s.checkpoint,rng:opt.battleRandom,
         nativeEnemyAI:!story&&(!!debugSession||!comparisonOnly&&!s.checkpoint),nativeEnemyPrepare:!!story&&[abyss?.fightId,tower?.fightId,ice?.fightId,ice?.trialFightId,ice?.dreamFightId].includes(story),
         nativeCrowCadence:!story&&!comparisonOnly&&!s.checkpoint&&s.room==='surface'&&encounter.id==='crows-788'&&
           formation.length===1&&formation[0].id==='hero'&&formation[0].level===1,
@@ -1382,7 +1384,7 @@
         },[{lines:['＊「ここで　やすんでゆくか？」'],choice:true}]);
         if(q.riftWall){const prizes=!debugSession&&!comparisonOnly&&!s.checkpoint?claimRiftGear():[];if(prizes.length)say('rift-gear-reward',service,prizes);else service();return true;}
         if(hasFieldItem(rift.ball)){say('rift-ball-hint',service,[['＊「その　まほうのたまを','　　かべのまえで　つかうのじゃ。」']]);return true;}
-        say('rift-ball-gift',()=>{if(awardPachisi(rift.ball)!==true)say('rift-ball-full',null,[['もちものが　いっぱいじゃ。']]);else say('rift-ball-received',service,[[rift.ball+'を','てにいれた！']]);},[
+        say('rift-ball-gift',()=>{const receipt=grantEventAward(rift.ball);if(!receipt)say('rift-ball-full',null,[['もちものが　いっぱいじゃ。']]);else say('rift-ball-received',service,[receipt]);},[
           ['＊「わしは　この　ほこらを','　　まもっておる。'],
           ['　　かべのむこうに　１０の','　　たびのとびらが　あるぞ。'],
           ['　　これを　つかうがよい。」']
@@ -1824,6 +1826,10 @@
        const src=(actorRows.r15||[]).find(r=>r.slot===0);
        return src?[mk(src.sprite,a[0]+t*((b?.[0]??a[0])-a[0]),a[1]+t*((b?.[1]??a[1])-a[1]),{id:'trial-priest',dir:q.dir,phase:t>0&&t<.5?1:0})]:[];
       }
+      if(s.room==='r178'&&chapterCut?.actor==='baharata-kandar'){
+        const q=chapterCut,y=q.age/16;
+        return q.cast.map(n=>({...n,id:'kandar-departing:'+n.slot,y:n.y-y,dir:'up',phase:(q.age>>3)&1,solid:false,talkable:false}));
+      }
       if(chapterCut?.actor==='kandata'&&chapterCut.scene.room===s.room)
         return globalThis.DQ3FirstKandata.sceneActors(chapterCut.scene,chapterCut.age,chapterCut.base);
       if(s.room==='r178'&&rescuePose){
@@ -1863,7 +1869,9 @@
         fixed.push({id:'abyss-upper-hero',sprite:gfx.heroTravel?'heroTravel':'hero',x:9,y:5,dir:'up',solid:false});
 
       const replaced=globalThis.DQ3_NPC_DATA?.replaces?.[s.room]||[];
-      return [...fixed.filter(n=>!replaced.includes(n.sprite)),...known].filter(n=>!globalThis.DQ3Interiors||globalThis.DQ3Interiors.visible(roofView(),n));
+      const departing=s.room==='r178'&&chapterCut?.actor==='baharata-kandar';
+      return [...fixed.filter(n=>!replaced.includes(n.sprite)),...known.filter(n=>!departing||![4,7,8].includes(n.slot))]
+        .filter(n=>!globalThis.DQ3Interiors||globalThis.DQ3Interiors.visible(roofView(),n));
     }
     function nativeData(code=s.room){
       return campaign?.rooms[code]||campaign?.data.legacy?.[code]||null;
@@ -2350,32 +2358,52 @@
       nordChip:{coords:[[49,21],[49,20],[49,19],[49,20],[49,21]],frames:32,delay:5,hold:300,after:'nordOpened'},
       nordClear:{coords:[[49,21],[50,21]],frames:16,delay:12,after:'nordClear'}
     };
-    // Held button probe with actual native actor snapshots (see NEXT). Timing
-    // between dialogue pages remains player-controlled, interpolating no more than one pixel per frame.
-    const rescueFirst=[
-      [0,16,24,'left',6,25,'right'],[21,15,24,'left',7,25,'right'],
-      [145,14,24,'left',7,24,'up'],[161,13,24,'left',8,24,'right'],
-      [177,13,25,'down',9,24,'right'],[193,12,25,'left',10,24,'right'],
-      [209,12,24,'up',10,25,'down'],[225,13,24,'right',9,25,'left'],
-      [241,13,25,'down',9,24,'up'],[257,12,25,'left',10,24,'right'],
-      [273,12,25,'right',10,25,'down'],[289,12,25,'right',10,25,'left']
+    // FC Rev0A bank 12 script $24: one step out, then the reunion line.
+    const rescueEntry=[
+      [0,16,24,'left',6,25,'right'],[16,15,24,'left',7,25,'right']
     ];
-    const rescueSecond=Array.from({length:12},(_,i)=>[i*16,12,25-i,'up',10,25-i,'up']);
+    // Script $25: ten movement/turn beats ending face-to-face.
+    const rescueDance=[
+      [0,15,24,'left',7,25,'right'],
+      [16,14,24,'left',7,24,'up'],[32,13,24,'left',8,24,'right'],
+      [48,13,25,'down',9,24,'right'],[64,12,25,'left',10,24,'right'],
+      [80,12,24,'up',10,25,'down'],[96,13,24,'right',9,25,'left'],
+      [112,13,25,'down',9,24,'up'],[128,12,25,'left',10,24,'right'],
+      [144,12,25,'right',10,25,'down'],[160,12,25,'right',10,25,'left']
+    ];
+    // Script $26: the two turn toward the player before thanking them.
+    const rescueFacing=[[0,12,25,'down',10,25,'down']];
+    const rescueOutward=Array.from({length:12},(_,i)=>[i*16,12,25-i,'up',10,25-i,'up']);
+    const rescuePauses={first:[rescueEntry[0]],reunion:[rescueEntry.at(-1)],
+      middle:[rescueDance.at(-1)],thanks:rescueFacing};
+    const rescueTracks={
+      'baharata-free-captives':{pose:'first',track:rescueEntry,after:'baharataReunion',hold:'reunion'},
+      'baharata-reunion-dance':{pose:'reunion',track:rescueDance,after:'baharataThanks',hold:'middle'},
+      'baharata-face-hero':{pose:'middle',track:[[0,12,25,'down',10,25,'down'],[16,12,25,'down',10,25,'down']],after:'baharataGratitude',hold:'thanks'},
+      'baharata-outward':{pose:'thanks',track:rescueOutward}
+    };
     function rescueActors(){
       const q=chapterCut;
-      const track=q?.actor==='rescue'?q.track:rescuePose==='first'?rescueFirst:rescueSecond;
+      const track=q?.actor==='rescue'?q.track:rescuePauses[rescuePose];
       const age=q?.actor==='rescue'?q.age:0;
       let after=track.findIndex(v=>v[0]>age);
       if(after<0)after=track.length;
       const cur=track[after-1]||track[0],next=track[after];
       return [5,6].map((slot,i)=>{
         const off=1+i*3,src=actorRows.r178?.find(v=>v.slot===slot);
+        const dx=next?next[off]-cur[off]:0,dy=next?next[off+1]-cur[off+1]:0;
         const t=next?Math.max(0,Math.min(1,(age-Math.max(cur[0],next[0]-16))/16)):0;
-        return {id:'rescue:'+slot,sprite:src?.sprite,x:cur[off]+t*((next?.[off]??cur[off])-cur[off]),y:cur[off+1]+t*((next?.[off+1]??cur[off+1])-cur[off+1]),
-          dir:t>0?next[off+2]:cur[off+2],phase:t>0&&t<.5?1:0,solid:false};
+        return {id:'rescue:'+slot,sprite:src?.sprite,x:cur[off]+t*dx,y:cur[off+1]+t*dy,
+          dir:t>0?next[off+2]:cur[off+2],phase:(dx||dy)&&t>0&&t<.5?1:0,solid:false};
       });
     }
     function startChapterCut(track){
+      if(track==='baharata-kandar-leaves'&&s.room==='r178'){
+        // Rev0A bank 12 $28: slots 4, 7, 8 move two tiles north together.
+        const cast=npcs().filter(n=>[4,7,8].includes(n.slot));
+        chapterCut={actor:'baharata-kandar',cast,age:0,end:32};
+        s.mode='sequence';clearInputs();emit();return true;
+      }
       if(track==='baharata-gupta-leaves'&&s.room==='r14'){
         const start=shipQuest.PLACES.townGupta,exit=[0,12];
         const source=(actorRows.r14||[]).find(a=>a.x===start[0]&&a.y===start[1]&&
@@ -2399,9 +2427,9 @@
         chapterCut={actor:'gupta',sprite:source.sprite,coords,frames:16,age:-12,i:0,dir:source.dir};
         s.mode='sequence';s.goal='グプタを　みおくる';clearInputs();emit();return true;
       }
-      if(track==='baharata-free-captives'||track==='baharata-outward'){
-        const first=track==='baharata-free-captives';rescuePose=first?'first':'middle';
-        chapterCut={actor:'rescue',track:first?rescueFirst:rescueSecond,age:0,end:first?289:176,after:first?'baharataThanks':null};
+      if(rescueTracks[track]&&s.room==='r178'){
+        const config=rescueTracks[track];rescuePose=config.pose;
+        chapterCut={...config,actor:'rescue',age:0,end:config.track.at(-1)[0]};
         s.mode='sequence';s.goal='ふたりが　ろうやから　でる';clearInputs();emit();return true;
       }
       const config=chapterTracks[track];if(!config)return false;
@@ -2416,6 +2444,10 @@
     }
     function tickChapterCut(){
       const q=chapterCut;
+      if(q.actor==='baharata-kandar'){
+        inputs.length=0;if(++q.age<q.end)return;
+        chapterCut=null;s.mode='walk';doQuest('baharataKandarDeparted');emit();return;
+      }
       if(q.actor==='kandata'){
         inputs.length=0;q.age++;
         for(const t of q.scene.tracks)if(q.age===t.at)sound(t.cue);
@@ -2424,7 +2456,7 @@
       }
       if(q.actor==='rescue'){
         inputs.length=0;if(++q.age<q.end)return;
-        chapterCut=null;s.mode='walk';rescuePose=q.after?'middle':null;
+        chapterCut=null;s.mode='walk';rescuePose=q.hold||null;
         if(q.after)doQuest(q.after);else s.goal='ふたりを　たすけた';emit();return;
       }
       const a=q.coords[q.i],b=q.coords[q.i+1];
@@ -2469,6 +2501,33 @@
         if(doQuest('use',{item,owner,quickKey:true}))return true;
       }
       return false;
+    }
+    // Event receipts are based on committed inventory, not a scripted
+    // promise or a status-bar goal. Keep the actual carrier/ふくろ destination.
+    const itemReceiptCue='chest-open';
+    const compactReceiptText=lines=>lines.join('').replace(/[\s　]/gu,'');
+    const itemAnnounced=(text,item)=>['をてにいれた','をうけとった','をみつけた','をもらった','をふくろにいれた'].some(end=>text.includes(compactReceiptText([item])+end));
+    const eventItemReceipt=(item,carrier)=>{
+      const line=item+'を　てにいれた！';
+      return {lines:carrier==='reserve'?[item+'を','ふくろに　いれた。']:
+        [...(carrier?[carrier+'は']:[]),...(Array.from(line).length>20?[item+'を','てにいれた！']:[line])],
+        cue:itemReceiptCue,blink:true};
+    };
+    function eventInventory(party=fieldParty()){
+      const rows=party.map(a=>({id:a.id,name:a.name,counts:new Map()}));
+      party.forEach((a,i)=>{const c=rows[i].counts;for(const item of a.items||[])c.set(item,(c.get(item)||0)+1);});
+      rows.push({id:'reserve',name:'reserve',counts:new Map((reserve?.restore(s.reserveBag)||[]).map(r=>[r.item,r.count]))});
+      return rows;
+    }
+    function eventItemDiff(before,after){
+      const total=rows=>rows.reduce((acc,row)=>{for(const [item,n] of row.counts)acc.set(item,(acc.get(item)||0)+n);return acc;},new Map());
+      const previous=total(before),current=total(after),gained=[];
+      for(const [item,n] of current){
+        if(n<=(previous.get(item)||0))continue;
+        const carrier=after.find(a=>(a.counts.get(item)||0)>(before.find(b=>b.id===a.id)?.counts.get(item)||0));
+        if(carrier)gained.push({item,carrier:carrier.name||null});
+      }
+      return gained;
     }
     function doQuest(kind,extra={},reserveDecision=null){
       if(!quest)return false;
@@ -2520,6 +2579,7 @@
         onDecline:()=>doQuest(kind,extra,{declined:true}),
         announce:false
       }))return true;
+      const receiptBefore=eventInventory(active);
       const needsActors=r.night===true||r.flags.f60ba!==s.quest.f60ba||r.flags.baharataStage!==s.quest.baharataStage||r.flags.baharataHeard!==s.quest.baharataHeard;
       const previous=s.quest;
       s.quest=r.flags;
@@ -2586,14 +2646,21 @@
         lines:lines.map(line=>line.replaceAll('{F5}',guild?.snapshot().hero?.name||'ああああ').replaceAll('{F4}',r.substitute||r.got||quest.BALL).replaceAll('{F8}',Number.isInteger(r.goldDisplay)?fullWidth(r.goldDisplay):'{F8}')),choice:!!r.answer&&i===all.length-1,blink:(!r.answer||i<all.length-1)&&!r.animation,
         ...(r.animation?{wait:false,autoFrames:45}:{})
       }));
-      // The original silently adds Popota's gift; keep the two native pages
-      // and add an explicit receipt only when the gift actually fit.
-      if(r.muorGiftCarrier)pages.push({lines:[r.muorGiftCarrier+'は','みずでっぽうを　てにいれた！'],cue:'chest-open',blink:true});
+      const earlierReceipt=extra.itemReceiptHistory||'';
+      const currentReceipt=compactReceiptText(pages.flatMap(p=>p.lines));
+      if(!r.reserveAwarded&&!r.answer){
+        for(const {item,carrier} of eventItemDiff(receiptBefore,eventInventory())){
+          if(!itemAnnounced(earlierReceipt+currentReceipt,item))pages.push(eventItemReceipt(item,carrier));
+        }
+      }
+      // A handful of native chests show their discovery before the award
+      // callback. Carry that text through the callback, not into the save.
+      const itemReceiptHistory=(earlierReceipt+compactReceiptText(pages.flatMap(p=>p.lines))).slice(-2048);
       const ownerExtra=owner==='reserve'?{owner,reserveStoryItem:bagItem}:{owner};
       const done=yes=>{
         if(r.reserveAwarded){showReserveReceipt(r.reserveAwarded,()=>{if(r.after)doQuest(r.after,{...r.afterExtra,...ownerExtra});});return;}
         if(r.answer)doQuest('answer',{question:r.answer,yes,...ownerExtra,...r.afterExtra});
-        else if(r.after)doQuest(r.after,{...r.afterExtra,...ownerExtra});
+        else if(r.after)doQuest(r.after,{...r.afterExtra,...ownerExtra,itemReceiptHistory});
         else if(r.nativeRecordOrigin==='romaria')kingLater('romaria',
           r.continueJourney?()=>doQuest(r.continueJourney,{owner}):null,false,
           r.afterRecord?()=>doQuest(r.afterRecord,{owner}):null);
@@ -4186,6 +4253,12 @@
       if(id!==null)markPachisi(id);
       return true;
     }
+    function grantEventAward(item,id=null){
+      const before=eventInventory();
+      if(awardPachisi(item,id)!==true)return null;
+      const change=eventItemDiff(before,eventInventory()).find(gain=>gain.item===item);
+      return change?eventItemReceipt(item,change.carrier):null;
+    }
     function pachisiTreasure(){
       const item=roadShrine?.rewards?.[s.room];
       if(!item||comparisonOnly||s.checkpoint)return false;
@@ -4350,15 +4423,17 @@
           say('pachisi-prize-full',null,[['けいひんを　あずかっているよ。','もちものに　あきを　つくってね。']]);return true;
         }
       }
-      if(!def&&claimed('goal-gold')&&!claimed('goal-sword')&&award('はがねのつるぎ','goal-sword')){
-        say('pachisi-prize',null,[['おまちどうさま。','はがねのつるぎを　どうぞ。']]);return true;
+      if(!def&&claimed('goal-gold')&&!claimed('goal-sword')){
+        const receipt=grantEventAward('はがねのつるぎ','goal-sword');
+        if(receipt){say('pachisi-prize',null,[['おまちどうさま。','はがねのつるぎを　どうぞ。'],receipt]);return true;}
       }
       const ask=()=>say('pachisi-counter',yes=>{if(yes===true)run();},[
         {lines:['＊「サイコロは　'+rollLabel+'かい。','　　ぴったりの　めで','　　ゴールを　めざしてね。']},
         {lines:['　　すごろくけん　１まいで','　　あそんでいくかい？'],choice:true}
       ]);
-      if(!claimed(foyer)&&!holding('ゴールドパス')&&award(game.ticket,foyer)){
-        say('pachisi-foyer',ask,[['＊「ここは　すごろくば。','　　はじめての　おきゃくさん。','　　すごろくけんを　どうぞ。']]);return true;
+      if(!claimed(foyer)&&!holding('ゴールドパス')){
+        const receipt=grantEventAward(game.ticket,foyer);
+        if(receipt){say('pachisi-foyer',ask,[['＊「ここは　すごろくば。','　　はじめての　おきゃくさん。','　　すごろくけんを　どうぞ。'],receipt]);return true;}
       }
       ask();return true;
     }

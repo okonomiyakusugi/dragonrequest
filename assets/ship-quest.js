@@ -38,7 +38,11 @@ function action(q,e){
   }
   if(cave&&n===4&&[12,13].includes(e.x)&&[14,15].includes(e.y)&&e.dir==='up')return result([379,380],{answer:'baharataPardon'});
  }
- if(e.kind==='baharataThanks'&&cave&&n===2)return result([375,376],{cut:'baharata-outward'});
+ if(cave&&n===2){
+  if(e.kind==='baharataReunion')return result(374,{cut:'baharata-reunion-dance'});
+  if(e.kind==='baharataThanks')return result(375,{cut:'baharata-face-hero'});
+  if(e.kind==='baharataGratitude')return result(376,{cut:'baharata-outward'});
+ }
  if(e.kind==='baharataSendGupta'&&town&&!flags.baharataHeard){flags.baharataHeard=true;flags.f60b9|=0x04;return result(null,{cut:'baharata-gupta-leaves'});}
  if(e.kind==='step'&&cave&&!flags.shipBattle){
   if(n===0&&[12,13].includes(e.x)&&e.y===13)return result(369,{answer:'baharataBanditOffer'});
@@ -50,11 +54,12 @@ function action(q,e){
   flags.baharataHint=true;return result(flags.baharataHeard?373:372);
  }
  if(e.kind==='baharataStartMinions'&&cave&&n===0&&[12,13].includes(e.x)&&e.y===13)return battle(MIN);
+ if(e.kind==='baharataKandarDeparted'&&cave&&n===4){flags.baharataStage=5;return result(null,{resetActors:true});}
  if(e.kind==='baharataStartKandar'&&cave&&n===3&&[12,13].includes(e.x)&&e.y===15)return battle(BOSS);
  if(e.kind==='answer'){
   if(e.question==='baharataBanditOffer'&&cave&&n===0&&[12,13].includes(e.x)&&e.y===13)return e.yes?result(371):result(370,{after:'baharataStartMinions'});
-  if(e.question==='baharataPrisonButton'&&cave&&n===1&&e.x===13&&e.y===29){if(!e.yes)return result(null);flags.baharataStage=2;flags.f60ba&=~0x40;return result(374,{pose:'first',cut:'baharata-free-captives'});}
-  if(e.question==='baharataPardon'&&cave&&n===4&&[12,13].includes(e.x)&&[14,15].includes(e.y)){if(!e.yes)return result(381,{answer:'baharataPardon'});flags.baharataStage=5;return result(382,{cut:'baharata-kandar-leaves'});}
+  if(e.question==='baharataPrisonButton'&&cave&&n===1&&e.x===13&&e.y===29){if(!e.yes)return result(null);flags.baharataStage=2;flags.f60ba&=~0x40;return result(null,{pose:'first',cut:'baharata-free-captives'});}
+  if(e.question==='baharataPardon'&&cave&&n===4&&[12,13].includes(e.x)&&[14,15].includes(e.y)){if(!e.yes)return result(381,{answer:'baharataPardon'});return result(382,{cut:'baharata-kandar-leaves'});}
   if(e.question==='baharataPepper'&&at(PLACES.town,5,22,'down')&&n===5&&!flags.pepperTaken){if(!e.yes)return result(null);if(items.length>=(e.capacity??8))return result(null,{full:true});items.push(PEPPER);flags.pepperTaken=true;flags.f60bf=byte(q?.f60bf)|0x80;return result(1557,{got:PEPPER});}
  }
  return null;
@@ -65,5 +70,12 @@ function placement(room,q){
  if(room===PLACES.cave2)return {hideSlots:[...(stage>=1?[0,1,2,3]:[]),...(stage<2||stage>=5?[4,7,8]:[]),...(stage>=4?[5,6]:[])],placeSlots:{...(stage>=2&&stage<5?{4:[13,13],7:[12,12],8:[13,12]}:{}),...(stage>=2&&stage<4?{5:[12,14],6:[10,14]}:{})}};
  return {};
 }
-const api=Object.freeze({PEPPER,MIN,BOSS,PLACES,BATTLES,restore,reenter,action,placement});globalThis.DQ3ShipQuest=api;if(typeof module!=='undefined')module.exports=api;
+// Rev0A r125 post-rescue actor records (same layout and dialogue at night).
+const upstairsCast=[
+ {id:'baharata-tania',slot:0,x:2,y:7,dir:'right',sprite:'r14actor4',zone:'chapter',turn:true,wander:true,
+  bounds:[1,5,5,7],interval:128},
+ {id:'baharata-grandfather',slot:1,x:5,y:6,dir:'up',sprite:'r14actor5',zone:'chapter',turn:false,wander:false}
+];
+const upstairsResidents=q=>q?.baharataStage===5||!!(q?.f60ba&0x80)?upstairsCast:[];
+const api=Object.freeze({PEPPER,MIN,BOSS,PLACES,BATTLES,restore,reenter,action,placement,upstairsResidents});globalThis.DQ3ShipQuest=api;if(typeof module!=='undefined')module.exports=api;
 })();
