@@ -52,7 +52,7 @@ const catalog=g.DQ3PachisiCourses||{};
  };
  const claims=raw=>Array.from(new Set(Array.isArray(raw)?raw.filter(x=>validClaim(x)||x==='foyer'||x==='goal-sword'||x==='goal-gold'||Number.isInteger(x)&&Object.hasOwn(goods,tiles.get(x))):[]));
 const w=n=>String(n).replace(/[0-9]/g,x=>'０１２３４５６７８９'[x]);
-const ink={'Ｓ':['01111','10000','01110','00001','11110'],'Ｇ':['01111','10000','10111','10001','01110'],'Ｍ':['10001','11011','10101','10001','10001'],'Ｈ':['10001','10001','11111','10001','10001'],'＋':['00100','00100','11111','00100','00100'],'－':['00000','00000','11111','00000','00000'],'木':['00100','01110','11111','01110','00100'],'山':['00100','01110','01110','11111','11111'],'穴':['00000','01110','11011','11111','01110'],'宝':['01110','11111','10101','11111','01110'],'敵':['00100','01110','10101','11111','01110'],'店':['11111','10101','11111','10001','10101'],'◇':['00100','01010','10001','01010','00100']};
+const ink={'Ｓ':['01111','10000','01110','00001','11110'],'Ｇ':['01111','10000','10111','10001','01110'],'Ｍ':['10001','11011','10101','10001','10001'],'Ｈ':['10001','10001','11111','10001','10001'],'＋':['00100','00100','11111','00100','00100'],'－':['00000','00000','11111','00000','00000'],'木':['00100','01110','11111','01110','00100'],'山':['00100','01110','01110','11111','11111'],'穴':['00000','01110','11011','11111','01110'],'宝':['01110','11111','10101','11111','01110'],'敵':['00100','01110','10101','11111','01110'],'店':['11111','10101','11111','10001','10101'],'◇':['00100','01010','10001','01010','00100'],'！':['00100','00100','00100','00000','00100'],'？':['01110','10001','00110','00000','00100'],'２':['01110','10001','00010','00100','11111'],'３':['11110','00001','01110','00001','11110']};
 // Known in-board drops, decoded from C8D532 square types $40 and
 // C89BB7 coordinates. C8F323 allows a random drop to continue only on board 5's last floor.
 // https://showa-yojyo.github.io/dqbook/dq3_sugoroku.html
@@ -311,41 +311,78 @@ function create(api,course=1){
   else if(index===1){mode='map';cursor=at;mapFloor=Math.floor(at/512);}else if(index===2)mode='info';
   else{mode='leave';index=0;}
  }
+ // A normal FC map cell and walking sprite are both 16×16 pixels.
+ // Keep that size in play; only the separate overview shrinks the board.
+ function boardViewport(){
+  const broad=mode==='map',floor=broad?mapFloor:Math.floor(at/512),span=def?.floors[floor]??{w:7,h:21};
+  const area=broad?{x:14,y:13,w:228,h:165}:{x:16,y:16,w:80,h:192};
+  const pitch=broad?Math.max(1,Math.min(15,Math.floor(area.w/span.w),Math.floor(area.h/span.h))):16;
+  const columns=broad?span.w:Math.min(span.w,Math.floor(area.w/pitch));
+  const rows=broad?span.h:Math.min(span.h,Math.floor(area.h/pitch));
+  const [ax,ay]=coord(at);
+  const originX=broad?0:Math.max(0,Math.min(span.w-columns,ax-Math.floor(columns/2)));
+  const originY=broad?0:Math.max(0,Math.min(span.h-rows,ay-Math.floor(rows/2)));
+  const width=columns*pitch,height=rows*pitch;
+  const left=area.x+Math.floor((area.w-width)/2),top=area.y+Math.floor((area.h-height)/2);
+  return {broad,floor,pitch,columns,rows,originX,originY,left,top,width,height};
+ }
  function draw(ctx,h){
   ctx.fillStyle='#000';ctx.fillRect(0,0,256,240);
-  const broad=!!def&&mode==='map';
-  h.windowBox(8,8,broad?240:96,broad?177:224);
-  const floor=mode==='map'?mapFloor:Math.floor(at/512);
-  const span=def?.floors[floor]??{w:7,h:21};
-  const area=broad?{x:14,y:13,w:228,h:165}:{x:13,y:13,w:86,h:198};
-  const pitch=Math.min(broad?15:11,Math.floor(area.w/span.w),Math.floor(area.h/span.h));
-  const sx=pitch,sy=pitch;
-  const left=area.x+Math.floor((area.w-span.w*pitch)/2),top=area.y+Math.floor((area.h-span.h*pitch)/2);
-  const xy=id=>{const [x,y]=coord(id);return [left+x*pitch,top+y*pitch];};
-  for(const [id,to] of next){if(Math.floor(id/512)!==floor)continue;const [x,y]=xy(id);
-   for(const dest of to){const [nx,ny]=xy(dest);ctx.fillStyle='#787878';ctx.fillRect(Math.min(x,nx)+(pitch>>1)-1,Math.min(y,ny)+(pitch>>1)-1,Math.abs(x-nx)+2,Math.abs(y-ny)+2);}
+  const view=boardViewport(),{broad,floor,pitch,columns,rows,originX,originY,left,top,width,height}=view;
+  h.windowBox(8,8,broad?240:96,broad?176:224);
+  const tileSize=broad?Math.max(1,pitch-1):16;
+  const xy=id=>{const [x,y]=coord(id);return [left+(x-originX)*pitch,top+(y-originY)*pitch];};
+  const visible=id=>{
+   if(Math.floor(id/512)!==floor)return false;
+   const [x,y]=coord(id);return x>=originX&&x<originX+columns&&y>=originY&&y<originY+rows;
+  };
+  // Limit edge drawing explicitly so the narrow play window cannot spill
+  // into the command panel. A floor-changing route isn't a line on this map.
+  const edgeRect=(x,y,w,h)=>{
+   const a=Math.max(left,x),b=Math.max(top,y),r=Math.min(left+width,x+w),d=Math.min(top+height,y+h);
+   if(a<r&&b<d)ctx.fillRect(a,b,r-a,d-b);
+  };
+  for(const [id,to] of next){
+   if(Math.floor(id/512)!==floor)continue;const [x,y]=xy(id);
+   for(const dest of to){if(Math.floor(dest/512)!==floor)continue;const [nx,ny]=xy(dest);ctx.fillStyle='#787878';edgeRect(Math.min(x,nx)+(pitch>>1)-1,Math.min(y,ny)+(pitch>>1)-1,Math.abs(x-nx)+2,Math.abs(y-ny)+2);}
   }
   for(const [id,key] of tiles){
-   if(Math.floor(id/512)!==floor)continue;const [x,y]=xy(id),[color,symbol]=appearance(id);
-   ctx.fillStyle=color;ctx.fillRect(x,y,sx-1,sy-1);
-   if(symbol&&sx>=7&&ink[symbol]){
-    ctx.fillStyle='#fcfcfc';ink[symbol].forEach((row,j)=>Array.from(row).forEach((ch,i)=>{if(ch==='1')ctx.fillRect(x+3+i,y+2+j,1,1);}));
-   }else if(symbol&&sx<7){ctx.fillStyle='#fcfcfc';ctx.fillRect(x+(sx>>1)-1,y+(sy>>1)-1,2,2);}else if(symbol&&pitch>=10)h.text(symbol,x+1,y+1);else if(symbol){ctx.fillStyle='#fcfcfc';ctx.fillRect(x+(pitch>>1)-1,y+(pitch>>1)-1,2,2);}
+   if(!visible(id))continue;const [x,y]=xy(id),[color,symbol]=appearance(id);
+   ctx.fillStyle=color;ctx.fillRect(x,y,tileSize,tileSize);
+   if(!broad){ctx.fillStyle='#000';ctx.fillRect(x+15,y,1,16);ctx.fillRect(x,y+15,16,1);}
+   if(symbol&&pitch>=7&&ink[symbol]){
+    const scale=broad?1:2;
+    const offset=Math.floor((tileSize-5*scale)/2);
+    ctx.fillStyle='#fcfcfc';ink[symbol].forEach((row,j)=>Array.from(row).forEach((ch,i)=>{if(ch==='1')ctx.fillRect(x+offset+i*scale,y+offset+j*scale,scale,scale);}));
+   }else if(symbol&&pitch>=10)h.text(symbol,x+Math.floor((tileSize-8)/2),y+Math.floor((tileSize-8)/2));
+   else if(symbol&&tileSize>=2){ctx.fillStyle='#fcfcfc';ctx.fillRect(x+Math.floor((tileSize-2)/2),y+Math.floor((tileSize-2)/2),2,2);}
   }
-  const mark=(id,color)=>{const [x,y]=xy(id);ctx.fillStyle=color;
-   ctx.fillRect(x,y,sx-1,1);ctx.fillRect(x,y+sy-2,sx-1,1);ctx.fillRect(x,y,1,sy-1);ctx.fillRect(x+sx-2,y,1,sy-1);
+  const mark=(id,color)=>{
+   if(!visible(id))return;
+   const [x,y]=xy(id);ctx.fillStyle=color;
+   ctx.fillRect(x,y,tileSize,1);ctx.fillRect(x,y+tileSize-1,tileSize,1);ctx.fillRect(x,y,1,tileSize);ctx.fillRect(x+tileSize-1,y,1,tileSize);
   };
   if(!broad&&def)h.text(w(floor+1)+'かい',66,219);
   if(mode==='map')mark(cursor,'#f8b800');
   if(mode==='fork')mark(options[selected],'#f8b800');
-  if(Math.floor(at/512)===floor){mark(at,'#fcfcfc');const [ax,ay]=xy(at);
-  if(sx<9){ctx.fillStyle='#fcfcfc';ctx.fillRect(ax+(sx>>1)-1,ay+(sy>>1)-1,2,3);}else if(api.pawn)api.pawn(ctx,ax+3,ay+2);else{ctx.fillStyle='#001088';ctx.fillRect(ax+2,ay+1,7,7);ctx.fillStyle='#ffd1c7';ctx.fillRect(ax+4,ay+3,3,2);ctx.fillStyle='#fcfcfc';ctx.fillRect(ax+3,ay+2,5,1);ctx.fillStyle='#4088fc';ctx.fillRect(ax+3,ay+5,5,2);}
+  if(visible(at)){
+   mark(at,'#fcfcfc');const [ax,ay]=xy(at);
+   if(broad){
+    ctx.fillStyle='#fcfcfc';ctx.fillRect(ax+Math.floor((tileSize-2)/2),ay+Math.floor((tileSize-2)/2),Math.min(2,tileSize),Math.min(2,tileSize));
+   }else{
+    const actor=api.actor(),party=g.DQ3PartyField,key=party?.spriteFor(actor)??'hero';
+    const phase=mode==='move'?(Math.floor(age/4)&1):1;
+    if(api.pawn)api.pawn(ctx,ax,ay,16);
+    else if(!party?.draw?.(ctx,{sprite:key,dir:'down',phase},ax,ay)&&!g.DQ3GFX?.drawSprite?.(ctx,key==='hero'?'heroTravel':key,'down',phase,ax,ay)){
+     ctx.fillStyle='#001088';ctx.fillRect(ax+4,ay+3,8,11);ctx.fillStyle='#ffd1c7';ctx.fillRect(ax+5,ay+4,6,4);
+    }
+   }
   }
   if(broad){
    const a=appearance(cursor);
    h.windowBox(8,192,240,40);
    h.text(w(floor+1)+'かい　'+(a?.[2]??''),18,200);
-   h.text((def.floors.length>1?'Ａ　かいきりかえ　':'')+'Ｂ　もどる',18,217);
+   h.text((def?.floors.length>1?'Ａ　かいきりかえ　':'')+((goods[tiles.get(cursor)]||tag(cursor)==='item')&&api.claimed(itemKey(cursor))?'かいしゅうずみ　':'')+'Ｂ　もどる',18,217);
    return;
   }
   h.windowBox(112,8,136,72,def?'すごろく '+w(course):'すごろく');
@@ -380,7 +417,7 @@ function create(api,course=1){
   else if(mode==='move')text(['でめ　'+w(die),'あと　'+w(steps)+'マス']);
  }
  function tick(){if(mode==='move'&&++age>=7){age=0;hop();}}
- return {input,tick,draw,view:()=>({mode,at,turns,index,steps,selected,die,message,floor:Math.floor(at/512),options:[...options],statDice:[...statDice]}),open:ready};
+ return {input,tick,draw,view:()=>({mode,at,turns,index,steps,selected,die,message,floor:Math.floor(at/512),options:[...options],statDice:[...statDice],boardViewport:boardViewport()}),open:ready};
 }
 const baseTiles=tiles,baseEdges=next,baseStart=start,baseGoal=goal;
 g.DQ3Pachisi=Object.freeze({create,ticket,claims,tiles:Object.freeze([...tiles]),edges:Object.freeze([...next]),start,goal,course:n=>courseDefinitions[n]});
