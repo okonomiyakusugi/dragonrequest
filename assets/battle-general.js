@@ -204,11 +204,23 @@ const learnedRole=(a,h)=>careerJobs(a).some(j=>earnedRole(a,j,rankFor(h,j),h.id)
 const requiredWins=s=>g.DQ3JobMastery?.config[s.job]?.thresholds[s.rank-1]??Math.round(s.baseWins*2/3);
 // FC jobs with no natural MP still need usable physical techniques.
 const nonmagic=new Set(['warrior','fighter','merchant','jester','battle-master','superstar']);
+// MP-free techniques are earned from the job that teaches them, rather than
+// the current vocation or current MP pool. Keep positive-cost magical skills
+// paid after transferring to a no-MP vocation. A shared technique can be
+// learned for free through its nonmagic route when its actual rank is earned.
+const learnedWithoutMp=(s,a)=>{
+ if(!s||!a)return false;
+ const origins=careerJobs(a).filter(j=>earnedRole(a,j,rankFor(s,j),s.id));
+ if(origins.length)return origins.some(j=>nonmagic.has(j));
+ // A legacy retained skill or debug grant may lack its source career record.
+ // Fall back to the canonical teaching job, never the unrelated current job.
+ return nonmagic.has(s.job);
+};
 const armyGold=a=>50*Math.min(99,Math.max(1,Math.trunc(a?.level)||1));
 // Match native battle names to verified HD-2D humanoid counterparts; other enemies get the base multiplier.
 const humanoidNames=new Set(['まほうつかい','げんじゅつし','エビルマージ','エリミネーター','カンダタ','カンダタこぶん','カンダタのこぶん']);
 const humanoid=t=>humanoidNames.has(t.name);
-const rawSkillFor=(s,a)=>s?.id==='hire-army'?{...s,mp:a?.job==='merchant'&&!(a.maxMp>0)&&!(a.mp>0)?0:s.mp,gold:armyGold(a)}:s?.id==='falcon-four'&&nonmagic.has(a?.job)?{...s,mp:0,limited:true}:s?.mode==='sacrifice'?{...s,mp:a?.mp??0}:s?.kind==='expanded'&&nonmagic.has(a?.job)?{...s,mp:0}:s;
+const rawSkillFor=(s,a)=>s?.id==='hire-army'?{...s,mp:0,gold:armyGold(a)}:s?.id==='falcon-four'&&learnedWithoutMp(s,a)?{...s,mp:0,limited:true}:s?.mode==='sacrifice'?{...s,mp:a?.mp??0}:s?.kind==='expanded'&&learnedWithoutMp(s,a)?{...s,mp:0}:s;
 const skillFor=(s,a)=>{
  const h=rawSkillFor(s,a);
  if(!h||h.mode==='sacrifice'||!a?.linkSupport)return h;
