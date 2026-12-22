@@ -1,7 +1,7 @@
 // Optional SFC-inspired field reserve. This is not part of the FC original.
 (function(g){'use strict';
 const capacity=8,maxStack=99;
-const blocked=new Set(['とうぞくのかぎ','まほうのかぎ','さいごのかぎ','まほうのたま','おうのてがみ','くろこしょう','かわきのつぼ','ラーのかがみ','へんげのつえ','ふなのりのほね','あいのおもいで','ひかりのたま','やみのランプ','ガイアのつるぎ','あまぐものつえ','せいなるまもり','たいようのいし','にじのしずく','にじのしづく','ようせいのふえ','やまびこのふえ','おうごんのつめ','ゆめみるルビー','めざめのこな','オリハルコン','きんのかんむり','さとりのしょ','ルビスのけん','ルビスのけん＋','ゆめのしずく','ゆめみのけん','ちいさなメダル','しのオルゴール','みずでっぽう','てんくうのさとり']);
+const blocked=new Set(['ルビスのしんけん','ゆめみのしんけん','ときのすいしょう','とうぞくのかぎ','まほうのかぎ','さいごのかぎ','まほうのたま','おうのてがみ','くろこしょう','かわきのつぼ','ラーのかがみ','へんげのつえ','ふなのりのほね','あいのおもいで','ひかりのたま','やみのランプ','ガイアのつるぎ','あまぐものつえ','せいなるまもり','たいようのいし','にじのしずく','にじのしづく','ようせいのふえ','やまびこのふえ','おうごんのつめ','ゆめみるルビー','めざめのこな','オリハルコン','きんのかんむり','さとりのしょ','ルビスのけん','ルビスのけん＋','ゆめのしずく','ゆめみのけん','ちいさなメダル','しのオルゴール','みずでっぽう','てんくうのさとり']);
 const norm=s=>typeof s==='string'&&s.length>0&&s.length<=24?s.normalize('NFC'):null;
 const isProtected=item=>{const s=norm(item);return !!s&&(blocked.has(s.replace(/カギ/g,'かぎ'))||s.endsWith('オーブ'));};
 function restore(raw){const stacks=new Map();if(!Array.isArray(raw))return [];for(const row of raw){const item=norm(row?.item),n=row?.count;if(!item||!Number.isSafeInteger(n)||n<=0)continue;stacks.set(item,Math.min(maxStack,(stacks.get(item)||0)+n));}return [...stacks].map(([item,count])=>({item,count}));}

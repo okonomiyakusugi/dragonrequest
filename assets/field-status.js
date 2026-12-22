@@ -25,7 +25,7 @@ function medalGrowth(deltas,items,byte){
  });
 }
 const title=p=>Array.from(String(p?.name||'')).slice(0,4).join('');
-const width=n=>Math.max(64,16*Math.ceil((16+n*40)/16));
+const width=(n,wide=false)=>Math.max(64,16*Math.ceil((16+n*(wide?48:40))/16));
 function members(party=[]){
  return party.slice(0,4).filter(p=>p&&p.id).map(p=>{
   const stats=Object.fromEntries(known.map(k=>[k,p.stats?.[k]??p[k]??null]));
@@ -53,15 +53,16 @@ function equipmentLines(equipped=[]){
 }
 function drawHud(ctx,api,party){
  const p=members(party), n=p.length;if(!n)return;
- const w=width(n),x=224-w,y=160;
+ const wide=p.some(a=>a.thirdWorldUnlocked===true||a.level>99||a.stats.maxHp>999&&a.stats.maxHp<=9999), step=wide?48:40;
+ const w=width(n,wide),x=224-w,y=160;
  api.windowBox(x,y,w,64,n===1?p[0].name:undefined);
  const first=x+(n===1?16:8);
  p.forEach((a,i)=>{
-  const at=first+i*40;
+  const at=first+i*step;
   if(n>1){ctx.fillStyle='#000';ctx.fillRect(at,y,32,8);api.text(a.name,at,y);}
-  api.text('H'+fmt(a.stats.hp,3),at,y+16);
+  api.text('H'+fmt(a.stats.hp,wide?4:3),at,y+16);
   api.text('M'+fmt(a.stats.mp,3),at,y+32);
-  api.text((symbols[a.job]||g.DQ3JobMastery?.config[a.job]?.symbol||'？')+'：'+fmt(a.level,2),at,y+48);
+  api.text((symbols[a.job]||g.DQ3JobMastery?.config[a.job]?.symbol||'？')+'：'+fmt(a.level,wide?3:2),at,y+48);
  });
 }
 const STAR=['0001000','0001000','1111111','0111110','0011100','0110110','0100010'];
@@ -275,43 +276,45 @@ function create(cfg={}){
    });
   }
   if(phase==='summary'){
-   const start=[0,112,80,64,32][n];
-   w(start,48,width(n),96);
+   const wide=p.some(q=>q.thirdWorldUnlocked===true||q.level>99||q.stats.maxHp>999&&q.stats.maxHp<=9999), step=wide?48:40;
+   const start=wide?Math.max(8,224-width(n,true)):[0,112,80,64,32][n];
+   w(start,48,width(n,wide),96);
    const lines=['H','M'];
    p.forEach((q,i)=>{
-    const x=start+(n===1?16:8)+i*40;t(q.name,x,64);
+    const x=start+(n===1?16:8)+i*step;t(q.name,x,64);
     lines.forEach((label,j)=>{
      const y=80+j*32;
-     t(label+fmt(q.stats[j?'mp':'hp'],3),x,y);
+     t(label+fmt(q.stats[j?'mp':'hp'],wide&&!j?4:3),x,y);
      t('ーーー',x+8,y+8);
-     t(fmt(q.stats[j?'maxMp':'maxHp'],3),x+8,y+16);
+     t(fmt(q.stats[j?'maxMp':'maxHp'],wide&&!j?4:3),x+8,y+16);
     });
    });
   }
   if(phase==='detail'&&a){
-   const s=a.stats;
+   const s=a.stats,wide=a.thirdWorldUnlocked===true||a.level>99||s.maxHp>999&&s.maxHp<=9999;
    if(a.personality){w(32,16,128,32);t('せいかく：'+a.personality,40,32);}
    w(...box.gold);t('G',168,32);t(fmt(api.gold?.()??cfg.getGold?.(),5),176,32);
    w(...box.detail,a.name);t(JOBS[a.job]||a.job||'？',56,64);
    t('せいべつ：'+(a.sex==='female'?'おんな':'おとこ'),40,80);
-   t('レベル：'+fmt(a.level,2),48,96);t('HP：'+fmt(s.hp,3),48,112);t('MP：'+fmt(s.mp,3),48,128);
+   t('レベル：'+fmt(a.level,wide?3:2),48,96);t('HP：'+fmt(s.hp,wide?4:3),48,112);t('MP：'+fmt(s.mp,3),48,128);
    w(...box.numbers);
    // The original status window uses the katakana カ, not the kanji 力.
    const rows=[['ちから：','str',3],['すばやさ：','agi',3],['たいりょく：','vit',3],['かしこさ：','int',3],['うんのよさ：','luck',3],['さいだいHP：','maxHp',3],['さいだいMP：','maxMp',3],['こうげきカ：','attack',3],['しゅびカ：','defense',3]];
    rows.forEach(([label,key,n],i)=>{
+    if(wide)n=4;
     t(label,208-8*(n+Array.from(label).length),64+i*16);
     t(fmt(s[key],n),208-8*n,64+i*16);
    });
    // Rev0A experience label is a pure E and a separate X, not the edge E.
    tile(0x89,128,208);tile(0x67,136,208);tile(0x74,144,208);
-   t(fmt(s.exp,7),152,208);
-   w(...box.equipment);
+   t(fmt(s.exp,wide?8:7),152,208);
+   w(...(wide?[16,144,96,80]:box.equipment));
    equipmentLines(a.equipment).forEach((item,i)=>{
     const y=160+i*16;
     // $61 combines the equipped indicator with the left frame. Replace that
     // border tile; don't insert it as a text character inside the window.
-    tile(0x61,32,y);
-    t(Array.from(item).slice(0,7).join(''),48,y,true);
+    tile(0x61,wide?16:32,y);
+    t(Array.from(item).slice(0,wide?9:7).join(''),wide?32:48,y,true);
    });
   }
   if(phase==='notice'){w(48,144,160,80);(Array.isArray(error)?error:[error]).forEach((line,i)=>t(line,56,160+16*i));}

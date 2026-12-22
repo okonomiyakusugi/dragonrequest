@@ -74,7 +74,8 @@ function create(cfg={}){
  const snapshot=()=>copy({hero,roster,party});
  const free=()=>[...(cfg.allowHeroReserve===true?[hero]:[]),...roster].filter(c=>!party.includes(c.id));
  const choiceChar=c=>({id:c.id,label:c.name,character:copy(c),jobLabel:JOBS[c.job],sexLabel:c.sex==='female'?'おんな':'おとこ'});
- const fmt=(id,name='')=>message[id].map(page=>page.map(row=>row.replaceAll('{hero}',byID.get(party[0]).name).replaceAll('{name}',name)));
+ const cycleGreeting=[['＊「あら　あなたを　まっていたわ。'],['　　あなたの　なかまに　なりたい','　　ひとが　たくさん　いるわよ。'],['　　なつかしい　かおも','　　みえるわね。」']];
+ const fmt=(id,name='')=>(id===601&&cfg.nextCycle===true?cycleGreeting:message[id]).map(page=>page.map(row=>row.replaceAll('{hero}',byID.get(party[0]).name).replaceAll('{name}',name)));
  const stateBase=(mode,id,name)=>({mode,messageId:id??null,lines:id?fmt(id,name)[0]:[],choices:[],cursor:-1,context:null});
  function view(){const {after,onA,onB,...out}=state;return copy(out);}
  function signal(){cfg.onChange?.(view(),snapshot());return view();}
@@ -162,7 +163,8 @@ function create(cfg={}){
    }
    if(key==='a')return state.choices.length?state.onA(state.choices[state.cursor].id):view();
    if(key==='b')return state.onB();
-   const next=state.cursor+(key==='up'?-1:key==='down'?1:0);
+   const paged=['join','list'].includes(state.mode)&&state.choices.length>6;
+   const next=paged&&['left','right'].includes(key)?Math.max(0,Math.min(state.choices.length-1,state.cursor+(key==='left'?-6:6))):state.cursor+(key==='up'?-1:key==='down'?1:0);
    if(next>=0&&next<state.choices.length&&next!==state.cursor){state.cursor=next;return signal();}
    return view();
  }

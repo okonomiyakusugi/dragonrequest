@@ -53,9 +53,10 @@ function physicalStats(a,turn){
  if(active(a,'beast',turn))atk=Math.max(atk,1.4);
  if(active(a,'satan',turn)){atk=Math.max(atk,1.5);def*=2;}
  if(active(a,'heroBoost',turn)){atk=Math.max(atk,1.25);def*=1.25;}
- return {attack:Math.min(65535,Math.floor(attack*atk)),defense:Math.min(65535,Math.floor(defense*def))};
+ const cap=a?.thirdWorldUnlocked===true?1999:65535;
+ return {attack:Math.min(cap,Math.floor(attack*atk)),defense:Math.min(cap,Math.floor(defense*def))};
 }
-function speed(a,turn){const v=a?.agility??0;return Math.min(255,Math.floor(v*(active(a,'quick',turn)?1.5:active(a,'satan',turn)?1.4:active(a,'beast',turn)?1.25:active(a,'heroBoost',turn)?1.2:1)));}
+function speed(a,turn){const v=a?.agility??0;return Math.min(a?.thirdWorldUnlocked===true?999:255,Math.floor(v*(active(a,'quick',turn)?1.5:active(a,'satan',turn)?1.4:active(a,'beast',turn)?1.25:active(a,'heroBoost',turn)?1.2:1)));}
 function mpCost(a,cost,turn){return active(a,'freeMp',turn)?0:cost;}
 function roundStart(a,turn){if(!alive(a)||!active(a,'mpRegen',turn))return 0;const prior=a.mp??0;let gain=Math.min(Math.max(0,(a.maxMp??prior)-prior),Math.max(1,Math.floor((a.maxMp??0)/10)));a.mp=prior+gain;return gain;}
 function onKnockout(a,turn){if(alive(a)||!active(a,'autoRevive',turn))return false;clear(a,'autoRevive');return revive(a);}

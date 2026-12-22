@@ -114,7 +114,7 @@ function prepare(e,base){
   return {ok:true,spent,affected};
  }
  return {rules:{reserveEnemy,enemyAction,enemyActionCount:actor=>actor.nativeId===98?2:1,
-  initiative:(actor,roll)=>g.DQ3_NATIVE_RULES.nativeInitiative(clampByte(actor.agility),Math.floor(roll*256)),
+  initiative:(actor,roll)=>g.DQ3_NATIVE_RULES.nativeInitiative(actor.thirdWorldUnlocked===true?Math.min(999,Math.max(0,Math.trunc(actor.agility))):clampByte(actor.agility),Math.floor(roll*256)),
   targetIndex:(n,roll)=>g.DQ3_NATIVE_RULES.nativeTargetIndex(n,Math.floor(roll*256)),laterInitiativeFirst:true,
   spells:{...base,validate,cast}}};
 }

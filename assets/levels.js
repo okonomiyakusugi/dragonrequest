@@ -56,11 +56,19 @@ g.DQ3Rev0AGrowth=Object.freeze({roll,curve,jobs:Object.freeze(jobs)});
   })}
  };
 
- const maxExp=9999999;
- function levelFor(job,experience){
+ const maxExp=9999999, expandedMaxExp=maxExp+156*120000+600*156*155;
+ // Shared extension, only when the adventure has actually entered the third world.
+ // Lv100 thresholds start ABOVE the former EXP cap, so maxed legacy saves
+ // retain their earned level and don't skip levels at entry.
+ const limitFor=(expanded=false)=>expanded?255:99;
+ const xpLimit=(expanded=false)=>expanded?expandedMaxExp:maxExp;
+ const statLimit=(i,expanded=false)=>expanded?(i===5?9999:999):(i<5?255:65535);
+ const newThreshold=lv=>maxExp+(lv-99)*120000+600*(lv-99)*(lv-100);
+ function extendedXp(job){const arr=optional[job]?.xp||data?.experience[job]||[0];return [...arr,...Array.from({length:156},(_,i)=>newThreshold(i+100))];}
+ function levelFor(job,experience,expanded=false){
   job=globalThis.DQ3JobMastery?.base(job)||job;
   if(!jobs.includes(job))return 1;
-  const arr=optional[job]?.xp||data?.experience[job]||[0],xp=Math.max(0,Math.min(maxExp,Number(experience)||0));
+  const arr=expanded?extendedXp(job):optional[job]?.xp||data?.experience[job]||[0],xp=Math.max(0,Math.min(xpLimit(expanded),Number(experience)||0));
   let lo=0,hi=arr.length-1;
   while(lo<hi){const m=Math.ceil((lo+hi)/2);if(arr[m]<=xp)lo=m;else hi=m-1;}
   return lo+1;
@@ -74,16 +82,32 @@ g.DQ3Rev0AGrowth=Object.freeze({roll,curve,jobs:Object.freeze(jobs)});
   const before=sample(job,current),after=sample(job,next);
   return after.map((b,i)=>Math.max(0,b-before[i]));
  }
- function next(job,experience){
-  job=globalThis.DQ3JobMastery?.base(job)||job;
-  const level=levelFor(job,experience),t=(optional[job]?.xp||data?.experience[job])?.[level];
-  return Number.isFinite(t)?Math.max(0,t-experience):0;
- }
- function roll(job,oldLevel,stats,randomByte){
+ function advance(job,experience,award,expanded=false){
+  const xp=Math.max(0,Math.min(xpLimit(expanded),Number(experience)||0)),gain=Math.max(0,Math.floor(Number(award)||0));
+  if(!expanded||!gain)return Math.min(xpLimit(expanded),xp+gain);
+  const oldLevel=levelFor(job,xp,true);
+  if(oldLevel>=99)return Math.min(expandedMaxExp,Math.max(maxExp,xp)+gain);
   const base=globalThis.DQ3JobMastery?.base(job)||job;
-  return globalThis.DQ3Rev0AGrowth?.roll(base,oldLevel,stats,randomByte)??gain(base,oldLevel,oldLevel+1);
+  const cap=(optional[base]?.xp||data.experience[base])?.[98];
+  return Number.isFinite(cap)&&xp+gain>=cap?Math.min(expandedMaxExp,maxExp+xp+gain-cap):Math.min(expandedMaxExp,xp+gain);
  }
- const api=Object.freeze({levelFor,sample,gain,roll,next,maxExp});
+ function next(job,experience,expanded=false){
+  job=globalThis.DQ3JobMastery?.base(job)||job;
+  const level=levelFor(job,experience,expanded),t=(expanded?extendedXp(job):optional[job]?.xp||data?.experience[job])?.[level];
+  return Number.isFinite(t)?Math.max(0,t-(expanded&&level>=99?Math.max(maxExp,experience):experience)):0;
+ }
+ function roll(job,oldLevel,stats,randomByte,expanded=false){
+  const base=globalThis.DQ3JobMastery?.base(job)||job;
+  if(!expanded)return globalThis.DQ3Rev0AGrowth?.roll(base,oldLevel,stats,randomByte)??gain(base,oldLevel,oldLevel+1);
+  if(oldLevel>=255)return Array(7).fill(0);
+  // Use each vocation's native early-growth trace as a preference rather
+  // than wrapping byte-sized FC growth through Lv255. Preserve the random
+  // range (50–150%), job strengths and cumulative book modifiers.
+  const trend=gain(base,1,30).map(n=>n/29);
+  const draw=(mean)=>Math.max(0,Math.floor(mean*(.5+randomByte()/255)+.5));
+  return trend.map((n,i)=>i===5?draw(20+3*n):i===6?(sample(base,30)[6]>0?draw(Math.max(2,n*2)):0):draw(1+2*n));
+ }
+ const api=Object.freeze({levelFor,sample,gain,roll,next,maxExp,expandedMaxExp,limitFor,xpLimit,statLimit,newThreshold,advance});
  globalThis.DQ3Levels=api;
  if(typeof module!=='undefined')module.exports=api;
 })();

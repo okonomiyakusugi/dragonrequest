@@ -28,15 +28,16 @@ const danger=members=>members.some(a=>a.condition==='dead'||a.hp===0||Number.isF
 function draw(ctx,ui,party){
  const members=party.slice(0,4), n=members.length;
  if(!n)return false;
- const x=32,y=16,w=WIDTH[n];
+ const wide=members.some(a=>a.thirdWorldUnlocked===true||a.level>99||a.maxHp>999&&a.maxHp<=9999),step=wide?48:40;
+ const x=32,y=16,w=wide?16*Math.ceil((16+n*step)/16):WIDTH[n];
  ui.window(x,y,w,64);
  members.forEach((u,i)=>{
-   const tx=x+(n%2?16:8)+40*i;
+   const tx=x+(n%2?16:8)+step*i;
    if(tx>x+8&&ui.separator){ctx.fillStyle='#000';ctx.fillRect(tx-8,y,8,8);ui.separator(tx-8,y);}
    ctx.fillStyle='#000';ctx.fillRect(tx,y,32,8);ui.text(name(u.name),tx,y);
-   ui.text('H'+digits(u.hp,3),tx,y+16);
+   ui.text('H'+digits(u.hp,wide?4:3),tx,y+16);
    ui.text('M'+digits(u.mp,3),tx,y+32);
-   ui.text((JOBS[u.job]||g.DQ3JobMastery?.config[u.job]?.symbol||'？')+'：'+((u.condition==='dead'||u.hp===0)?'しに':digits(u.level,2)),tx,y+48);
+   ui.text((JOBS[u.job]||g.DQ3JobMastery?.config[u.job]?.symbol||'？')+'：'+((u.condition==='dead'||u.hp===0)?'しに':digits(u.level,wide?3:2)),tx,y+48);
  });
  return true;
 }
