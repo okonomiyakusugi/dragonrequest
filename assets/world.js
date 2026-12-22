@@ -14,7 +14,7 @@
     if(p!==grid.length)throw new Error('Truncated world');
     return grid;
   };
-  const open=(packed,{wrap=false}={})=>{
+  const open=(packed,{wrap=false,ice=false}={})=>{
     const {w,h}=packed, grid=unpack(packed);
     const get=(x,y)=>wrap?grid[mask(y,h)*w+mask(x,w)]:x>=0&&y>=0&&x<w&&y<h?grid[y*w+x]:0;
     const variant=(x,y,read)=>{
@@ -29,13 +29,16 @@
     const draw=(ctx,atlas,camx,camy,read=get)=>{
       const left=Math.floor(camx/16),top=Math.floor(camy/16);
       for(let y=top;y<=top+15;y++)for(let x=left;x<=left+16;x++){
-        const i=variant(x,y,read);
+        const raw=variant(x,y,read), row=mask(y,h);
+        // The native surface stores snow and sand as terrain ID 1.
+        // Select only a display chip; collision, route and encounter still read ID 1.
+        const i=ice&&raw===1&&(row<100||row>=230)?24:raw;
         ctx.drawImage(atlas,(i%8)*16,(i>>3)*16,16,16,x*16-camx,y*16-camy,16,16);
       }
     };
     return {w,h,get,draw};
   };
-  const surface=globalThis.DQ3_SURFACE_GRID?open(globalThis.DQ3_SURFACE_GRID,{wrap:true}):null;
+  const surface=globalThis.DQ3_SURFACE_GRID?open(globalThis.DQ3_SURFACE_GRID,{wrap:true,ice:true}):null;
   const lower=globalThis.DQ3_LOWER_GRID?open(globalThis.DQ3_LOWER_GRID):null;
   // FC multi-tile landmarks: exact neighboring graphics identify the
   // implicit halves of a castle, town or tower without touching blank terrain.

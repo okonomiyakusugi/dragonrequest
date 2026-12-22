@@ -163,7 +163,8 @@
       if(id==='r61'&&url.endsWith('/r61-atlas.png'))return url+'?v=1.0.274';
       if((id==='surface'||id===ancient?.field||id===rift?.continent)&&url.endsWith('/surface-atlas.png')){
         const phase=surfacePhase();
-        return phase==='normal'?url:url.replace(/\.png$/,'-'+phase+'.png');
+        const atlas=phase==='normal'?url:url.replace(/\.png$/,'-'+phase+'.png');
+        return id==='surface'?atlas+'?v=1.0.279':atlas;
       }
       // The oasis and Isis town use byte-identical daytime tiles, so the
       // established Isis night atlas aligns with every oasis tile as well.
