@@ -48,7 +48,8 @@ function play(actor,cmd,groups,check,cast,active,context={}){
 }
 const recipes=Object.freeze({
  'mahyadedos+meragaia':{id:'giga-medroa',name:'ギガメドローア',min:380,max:460,all:true},
- 'meragaia+meragaia':{id:'five-bombs',name:'５ボムズ',min:120,max:160,hits:5,element:'fire'}
+ 'meragaia+meragaia':{id:'five-bombs',name:'５ボムズ',min:120,max:160,hits:5,element:'fire'},
+ 'gigadein+gigadein':{id:'jigospark-fusion',name:'ジゴスパーク',min:400,max:480,all:true,element:'lightning'}
 });
 const recipeFor=(a,b)=>recipes[[a,b].sort().join('+')]??null;
 function fuse(actor,recipe,groups,mp,{rng,emit,round=1}){
