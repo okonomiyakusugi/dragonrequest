@@ -192,7 +192,7 @@ function createModel({party,groups,rng=Math.random,rules={},fighterSkills=false,
     if(ward?.blocked){add('spell-special',{actor:foe.id,target:b.id,kind:'iron-hit'});continue;}
     const raw=ranged(...range,b,breath?'breath':'spell');
     if(!breath&&ward?.reflected&&g.DQ3BattleResistance?.resists(b,one?'fire':'blast',roll)){add('spell-fail',{actor:foe.id,target:b.id,reason:'resisted'});continue;}
-    const amount=breath?(spellRules?.mitigateBreath?.(b,raw,'fire')??medal?.reduce(b,raw,'breath','fire')??raw):(g.DQ3BattleSpells?.mitigateMagic(b,raw,turn,one?'fire':'blast')??medal?.reduce(b,raw,'spell',one?'fire':'blast')??raw);
+    const amount=breath?(spellRules?.mitigateBreath?.(b,raw,'fire',turn)??medal?.reduce(b,raw,'breath','fire')??raw):(g.DQ3BattleSpells?.mitigateMagic(b,raw,turn,one?'fire':'blast')??medal?.reduce(b,raw,'spell',one?'fire':'blast')??raw);
     hurt(foe,b,guards.has(b.id)?Math.floor(amount/2):amount,'effectDamage');
    }
  }

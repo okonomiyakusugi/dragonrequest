@@ -10,7 +10,7 @@ const entries=[
 
 ];
 const immune=(actor,round)=>Number.isInteger(round)&&Number.isInteger(actor?.battleIronUntil)&&round<=actor.battleIronUntil;
-const exceptions=new Set(['megante','astron','fubahha','moshas','parupunte','mahocanta','doragoramu','rura','madante','cross-burst']);
+const exceptions=new Set(['megante','astron','fubahha','moshas','parupunte','mahocanta','doragoramu','rura','madante','cross-burst','celesguard']);
 const timeOwner=(actors,round)=>actors.find(a=>a.hp>0&&Number.isInteger(a.battleTimeFrom)&&round>=a.battleTimeFrom&&round<=a.battleTimeUntil);
 const prioritizes=(cmd,actor,actors=[],r)=>timeOwner(actors,r)?.id===actor?.id&&actor?3:cmd?.type==='spell'&&cmd.spell==='astron'?1:0;
 function canAct(actor,all,round){
@@ -60,9 +60,11 @@ function parupunteSelector(byte,special){
  if(!Number.isInteger(byte)||byte<0||byte>255)throw new RangeError('Native RNG byte required');
  return special?(byte&15)<12?'echo':'heal':parupunteTable[(17*byte)>>8];
 }
-const specialGroups=new Set(['baramos','boss-troll','orochi','kandar','underling','king-hydra','baramos-bros','baramos-zombie','zoma']);
+const specialGroups=new Set(['baramos','boss-troll','orochi','kandar','underling','king-hydra','baramos-bros','baramos-zombie','zoma','zoma-abyss']);
 function castParupunte({caster,party,groups,round,rng,emit,meta,parupunteSpecial}){
- const foes=(groups||[]).flatMap(x=>x.members).filter(a=>a.hp>0);
+ const allFoes=(groups||[]).flatMap(x=>x.members).filter(a=>a.hp>0);
+ const foes=allFoes.filter(u=>!(u.abyssGuard===true&&(u.abyssLight!==true||u.abyssSecondGuard===true)));
+ for(const u of allFoes)if(!foes.includes(u))emit('abyss-block',{...meta,target:u.id});
  const allies=party.filter(a=>a.hp>0);
  const special=parupunteSpecial??(groups||[]).some(x=>specialGroups.has(x.id));
  const outcome=parupunteSelector(Math.floor(rng()*256),special);
@@ -115,9 +117,11 @@ function castParupunte({caster,party,groups,round,rng,emit,meta,parupunteSpecial
   if(!affected.length)note('nothing');return {affected:affected.map(u=>u.id),outcome};
  }
  case 'time':
+  if(allFoes.length>foes.length){note('nothing');return {affected:[],outcome};}
   caster.battleTimeFrom=round+1;caster.battleTimeUntil=round+3;
   note('time');return {affected:[caster.id],outcome,interruptRound:true};
  case 'surprise':
+  if(!foes.length){note('nothing');return {affected:[],outcome};}
   for(const u of foes)u.battleSurprisedAt=round+1;
   note('surprise');return {affected:foes.map(u=>u.id),outcome,interruptRound:true};
  case 'order':

@@ -73,7 +73,7 @@ function iteminfo(item){
  if(Object.hasOwn(remakeGear,item))return remakeGear[item];
  return Object.hasOwn(source,item)?source[item]:Object.hasOwn(source,key)?source[key]:Object.hasOwn(medalGear,item)?medalGear[item]:null;
 }
-const neverDiscard=new Set(['ルビスのけん','ルビスのけん＋','ゆめみのけん','ゆめのしずく','とうぞくのカギ','まほうのカギ','さいごのカギ','とうぞくのかぎ','まほうのかぎ','さいごのかぎ','まほうのたま','おうのてがみ','くろこしょう','ドラゴンのさとり','はぐれのさとり']);
+const neverDiscard=new Set(['ルビスのけん','ルビスのけん＋','ゆめみのけん','ゆめのしずく','とうぞくのカギ','まほうのカギ','さいごのカギ','とうぞくのかぎ','まほうのかぎ','さいごのかぎ','まほうのたま','おうのてがみ','くろこしょう','ドラゴンのさとり','はぐれのさとり','てんくうのさとり']);
 const gearJob=job=>{
  const native=g.DQ3JobMastery?.gear(job)||job;
  return native==='thief'||native==='monster-wrangler'?'merchant':native;

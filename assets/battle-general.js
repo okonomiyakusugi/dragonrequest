@@ -42,6 +42,10 @@ const warriorCatalog=Object.freeze(Object.fromEntries([
 const hdRanks=Object.freeze({lick:1,song:2,groom:3,blade:4,yell:4,biglick:5,fire:5,rock:6,parabreath:7,ice:8,
  sand:1,sleep:2,wind:3,para:4,assassin:5});
 const expanded=Object.freeze(Object.fromEntries([
+ ['zenith-slash','てんくうぎり','zenithian',2,18,'all','zenithSlash',1.6],
+ ['zenith-wave','てんのはどう','zenithian',4,10,'all','dispel',0],
+ ['zenith-protect','てんのまもり','zenithian',6,35,'party','zenithProtect',0],
+ ['zenith-wrath','てんのいかり','zenithian',8,50,'all','zenithWrath',1.8],
  ['ember-cut','かえんぎり','armamentalist',1,5,'enemy','power',1.25,{hero:2,'vocation-hero':2}],
  ['lightning-cut','いなずまぎり','armamentalist',3,7,'enemy','power',1.5,{hero:4,'vocation-hero':4}],
  ['vacuum-cut','しんくうぎり','hero',5,7,'enemy','power',1.55,{'vocation-hero':5}],
@@ -211,6 +215,10 @@ const hdSkills=(a,{hd=true,fighter=hd}={})=>a?Object.values(catalog).filter(s=>{
  if(ranked?!fighter:!hd&&!fighter)return false;
  if(Array.isArray(a.debugSkills))return a.debugSkills.includes(s.id);
  if(!fighter)return !ranked&&s.job===a.job&&(a.level??1)>=s.lv;
+ if(s.job==='zenithian'&&a.job!=='zenithian'){
+  const required=jobWins('zenithian',s.rank);
+  return Number.isFinite(required)&&(a.masteryWins?.zenithian??0)>=required;
+ }
  const rank=rankFor(s,a.job);
  return rank!=null&&(a.masteryWins?.[a.job]??0)>=(jobWins(a.job,rank)??(s.rank!=null&&s.baseWins!=null?requiredWins(s):Infinity));
 }).map(s=>skillFor(s,a)):[];
@@ -218,7 +226,7 @@ const masterySkills=a=>hdSkills(a,{hd:false,fighter:true}).filter(s=>!hdRanks[s.
 const fighterSkills=a=>masterySkills(a).filter(s=>s.job==='fighter');
 const skillDefinitions=()=>Object.values(catalog).map(s=>({id:s.id,label:s.label,job:s.job,...(s.rank!=null?{rank:s.rank,wins:requiredWins(s)}:{})}));
 // Stances expire when the round ends and do not alter save stats.
-const skillPriority=id=>id==='great-guard'||id==='stand-in'||id==='deflect'?1.5:id==='lullaby-link'?1.25:id==='reckless-strike'?1:id==='warrior-gust'?.5:0;
+const skillPriority=id=>id==='zenith-protect'||id==='great-guard'||id==='stand-in'||id==='deflect'?1.5:id==='lullaby-link'?1.25:id==='reckless-strike'?1:id==='warrior-gust'?.5:0;
 const protectionSkills=Object.freeze(['stand-in','tailwind','great-guard','deflect','beast-mode','hire-army','love-whip','rekko-link','gospel-link','fire-link','metal-link','wave-link','medroa-link','sleep-link','gospel-sword','cross-burst','lullaby-link','swift-link','hero-dance','super-roulette','fairy-polka','shadow-link','mera-hurricane','rose-hurricane','holy-prayer','lambda-prayer',...Object.keys(extraLinks),...Object.keys(finalLinks)]);
 const partners=Object.freeze({...Object.fromEntries(Object.values({...extraLinks,...finalLinks}).map(h=>[h.id,h.ranks])),'rekko-link':{sage:6,fighter:8},'gospel-link':{cleric:6,sage:6},'fire-link':{hero:4,'vocation-hero':4},'metal-link':{hero:7,'vocation-hero':7},'wave-link':{hero:6,'vocation-hero':6},'medroa-link':{sage:8,hero:8,'vocation-hero':8},'sleep-link':{hero:6,'vocation-hero':6,warrior:8},'gospel-sword':{mage:6,sage:6},'cross-burst':{cleric:8,sage:8},'lullaby-link':{hero:6,'vocation-hero':6},'swift-link':{thief:7,hero:7,'vocation-hero':7},'hero-dance':{hero:6,'vocation-hero':6,dancer:6,jester:7,superstar:5},'super-roulette':{hero:7,'vocation-hero':7,thief:7,fighter:7},'fairy-polka':{hero:8,'vocation-hero':8,cleric:8,fighter:8},'shadow-link':{thief:3,hero:3,'vocation-hero':3},'mera-hurricane':{hero:4,'vocation-hero':4,dancer:4,jester:5,superstar:3},'rose-hurricane':{hero:7,'vocation-hero':7,sage:7,dancer:7,superstar:6},'holy-prayer':{hero:6,'vocation-hero':6,cleric:6},'lambda-prayer':{mage:7,cleric:7}});
 const linkHero=a=>['hero','vocation-hero'].includes(a?.job);
@@ -318,6 +326,7 @@ function advanceLinkSupport(party,next,add){
  }
 }
 function linkCounter(a,b,reaction,turn,add,rules,rnd,special){
+ if(abyssLocked(b))return;
  if(!a?.hp||!b?.hp||a.side===b.side||special?.immune(b,turn))return;
  const kind=g.DQ3_LINK_SUPPORT?.counter(a,reaction,turn);
  if(kind==='attack'){
@@ -379,6 +388,7 @@ function executeSkill(c,op,{party,foes,groups,allowSpectacle=false,groupWithTarg
     add('link-begin',{actor:c.id,partner:partner.id,...(partner2?{partner2:partner2.id}:{}),...(partner3?{partner3:partner3.id}:{}),target:target?.id,name:h.label,skill:h.id,...(spent?{spentMp:spent,emptiedMp:[c.id,partner.id]}:{})});
     const linkedDamage=(a,t,raw,type='hd-hurt')=>{
      if(!t.hp)return 0;
+     if(abyssLocked(t)){add('abyss-block',{actor:a.id,target:t.id});return 0;}
      const damage=Math.min(t.hp,Math.max(0,Math.floor(raw)));t.hp-=damage;
      add(type,{actor:a.id,target:t.id,damage,remainingHp:t.hp});
      if(!t.hp){t.condition='dead';add('knockout',{actor:t.id});}
@@ -432,7 +442,7 @@ function executeSkill(c,op,{party,foes,groups,allowSpectacle=false,groupWithTarg
        t.battleLinkPoison=turn+3;add('link-poison',{actor:lead.id,target:t.id});
       }else if(kind==='confuse'){
        t.battleConfused=true;add('spell-status',{actor:lead.id,target:t.id,condition:'confused'});
-      }else if(flinch){flinch.add(t.id);add('hd-skill-effect',{actor:lead.id,target:t.id,kind:'flinch',ok:true});}
+      }else if(flinch){if(!abyssLocked(t))flinch.add(t.id);add('hd-skill-effect',{actor:lead.id,target:t.id,kind:'flinch',ok:true});}
       return true;
      };
      const hit=(original,index)=>{
@@ -688,6 +698,7 @@ function executeSkill(c,op,{party,foes,groups,allowSpectacle=false,groupWithTarg
     selected?.hp>0?[selected]:living(groupWithTargets(selected?.group)?.members??[]).slice(0,1);
   const announce=(t,kind,ok)=>add('hd-skill-effect',{actor:c.id,target:t.id,kind,ok});
   const hurt=(t,n)=>{
+    if(abyssLocked(t)){add('abyss-block',{actor:c.id,target:t.id});return;}
     // Do not let the optional moves bypass metal immunity or deal more than legal HP.
     if(/メタル/.test(t.name))n=Math.min(1,n);
     t.hp=Math.max(0,t.hp-n);add('hd-hurt',{actor:c.id,target:t.id,damage:n,remainingHp:t.hp});
@@ -697,6 +708,7 @@ function executeSkill(c,op,{party,foes,groups,allowSpectacle=false,groupWithTarg
     const metal=t=>[49,108].includes(t.nativeId)||/メタル/.test(t.name);
     const immune=t=>special?.immune(t,turn)===true;
     const harm=(t,n,ignoreMetal=false)=>{
+      if(abyssLocked(t)){add('abyss-block',{actor:c.id,target:t.id});return 0;}
       const dealt=Math.min(t.hp,Math.max(0,Math.floor(ignoreMetal||!metal(t)?n:Math.min(1,n))));
       t.hp-=dealt;add('hd-hurt',{actor:c.id,target:t.id,damage:dealt,remainingHp:t.hp});
       if(!t.hp)add('knockout',{actor:t.id});
@@ -707,6 +719,18 @@ function executeSkill(c,op,{party,foes,groups,allowSpectacle=false,groupWithTarg
       if(focus)warriorCharge?.delete(c.id);
       return warriorHit?warriorHit(c,t,scale,focus):harm(t,impact(t,scale*(focus?2:1)));
     };
+    if(h.mode==='zenithProtect'){
+      for(const t of living(party)){t.battleGreatGuard=turn;announce(t,'great-guard',true);}
+      return;
+    }
+    if(h.mode==='zenithSlash'||h.mode==='zenithWrath'){
+      for(const t of targets){
+       if(immune(t)||g.DQ3_LINK_SUPPORT?.immune(t,turn)){announce(t,'miss',false);continue;}
+       if(h.mode==='zenithSlash')hit(t);
+       else harm(t,stanceDamage(t,Math.floor((c.attack??0)*h.n*(.9+.2*rnd())),turn),true);
+      }
+      return;
+    }
     if(h.mode==='deflect'){c.battleDeflect=turn;announce(c,'deflect',true);return;}
     if(h.mode==='beast'){
       c.battleBeastFrom=beastActive(c,turn)?turn:turn+1;
@@ -733,6 +757,7 @@ function executeSkill(c,op,{party,foes,groups,allowSpectacle=false,groupWithTarg
       for(const t of targets){
         if(immune(t)){announce(t,'miss',false);continue;}
         const changed=g.DQ3BattleSpells?.removeBuffs?.(t)===true;
+        if(h.id==='zenith-wave')removeLinkBuffs(t);
         const dodge=fighterDodge?.delete(t.id)===true,charge=warriorCharge?.delete(t.id)===true;
         let masked=false;for(const k of ['battleMirror','battleTailwindUntil','battleMagicBoostUntil','battleCritical'])if(Object.hasOwn(t,k)){delete t[k];masked=true;}
         announce(t,'dispel',changed||dodge||charge||masked);
@@ -881,7 +906,7 @@ function executeSkill(c,op,{party,foes,groups,allowSpectacle=false,groupWithTarg
       const t=targets[index];
       if(immune(t)){announce(t,'miss',false);continue;}
       if(h.id==='fighter-sweep'){
-        const ok=!boss(t)&&!metal(t)&&rnd()<.55;if(ok)flinch.add(t.id);announce(t,'flinch',ok);
+        const ok=!boss(t)&&!metal(t)&&rnd()<.55;if(ok)if(!abyssLocked(t))flinch.add(t.id);announce(t,'flinch',ok);
       }else if(h.id==='fighter-roundhouse'){hit(t,Math.pow(.8,index));}
       else if(h.id==='fighter-gale'){
         const mid=Math.max(1,Math.floor((c.level??1)*1.5+6));hurt(t,amount(Math.floor(mid*.8),Math.ceil(mid*1.2)));
@@ -898,15 +923,15 @@ function executeSkill(c,op,{party,foes,groups,allowSpectacle=false,groupWithTarg
   for(const t of targets){
     if(special?.immune(t,turn)){announce(t,h.kind,false);continue;}
     if(h.kind==='sand'){
-      const ok=hdSand.has(t.id)||rnd()<.65;if(ok)hdSand.add(t.id);announce(t,'sand',ok);
+      const ok=hdSand.has(t.id)||rnd()<.65;if(ok)if(!abyssLocked(t))hdSand.add(t.id);announce(t,'sand',ok);
     }else if(h.kind==='flinch'||h.kind==='biglick'||h.kind==='paralysis'){
       const ok=rnd()<(h.kind==='biglick'?.7:.5)&&(h.kind!=='paralysis'||(!metalLinkFoe(t)&&!(g.DQ3BattleResistance?.resists(t,'paralysis',rnd)??false)&&!g.DQ3MedalCombat?.protects(t,'paralysis',rnd)));
-      if(ok){if(h.kind==='paralysis')t.condition='paralyzed';else flinch.add(t.id);if(h.kind==='biglick')t.defense=Math.floor(t.defense/2);}
+      if(ok){if(h.kind==='paralysis')t.condition='paralyzed';else if(!abyssLocked(t))flinch.add(t.id);if(h.kind==='biglick')t.defense=Math.floor(t.defense/2);}
       announce(t,h.kind,ok);
     }else if(h.kind==='breath'||h.kind==='rock'){
       if(h.kind==='rock'&&rnd()<.12){announce(t,'miss',false);continue;}
       const b=h.kind==='breath'?breathTarget(c,t,turn,{special},add):t;
-      if(b){const n=amount(h.min,h.max),raw=h.kind==='breath'?(g.DQ3JobMastery?.boosted(c,'breath',n)??n):n;hurt(b,h.kind==='breath'?(g.DQ3BattleSpells?.mitigateBreath(b,raw,h.id==='ice'?'ice':'fire')??raw):raw);}
+      if(b){const n=amount(h.min,h.max),raw=h.kind==='breath'?(g.DQ3JobMastery?.boosted(c,'breath',n)??n):n;hurt(b,h.kind==='breath'?(g.DQ3BattleSpells?.mitigateBreath(b,raw,h.id==='ice'?'ice':'fire',turn)??raw):raw);}
     }else{
       const impact=Math.max(0,rules.damage(snapshot(c),snapshot(t),rnd()));
       hurt(t,impact);
@@ -978,6 +1003,7 @@ function rngProvider(rng){
 }
 function text(x){return typeof x==='string'&&x.length>0;}
 const nativeStats=globalThis.DQ3_ENEMY_NATIVE_STATS||(typeof require==='function'?require('./encounter-native-stats.js'):null);
+const abyssLocked=u=>u?.abyssGuard===true&&(u.abyssLight!==true||u.abyssSecondGuard===true);
 function fighter(v,side,base,abilities,items){
  if(!v||!text(v.id)||!text(v.name))throw new TypeError('Fighter id and name required');
  const maxHp=v.maxHp??v.hp, hit=v.hp??maxHp;
@@ -1042,12 +1068,38 @@ function createBattle(cfg={}){
    if(medal?.has(unit,'ふこうのかぶと'))unit.nativeLuck=0;
    return unit;
  });
+ const abyssCloakPending=new Map();
  const groups=cfg.groups.map(group=>{
    if(!text(group.id)||!text(group.name)||!Array.isArray(group.members)||!group.members.length||group.members.length>9)
      throw new TypeError('Invalid enemy group');
    if(!INT(group.gold??0)||!INT(group.experience??0))throw new RangeError('Invalid enemy reward');
    return {id:group.id,name:group.name,gold:group.gold??0,experience:group.experience??0,
-     members:group.members.map((m,i)=>({...fighter({id:m.id??group.id+':'+i,name:m.name??group.name,...m},'enemy',group,spellRules),group:group.id}))};
+     members:group.members.map((m,i)=>{
+       const unit={...fighter({id:m.id??group.id+':'+i,name:m.name??group.name,...m},'enemy',group,spellRules),group:group.id};
+       if(m.abyssGuard!==true||group.id!=='zoma-abyss')return unit;
+       unit.abyssGuard=true;unit.abyssLight=false;unit.abyssSecondGuard=false;unit.abyssFinal=false;
+       // Final backstop: no damage path, status effect, reflected hit, or
+       // percentage/piercing skill may mutate the shrouded enemy. Only the
+       // Orb item handler may unlock it. Keep its own spell list initializable.
+       return new Proxy(unit,{
+         set(a,key,value){
+           if(key==='abyssFinal'&&a.abyssSecondGuard===true&&value===true){a.abyssFinal=true;a.abyssSecondGuard=false;return true;}
+           if(abyssLocked(a)){if(key==='spells'||key==='abyssLight'&&value===true&&!a.abyssSecondGuard)a[key]=value;return true;}
+           const threshold=Math.floor(a.maxHp/3);
+           if(key==='hp'&&a.abyssLight===true&&!a.abyssFinal&&a.hp>threshold&&value<=threshold){
+             abyssCloakPending.set(a.id,a.hp-threshold);
+             a.hp=threshold;a.abyssSecondGuard=true;
+             // The reactive shroud cancels disabling conditions; base stats
+             // and current HP remain as they were, except the threshold cap.
+             for(const k of ['condition','fled','battleSleep','battleConfused','battleSmile','battleSurprisedAt','battleIronUntil','battleSeal','spellSilenced','battleDarkness','battleBlackFogUntil','blinded','battleLinkPoison','battleNoReward','battleNoExp','battleNoGold'])delete a[k];
+             flinch.delete(a.id);hdSand.delete(a.id);
+             return true;
+           }
+           a[key]=value;return true;
+         },
+         deleteProperty(a,key){if(!abyssLocked(a))delete a[key];return true;}
+       });
+     })};
  });
  const ids=[...party,...groups.flatMap(gr=>gr.members)].map(x=>x.id);
  if(new Set(ids).size!==ids.length||new Set(groups.map(x=>x.id)).size!==groups.length)throw new TypeError('Duplicate combat ids');
@@ -1117,8 +1169,26 @@ function createBattle(cfg={}){
      events:events.map(e=>({...e})),reward:award?{...award}:null,departure,finished:phase==='done'};
  }
  function add(type,extra={}){
+   const targetId=extra.target??(['knockout','enemy-flee'].includes(type)?extra.actor:null);
+   const crossing=abyssCloakPending.has(targetId)?foes.find(u=>u.id===targetId):null;
+   if(crossing){
+     const damage=abyssCloakPending.get(targetId);abyssCloakPending.delete(targetId);
+     // The hit which caused the transition is real, capped at one third
+     // of maximum HP. No fictitious death, banishment or excess damage.
+     if(!['attack','critical-hit','hd-hurt','spell-damage','effectDamage'].includes(type)){
+       type='effectDamage';extra={actor:extra.actor,target:targetId,damage,remainingHp:crossing.hp};
+     }else{
+       extra={...extra,damage,remainingHp:crossing.hp,...(Object.hasOwn(extra,'amount')?{amount:damage}: {})};delete extra.lines;
+     }
+   }
+   const guarded=!crossing&&foes.find(u=>u.id===targetId&&abyssLocked(u));
+   if(guarded&&!['abyss-block','spell-cast','item','link-begin','hd-skill','fighter-skill','physical-deflect','dream-swing','spell-fail'].includes(type)){
+     type='abyss-block';extra={actor:extra.actor,target:guarded.id};
+   }
    const event={sequence:sequence++,turn,type,...(dreamSwing?{dreamSwing:true}:{}),...extra};events.push(event);
    if(cfg.nativeDrops&&type==='knockout')dropKnockouts.push(event);
+   if(crossing)events.push({sequence:sequence++,turn,type:'abyss-recloak',actor:crossing.id,target:crossing.id,remainingHp:crossing.hp,
+     lines:[crossing.name+'は　ふしのころもを','まとった！','また　ちからが　とどかない！']});
  }
 const dreamWeapon=a=>a.equippedSlots?.some(i=>a.items?.[i]==='ゆめみのけん');
  let dreamSwing=false,departure=null;
@@ -1158,6 +1228,7 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>a.items?.[i]==='ゆめみのけん
    if(medal?.has(target,'なげきのたて'))backlash(pick(living(party),rnd),dealt);
  }
  function landCritical(attacker,actor,guards){
+   if(abyssLocked(actor)){add('abyss-block',{actor:attacker.id,target:actor.id});return 0;}
    let damage=rules.criticalDamage?.(snapshot(linkCombatStats(attacker,turn)),rnd())??g.DQ3_NATIVE_RULES?.criticalDamage(linkCombatStats(attacker,turn).attack,Math.floor(rnd()*256))??linkCombatStats(attacker,turn).attack;
    actor=deflectTarget(attacker,actor,party,foes,turn,special,rnd,add);
    damage=medal?.physical(attacker,actor,damage,rnd,true)??damage;
@@ -1167,8 +1238,9 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>a.items?.[i]==='ゆめみのけん
    damage=stanceDamage(actor,damage,turn);
    damage=g.DQ3_LINK_SUPPORT?.onIncoming(actor,damage,true,turn)??damage;
    if(!INT(damage,0,65535))throw new RangeError('Invalid critical damage');
-   const dealt=Math.min(actor.hp,damage);
+   const oldHp=actor.hp;
    actor.hp=Math.max(0,actor.hp-damage);
+   const dealt=oldHp-actor.hp;
    add('critical-hit',{actor:attacker.id,target:actor.id,damage,remainingHp:actor.hp,defended});
    if(actor.hp===0)linkKnockout(actor,turn,add);
    hurtArmor(attacker,actor,damage);
@@ -1183,6 +1255,7 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>a.items?.[i]==='ゆめみのけん
    return null;
  }
  function doWarriorHit(attacker,target,guards,scale,focus){
+   if(abyssLocked(target)){add('abyss-block',{actor:attacker.id,target:target.id});return 0;}
    const miss=!focus&&physicalMiss(attacker,target);
    if(miss){add('hd-skill-effect',{actor:attacker.id,target:target.id,kind:'miss',ok:false});return 0;}
    let damage=Math.floor(rules.damage(snapshot(attacker),snapshot(target),rnd())*scale*(focus?2:1));
@@ -1198,6 +1271,7 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>a.items?.[i]==='ゆめみのけん
  }
  function combat(attacker,actor,guards,special=false,estimate=null,poison=false,normalAttack=false,hitStatus=null){
    if(!actor?.hp)return;
+   if(abyssLocked(actor)){add('abyss-block',{actor:attacker.id,target:actor.id});return 0;}
    const requested=actor;
    if(attacker.side==='enemy'&&actor.side==='party'){const p=g.DQ3_LINK_SUPPORT?.intercept(party,actor,turn,rnd);if(p){add('cover-hit',{actor:p.id,target:actor.id});actor=p;}}
    actor=coverTarget(attacker,actor,party,turn,spellRules?.special,add);
@@ -1239,13 +1313,15 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>a.items?.[i]==='ゆめみのけん
    let amt=attacker.linkSupport||actor.linkSupport?rules.damage(snapshot(linkCombatStats(attacker,turn)),snapshot(linkCombatStats(actor,turn)),rnd()):estimate??rules.damage(snapshot(attacker),snapshot(actor),rnd());
    if(focus&&!/メタル/.test(actor.name))amt=Math.min(65535,amt*2);
    actor=deflectTarget(attacker,actor,party,foes,turn,spellRules?.special,rnd,add);
+   if(abyssLocked(actor)){add('abyss-block',{actor:attacker.id,target:actor.id});return 0;}
    amt=medal?.physical(attacker,actor,amt,rnd,!normalAttack)??amt;
    if(guards.has(actor.id))amt=rules.defend(amt);
    if(attacker.side==='enemy'&&medal?.has(actor,'なげきのたて'))amt=Math.floor(amt/2);
    amt=stanceDamage(actor,amt,turn);
    if(!INT(amt,0,65535))throw new RangeError('Damage rule returned invalid value');
-   const dealt=Math.min(actor.hp,amt);
+   const oldHp=actor.hp;
    actor.hp=Math.max(0,actor.hp-amt);
+   const dealt=oldHp-actor.hp;
    add('attack',{actor:attacker.id,target:actor.id,damage:amt,remainingHp:actor.hp,defended:guards.has(actor.id)});
    if(actor.hp===0)linkKnockout(actor,turn,add);
    hurtArmor(attacker,actor,amt);
@@ -1385,7 +1461,7 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>a.items?.[i]==='ゆめみのけん
         if(!u.hp)continue;
         const v=breathTarget(actor,coverTarget(actor,u,party,turn,special,add),turn,spellRules,add);if(!v)continue;
         const n=choice.power[0]+Math.floor(rnd()*(choice.power[1]-choice.power[0]+1));
-        const d=stanceDamage(v,spellRules?.mitigateBreath?.(v,n,/(ふぶき|吹雪|つめたい|こごえ|かがやく)/.test(choice.name||'')?'ice':'fire')??medal?.reduce(v,n,'breath',/(ふぶき|吹雪|つめたい|こごえ|かがやく)/.test(choice.name||'')?'ice':'fire')??n,turn);
+        const d=stanceDamage(v,spellRules?.mitigateBreath?.(v,n,/(ふぶき|吹雪|つめたい|こごえ|かがやく)/.test(choice.name||'')?'ice':'fire',turn)??medal?.reduce(v,n,'breath',/(ふぶき|吹雪|つめたい|こごえ|かがやく)/.test(choice.name||'')?'ice':'fire')??n,turn);
         v.hp=Math.max(0,v.hp-d);add('effectDamage',{actor:actor.id,target:v.id,damage:d,remainingHp:v.hp});
         if(!v.hp)linkKnockout(v,turn,add);
        }return;
@@ -1510,6 +1586,7 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>a.items?.[i]==='ゆめみのけん
        if(confusion(c,guards))continue;
        if(c.side==='enemy'){repeatEnemy(c,guards);continue;}
        if(special?.dragon(c,turn)&&special.dragonBreath(c,living(foes),turn,{rng:rnd,emit:add,hit:(target,raw)=>{
+        if(abyssLocked(target)){add('abyss-block',{actor:c.id,target:target.id});return;}
         const amount=stanceDamage(target,raw,turn);
         target.hp=Math.max(0,target.hp-amount);
         add('effectDamage',{actor:c.id,target:target.id,damage:amount,remainingHp:target.hp});
@@ -1583,6 +1660,7 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>a.items?.[i]==='ゆめみのけん
      }
    }
    if(living(party).length)finishFireLink(foes,turn,add,special);
+   for(const foe of foes)if(abyssCloakPending.has(foe.id))add('effectDamage',{target:foe.id});
    if(!living(party).length||chooseNative&&living(party).every(u=>u.condition==='paralyzed'))result('defeated');
    else if(!living(foes).length)result(cfg.nativeAllFled&&foes.every(f=>voluntarilyFled.has(f.id))?'enemies-fled':'victory');
    else {

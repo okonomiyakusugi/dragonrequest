@@ -84,7 +84,7 @@ function createModel({party,groups,rng=Math.random,rules={},onFinish,fighterSkil
      const protectedTarget=shield(foes,original);
      const target=skills?skills.breathTarget(foes,protectedTarget,turn,spellRules,add):protectedTarget;if(!target)continue;
      const r=roll(),n=amount(rules.spellDamage?.({name:'ほのお',actor:foes,target,kind:'breath'},r)??(30+Math.floor(r*10)));
-     hurt(foes,target,guardedDamage(spellRules?.mitigateBreath?.(target,n,'fire')??medal?.reduce(target,n,'breath','fire')??n,target,guards),'effectDamage',guards.has(target.id));
+     hurt(foes,target,guardedDamage(spellRules?.mitigateBreath?.(target,n,'fire',turn)??medal?.reduce(target,n,'breath','fire')??n,target,guards),'effectDamage',guards.has(target.id));
    }
  }
  const spellInput=(actor,c)=>({caster:actor,spellId:c.spell,targetId:c.target,groupId:c.group,party:heroes,groups:spellGroups,rng:roll,emit:add,round:turn,noLinkEcho:c.noLinkEcho});

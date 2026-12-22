@@ -23,6 +23,7 @@ const prayer=(mp,maxMp,rng=Math.random)=>{
  if(capacity<=0)return {amount:0,broken:false};
  return {amount:Math.min(capacity,10+Math.floor(rng()*25)),broken:rng()<1/8};
 };
+const ORB='ひかりのたま',abyssLocked=u=>u?.abyssGuard===true&&(u.abyssLight!==true||u.abyssSecondGuard===true);
 const HERB='やくそう',dead=row=>!row||!Number.isInteger(row.hp)||row.hp<=0||row.condition==='dead';
 const unable=row=>dead(row)||Number.isInteger(row.battleSleep)||row.battleConfused===true||['sleep','asleep','paralyzed','confused'].includes(row.condition);
 const amount=byte=>{
@@ -56,7 +57,7 @@ function canEquipTool(actor,name){
 }
 function list(actor,{groups=[],encounterId=null}={}){
  if(unable(actor)||!Array.isArray(actor.items))return [];
- return actor.items.flatMap((name,slot)=>!eligible(actor,name)?[]:[selfHeal,RING,WING,SAGESTONE,MAGICWATER,ORGAN].includes(name)?[{id:slot,slot,item:name,label:name,target:'self'}]:Object.hasOwn(allEffects,name)&&groups.some(gr=>gr.members.some(v=>!dead(v)))?[{id:slot,slot,item:name,label:name,target:'self'}]:memberItems.has(name)?[{id:slot,slot,item:name,label:name,target:'member'}]:(oneUseGroup.has(name)||name===SMILE)&&groups.some(gr=>gr.members.some(x=>!dead(x)))?[{id:slot,slot,item:name,label:name,target:'enemyGroup',unrestrictedGroup:true,directIfUnequippable:true}]:name===mirrorStaff&&g.DQ3FieldInventory?.canEquip(name,actor.job)?[{id:slot,slot,item:name,label:name,target:'self'}]:tool(name)&&(unrestrictedTarget(name)?groups.some(a=>a.members.some(v=>!dead(v))):toolGroups(groups,encounterId).length)?[{id:slot,slot,item:name,label:name,target:'enemyGroup',allEnemies:rubiss(name),canEquip:canEquipTool(actor,name),unrestrictedGroup:unrestrictedTarget(name),directIfUnequippable:[STAFF,'いかずちのつえ'].includes(name)||Object.hasOwn(groupEffects,name)}]:[]);
+ return actor.items.flatMap((name,slot)=>!eligible(actor,name)?[]:(name===ORB&&encounterId==='zoma-abyss'&&groups.some(g=>g.members.some(u=>u.abyssGuard))||rubiss(name)&&encounterId==='zoma-abyss'&&groups.some(g=>g.members.some(u=>u.abyssSecondGuard===true)))?[{id:slot,slot,item:name,label:name,target:'self'}]:[selfHeal,RING,WING,SAGESTONE,MAGICWATER,ORGAN].includes(name)?[{id:slot,slot,item:name,label:name,target:'self'}]:Object.hasOwn(allEffects,name)&&groups.some(gr=>gr.members.some(v=>!dead(v)))?[{id:slot,slot,item:name,label:name,target:'self'}]:memberItems.has(name)?[{id:slot,slot,item:name,label:name,target:'member'}]:(oneUseGroup.has(name)||name===SMILE)&&groups.some(gr=>gr.members.some(x=>!dead(x)))?[{id:slot,slot,item:name,label:name,target:'enemyGroup',unrestrictedGroup:true,directIfUnequippable:true}]:name===mirrorStaff&&g.DQ3FieldInventory?.canEquip(name,actor.job)?[{id:slot,slot,item:name,label:name,target:'self'}]:tool(name)&&(unrestrictedTarget(name)?groups.some(a=>a.members.some(v=>!dead(v))):toolGroups(groups,encounterId).length)?[{id:slot,slot,item:name,label:name,target:'enemyGroup',allEnemies:rubiss(name),canEquip:canEquipTool(actor,name),unrestrictedGroup:unrestrictedTarget(name),directIfUnequippable:[STAFF,'いかずちのつえ'].includes(name)||Object.hasOwn(groupEffects,name)}]:[]);
 }
 function targets(party,item){return Array.isArray(party)?party.filter(row=>[REVIVAL,LEAF].includes(item)?dead(row):!dead(row)&&Number.isInteger(row.maxHp)&&row.maxHp>=row.hp):[];}
 function consume(actor,slot){
@@ -69,6 +70,8 @@ function validate({actor,party,slot,itemSlot,targetId,groups,groupId,encounterId
  if(!Number.isInteger(pick)||pick<0)return {ok:false,reason:'item'};
  const name=actor.items?.[pick];
  if(!eligible(actor,name))return {ok:false,reason:'not-usable'};
+ if(name===ORB&&!equip&&encounterId==='zoma-abyss'&&groups?.some(g=>g.members.some(u=>u.abyssGuard&&u.hp>0)))return {ok:true,slot:pick,item:name};
+ if(rubiss(name)&&!equip&&encounterId==='zoma-abyss'&&groups?.some(g=>g.members.some(u=>u.abyssSecondGuard===true&&u.hp>0)))return {ok:true,slot:pick,item:name};
  if([selfHeal,RING,WING,SAGESTONE,MAGICWATER,ORGAN].includes(name)&&!equip)return {ok:true,slot:pick,item:name,target:actor};
  if((oneUseGroup.has(name)||name===SMILE)&&!equip){
    const group=groups?.find(gr=>gr.id===groupId&&gr.members.some(x=>!dead(x)));
@@ -94,12 +97,30 @@ function use(input={}){
  }
  const rng=input.rng??Math.random;
  const failed=()=>emit('effect',{actor:actor.id,lines:['しかし　こうかが　なかった！']});
+ if(check.item===ORB){
+   emit('item',{actor:actor.id,name:ORB});
+   const target=input.groups.flatMap(g=>g.members).find(u=>u.abyssGuard===true&&u.abyssLight!==true);
+   if(!target){failed();return {ok:true,item:ORB};}
+   target.abyssLight=true;
+   emit('abyss-orb',{actor:actor.id,target:target.id,lines:['ひかりのたまが　まばゆく','ひかりを　はなった！','やみのころもが　はがれた！']});
+   return {ok:true,item:ORB};
+ }
+ if(rubiss(check.item)&&!check.equip&&input.encounterId==='zoma-abyss'){
+   const target=input.groups.flatMap(g=>g.members).find(u=>u.abyssSecondGuard===true&&!u.abyssFinal);
+   if(target){
+     emit('item',{actor:actor.id,name:check.item});
+     target.abyssFinal=true;
+     emit('abyss-final',{actor:actor.id,target:target.id,lines:[check.item+'が　ひかりを　はなつ！','ふしのころもが　はがれた！']});
+     return {ok:true,item:check.item};
+   }
+ }
  if(check.item===ORGAN){
    consume(actor,check.slot);
    emit('item',{actor:actor.id,name:ORGAN,itemMagic:true,lines:[actor.name+'は　しのオルゴールの','ふたを　あけた！']});
    emit('effect',{actor:actor.id,lines:['かなしい　しらべが','ながれはじめた……。']});
    for(const group of input.groups||[])for(const t of group.members||[]){
      if(dead(t)||t.side==='party'||(input.party||[]).some(a=>a.id===t.id))continue;
+     if(abyssLocked(t)){emit('abyss-block',{actor:actor.id,target:t.id});continue;}
      if(g.DQ3BattleResistance?.resists(t,'death',rng,'zaraki')){emit('spell-fail',{actor:actor.id,target:t.id,spell:'zaraki',reason:'resisted'});continue;}
      t.hp=0;t.condition='dead';emit('spell-death',{actor:actor.id,target:t.id,spell:'zaraki',remainingHp:0,lines:[t.name+'の　いきのねを　とめた！']});emit('knockout',{actor:t.id,spell:'zaraki'});
    }
@@ -137,6 +158,7 @@ function use(input={}){
  if(oneUseGroup.has(check.item)){
    const name=check.item,live=check.group.members.filter(x=>!dead(x));
    consume(actor,check.slot);emit('item',{actor:actor.id,name});
+   if(live.every(abyssLocked)){for(const u of live)emit('abyss-block',{actor:actor.id,target:u.id});return {ok:true,item:name};}
    if(name===POWDER){
      const out=g.DQ3BattleSpells?.castItem({caster:actor,groups:[check.group],groupId:check.group.id,spellId:'medapani',rng,round:input.round,emit,physicalItem:true});
      return {ok:out?.ok===true,item:name};

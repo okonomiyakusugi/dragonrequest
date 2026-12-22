@@ -6,6 +6,7 @@ const caption={attack:'たたかう',spell:'じゅもん',escape:'にげる',def
 const japaneseDigits=v=>String(v).replace(/[0-9]/g,n=>'０１２３４５６７８９'[Number(n)]);
 // One short line; stay inside the existing FC glyph set and two-column book.
 const spellHints=Object.freeze({
+ holyflare:'てきぜんたいにひかり',celesheal:'ぜんいんHPとじょうたい',gigaholy:'てき１たい たいせいむし',celesguard:'じゅもんといきをはんげん',
  rura:'たたかいからにげる',hoimi:'なかまをかいふく',behoimi:'なかまをかいふく',behoim:'なかまをかいふく',
  behoma:'なかまをぜんかい',behomalar:'ぜんいんかいふく',behomazun:'ぜんいんぜんかい',
  zao:'なかまをいきかえす',zaoral:'なかまをいきかえす',zaorik:'いきかえしてぜんかい',
@@ -27,6 +28,7 @@ const spellHints=Object.freeze({
  moshas:'なかまにへんしん',doragoramu:'りゅうにへんしん',parupunte:'なにかがおこる',madante:'まりょくをはなつ'
 });
 const skillHints=Object.freeze({
+ 'zenith-slash':'ぜんたいをきりつける','zenith-wave':'てきのほじょをうちけす','zenith-protect':'１ターンぜんいんをまもる','zenith-wrath':'ぜんたい しゅびむし',
  ...(g.DQ3_WAR_RESEARCH?.extraLinkHints??{}),
  cover:'なかまをかばう',lick:'てきをひるませる',song:'ぜんいんかいふく',groom:'なかまをかいふく',
  blade:'こうげきりょくをさげる',yell:'てきをひるませる',biglick:'しゅびをさげてひるます',
@@ -70,7 +72,7 @@ function create(cfg={}){
  if(!g.DQ3_WAR_RESEARCH||!enemyArt)throw new Error('Load battle-general.js and enemy art first');
  const e=cfg.encounter, p=cfg.party,skills=cfg.skillsEnabled===true&&(!cfg.createModel||cfg.sharedBossCommands===true),hd=cfg.hdJobs===true&&(!cfg.createModel||cfg.sharedBossCommands===true||cfg.allowDebugSkills===true),fighterEnabled=(typeof cfg.fighterSkills==='boolean'?cfg.fighterSkills:hd)&&(!cfg.createModel||cfg.allowDebugSkills===true||cfg.allowFighterSkills===true);
  const model=(cfg.createModel??g.DQ3_WAR_RESEARCH.createBattle)({party:p,groups:e?.groups,sharedBossCommands:cfg.sharedBossCommands===true,encounterId:e.id,rng:cfg.rng,treasury:cfg.treasury,rules:cfg.rules,skillsEnabled:skills,hdJobs:hd,fighterSkills:fighterEnabled,debugSkillsEnabled:cfg.allowDebugSkills===true,
-   nativeEnemyAI:cfg.nativeEnemyAI===true,nativeEnemyPrepare:cfg.nativeEnemyPrepare===true,nativeEnemyWidths:Object.fromEntries(Object.entries(enemyArt.art||{}).map(([k,v])=>[k,v.w])),canEscape:cfg.canEscape,nativeAllFled:cfg.nativeAllFled===true,nativeDrops:cfg.nativeDrops,dropRng:cfg.dropRng,allowBattleReturn:cfg.allowBattleReturn,onFinish:out=>cfg.onFinish?.({...out,encounter:e.id})});
+   nativeEnemyAI:cfg.nativeEnemyAI===true,nativeEnemyPrepare:cfg.nativeEnemyPrepare===true,nativeEnemyWidths:Object.fromEntries(Object.entries(enemyArt.art||{}).map(([k,v])=>[k,v.w])),canEscape:cfg.canEscape,allowSpectacle:cfg.allowSpectacle,nativeAllFled:cfg.nativeAllFled===true,nativeDrops:cfg.nativeDrops,dropRng:cfg.dropRng,allowBattleReturn:cfg.allowBattleReturn,onFinish:out=>cfg.onFinish?.({...out,encounter:e.id})});
  const spellModule=!cfg.createModel&&typeof cfg.rules?.spells?.list==='function'&&typeof cfg.rules.spells.validate==='function'&&typeof cfg.rules.spells.cast==='function'?cfg.rules.spells:null;
  const spellCommand=cfg.createModel?cfg.spellCommand:spellModule&&(cfg.spellCommand??(({actor,state})=>spellModule.list(actor,state?.turn)));
  const itemModule=!cfg.createModel&&['list','targets','validate','use'].every(k=>typeof cfg.rules?.items?.[k]==='function')?cfg.rules.items:null;
@@ -110,7 +112,7 @@ function create(cfg={}){
    const remaining=pool.filter(v=>!selected.includes(v.id));
    return remaining.filter(v=>complete([...crew,v],remaining.filter(w=>w!==v)));
  };
- const hdBook=(s=model.state())=>(hd||fighterEnabled)?g.DQ3_WAR_RESEARCH.hdSkills(active(s)[actor],{hd,fighter:fighterEnabled}).filter(v=>(!cfg.allowedSkills||cfg.allowedSkills.includes(v.id))&&(v.id!=='spectacle-show'||!cfg.createModel&&!s.groups.some(gr=>gr.members.some(m=>m.battleSpectacle||[101,111].some(id=>id===m.nativeId||id===m.monsterRecordId)||Math.max(m.nativeId??0,m.monsterRecordId??0)>=129)))&&(!isLinkSkill(v.id)||g.DQ3_WAR_RESEARCH.aliveToRepeat(active(s)[actor])&&g.DQ3_WAR_RESEARCH.linkAffordable(active(s)[actor],v.id)&&linkPartners(s,v.id).length>0)):[];
+ const hdBook=(s=model.state())=>(hd||fighterEnabled)?g.DQ3_WAR_RESEARCH.hdSkills(active(s)[actor],{hd,fighter:fighterEnabled}).filter(v=>(!cfg.allowedSkills||cfg.allowedSkills.includes(v.id))&&(v.id!=='spectacle-show'||cfg.allowSpectacle!==false&&!cfg.createModel&&!s.groups.some(gr=>gr.members.some(m=>m.battleSpectacle||[101,111].some(id=>id===m.nativeId||id===m.monsterRecordId)||Math.max(m.nativeId??0,m.monsterRecordId??0)>=129)))&&(!isLinkSkill(v.id)||g.DQ3_WAR_RESEARCH.aliveToRepeat(active(s)[actor])&&g.DQ3_WAR_RESEARCH.linkAffordable(active(s)[actor],v.id)&&linkPartners(s,v.id).length>0)):[];
  const skillRows=(s=model.state())=>[...(skills&&canCover(s)?[{id:'cover',label:'かばう'}]:[]),...hdBook(s)];
  let chosenSkill=null,skillRow=0,skillHeader=false,chosenPartners=[];
  const currentLinkPartners=(s=model.state())=>linkPartners(s,chosenSkill?.id,chosenPartners);
@@ -247,14 +249,30 @@ function create(cfg={}){
    const mp=Object.fromEntries(before.party.map(f=>[f.id,f.mp]));
    const conditions=Object.fromEntries(before.party.map(f=>[f.id,f.condition??null]));
    let spectacle=currentSpectacle;
-   const emit=o=>out.push({...o,spectacle,hp:{...hp},mp:{...mp},conditions:{...conditions}});
+   const abyssLights=Object.fromEntries(before.groups.flatMap(g=>g.members).filter(u=>u.abyssGuard).map(u=>[u.id,u.abyssLight===true]));
+   const abyssSecondGuards=Object.fromEntries(before.groups.flatMap(g=>g.members).filter(u=>u.abyssGuard).map(u=>[u.id,u.abyssSecondGuard===true]));
+   const abyssFinals=Object.fromEntries(before.groups.flatMap(g=>g.members).filter(u=>u.abyssGuard).map(u=>[u.id,u.abyssFinal===true]));
+   const emit=o=>out.push({...o,spectacle,hp:{...hp},mp:{...mp},conditions:{...conditions},abyssLights:{...abyssLights},abyssSecondGuards:{...abyssSecondGuards},abyssFinals:{...abyssFinals}});
    let lastSpell=null,lastMpDance=null;
    const measuredCrow=cfg.nativeCrowCadence===true&&before.party.length===1&&e.groups.length===1&&e.groups[0].name==='おおがらす'&&e.groups[0].members.length===3;
    const partyIds=new Set(before.party.map(v=>v.id)),crowIds=new Set(e.groups[0].members.map(v=>v.id));
    const measuredStrike=v=>v?.type==='attack'&&v.damage>0&&v.remainingHp>0&&crowIds.has(v.actor)&&partyIds.has(v.target);
    for(const [eventIndex,event] of info.events.entries()){
      const actorName=who(event.actor), targetName=who(event.target);
-     if(event.type==='enemy-summon'){
+     if(event.type==='abyss-orb'){
+       abyssLights[event.target]=true;
+       emit({frames:58,attackCue:'fc-spell-impact',orbCycle:true,noSkipUntil:reducedMotion()?0:32,lines:event.lines});
+     }else if(event.type==='abyss-recloak'){
+       abyssSecondGuards[event.target]=true;
+       hp[event.target]=event.remainingHp;
+       emit({frames:65,attackCue:'battle-freezing-wave',noSkipUntil:24,lines:event.lines});
+     }else if(event.type==='abyss-final'){
+       abyssSecondGuards[event.target]=false;
+       abyssFinals[event.target]=true;
+       emit({frames:58,attackCue:'fc-spell-impact',lines:event.lines});
+     }else if(event.type==='abyss-block'){
+       emit({frames:37,lines:[abyssSecondGuards[event.target]?'ふしのころもに　さえぎられた！':'やみのころもに　さえぎられた！']});
+     }else if(event.type==='enemy-summon'){
        hp[event.target]=event.hp;
        emit({frames:54,lines:[event.name+'が　あらわれた！']});
      }else if(event.type==='dream-swing'){
@@ -340,7 +358,7 @@ function create(cfg={}){
        emit({frames:53,lines:[targetName+label]});
      }else if(event.type==='spell-buff'){
        const what={defense:'しゅびりょく',attack:'こうげきりょく',agility:'すばやさ'}[event.stat];
-       emit({frames:53,lines:[what?targetName+'の　'+what+'が':targetName+(event.stat==='magicWard'?'は　じゅもんから':'は　ほのおから'),'　'+(what?Math.sign(event.amount)<0?'さがった！':'あがった！':'まもられた！')]});
+       emit({frames:53,lines:[what?targetName+'の　'+what+'が':targetName+(event.stat==='celestialGuard'?'は　ひかりのかごに':event.stat==='magicWard'?'は　じゅもんから':'は　ほのおから'),'　'+(what?Math.sign(event.amount)<0?'さがった！':'あがった！':event.stat==='celestialGuard'?'つつまれた！':'まもられた！')]});
      }else if(event.type==='spell-fail'||event.type==='spell-no-target'){
        const line=event.reason==='mp'?'MPが　たりない！':event.type==='spell-no-target'?'しかし　あいてが　いなかった！':event.reason==='resisted'?targetName+'には　きかなかった。':'しかし　きかなかった！';
        const precise=event.reason==='resisted'&&event.spell==='rariho'&&event.target?.startsWith('baramos:')?targetName+'は　ねむらなかった！':line;
@@ -364,9 +382,9 @@ function create(cfg={}){
        const label=confirmedName(event.skill);
        const slash=/(?:ぎり|きり|斬り|斬撃|いっせん|ぶんまわし|づき|げり|なぐり|たたき|おとし|ムチ|アタック|スラッシュ)/u.test(label);
        const attackCue=['fire','parabreath','ice'].includes(event.skillId)||/(?:いき|ブレス|ふぶき|かえん)/u.test(label)?'battle-breath':
-        ['clear-wave','clear-ripple'].includes(event.skillId)?'battle-freezing-wave':
+        ['clear-wave','clear-ripple','zenith-wave'].includes(event.skillId)?'battle-freezing-wave':
         slash?(partyIds.has(event.actor)?'party-attack':'enemy-attack'):'fc-spell-impact';
-       emit({frames:47,attackCue,noSkipUntil:attackCue==='battle-breath'?38:12,lines:[actorName+'は　'+label+'を','つかった！',...(event.goldSpent?[japaneseDigits(event.goldSpent)+'ゴールドを　しはらった！']:[])]});
+       emit({frames:47,attackCue,paletteWave:event.skillId==='zenith-wave',noSkipUntil:attackCue==='battle-breath'?38:12,lines:[actorName+'は　'+label+'を','つかった！',...(event.goldSpent?[japaneseDigits(event.goldSpent)+'ゴールドを　しはらった！']:[])]});
      }
      else if(event.type==='hd-skill-gold')emit({frames:47,lines:[actorName+'は　ゴールドがたりない！']});
      else if(event.type==='hd-skill-mp')emit({frames:47,lines:[actorName+'は　ＭＰがたりない！']});
@@ -719,7 +737,11 @@ function create(cfg={}){
      if(display){
        if(display.scale===1)display.source.draw(paint,display.x,display.y);
        else {paint.save();paint.translate(display.x,display.y);paint.scale(display.scale,display.scale);display.source.draw(paint,0,0);paint.restore();}
-     }else if(enemyArt.art[id])enemyArt.drawEnemy(paint,id,x,y);
+     }else if(enemyArt.art[id]){
+       const unit=u.abyssGuard?{...u,abyssLight:box?.abyssLights?.[u.id]??u.abyssLight,abyssSecondGuard:box?.abyssSecondGuards?.[u.id]??u.abyssSecondGuard,abyssFinal:box?.abyssFinals?.[u.id]??u.abyssFinal}:u;
+       const cycle=u.abyssGuard&&!reduced&&box?.orbCycle&&age<32?Math.floor(age/4):undefined;
+       enemyArt.drawEnemy(paint,id,x,y,unit,cycle);
+     }
      else {
        const art=summonPortrait(u);
        if(art?.rows)for(let j=0;j<art.h;j++)for(let i=0;i<art.w;i++){

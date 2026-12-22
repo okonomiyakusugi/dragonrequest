@@ -30,13 +30,13 @@ const choices=(row,hdJobs=false,mastery={})=>{
  const wins=mastery.wins??row.masteryWins??{},licenses=api.cleanLicenses(row.vocationLicenses);
  return [...basic,...advanced.filter(job=>api.eligible(job,wins)),
   ...(row.id==='hero'?['hero']:api.eligible('vocation-hero',wins)?['vocation-hero']:[]),
-  ...Object.keys(api.hiddenItems).filter(k=>licenses.includes(k)||row.items?.includes(api.hiddenItems[k]))];
+  ...Object.keys(api.hiddenItems).filter(k=>licenses.includes(k)||(row.items?.includes(api.hiddenItems[k])&&(k!=='zenithian'||api.eligible(k,wins))))];
 };
 const half=n=>Math.max(0,Math.floor((Number(n)||0)/2));
 function resetStats(row,next){
  const s0=row.stats||row,stats={...s0};
  for(const n of ['str','agi','vit','int','luck','maxHp','maxMp','mp'])stats[n]=half(s0[n]);
- if(extra.includes(next)||advanced.includes(next)){
+ if(extra.includes(next)||advanced.includes(next)||next==='zenithian'){
   const starter=g.DQ3Levels?.sample(next,1)?.[6]||0;
   stats.maxMp=Math.max(stats.maxMp,starter);stats.mp=Math.min(stats.maxMp,Math.max(stats.mp,starter));
  }

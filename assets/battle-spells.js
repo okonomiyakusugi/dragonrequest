@@ -4,6 +4,11 @@ const H='hero',C='cleric',M='mage',S='sage';
 const extra=globalThis.DQ3BattleSpellExtra||(typeof require==='function'?require('./battle-spell-extra.js'):null);
 const m=(m,s=m)=>({[M]:m,[S]:s}),c=(c,s=c)=>({[C]:c,[S]:s});
 const entries=[
+ // Hidden late-game vocation. No level-based or other job grants.
+ ['holyflare','ホーリフレア',38,'allEnemies','groupDamage',290,350,{},'light'],
+ ['celesheal','セレスヒール',45,'party','celestialHeal',260,320,{}],
+ ['gigaholy','ギガホーリー',66,'enemyGroup','singlePierceDamage',650,800,{},'light'],
+ ['celesguard','セレスガード',24,'party','celestialGuard',0,0,{}],
  ['rura','ルーラ',8,'self','battleReturn',0,0,{[H]:8,...m(14)}],
  ['hoimi','ホイミ',3,'member','heal',30,39,{[H]:4,...c(1,2)}],
  ['behoim','ベホイム',7,'member','heal',164,184,{}],
@@ -153,7 +158,7 @@ function cast(input={}){
  const fromItem=args.itemSource===itemToken;
  const s=chk.spell, eff=s.effect, foeRows=s.target==='enemyGroup'?living(groups.find(v=>v.id===groupId).members):s.target==='allEnemies'?living(groups.flatMap(g=>g.members)):[];
  let rows=s.target==='member'?[party.find(v=>v.id===targetId)]:s.target==='party'?party:s.target==='self'?[caster]:foeRows;
- if(foeRows.length&&(['singleDamage','defenseDownSingle'].includes(eff)||extra?.isSingle(eff))){
+ if(foeRows.length&&(['singleDamage','singlePierceDamage','defenseDownSingle'].includes(eff)||extra?.isSingle(eff))){
   const selected=foeRows.find(a=>a.id===targetId);
   rows=[selected||foeRows[Math.floor(roll(rng)*foeRows.length)]];
  }
@@ -169,6 +174,7 @@ function cast(input={}){
  const affected=[];let notifiedFailure=false;
  for(let u of rows){
   if(!u||foeRows.length&&dead(u))continue;
+  if(u.abyssGuard===true&&(u.abyssLight!==true||u.abyssSecondGuard===true)&&caster!==u){notify('abyss-block',u);notifiedFailure=true;continue;}
   if(foeRows.length&&args.coverTarget)u=args.coverTarget(u);
   if(args.spellWard){
    const redirect=args.spellWard({id:s.id,caster,target:u,round:args.round});
@@ -176,6 +182,7 @@ function cast(input={}){
    if(redirect.blocked){notify('spell-special',redirect.target||u,{kind:'iron-hit'});notifiedFailure=true;continue;}
    if(redirect.target)u=redirect.target;
   }
+  if(u.abyssGuard===true&&(u.abyssLight!==true||u.abyssSecondGuard===true)){notify('abyss-block',u);notifiedFailure=true;continue;}
   const support=globalThis.DQ3_LINK_SUPPORT;
   if((foeRows.includes(u)||u===caster&&foeRows.length)&&support?.immune(u,args.round??1)){
    notify('spell-fail',u,{reason:'resisted'});notifiedFailure=true;continue;
@@ -186,8 +193,8 @@ function cast(input={}){
     ??globalThis.DQ3BattleResistance?.resists(u,s.element,rng,s.id)
     ??(s.id==='manusa'?(caster.side==='enemy'&&u.side==='party'?manusaPartyResists(u,rng):u.side==='enemy'&&!bossProtection?manusaFoeResists(u,rng):undefined):undefined)
     ??(bossProtection||(extra?.resists(u,s,rng)??resists(u,s.element,rng)));
-  if(s.element&&eff!=='cure'&&(resisted()||s.element!=='death'&&globalThis.DQ3MedalCombat?.protects(u,s.element,rng))){notify('spell-fail',u,{reason:'resisted'});notifiedFailure=true;continue;}
-  if((u.battleLinkDampen??0)>=(args.round??1)&&['attackUp','agilityUp','defenseUp','breathWard','magicWard'].includes(eff)){
+  if(s.element&&eff!=='cure'&&eff!=='singlePierceDamage'&&(resisted()||s.element!=='death'&&globalThis.DQ3MedalCombat?.protects(u,s.element,rng))){notify('spell-fail',u,{reason:'resisted'});notifiedFailure=true;continue;}
+  if((u.battleLinkDampen??0)>=(args.round??1)&&['attackUp','agilityUp','defenseUp','breathWard','magicWard','celestialGuard'].includes(eff)){
     notify('spell-fail',u,{reason:'dampened'});notifiedFailure=true;continue;
   }
   const sideEffect=extra?.apply({s,caster,u,party,groups,rng,notify,emit,args});
@@ -200,13 +207,13 @@ function cast(input={}){
    const rolled=!fromItem&&eff!=='allMpDamage'?(globalThis.DQ3JobMastery?.boosted(caster,'magic',raw)??raw):raw;
    const powered=eff!=='allMpDamage'&&(caster.battleMagicBoostUntil??0)>=(args.round??1)?rolled*2:rolled;
    const turn=args.round??1,fieldBonus=(s.element==='fire'&&(u.battleFireLink?.until??0)>=turn||(u.battleElementField?.until??0)>=turn&&u.battleElementField.elements.includes(s.element))?1.25:1;
-   const base=mitigateMagic(u,(eff==='allMpDamage'?powered:(support?.spellDamage(caster,powered,turn)??powered))*fieldBonus,turn,globalThis.DQ3MedalCombat?.spellElement(s.id,s.element));
+   const base=eff==='singlePierceDamage'?Math.max(0,Math.floor(support?.spellDamage(caster,powered,turn)??powered)):mitigateMagic(u,(eff==='allMpDamage'?powered:(support?.spellDamage(caster,powered,turn)??powered))*fieldBonus,turn,globalThis.DQ3MedalCombat?.spellElement(s.id,s.element));
    const d=globalThis.DQ3_WAR_RESEARCH?.stanceDamage(u,base,turn)??base;u.hp=Math.max(0,hp(u)-d);
    notify('spell-damage',u,{damage:d,amount:d,remainingHp:u.hp});
    if(!u.hp){u.condition='dead';emit('knockout',{actor:u.id,spell:s.id});if(support?.onKnockout(u,turn))notify('spell-status',u,{condition:'revived',status:'revived',remainingHp:u.hp});}
    affected.push(u.id);continue;
   }
-  if(eff==='heal'||eff==='fullHeal'){
+  if(eff==='heal'||eff==='fullHeal'||eff==='celestialHeal'){
    if(dead(u))continue;
    const boost=(caster.battleHolyPrayerUntil??0)>=(args.round??1)?1.5:1;
    const rawHeal=eff==='fullHeal'?ceil(u):amount(s,rng);
@@ -214,6 +221,13 @@ function cast(input={}){
    const old=hp(u),next=Math.max(old,Math.min(ceil(u),old+(eff==='fullHeal'?heal:Math.floor(heal*boost))));
    u.hp=next;
    notify('spell-heal',u,{amount:next-old,healed:next-old,remainingHp:next});
+   if(eff==='celestialHeal'){
+    const bad=['poison','poisoned','paralyzed','sleep','asleep','confused','silenced','blind','blinded','venom','toxic'];
+    const changed=bad.includes(u.condition)||u.battleSleep!=null||u.battleConfused||u.battleSeal||u.spellSilenced||u.blinded||u.battlePoison;
+    if(bad.includes(u.condition))u.condition='normal';
+    for(const k of ['battleSleep','battleConfused','battleSeal','spellSilenced','blinded','battlePoison'])delete u[k];
+    if(changed)notify('spell-status',u,{condition:u.condition??'normal',status:'cured'});
+   }
    affected.push(u.id);continue;
   }
   if(['revive','reviveOne','fullRevive'].includes(eff)){
@@ -256,6 +270,10 @@ function cast(input={}){
    stat=eff==='agilityUp'?'agility':'attack';const base=baseOf(u,stat);
    if(stat==='attack')delete u.battleHeroDance; // Baikiruto replaces the dance.
    delta=changeStat(u,stat,eff==='agilityUp'?Math.min(255,(Number(u[stat])||0)+base):base*2);
+  }else if(eff==='celestialGuard'){
+   const turn=args.round??1;
+   u.battleCelestialWardUntil=Math.max(turn+3,u.battleCelestialWardUntil??0);
+   stat='celestialGuard';delta=1;
   }else if(eff==='magicWard'){
    const round=Number.isInteger(args.round)?args.round:1,last=u.battleMagicWardUntil;
    u.battleMagicWardUntil=Math.min(round+7,Math.max(round,last??round)+3);
@@ -267,7 +285,7 @@ function cast(input={}){
   if(stat&&delta){notify('spell-buff',u,{stat,amount:delta,delta});affected.push(u.id);}
  }
  if(!affected.length&&!notifiedFailure&&rows.every(v=>!v?.resistances?.[s.element]))notify('spell-fail',null,{reason:'no-effect'});
- if(!fromItem&&!args.noLinkEcho&&args.linkEcho!==echoToken&&eff!=='allMpDamage'&&(eff.includes('Damage')||eff==='heal'||eff==='fullHeal')&&globalThis.DQ3_LINK_SUPPORT?.extraSpell(caster,args.round??1)){
+ if(!fromItem&&!args.noLinkEcho&&args.linkEcho!==echoToken&&eff!=='allMpDamage'&&(eff.includes('Damage')||eff==='heal'||eff==='fullHeal'||eff==='celestialHeal')&&globalThis.DQ3_LINK_SUPPORT?.extraSpell(caster,args.round??1)){
   const again=cast({...args,linkEcho:echoToken,emit:(type,x)=>{if(type!=='spell-no-target')emit(type,x);}});
   affected.push(...(again.affected??[]));
  }
@@ -277,7 +295,7 @@ function mitigateMagic(u,damage,turn=1,element){
  damage=globalThis.DQ3MedalCombat?.reduce(u,damage,'spell',element)??damage;
  const vulnerable=(u?.battleSpellFrailtyUntil??0)>=turn?1+.25*(u.battleSpellFrailtyStages||1):1;
  const ward=(u?.battleMagicWardUntil??0)>=turn?(u.battleMagicWardStages===2?4:2):1;
- return Math.max(0,Math.floor(damage*vulnerable/ward));
+ return Math.max(0,Math.floor(damage*vulnerable/Math.max(ward,(u?.battleCelestialWardUntil??0)>=turn?2:1)));
 }
 function losesTurn(actor,{rng=Math.random,emit=()=>{},sleepRecovery}={}){
  if(actor.condition==='paralyzed'){emit('inactive-turn',{actor:actor.id,condition:'paralyzed'});return true;}
@@ -301,9 +319,10 @@ function confusedTarget(actor,same,other,rng=Math.random){
  return options.length?options[Math.floor(roll(rng)*options.length)]:null;
 }
 function blindMiss(actor,rng){return actor.blinded===true&&Math.floor(roll(rng)*256)<160;}
-function mitigateBreath(target,damage,element){
+function mitigateBreath(target,damage,element,turn=1){
  if(target?.side==='enemy')damage=globalThis.DQ3BattleResistance?.scale(target,element,damage,'breath')??damage;
  if(globalThis.DQ3MedalCombat?.masteredMetal(target))return 0;
+ if((target?.battleCelestialWardUntil??0)>=turn)return Math.floor((globalThis.DQ3MedalCombat?.reduce(target,damage,'breath',element)??damage)/2);
  if(target?.battleBreathWard)return Math.floor(damage*2/3);
  return globalThis.DQ3MedalCombat?.reduce(target,damage,'breath',element)??damage;
 }
@@ -325,6 +344,7 @@ function removeBuffs(target){
  if(target.battleBeastUntil!=null){delete target.battleBeastFrom;delete target.battleBeastUntil;done=true;}
  for(const [k,t] of [['battleBaseDefense','defense'],['battleBaseAttack','attack'],['battleBaseAgility','agility']])if(Number.isFinite(target[k])){target[t]=target[k];delete target[k];done=true;}
  if(target.battleBreathWard){delete target.battleBreathWard;done=true;}
+ if(target.battleCelestialWardUntil!=null){delete target.battleCelestialWardUntil;done=true;}
  if(target.battleMagicWardUntil!=null){delete target.battleMagicWardUntil;delete target.battleMagicWardStages;done=true;}
  return done;
 }
