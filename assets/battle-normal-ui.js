@@ -522,7 +522,7 @@ function create(cfg={}){
       phase==='items'&&!!choiceItems[itemRow]||phase==='itemAction'||
       phase==='itemGroup'&&!!weaponGroups()[target]||
       phase==='itemTarget'&&!!itemTargets(model.state())[target]||
-      phase==='growthPrompt'||phase==='medalText'||phase==='levelUp'&&age>=growthWait();
+      phase==='growthPrompt'||phase==='rewardText'&&age>=16&&(!!ledgerCache?.drop||!!ledgerCache?.medals?.length)||phase==='medalText'||phase==='levelUp'&&age>=growthWait();
     if(accepted)announce('confirm');
    }
    // FC ordinary encounter appearance completes on its timer, not A or B.
@@ -665,6 +665,10 @@ function create(cfg={}){
      if((k==='a'||k==='b')&&!box?.hold&&box?.spellFx!=='cast'&&age>=Math.max(14,box?.noSkipUntil??0))advance();
    }else if(phase==='not-yet'||phase==='no-usable-item'){
      if(k==='a'||k==='b'){phase='command';age=0;}
+   }else if(phase==='rewardText'){
+     // XP must remain readable until the player advances to an additional
+     // reward. Previously a drop/medal replaced it after only sixteen frames.
+     if((k==='a'||k==='b')&&age>=16&&(ledgerCache?.drop||ledgerCache?.medals?.length))afterGrowth();
    }else if(phase==='growthPrompt'){
      if(k==='a'){growthIndex=0;growthLog=rewardCopy(ledgerCache);appendGrowth(ledgerCache.growth[0]);phase='levelUp';age=0;}
    }else if(phase==='levelUp'){
@@ -690,7 +694,11 @@ function create(cfg={}){
    if(phase==='action'&&box?.timedCue&&previousAge<box.timedCueAt&&age>=box.timedCueAt)announce(box.timedCue);
    if(phase==='appearance'&&age>=(aff?180:112))choose();
    if(phase==='action'&&age>=box.frames)advance();
-   if(phase==='rewardText'&&age>=16){if(ledgerFor(model.state())?.growth?.length)phase='growthPrompt';else afterGrowth();age=0;}
+   if(phase==='rewardText'&&age>=16){
+     const ledger=ledgerFor(model.state());
+     if(ledger?.growth?.length){phase='growthPrompt';age=0;}
+     else if(!ledger?.drop&&!ledger?.medals?.length)afterGrowth();
+   }
    return state();
  }
  function line(ctx,gfx,str,x,y){
@@ -905,7 +913,7 @@ function create(cfg={}){
        if(v.modelPhase==='escaped')rows=['うまく　にげきれた！'];
        if(v.modelPhase==='enemies-fled')rows=['まものたちは　にげだした！'.slice(0,Math.floor(age/4)+1)];
        if(v.modelPhase==='defeated')rows=['ぜんめつ　してしまった。'];
-       if((phase==='result'||phase==='dropText'||phase==='medalText'||phase==='growthPrompt'||phase==='levelUp'&&age>=growthWait())&&age%32<16)gfx.drawTile(uiCtx,115,128,208);
+       if((phase==='result'||phase==='dropText'||phase==='medalText'||phase==='growthPrompt'||phase==='rewardText'&&age>=16||phase==='levelUp'&&age>=growthWait())&&age%32<16)gfx.drawTile(uiCtx,115,128,208);
      }
      const rowsShown=box?.attackTextAt!==undefined?age<box.attackTextAt?0:age<box.damageTextAt?1:3:preHit?1:3;
      (box?.spellFx==='cast'&&age<(box.castTextAt??18)?[]:rows.slice(0,rowsShown)).forEach((str,i)=>f(str,40,160+i*16));
