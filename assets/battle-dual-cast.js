@@ -88,7 +88,66 @@ const recipes=Object.freeze({
  "bomios+piorimu":{"id":"time-wind","name":"ときのかぜ","effect":"timeWind","enemyEffect":true},
  "magicbarrier+mahocanta":{"id":"mirror-party","name":"まほうのかがみ","effect":"mirror"},
  "zaki+zameha":{"id":"dead-awaken","name":"ししゃのめざめ","effect":"reviveHalf","enemyEffect":true},
- "kiary+nifram":{"id":"purifying-wind","name":"せいなるかぜ","effect":"cleanAll","enemyEffect":true}
+ "kiary+nifram":{"id":"purifying-wind","name":"せいなるかぜ","effect":"cleanAll","enemyEffect":true},
+ "io+mera":{"id":"flame-flower","name":"ほのおのはな","min":31,"max":43,"all":true,"element":"fire"},
+ "bagi+mera":{"id":"flame-gale","name":"ほのおのかぜ","min":27,"max":39,"all":true,"element":"fire"},
+ "dein+mera":{"id":"heat-lightning","name":"ねつらい","min":46,"max":62,"all":true,"element":"lightning"},
+ "hyado+io":{"id":"ice-blast","name":"こおりばくは","min":44,"max":58,"all":true,"element":"ice"},
+ "dein+hyado":{"id":"frost-lightning","name":"ひょうらい","min":61,"max":80,"all":true,"element":"lightning"},
+ "gira+hyado":{"id":"hot-cold-wave","name":"ねつれいは","min":45,"max":60,"all":true},
+ "bagi+gira":{"id":"flame-whirl","name":"かえんせんぷう","min":39,"max":51,"all":true,"element":"fire"},
+ "dein+gira":{"id":"thunder-flame","name":"ほのおいなずま","min":58,"max":74,"all":true,"element":"lightning"},
+ "bagi+io":{"id":"explosive-wind","name":"ばくれつふう","min":42,"max":56,"all":true,"element":"wind"},
+ "dein+io":{"id":"explosive-bolt","name":"ばくれつらい","min":61,"max":77,"all":true,"element":"lightning"},
+ "dolma+hyado":{"id":"black-ice","name":"こくひょう","min":65,"max":83,"all":true,"element":"dark"},
+ "bagi+dolma":{"id":"shadow-gale","name":"やみあらし","min":49,"max":66,"all":true,"element":"dark"},
+ "dein+dolma":{"id":"shadow-bolt","name":"やみいなずま","min":67,"max":84,"all":true,"element":"dark"},
+ "gira+merami":{"id":"flame-spiral","name":"かえんらせん","min":94,"max":115,"all":true,"element":"fire"},
+ "dein+merami":{"id":"burning-bolt","name":"しゃくねつらい","min":115,"max":150,"all":true,"element":"lightning"},
+ "bagima+merami":{"id":"flame-tempest","name":"かえんのあらし","min":119,"max":151,"all":true,"element":"fire"},
+ "iora+merami":{"id":"flare-bomb","name":"フレアボム","min":135,"max":166,"all":true,"element":"fire"},
+ "hyadaruko+iora":{"id":"frost-bomb","name":"フロストボム","min":99,"max":135,"all":true,"element":"ice"},
+ "bagima+iora":{"id":"blast-storm","name":"ばくふうのあらし","min":94,"max":122,"all":true,"element":"wind"},
+ "dolcuma+merami":{"id":"shadow-flare","name":"シャドウフレア","min":137,"max":177,"all":true,"element":"dark"},
+ "hyadaruko+raidein":{"id":"thunder-frost","name":"ひょうらいは","min":125,"max":157,"all":true,"element":"ice"},
+ "ionazun+merazoma":{"id":"volcanic-blast","name":"ボルケーノ","min":286,"max":353,"all":true,"element":"fire"},
+ "bagicross+merazoma":{"id":"flame-cyclone","name":"フレアサイクロン","min":248,"max":310,"all":true,"element":"fire"},
+ "dolmoa+raidein":{"id":"dark-thunder","name":"ダークサンダー","min":215,"max":265,"all":true,"element":"dark"},
+ "iogrande+mahyadedos":{"id":"crystal-explosion","name":"クリスタルボム","min":420,"max":510,"all":true,"element":"ice"},
+ "gigadein+meragaia":{"id":"sun-lightning","name":"たいようのいかり","min":460,"max":550,"all":true,"element":"lightning"},
+ "dolmadon+gigadein":{"id":"dark-judgement","name":"やみのしんぱん","min":485,"max":580,"all":true,"element":"dark"},
+ "bagimucho+mahyadedos":{"id":"ice-tempest","name":"ひょうがのあらし","min":370,"max":445,"all":true,"element":"ice"},
+ "hyado+mahyado":{"id":"ice-pillar","name":"こおりのはしら","min":125,"max":165,"all":true,"element":"ice"},
+ "mera+meragaia":{"id":"red-lotus","name":"ぐれんのほのお","min":275,"max":340,"all":true,"element":"fire"},
+ "mahotone+manusa":{"id":"blind-seal","name":"くらやみのふうじ","effect":"multi","enemyEffect":true,"steps":[{"side":"enemy","op":"status","flags":["blind","seal"]}]},
+ "mahotone+rariho":{"id":"sleep-seal","name":"まふうじのねむり","effect":"multi","enemyEffect":true,"steps":[{"side":"enemy","op":"status","flags":["sleep","seal"]}]},
+ "manusa+medapani":{"id":"chaos-mist","name":"こんらんのきり","effect":"multi","enemyEffect":true,"steps":[{"side":"enemy","op":"status","flags":["confuse","blind"]}]},
+ "medapani+rariho":{"id":"chaos-dream","name":"あくむのきり","effect":"multi","enemyEffect":true,"steps":[{"side":"enemy","op":"status","flags":["confuse","sleep"]}]},
+ "mahotone+medapani":{"id":"chaos-seal","name":"まかいののろい","effect":"multi","enemyEffect":true,"steps":[{"side":"enemy","op":"status","flags":["confuse","seal"]}]},
+ "rukanan+rukani":{"id":"armor-break","name":"アーマーブレイク","effect":"multi","enemyEffect":true,"steps":[{"side":"enemy","op":"zero","stat":"defense"}]},
+ "bomios+rukani":{"id":"binding-curse","name":"きんばくののろい","effect":"multi","enemyEffect":true,"steps":[{"side":"enemy","op":"zero","stat":"defense"},{"side":"enemy","op":"zero","stat":"agility"}]},
+ "mahotone+mahoutora":{"id":"magic-erasure","name":"まりょくけし","effect":"multi","enemyEffect":true,"steps":[{"side":"enemy","op":"zero","stat":"mp"},{"side":"enemy","op":"status","flags":["seal"]},{"side":"ally","op":"mp","pct":15}]},
+ "mahoutora+mahoutora":{"id":"boundless-mana","name":"むげんのマナ","effect":"multi","enemyEffect":true,"steps":[{"side":"ally","op":"mp","pct":50}]},
+ "hoimi+mahoutora":{"id":"life-mana","name":"いのちとマナ","effect":"multi","enemyEffect":true,"steps":[{"side":"ally","op":"heal","pct":15},{"side":"ally","op":"mp","pct":15}]},
+ "magicbarrier+mahotone":{"id":"spell-guard","name":"まふうじのたて","effect":"multi","enemyEffect":true,"steps":[{"side":"enemy","op":"status","flags":["seal"]},{"side":"ally","op":"ward","magic":1}]},
+ "fubahha+manusa":{"id":"phantom-guard","name":"まぼろしのたて","effect":"multi","enemyEffect":true,"steps":[{"side":"enemy","op":"status","flags":["blind"]},{"side":"ally","op":"guard"}]},
+ "fubahha+sukara":{"id":"dragon-guard","name":"りゅうのまもり","effect":"multi","enemyEffect":true,"steps":[{"side":"ally","op":"buff","stat":"defense","pct":100},{"side":"ally","op":"ward","breath":true}]},
+ "magicbarrier+sukuruto":{"id":"great-bastion","name":"てっぺきのけっかい","effect":"multi","enemyEffect":true,"steps":[{"side":"ally","op":"buff","stat":"defense","pct":100},{"side":"ally","op":"ward","magic":1}]},
+ "magicbarrier+piorimu":{"id":"wind-guard","name":"かぜのけっかい","effect":"multi","enemyEffect":true,"steps":[{"side":"ally","op":"buff","stat":"agility","pct":100},{"side":"ally","op":"ward","magic":1}]},
+ "baikiruto+sukara":{"id":"warrior-aura","name":"たたかいのオーラ","effect":"multi","enemyEffect":true,"steps":[{"side":"ally","op":"buff","stat":"attack","pct":100},{"side":"ally","op":"buff","stat":"defense","pct":100}]},
+ "baikiruto+sukuruto":{"id":"army-aura","name":"ぐんしんのいぶき","effect":"multi","enemyEffect":true,"steps":[{"side":"ally","op":"buff","stat":"attack","pct":75},{"side":"ally","op":"buff","stat":"defense","pct":75}]},
+ "baikiruto+mahoutora":{"id":"soul-power","name":"マナのちから","effect":"multi","enemyEffect":true,"steps":[{"side":"ally","op":"buff","stat":"attack","pct":100},{"side":"ally","op":"mp","pct":20}]},
+ "magicbarrier+magicbarrier":{"id":"great-ward","name":"だいまほうのたて","effect":"multi","enemyEffect":true,"steps":[{"side":"ally","op":"ward","magic":2}]},
+ "fubahha+fubahha":{"id":"divine-shell","name":"ぜったいのまもり","effect":"multi","enemyEffect":true,"steps":[{"side":"ally","op":"ward","breath":true},{"side":"ally","op":"guard"}]},
+ "mahocanta+mahocanta":{"id":"mirror-wall","name":"かがみのかべ","effect":"multi","enemyEffect":true,"steps":[{"side":"ally","op":"mirror"}]},
+ "hoimi+zameha":{"id":"morning-light","name":"あさひのひかり","effect":"multi","enemyEffect":true,"steps":[{"side":"ally","op":"heal","pct":15},{"side":"ally","op":"clean","flags":["sleep"]}]},
+ "behoimi+kiary":{"id":"poison-heal","name":"いのちのいぶき","effect":"multi","enemyEffect":true,"steps":[{"side":"ally","op":"heal","pct":30},{"side":"ally","op":"clean","flags":["poison"]}]},
+ "behoimi+kiarik":{"id":"paralysis-heal","name":"かっせいのかぜ","effect":"multi","enemyEffect":true,"steps":[{"side":"ally","op":"heal","pct":30},{"side":"ally","op":"clean","flags":["paralysis"]}]},
+ "hoimi+zaoral":{"id":"angel-breeze","name":"てんしのかぜ","effect":"multi","enemyEffect":true,"steps":[{"side":"ally","op":"revive","pct":50},{"side":"ally","op":"heal","pct":10}]},
+ "zaorik+zaorik":{"id":"angel-miracle","name":"てんしのきせき","effect":"multi","enemyEffect":true,"steps":[{"side":"ally","op":"revive","pct":100}]},
+ "behomalar+zaraki":{"id":"life-exchange","name":"いのちのこうかん","effect":"multi","enemyEffect":true,"steps":[{"side":"enemy","op":"damagePct","pct":20},{"side":"ally","op":"heal","pct":30}]},
+ "zaki+zaraki":{"id":"death-verdict","name":"しのせんこく","effect":"multi","enemyEffect":true,"steps":[{"side":"enemy","op":"deathOrPct","pct":33}]},
+ "hoimi+rariho":{"id":"dream-healing","name":"ゆめのいやし","effect":"multi","enemyEffect":true,"steps":[{"side":"enemy","op":"status","flags":["sleep"]},{"side":"ally","op":"heal","pct":20}]}
 });
 const recipeFor=(a,b)=>recipes[[a,b].sort().join('+')]??null;
 function fuse(actor,recipe,groups,mp,{rng,emit,round=1,party=[]}){
@@ -98,6 +157,76 @@ function fuse(actor,recipe,groups,mp,{rng,emit,round=1,party=[]}){
  emit('spell-cast',meta);
  if(actor.battleDarkness||(actor.battleBlackFogUntil??0)>=round){
   emit('spell-fail',{...meta,reason:'darkness',lines:['しかし　じゅもんは　かきけされた！']});return {ok:true,spent:mp};
+ }
+ if(recipe.effect==='multi'){
+  const foes=groups.flatMap(gr=>gr.members);
+  const full=(target,flag)=>{const old=target[flag]??0;const cap=flag==='hp'?target.maxHp:target.maxMp??old;return {old,cap};};
+  const state=(target,condition,extra={})=>emit('spell-status',{...meta,target:target.id,condition,...extra});
+  const stat=(target,key,value)=>{
+   if(key!=='mp'){const saved='battleBase'+key[0].toUpperCase()+key.slice(1);target[saved]??=target[key];}
+   const old=target[key]??0;target[key]=value;
+   if(key==='mp'&&old!==value)emit('spell-drain-mp',{...meta,target:target.id,amount:old-value,remainingMp:value,gained:0,casterMp:actor.mp});
+   else if(old!==value)emit('spell-buff',{...meta,target:target.id,stat:key,amount:value-old,delta:value-old});
+  };
+  const hit=(target,damage)=>{
+   target.hp=Math.max(0,target.hp-damage);
+   emit('spell-damage',{...meta,target:target.id,damage,amount:damage,remainingHp:target.hp});
+   if(!target.hp){target.condition='dead';emit('knockout',{actor:target.id,spell:recipe.id});}
+  };
+  for(const step of recipe.steps){
+   for(const target of step.side==='ally'?party:foes){
+    if(step.op==='revive'){
+     if(!target.hp){target.hp=Math.max(1,Math.floor(target.maxHp*step.pct/100));target.condition='normal';for(const k of ['battleSleep','battleSeal','spellSilenced','battleConfused','blinded','battleLinkPoison'])delete target[k];state(target,'revived',{status:'revived',remainingHp:target.hp});}
+     continue;
+    }
+    if(!target.hp||step.side==='enemy'&&g.DQ3SpecialSpells?.immune(target,round))continue;
+    switch(step.op){
+     case 'heal':case 'mp':{
+      const k=step.op==='heal'?'hp':'mp', {old,cap}=full(target,k);
+      target[k]=Math.max(old,Math.min(cap,old+Math.max(1,Math.floor(cap*step.pct/100))));
+      const n=target[k]-old;
+      if(n&&k==='mp')emit('hd-mp-restored',{...meta,actor:target.id,amount:n,remainingMp:target.mp});
+      else if(n)emit('spell-heal',{...meta,target:target.id,amount:n,healed:n,remainingHp:target.hp});
+      break;
+     }
+     case 'zero':stat(target,step.stat,0);break;
+     case 'buff':{
+      if((target.battleLinkDampen??0)>=round)break;
+      const k=step.stat,bk='battleBase'+k[0].toUpperCase()+k.slice(1);
+      target[bk]??=target[k];
+      const limit=k==='agility'?255:Math.min(999,target[bk]*(k==='attack'?2:3));
+      stat(target,k,Math.max(target[k],Math.min(limit,target[k]+Math.floor(target[bk]*step.pct/100))));break;
+     }
+     case 'status':
+      for(const flag of step.flags){
+       if(flag==='blind'){target.blinded=true;state(target,'blind');}
+       else if(flag==='seal'){target.battleSeal=true;state(target,'silenced');}
+       else if(flag==='sleep'){target.battleSleep=4;state(target,'sleep');}
+       else if(flag==='confuse'){target.battleConfused=true;state(target,'confused');}
+      }break;
+     case 'clean':{
+      let changed=false;const previous=target.condition;
+      for(const flag of step.flags){
+       const k={sleep:'battleSleep',poison:'battleLinkPoison',paralysis:null}[flag];
+       if(k&&Object.hasOwn(target,k)){delete target[k];changed=true;}
+       if(target.condition===flag||flag==='sleep'&&target.condition==='asleep'||flag==='paralysis'&&target.condition==='paralyzed'){target.condition='normal';changed=true;}
+      }
+      if(changed)state(target,'normal',{status:'cured',previous});break;
+     }
+     case 'ward':
+      if((target.battleLinkDampen??0)>=round)break;
+      if(step.breath){target.battleBreathWard=true;emit('spell-buff',{...meta,target:target.id,stat:'breathWard',amount:1,delta:1});}
+      if(step.magic){target.battleMagicWardUntil=Math.min(round+7,Math.max(round,target.battleMagicWardUntil??round)+3);target.battleMagicWardStages=Math.max(step.magic,target.battleMagicWardStages??0);emit('spell-buff',{...meta,target:target.id,stat:'magicWard',amount:1,delta:1});}break;
+     case 'mirror':target.battleMirror=true;emit('spell-special',{...meta,target:target.id,kind:'reflect'});break;
+     case 'guard':target.battleGreatGuard=round;emit('effect',{...meta,target:target.id,lines:[target.name+'は　ダメージから','まもられた！']});break;
+     case 'deathOrPct':
+      if(!g.DQ3MedalCombat?.boss(target)){hit(target,target.hp);break;}
+      // Bosses take a fixed max-HP fraction instead of an instant kill.
+     case 'damagePct':hit(target,Math.min(target.hp,Math.max(1,Math.floor(target.maxHp*step.pct/100))));break;
+    }
+   }
+  }
+  return {ok:true,spent:mp};
  }
  if(recipe.effect){
   const clean=(t,kind)=>{
