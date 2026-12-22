@@ -41,7 +41,7 @@ function recordId(target,group,encounterId){
    const n=Number(group.id),facts=g.DQ3NativeEncounters?.stats?.[n];
    if(facts?.id===n&&facts.name===group.name&&n<windClasses.length)return n;
  }
- return null;
+ return g.DQ3BattleResistance?.record(target)??null;
 }
 function toolGroups(groups=[],encounterId){
  return groups.filter(group=>group.members.some(v=>!dead(v))&&group.members.every(v=>dead(v)||recordId(v,group,encounterId)!==null));
@@ -165,7 +165,7 @@ function use(input={}){
        if(dead(target))continue;
        const cls=target.resistances?.lightning??0;
        const damage=175+Math.floor(rng()*50);
-       if(cls===3||cls>0&&rng()<(cls===1?.30:.70)){emit('spell-fail',{actor:actor.id,target:target.id,spell,reason:'resisted'});continue;}
+       if(g.DQ3BattleResistance?.resists(target,'lightning',rng)??(cls===3||cls>0&&rng()<(cls===1?.30:.70))){emit('spell-fail',{actor:actor.id,target:target.id,spell,reason:'resisted'});continue;}
        target.hp=Math.max(0,target.hp-damage);
        emit('spell-damage',{actor:actor.id,target:target.id,damage,amount:damage,remainingHp:target.hp,spell});
        if(!target.hp){target.condition='dead';emit('knockout',{actor:target.id,spell});}
@@ -179,7 +179,7 @@ function use(input={}){
      if(dead(target))continue;
      const cls=+(staff?fireClasses:windClasses)[recordId(target,check.group,input.encounterId)];
      const damage=(staff?30:60)+((Math.floor(rng()*256)*(staff?12:60))>>8);
-     if(cls===3||(cls>0&&Math.floor(rng()*256)<(cls===1?77:179))){
+     if(g.DQ3BattleResistance?.resists(target,staff?'fire':'wind',rng)??(cls===3||(cls>0&&Math.floor(rng()*256)<(cls===1?77:179)))){
        emit('spell-fail',{actor:actor.id,target:target.id,spell,reason:'resisted'});continue;
      }
      target.hp=Math.max(0,target.hp-damage);

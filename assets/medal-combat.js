@@ -10,7 +10,7 @@ const has=(row,key)=>equipment(row).includes(key);
 const enhancedWeapon=new Set(['どくばり','はやぶさのけん','まじんのオノ','はかいのつるぎ','りりょくのつえ','ドラゴンキラー','ゾンビキラー','ドラゴンテイル','ドラゴンクロウ','ほのおのブーメラン','もろはのつるぎ']);
 const weapon=row=>equipment(row).find(k=>globalThis.DQ3FieldInventory?.iteminfo(k)?.[0]===0||enhancedWeapon.has(k));
 const boss=row=>row?.battleBoss===true||(row?.nativeId??row?.monsterRecordId??-1)>=129||/^(カンダタ|やまたのおろち|ボストロール|バラモス|ゾーマ|キングヒドラ|しんりゅう|グランドラゴーン|ダークドレアム|グランドラグーン)/.test(row?.name||'');
-const banishable=(row,rng)=>!boss(row)&&((row?.resistances?.banish??0)===0||rng()<([1,.70,.30,0][row?.resistances?.banish]??0));
+const banishable=(row,rng)=>!boss(row)&&!(g.DQ3BattleResistance?.resists(row,'banish',rng)??((row?.resistances?.banish??0)>0&&rng()>=([1,.70,.30,0][row.resistances.banish]??0)));
 function mpCost(row,cost){
  if(cost<=0)return cost;
  const hat=has(row,'ふしぎなぼうし')?Math.min(cost,Math.floor(cost*3/4)+1):cost;
@@ -31,6 +31,8 @@ const normal=actor=>actor?.hp>0&&!(Number.isInteger(actor.battleSleep)||['sleep'
 // fallback where a synthetic encounter does not supply its own fire affinity.
 const fireClasses='0000000002000000100010110011110301130110131100210310212103312121110011001100213121011210112000310121232200123022001110122121210013102230111';
 function fireScale(target){
+  const grade=g.DQ3BattleResistance?.grade(target,'fire');
+  if(grade!==undefined)return [1,.8,.45,0][grade];
   const n=target?.resistances?.fire;
   if(Number.isInteger(n)&&n>=0&&n<=3)return [1,.8,.45,0][n];
   const id=target?.monsterRecordId;
@@ -41,16 +43,17 @@ function fireScale(target){
 function reduce(target,damage,kind,element){
   if(damage<=0)return damage;
   const thermal=kind==='breath'||kind==='elemental-weapon'&&element==='fire';
-  const elemental=kind==='spell'&&['fire','ice','mera','gira'].includes(element);
   const majorSpell=kind==='spell'&&['fire','ice','wind','lightning','blast','gira','mera'].includes(element);
   let numerator=1,denominator=1;
   if(kind==='spell'){
    if(has(target,'じごくのよろい'))denominator*=4;
    else if(['まほうのよろい','まほうのほうい','ひかりのよろい','みずのはごろも'].some(n=>has(target,n))){numerator*=2;denominator*=3;}
-  }else if(thermal&&(['ひかりのよろい','みずのはごろも'].some(n=>has(target,n))||has(target,'ドラゴンメイル')&&element!=='ice')){numerator*=2;denominator*=3;}
-  if((thermal||elemental)&&has(target,'ゆうしゃのたて')){numerator*=2;denominator*=3;}
+  }else if(thermal&&['ひかりのよろい','みずのはごろも','ドラゴンメイル','ゆうしゃのたて'].some(n=>has(target,n))){
+   // FC fire/ice breath gear is one reduction, never armor × shield.
+   numerator*=2;denominator*=3;
+  }
   if(kind==='spell'&&has(target,'まほうのたて')){numerator*=3;denominator*=4;}
-  if((thermal||majorSpell&&['fire','ice','gira','mera'].includes(element))&&has(target,'ドラゴンシールド')){numerator*=3;denominator*=4;}
+  if(thermal&&has(target,'ドラゴンシールド')){numerator*=3;denominator*=4;}
   if(kind==='spell'&&has(target,'マジカルスカート')){numerator*=3;denominator*=4;}
   if((thermal||majorSpell)&&has(target,'ひかりのドレス')){numerator*=2;denominator*=3;}
   if(thermal&&has(target,'ドラゴンローブ')){numerator*=2;denominator*=3;}
