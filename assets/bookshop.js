@@ -1,8 +1,8 @@
 /* Isis bookshop. Native room tiles, one shop day per completed inn stay. */
 ((g)=>{'use strict';
-const id='isisBookshop', name='イシスの　ほんや',origin='r80',enter=[9,29],street=[8,29],spawn=[12,18],exit=[12,19];
-const cp=[{id:'new-books',x:6,y:13,talk:[6,15],stock:'new',sprite:'r113actor4'},
- {id:'used-books',x:18,y:3,talk:[18,5],stock:'used',sprite:'r72actor6'}];
+const id='isisBookshop', name='イシスの　ほんや',origin='r80',enter=[2,33],street=[2,34],spawn=[12,21],exit=[12,22];
+const cp=[{id:'new-books',x:11,y:3,talk:[11,5],stock:'new',sprite:'r113actor4',greeting:[['＊「ようこそ。　どんな　たびにも','　　やくにたつ　ほんが　ある。','　　さあ　てにとって　ごらん。']]},
+ {id:'used-books',x:13,y:3,talk:[13,5],stock:'used',sprite:'r72actor6',greeting:[['＊「しーっ。　あまり　おおごえを','　　ださんで　くれよ。','　　きょうは　こんな　ほんが　ある。']]}];
 const catalog=[
  ['ごうけつのしょ',1000],['はやてのしょ',1000],['タフのしょ',800],['ちえのしょ',800],['かいうんのしょ',650],
  ['いのちのしょ',1500],['まりょくのしょ',1500],['おてんばのしょ',1350],['てつじんのしょ',1600],
@@ -89,11 +89,11 @@ function create(cfg){
 }
 const atEntry=s=>s.room===origin&&s.x===enter[0]&&s.y===enter[1]&&!s.aboard&&!s.checkpoint;
 const transition=s=>atEntry(s)?{room:id,pos:spawn,dir:'up',stair:true,frames:80}:
- s.room===id&&s.x===exit[0]&&s.y===exit[1]?{room:origin,pos:street,dir:'left',stair:true,frames:80}:null;
+ s.room===id&&s.x===exit[0]&&s.y===exit[1]?{room:origin,pos:street,dir:'down',stair:true,frames:80}:null;
 const clerk=s=>s.room===id&&s.dir==='up'?cp.find(v=>v.talk[0]===s.x&&v.talk[1]===s.y):null;
-const shelf=[];
-for(const y of [3,6,9,12])for(const range of [[3,7],[10,13]])for(let x=range[0];x<=range[1];x++)shelf.push([x,y]);
-for(const y of [7,10,13])for(let x=16;x<=20;x++)shelf.push([x,y]);
+const shelfLift=4,shelf=[];
+for(const y of [3,6,9,12])for(const range of [[3,7],[10,13]])for(let x=range[0];x<=range[1];x++)shelf.push([x,y+shelfLift]);
+for(const y of [7,10,13])for(let x=16;x<=20;x++)shelf.push([x,y+shelfLift]);
 // Ordinary shelves hold in-world lore. No special label or UI hints for secrets.
 const shelfLore=new Map([
  ['3,3',[["ゆうしゃの　でんき。","たびのはてに　えたちからは","けんにも　たてにも　やどる。"]]],
@@ -151,19 +151,20 @@ const shelfLore=new Map([
 function hintAt(s){
  if(s.room!==id)return null;
  const dir={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[s.dir];
- const pages=dir&&shelfLore.get((s.x+dir[0])+','+(s.y+dir[1]));
+ const pages=dir&&shelfLore.get((s.x+dir[0])+','+(s.y+dir[1]-shelfLift));
  return pages?pages.map(x=>[...x]):null;
 }
 function install(data){
  const src=data.rooms.r113;if(!src)return;
- const w=25,h=21,room=Array.from({length:h},()=>Array(w).fill(0x16));
- for(let y=1;y<=17;y++)for(let x=1;x<=23;x++)room[y][x]=x===1||x===23||y===1?0x0b:0x08;
- for(let y=17;y<=19;y++)for(let x=1;x<=23;x++)room[y][x]=x>=11&&x<=13?0x03:0x0b;
- room[19][12]=0x09;
+ const w=25,h=24,room=Array.from({length:h},()=>Array(w).fill(0x16));
+ for(let y=1;y<=20;y++)for(let x=1;x<=23;x++)room[y][x]=x===1||x===23||y===1?0x0b:0x08;
+ for(let y=20;y<=22;y++)for(let x=1;x<=23;x++)room[y][x]=x>=11&&x<=13?0x03:0x0b;
+ room[exit[1]][exit[0]]=0x09;
+ for(let x=1;x<=23;x++)room[23][x]=0x0b;
  shelf.forEach(([x,y])=>room[y][x]=0x0b);
- for(const a of cp)for(let x=a.x-1;x<=a.x+1;x++)room[a.y+1][x]=0x0e;
- // Aisle up the middle and a second aisle by the rare book corner.
- for(let y=2;y<=16;y++)room[y][14]=0x03;
+ // Two clerks share the enclosed counter at the end of the aisle.
+ for(let y=2;y<=4;y++)for(let x=9;x<=15;x++)if(y===4||x===9||x===15)room[y][x]=0x0e;
+ for(let y=5;y<=19;y++)room[y][14]=0x03;
  const props=src.properties.slice();props[0x16]=128;props[0x0e]=128;
  data.rooms[id]={id,name,w,h,type:src.type,outside:0x16,outer:false,pad:0,image:src.image,
   properties:props,tileIDs:room.map(row=>row.map(n=>n.toString(16).padStart(2,'0')).join(''))};

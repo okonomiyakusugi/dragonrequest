@@ -139,7 +139,7 @@
     const key=String(id||'');
     // Hosts can request a music track directly (e.g. postgame dungeon).
     // Do not treat known music names as room ids and accidentally mute them.
-    const next=rooms[key]||(directTracks.has(key)?key:key==='isisBookshop'?'town':key==='medalWell'?'castle':/^pachisi/i.test(key)?'shrine':/^ice|^mystery/i.test(key)?'cave':/castle|king|throne/i.test(key)?'castle':/home|upstairs|downstairs|town/i.test(key)?'town':'silent');
+    const next=rooms[key]||(directTracks.has(key)?key:key==='isisBookshop'?'shrine':key==='medalWell'?'castle':/^pachisi/i.test(key)?'shrine':/^ice|^mystery/i.test(key)?'cave':/castle|king|throne/i.test(key)?'castle':/home|upstairs|downstairs|town/i.test(key)?'town':'silent');
     if (next===selection) return;
     selection=next;
     if(next!=='sea')areaCue=null;
