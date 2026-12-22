@@ -284,7 +284,9 @@
   const t=tile(room,x,y,q);
   if(arpRooms.has(room)&&[7,8].includes(m.properties[t&31]&15))return !!arpDrop(room,x,y,dir);
   if(tower?.chamber.has(room)&&(m.properties[t&31]&15)===7)return false;
-  if(garunaUpper.has(room)&&[6,7,9].includes(t&31))return !!garunaDrop(room,x,y,dir);
+  // Rev0A Garuna 2F tile 06 is the yellow gridded courtyard (property 00),
+  // not a hole. Only the actual pit/sky tiles use the directional drop table.
+  if(garunaUpper.has(room)&&[7,9].includes(t&31))return !!garunaDrop(room,x,y,dir);
   return (m.properties[t&31]&128)===0;
  }
  function transition(s){
@@ -409,7 +411,7 @@
    return globalThis.DQ3OpenPerimeter?.transition(s,tile)||null;
  }
  // Multi-level indoor Rev0A maps hide every other high-three-bit class.
- const mixedDisplayPlanes=new Set(['r29','r95','r52','r54','r161','r47','r48',medalWellId]);
+ const mixedDisplayPlanes=new Set(['r29','r95','r52','r54','r161','r47','r48','r219',medalWellId]);
  function actorOnDisplayPlane(r,actor,q,source){
    if(hidden?.isRoom(r))return hidden.at(r,actor.cellX??Math.round(actor.x),actor.cellY??Math.round(actor.y));
    if(!mixedDisplayPlanes.has(r)||!Number.isInteger(source?.x)||!Number.isInteger(source?.y))return true;
