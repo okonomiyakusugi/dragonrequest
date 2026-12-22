@@ -54,7 +54,7 @@ const entries=[
  ['rukanan','ルカナン',4,'enemyGroup','defenseDown',50,50,c(18),'defenseDown'],
  ['piorimu','ピオリム',3,'party','agilityUp',100,100,c(5)],
  ['baikiruto','バイキルト',6,'member','attackUp',100,100,m(21)],
- ['fubahha','フバーハ',6,'party','breathWard',50,50,c(32)],
+ ['fubahha','フバーハ',6,'party','breathWard',0,0,c(32)],
  ['zameha','ザメハ',3,'party','cure',0,0,c(16),'sleep'],
  ...(extra?.entries||[])
 ];
@@ -183,6 +183,7 @@ function cast(input={}){
   const specialFoe=['zoma','king-hydra','baramos-bros','baramos-zombie','baramos','orochi','boss-troll'].some(id=>u.id?.startsWith(id+':'));
   const bossProtection=specialFoe&&['banish','death','confuse','sleep','seal','blind'].includes(s.element);
   const resisted=()=>args.nativeResistance?.(u,s.element,rng)
+    ??globalThis.DQ3BattleResistance?.resists(u,s.element,rng,s.id)
     ??(s.id==='manusa'?(caster.side==='enemy'&&u.side==='party'?manusaPartyResists(u,rng):u.side==='enemy'&&!bossProtection?manusaFoeResists(u,rng):undefined):undefined)
     ??(bossProtection||(extra?.resists(u,s,rng)??resists(u,s.element,rng)));
   if(s.element&&eff!=='cure'&&(resisted()||globalThis.DQ3MedalCombat?.protects(u,s.element,rng))){notify('spell-fail',u,{reason:'resisted'});notifiedFailure=true;continue;}
@@ -298,8 +299,9 @@ function confusedTarget(actor,same,other,rng=Math.random){
 }
 function blindMiss(actor,rng){return actor.blinded===true&&Math.floor(roll(rng)*256)<160;}
 function mitigateBreath(target,damage,element){
- damage=globalThis.DQ3MedalCombat?.reduce(target,damage,'breath',element)??damage;
- return target?.battleBreathWard?Math.floor(damage/2):damage;
+ if(target?.side==='enemy')damage=globalThis.DQ3BattleResistance?.scale(target,element,damage,'breath')??damage;
+ if(target?.battleBreathWard)return Math.floor(damage*2/3);
+ return globalThis.DQ3MedalCombat?.reduce(target,damage,'breath',element)??damage;
 }
 function clearHeroDance(target){
  const dance=target.battleHeroDance;if(!dance)return false;
@@ -324,6 +326,6 @@ function removeBuffs(target){
 }
 const castItem=input=>cast({...input,itemSource:itemToken,spellWard:input.physicalItem?undefined:globalThis.DQ3SpecialSpells?.ward});
 const api=Object.freeze({castItem,catalog,list,sortBook,command,validate,validateSpell:validate,cast,useSpell:cast,mitigateBreath,mitigateMagic,removeBuffs,clearHeroDance,clearPolkaDefense,losesTurn,confusedTarget,blindMiss,
- provenance:'FC版の対象・MP・基本範囲。習得はレベル目安、個別耐性・乱数・バフ上限・復活成功率は仮。'});
+ provenance:'FC版の対象・MP・基本範囲。習得はレベル目安、敵耐性はFC資料と照合。乱数列・バフ上限・復活成功率などは別途検証。'});
 globalThis.DQ3BattleSpells=api;if(typeof module!=='undefined')module.exports=api;
 })();

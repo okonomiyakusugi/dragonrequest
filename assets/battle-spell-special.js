@@ -41,12 +41,12 @@ const byMonster={slime:0,crow:1,orochi:101,'boss-troll':111,'king-hydra':129,'ba
 const flameClasses='0000000002000000100010110011110301130110131100210310212103312121110011001100213121011210112000310121232200123022001110122121210013102230111';
 const recordId=a=>a.monsterRecordId??byMonster[a.id?.split(':')[0]]??a.nativeId;
 function scaleFlame(a,raw){
- const cls=Number(flameClasses[recordId(a)]);
+ const cls=g.DQ3BattleResistance?.grade(a,'fire')??Number(flameClasses[recordId(a)]);
  return cls>0&&cls<4?Math.max(1,Math.floor(raw*[256,204,153,128][cls]/256)):raw;
 }
 function sacrificeClass(a){
  const id=recordId(a);
- return Number.isInteger(id)&&id>=0&&id<meganteClasses.length?Number(meganteClasses[id]):null;
+ return g.DQ3BattleResistance?.grade(a,'sacrifice')??(Number.isInteger(id)&&id>=0&&id<meganteClasses.length?Number(meganteClasses[id]):null);
 }
 const timeStopped=(a,r)=>Number.isInteger(r)&&Number.isInteger(a?.battleTimeUntil)&&r<=a.battleTimeUntil;
 const original=(a,k)=>a.battleFormBase?.[k]??a['battleBase'+capital(k)]??a[k];

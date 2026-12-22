@@ -388,7 +388,7 @@ function executeSkill(c,op,{party,foes,groups,allowSpectacle=false,groupWithTarg
      for(const target of living(foes)){
       if(special?.immune(target,turn)){add('spell-special',{actor:c.id,target:target.id,kind:'iron-hit'});continue;}
       const lastBoss=/^(?:zoma|baramos)(?::|$)/.test(target.id);
-      const tier=Math.min(3,Math.max(0,target.resistances?.sleep??0));
+      const tier=Math.min(3,Math.max(0,g.DQ3BattleResistance?.grade(target,'sleep')??target.resistances?.sleep??0));
       const chance=lastBoss?0:metalLinkFoe(target)?.85:[.95,.82,.6,0][tier];
       if(chance>0&&rnd()<chance){target.battleSleep=4;add('spell-status',{actor:c.id,target:target.id,condition:'sleep',status:'sleep'});}
       else add('spell-fail',{actor:c.id,target:target.id,reason:'resisted'});
@@ -406,7 +406,7 @@ function executeSkill(c,op,{party,foes,groups,allowSpectacle=false,groupWithTarg
      const ordered=h.spec?matchLinkRoles(h,[c,...crew]):null;
      const lead=ordered?.[0]??(c.job===h.job||h.job==='hero'&&linkHero(c)?c:partner);
      const traits=h.traits;
-     const tier=(t,key)=>Math.max(0,Math.min(3,Math.trunc(t.resistances?.[key])||0)-((t.battleElementField?.until??0)>=turn&&t.battleElementField.elements.includes(key)?1:0));
+     const tier=(t,key)=>Math.max(0,Math.min(3,Math.trunc((g.DQ3BattleResistance?.grade(t,key)??t.resistances?.[key]))||0)-((t.battleElementField?.until??0)>=turn&&t.battleElementField.elements.includes(key)?1:0));
      const boss=t=>/^(?:zoma|baramos(?:-bros|-zombie)?|king-hydra|orochi|boss-troll)(?::|$)/.test(t.id);
      // Exact names limit family bonuses to identified monsters, rather than guessing from artwork.
      const familyMatch=(t,f)=>{
@@ -475,7 +475,7 @@ function executeSkill(c,op,{party,foes,groups,allowSpectacle=false,groupWithTarg
     }
     if(h.mode==='roseHurricane'){
      const performer=[c,...crew].find(a=>['dancer','superstar'].includes(a.job));
-     const tier=(t,key)=>Math.min(3,Math.max(0,Math.trunc(t.resistances?.[key])||0));
+     const tier=(t,key)=>Math.min(3,Math.max(0,Math.trunc((g.DQ3BattleResistance?.grade(t,key)??t.resistances?.[key]))||0));
      for(const t of living(foes)){
       if(special?.immune(t,turn)){add('spell-special',{actor:performer.id,target:t.id,kind:'iron-hit'});continue;}
       const scale=metalLinkFoe(t)?0:[1,.8,.45,0][tier(t,'wind')];
@@ -492,7 +492,7 @@ function executeSkill(c,op,{party,foes,groups,allowSpectacle=false,groupWithTarg
      const caster=linkHero(c)?c:partner;
      const base=Math.min(170,22+Math.floor(((c.level??1)+(partner.level??1))*1.3));
      const tiers=[1,.8,.45,0];
-     const scale=(t,element)=>tiers[Math.min(3,Math.max(0,t.resistances?.[element]??0))]??1;
+     const scale=(t,element)=>tiers[Math.min(3,Math.max(0,(g.DQ3BattleResistance?.grade(t,element)??t.resistances?.[element])??0))]??1;
      for(const original of groupTargets){
       if(!caster.hp)break;
       const ward=special?.ward({id:h.id,caster,target:original,round:turn});
@@ -612,7 +612,7 @@ function executeSkill(c,op,{party,foes,groups,allowSpectacle=false,groupWithTarg
       hit(partner,2);
       if(target.hp>0&&hit(c,1.2)>0&&target.hp>0){
        const boss=/^(zoma|baramos|king-hydra|orochi|boss-troll)(:|-|$)/.test(target.id);
-       const r=Math.min(3,Math.max(0,target.resistances?.sleep??0));
+       const r=Math.min(3,Math.max(0,g.DQ3BattleResistance?.grade(target,'sleep')??target.resistances?.sleep??0));
        if(!metal&&!boss&&rnd()<[.8,.55,.27,0][r]){target.battleSleep=3;add('spell-status',{actor:c.id,target:target.id,condition:'sleep',status:'sleep'});}
        else add('spell-fail',{actor:c.id,target:target.id,reason:'resisted'});
       }return;
@@ -818,10 +818,11 @@ function executeSkill(c,op,{party,foes,groups,allowSpectacle=false,groupWithTarg
         if(warriorCritical)warriorCritical(c,t);else harm(t,c.attack,true);
       }else if(h.mode==='metal')harm(t,metal(t)?amount(1,2):impact(t),true);
       else if(h.mode==='sure')harm(t,impact(t));
-      else if(h.mode==='stones'||h.mode==='giga')harm(t,h.mode==='stones'?amount(14,20):amount(225,275));
+      else if(h.mode==='stones')harm(t,amount(14,20));
+      else if(h.mode==='giga'){const raw=amount(225,275);harm(t,g.DQ3BattleResistance?.scale(t,'lightning',raw)??raw);}
       else if(h.mode==='lunar')hit(t,Math.max(.7,h.n-(targets.length-1)*.25));
       else if(h.mode==='hypnos')hit(t,(t.battleConfused||Number.isInteger(t.battleSleep)||/^(sleep|asleep|confused)$/.test(t.condition||''))?3:1);
-      else if(h.mode==='confuseHit'){const before=t.hp;hit(t);if(t.hp>0&&t.hp<before){const ok=rnd()<.33;if(ok)t.battleConfused=true;announce(t,'expanded-confuse',ok);}}
+      else if(h.mode==='confuseHit'){const before=t.hp;hit(t);if(t.hp>0&&t.hp<before){const ok=!(g.DQ3BattleResistance?.resists(t,'confuse',rnd)??false)&&rnd()<.33;if(ok)t.battleConfused=true;announce(t,'expanded-confuse',ok);}}
       else if(h.mode==='loveWhip')hit(t,humanoid(t)?1.6:1);
       else if(h.mode==='power')hit(t);
     }
@@ -898,18 +899,21 @@ function executeSkill(c,op,{party,foes,groups,allowSpectacle=false,groupWithTarg
     if(h.kind==='sand'){
       const ok=hdSand.has(t.id)||rnd()<.65;if(ok)hdSand.add(t.id);announce(t,'sand',ok);
     }else if(h.kind==='flinch'||h.kind==='biglick'||h.kind==='paralysis'){
-      const ok=rnd()<(h.kind==='biglick'?.7:.5)&&(h.kind!=='paralysis'||!g.DQ3MedalCombat?.protects(t,'paralysis',rnd));
+      const ok=rnd()<(h.kind==='biglick'?.7:.5)&&(h.kind!=='paralysis'||(!metalLinkFoe(t)&&!(g.DQ3BattleResistance?.resists(t,'paralysis',rnd)??false)&&!g.DQ3MedalCombat?.protects(t,'paralysis',rnd)));
       if(ok){if(h.kind==='paralysis')t.condition='paralyzed';else flinch.add(t.id);if(h.kind==='biglick')t.defense=Math.floor(t.defense/2);}
       announce(t,h.kind,ok);
     }else if(h.kind==='breath'||h.kind==='rock'){
       if(h.kind==='rock'&&rnd()<.12){announce(t,'miss',false);continue;}
-      hurt(t,amount(h.min,h.max));
+      const b=h.kind==='breath'?breathTarget(c,t,turn,{special},add):t;
+      if(b){const raw=amount(h.min,h.max);hurt(b,h.kind==='breath'?(g.DQ3BattleSpells?.mitigateBreath(b,raw,h.id==='ice'?'ice':'fire')??raw):raw);}
     }else{
       const impact=Math.max(0,rules.damage(snapshot(c),snapshot(t),rnd()));
       hurt(t,impact);
       if(!t.hp)continue;
-      if(h.kind==='wind'){hurt(t,amount(6,14));continue;}
-      const ok=rnd()<(h.kind==='assassin'?.12:.5);
+      if(h.kind==='wind'){const n=amount(6,14);hurt(t,g.DQ3BattleResistance?.scale(t,'wind',n)??n);continue;}
+      const statusKey={assassin:'death',sleep:'sleep',paraHit:'paralysis'}[h.kind];
+      const ok=rnd()<(h.kind==='assassin'?.12:.5)&&(!statusKey||!(g.DQ3BattleResistance?.resists(t,statusKey,rnd)??false))&&
+        (statusKey!=='paralysis'||(!metalLinkFoe(t)&&!g.DQ3MedalCombat?.protects(t,statusKey,rnd)));
       if(ok){
         if(h.kind==='blade')t.attack=Math.max(1,Math.floor(t.attack*.75));
         if(h.kind==='sleep')t.battleSleep=3;
@@ -932,14 +936,14 @@ function finishFireLink(foes,turn,add,special){
   if((t.battleLinkPoison??0)>=turn)hit(t.id,Math.max(1,Math.floor(t.maxHp/12)));
   const f=t.battleElementField;
   if(t.hp&&f?.until>=turn){
-   const scale=Math.max(...f.elements.map(e=>[1,.8,.45,0][Math.max(0,Math.min(3,t.resistances?.[e]??0))]??1));
+   const scale=Math.max(...f.elements.map(e=>[1,.8,.45,0][Math.max(0,Math.min(3,(g.DQ3BattleResistance?.grade(t,e)??t.resistances?.[e])??0))]??1));
    const n=metalLinkFoe(t)?0:Math.floor(f.power*scale);
    if(n&&!fieldShown){fieldShown=true;add('link-field-hit',{actor:f.actor,elemental:true});}
    hit(f.actor,n);
   }
 
   const field=t.battleFireLink;if(!field||field.until<turn||!t.hp||special?.immune(t,turn))continue;
-  const scale=[1,.8,.45,0][Math.min(3,Math.max(0,t.resistances?.fire??0))]??1;
+  const scale=[1,.8,.45,0][Math.min(3,Math.max(0,g.DQ3BattleResistance?.grade(t,'fire')??t.resistances?.fire??0))]??1;
   const damage=Math.min(t.hp,Math.floor(/メタル/.test(t.name)?0:field.power*scale));
   if(!damage)continue;
   if(!announced){add('link-field-hit',{actor:field.actor});announced=true;}

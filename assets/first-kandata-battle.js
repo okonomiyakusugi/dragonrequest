@@ -11,7 +11,7 @@ const catalog={
 function spawn(key){
  if(key!==id)return null;
  const groups=[['kandar',140],['underling-a',52],['underling-b',50],['underling-c',45]].map(([type,hp],i)=>({
-  id:type,...catalog[i?'underling':'kandar'],members:[{id:i?'underling:'+(i-1):'kandar:0',hp,maxHp:i?60:150}]}));
+  id:type,...catalog[i?'underling':'kandar'],members:[{id:i?'underling:'+(i-1):'kandar:0',hp,maxHp:i?60:150,monsterRecordId:i?138:136}]}));
  const positions={'kandar:0':[55,93],'underling:0':[116,95],'underling:1':[164,95],'underling:2':[212,95]};
  return {id,groups,positions,experience:2440,gold:0,canEscape:false,evidence:'FC Rev 0A native record 136 and 138; HP and displayed positions from one original battle run.'};
 }
