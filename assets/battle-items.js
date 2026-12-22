@@ -103,12 +103,6 @@ function use(input={}){
      if(g.DQ3BattleResistance?.resists(t,'death',rng,'zaraki')){emit('spell-fail',{actor:actor.id,target:t.id,spell:'zaraki',reason:'resisted'});continue;}
      t.hp=0;t.condition='dead';emit('spell-death',{actor:actor.id,target:t.id,spell:'zaraki',remainingHp:0,lines:[t.name+'の　いきのねを　とめた！']});emit('knockout',{actor:t.id,spell:'zaraki'});
    }
-   for(const t of input.party||[]){
-     if(dead(t))continue;
-     const stone=t.items?.indexOf('いのちのいし')??-1;
-     if(stone>=0){consume(t,stone);emit('effect',{actor:actor.id,target:t.id,lines:['いのちのいしが　くだけちった！']});continue;}
-     t.hp=0;t.condition='dead';emit('spell-death',{actor:actor.id,target:t.id,spell:'zaraki',remainingHp:0,lines:[t.name+'は　しんでしまった！']});emit('knockout',{actor:t.id,spell:'zaraki'});
-   }
    return {ok:true,item:ORGAN};
  }
  if(check.item===MAGICWATER){
