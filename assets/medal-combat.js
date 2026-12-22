@@ -41,7 +41,10 @@ function fireScale(target){
   return [1,.8,.45,0][+fireClasses[record]]??1;
 }
 const elementFamily=e=>['fire','gira','mera','blast'].includes(e)?'fire':['ice','wind','lightning','dark','earth','light'].includes(e)?e:null;
-const masteredMetal=row=>row?.side!=='enemy'&&row?.job==='liquid-metal'&&g.DQ3JobMastery?.info(row.job,row.masteryWins?.[row.job])?.rank===8;
+// Mastered vocation resistance is a career perk in this remake. Never copy it from another actor,
+// infer it from the current job, or store a second flag outside the persisted mastery history.
+const metalJob='liquid-metal';
+const masteredMetal=row=>row?.side!=='enemy'&&g.DQ3JobMastery?.info(metalJob,row?.masteryWins?.[metalJob])?.rank===8;
 function damageFactor(target,kind,element,gear=true){
   if(masteredMetal(target)&&(kind==='breath'||kind==='spell'&&elementFamily(element)))return [0,1];
   if(!gear)return [1,1];
