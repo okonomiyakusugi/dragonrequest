@@ -146,7 +146,21 @@ g.DQ3Rev0AGrowth=Object.freeze({roll,curve,trainingMeans,jobs:Object.freeze(jobs
   const draw=mean=>variableGain(mean,randomByte);
   return trend.map((n,i)=>i===5?draw(20+3*n):i===6?(sample(base,30)[6]>0?draw(Math.max(2,n*2)):0):draw(1+2*n));
  }
- const api=Object.freeze({levelFor,sample,gain,roll,variableGain,localMeans,next,maxExp,expandedMaxExp,limitFor,xpLimit,statLimit,newThreshold,advance});
+ // Apply the same settled level-up policy after class, gear, books and
+ // retraining have rolled their ordinary gains. A job's natural MP curve,
+ // not a transferred mage's existing pool, determines the wisdom floor.
+ const mpGrowthJobs=new Set(['hero','mage','cleric','sage','monster-wrangler','thief']);
+ const growsMP=job=>mpGrowthJobs.has(globalThis.DQ3JobMastery?.base(job)||job);
+ function growthAmounts(job,current,gains,{expanded=false,enforceVitals=true}={}){
+  const total=(i,basis)=>Math.max(current[i],Math.min(statLimit(i,expanded),basis+Math.max(0,gains[i])));
+  const next=current.map((v,i)=>total(i,v));
+  if(enforceVitals){
+   next[5]=total(5,Math.max(current[5],2*next[2]));
+   if(growsMP(job))next[6]=total(6,Math.max(current[6],2*next[3]));
+  }
+  return next.map((v,i)=>v-current[i]);
+ }
+ const api=Object.freeze({levelFor,sample,gain,roll,variableGain,localMeans,next,maxExp,expandedMaxExp,limitFor,xpLimit,statLimit,newThreshold,advance,growsMP,growthAmounts});
  globalThis.DQ3Levels=api;
  if(typeof module!=='undefined')module.exports=api;
 })();

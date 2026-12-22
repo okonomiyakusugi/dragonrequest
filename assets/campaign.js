@@ -111,7 +111,6 @@
  function tile(room,x,y,q){
    const m=data.rooms[room];if(!m)return null;
    if(room==='r239'&&x===15&&y===18&&globalThis.DQ3ThirdWorld?.released(q))return 0x13;
-   if(room===books?.origin&&x===books.enter[0]&&y===books.enter[1])return 0x09;
    if(globalThis.DQ3IceCave?.atShrine({room,x,y,rotoTitle:true,quest:q}))return 0x07;
    if(x<0||y<0||x>=m.w||y>=m.h)return m.outside;
    if(hidden?.isRoom(room)&&hidden.opened({room,x,y,quest:q})&&hidden.chest({room,x,y})&&

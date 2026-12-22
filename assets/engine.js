@@ -880,9 +880,8 @@
         const base=member.id==='hero'?heroCap().slice():growthFields.map((k,i)=>rec?.stats?.[k]??sample[i]);
         const cur=base.slice();
         for(let lv=before+1;lv<=to;lv++){
-          const rolled=levels.roll?.(member.job,lv-1,cur.slice(),growthByte,expandedGrowth(),growthBooks?.transferBoost(member)>0);
-          const gains=modifiedGrowth(validGrowthStats(rolled)?rolled:levels.gain(member.job,lv-1,lv),member);
-          gains.forEach((v,i)=>cur[i]=Math.min(growthLimit(i),cur[i]+Math.max(0,v)));
+          const amounts=levelGrowthAmounts(member,lv-1,cur);
+          amounts.forEach((v,i)=>{cur[i]+=v;});
         }
         if(member.id==='hero'){s.heroGrowthStats=cur;delete s.heroSeedMods;}
         else if(rec){growthFields.forEach((k,i)=>rec.stats[k]=cur[i]);rec.level=to;rec.stats.attack=(rec.stats.attack??base[0])+cur[0]-base[0];rec.stats.defense=(rec.stats.defense??(base[1]>>1))+(cur[1]>>1)-(base[1]>>1);}
@@ -971,6 +970,15 @@
       return growthBooks?.growth(equipment,growthRates(member.id),growthByte,growthBooks.transferBoost(member))??equipment;
     }
     const validGrowthStats=(v,expanded=expandedGrowth())=>Array.isArray(v)&&v.length===7&&v.every((n,i)=>Number.isInteger(n)&&n>=0&&n<=(levels?.statLimit(i,expanded)??(i<5?255:65535)));
+    function levelGrowthAmounts(member,oldLevel,current){
+      const replay=comparisonOnly||s.checkpoint;
+      const expanded=expandedGrowth();
+      const rolled=replay?null:levels.roll?.(member.job,oldLevel,current.slice(),growthByte,expanded,growthBooks?.transferBoost(member)>0);
+      const deltas=validGrowthStats(rolled,expanded)?rolled:levels.gain(member.job,oldLevel,oldLevel+1);
+      const gains=replay?deltas:modifiedGrowth(deltas,member);
+      return levels.growthAmounts(member.job,current,gains,{expanded,enforceVitals:!replay});
+    }
+
     const baseHeroCap=()=>s.heroGrowthStats??levels?.sample(debugActor('hero')?.job||'hero',heroLevel())??[7,6,7,6,4,15,6];
     const growthByte=()=>Math.max(0,Math.min(255,Math.floor((Number((opt.growthRandom??Math.random)())||0)*256)));
     const heroCap=()=>globalThis.DQ3FieldStatItems?.caps(baseHeroCap(),s.heroSeedMods,expandedGrowth())||baseHeroCap();
@@ -1102,10 +1110,7 @@
           let known=knownAt(member,from);
           for(let n=from+1;n<=to;n++){
            growth.push({line:r.name+'は　レべルが　あがった！',head:true,id:r.id,level:n});
-           const measured=comparisonOnly||s.checkpoint?null:levels.roll?.(growthJob,n-1,current.slice(),growthByte,expandedGrowth(),growthBooks?.transferBoost(member)>0);
-           const deltas=validGrowthStats(measured)?measured:levels.gain(growthJob,n-1,n);
-           const gains=comparisonOnly||s.checkpoint?deltas:modifiedGrowth(deltas,member);
-           const amounts=gains.map((x,i)=>Math.max(0,Math.min(x,growthLimit(i)-current[i])));
+           const amounts=levelGrowthAmounts(member,n-1,current);
            amounts.forEach((x,i)=>{current[i]+=x;});
            for(const [label,i] of stats)if(amounts[i]>0)growth.push({id:r.id,stat:growthFields[i],gain:amounts[i],line:label+'が　'+fullWidth(amounts[i])+'ポイント　あがった！'});
            const next=knownAt(member,n);
@@ -3727,7 +3732,10 @@
           return 'ok';
         }
       });
-      fieldPanel={kind:'bookshop',api};s.mode='fieldPanel';clearInputs();emit();return true;
+      say('bookshop:'+clerk.stock,()=>{
+        fieldPanel={kind:'bookshop',api};s.mode='fieldPanel';clearInputs();emit();
+      },clerk.greeting);
+      return true;
     }
     function lancelShop(){
       const stock=[['せいすい',20],['キメラのつばさ',25],['きえさりそう',300]];
@@ -4423,10 +4431,8 @@
             const base=member.id==='hero'?heroCap().slice():growthFields.map((k,i)=>rec?.stats?.[k]??levels.sample(key,from)[i]);
             const cur=base.slice(),messages=[fullWidth(Math.min(n,Math.max(0,xp-(member.experience??0))))+'の　けいけんちを','てにいれた！'];
             for(let level=from+1;level<=to;level++){
-              const m=levels.roll?.(key,level-1,cur.slice(),growthByte,expandedGrowth(),growthBooks?.transferBoost(member)>0);
-              const steps=validGrowthStats(m)?m:levels.gain(key,level-1,level);
-              const gains=modifiedGrowth(steps,member);
-              gains.forEach((x,i)=>{cur[i]=Math.max(cur[i],Math.min(growthLimit(i),cur[i]+x));});
+              const amounts=levelGrowthAmounts(member,level-1,cur);
+              amounts.forEach((x,i)=>{cur[i]+=x;});
             }
             if(member.id==='hero'){s.experience=xp;if(to>from){s.heroGrowthStats=cur;delete s.heroSeedMods;}}
             else if(rec){
