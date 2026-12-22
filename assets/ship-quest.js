@@ -1,6 +1,20 @@
 (()=>{'use strict';
 const PEPPER='くろこしょう',MIN='baharata-minions',BOSS='baharata-kandar';
 const PLACES={town:'r14',shopUp:'r125',cave1:'r52',cave2:'r178',port:'r10',portKing:'r113',caveEntry:[45,26],caveStair:[40,58],caveLanding:[22,3],grandfather:[13,26],townGupta:[11,26],pepperGupta:[5,24],pepperCounter:[5,22],portAudience:[9,7],boat:[3,8]};
+const portSeaDock=Object.freeze({room:'surface',x:24,y:98,dir:'down'});
+function harborExit(x,y,dir,isWater){
+ // A sailing exit must continue from a water cell directly through the
+ // map edge. Excludes seawalls, castle and the ordinary gate on land.
+ const edge=y===40&&x>=0&&x<41&&dir==='down'?[x,39]:
+  x===-1&&y>=0&&y<40&&dir==='left'?[0,y]:
+  x===41&&y>=0&&y<40&&dir==='right'?[40,y]:
+  y===-1&&x>=0&&x<41&&dir==='up'?[x,0]:null;
+ return !!edge&&isWater(...edge);
+}
+function sailFromPort(q){
+ if(!q?.shipGranted||q.boat?.room!==PLACES.port)return null;
+ return {boat:{...portSeaDock},f60b8:byte(q.f60b8)&~64};
+}
 const BATTLES={[MIN]:{groups:[['カンダタこぶん',4]],experience:320},[BOSS]:{groups:[['カンダタ',1],['カンダタこぶん',2]],experience:4960}};
 const byte=v=>Number.isInteger(v)?v&255:0, bool=(q,k)=>q?.[k]===true;
 function restoreBoat(v){
@@ -77,5 +91,5 @@ const upstairsCast=[
  {id:'baharata-grandfather',slot:1,x:5,y:6,dir:'up',sprite:'r14actor5',zone:'chapter',turn:false,wander:false}
 ];
 const upstairsResidents=q=>q?.baharataStage===5||!!(q?.f60ba&0x80)?upstairsCast:[];
-const api=Object.freeze({PEPPER,MIN,BOSS,PLACES,BATTLES,restore,reenter,action,placement,upstairsResidents});globalThis.DQ3ShipQuest=api;if(typeof module!=='undefined')module.exports=api;
+const api=Object.freeze({PEPPER,MIN,BOSS,PLACES,BATTLES,restore,reenter,action,placement,upstairsResidents,harborExit,sailFromPort});globalThis.DQ3ShipQuest=api;if(typeof module!=='undefined')module.exports=api;
 })();

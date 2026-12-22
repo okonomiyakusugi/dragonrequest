@@ -231,7 +231,7 @@
     // A B held to move must not become a dialogue advance when a step
     // triggers a cutscene. Only a fresh B press in that window can do so.
     const isDialogueButton=([source,btn])=>btn==='a'||(btn==='b'&&!dashSources.has(source));
-    let lateCut=null,olivia=null,endingPlayer=null,endingMuted=true;
+    let lateCut=null,olivia=null,endingPlayer=null,endingMuted=true,boatTransit=null;
     let innWallet=false;
     let baharataNorthRetry=false;
     let residents=null, stairsCut=null, restCut=null, sealCut=null, itemPanel=null, fieldPanel=null, chapterCut=null, rescuePose=null, rockMove=null, innCut=null;
@@ -629,6 +629,11 @@
         if(ret)s.quest=ret.flags;
       }
       if(id!=='surface'||s.room!=='surface')surfaceDawnPending=false;
+      // Taking the land gate after accepting the ship must not strand it
+      // inside the local map. Keep a single ship, at the nearby sea berth.
+      if(id==='surface'&&s.room==='r10'&&!s.aboard){
+        const berth=shipQuest?.sailFromPort(s.quest);if(berth)Object.assign(s.quest,berth);
+      }
       s.layer=id==='lower'?'lower':id==='surface'?'upper':(s.layer||'upper');
       if(id==='r15'&&pos?.[0]===0&&pos?.[1]===3&&(s.quest.f60ba&1))s.quest.f60ba|=2;
       if((s.room==='r47'||s.room==='r48')&&id!=='r47'&&id!=='r48'){s.quest.nordLead=s.quest.nordOpened=s.quest.nordDoor=false;chapterCut=null;}
@@ -653,7 +658,7 @@
       if(id!=='registration')travelerOffer=null;
       else if(arrivedRegistration)chooseTraveler();
 
-      s.mode='walk';s.event=null;s.page=-1;s.referenceFrame=null;s.flags.luidaInterior=false;walk=null;
+      s.mode='walk';s.event=null;s.page=-1;s.referenceFrame=null;s.flags.luidaInterior=false;walk=null;boatTransit=null;
       const merchant=globalThis.DQ3MerchantQuest;
       if(merchant?.phases?.some(a=>a.room===id)){
         const visit=merchant.action(s.quest,{kind:'enter',room:id});if(visit)s.quest=visit.flags;
@@ -1542,12 +1547,64 @@
       const r=globalThis.DQ3MerchantQuest?.action(s.quest,{kind:'shipBoard'});
       if(r)s.quest={...s.quest,...r.flags};
     }
+    // Presentation only: use the real FC sprites and trail. Boat coordinates
+    // are committed by boatMove; the transient routes are never saved.
+    const boatCell=(x,y,dir)=>({x,y,dir});
+    const sameBoatCell=(a,b)=>a.x===b.x&&a.y===b.y;
+    const boatFace=(a,b)=>b.x>a.x?'right':b.x<a.x?'left':b.y>a.y?'down':b.y<a.y?'up':b.dir||a.dir||s.dir;
+    const boatStepFrames=8;
+    function compactBoatPath(path){return path.filter((v,i)=>!i||!sameBoatCell(v,path[i-1]));}
+    function beginBoatTransit(kind,paths,after){
+      if(opt.fastTransitions||reducedMotion||!paths.length){after?.();return false;}
+      const routes=paths.map((p,i)=>({...p,path:compactBoatPath(p.path),start:kind==='out'?i*6:0})).filter(p=>p.path.length>1);
+      if(!routes.length){after?.();return false;}
+      boatTransit={kind,age:0,routes,after,frames:Math.max(...routes.map(p=>p.start+(p.path.length-1)*boatStepFrames))};
+      inputs.length=0;
+      return true;
+    }
+    function absorbBoatParty(){
+      const roster=displayParty(),tail=fieldPartyVisual?.view?.(s,0,roster)||[],lead=boatCell(s.x,s.y,s.dir);
+      const paths=tail.map((a,i)=>({id:a.id,sprite:a.sprite,path:[a,...tail.slice(0,i).reverse(),lead]}));
+      const finish=()=>fieldPartyVisual?.reset?.(s,displayParty());
+      beginBoatTransit('in',paths,finish);
+    }
+    function isBoatLanding(x,y){
+      if(!s.aboard||!['surface','lower','r10','r145'].includes(s.room)||waterAt(s.room,x,y))return false;
+      if(s.room==='r10'&&y===40)return false;
+      return !(s.layer==='lower'&&chapterTransition({...s,x,y})?.boat);
+    }
+    function releaseBoatParty(prev){
+      const roster=displayParty(),ship=boatCell(prev[0],prev[1],s.dir),lead=boatCell(s.x,s.y,s.dir);
+      fieldPartyVisual?.reset?.(s,roster);
+      fieldPartyVisual?.stageRecruit?.(s,roster,(x,y)=>!waterAt(s.room,x,y)&&walkable(x,y)&&!serviceCounter(x,y)&&!npcs().some(n=>(n.cellX??n.x)===x&&(n.cellY??n.y)===y));
+      const tail=fieldPartyVisual?.view?.(s,0,roster)||[];
+      const paths=roster.slice(1).map((a,i)=>{
+        const target=tail.find(v=>v.id===a.id);
+        const at=target?tail.indexOf(target):-1;
+        return {id:a.id,sprite:globalThis.DQ3PartyField?.spriteFor(a),path:[ship,lead,...(at>=0?tail.slice(0,at+1):tail)]};
+      });
+      // Lower/upper port dispatch, hazard and encounter checks run exactly once
+      // after everyone leaves the ship. Fast/reduced-motion uses normal flow.
+      if(opt.fastTransitions||reducedMotion||!paths.length)return false;
+      return beginBoatTransit('out',paths,()=>changeForStep(prev,true));
+    }
+    function boatTransitActors(){
+      if(!boatTransit)return [];
+      const q=boatTransit;
+      return q.routes.flatMap(r=>{
+        const t=q.age-r.start,segments=r.path.length-1;
+        if(t<0||q.kind==='in'&&t>=segments*boatStepFrames)return [];
+        const u=Math.min(segments*boatStepFrames,t),i=Math.min(segments-1,Math.floor(u/boatStepFrames)),a=r.path[i],b=r.path[i+1],z=(u-i*boatStepFrames)/boatStepFrames;
+        if(q.kind==='out'&&u===segments*boatStepFrames&&sameBoatCell(b,s))return [];
+        return [{id:r.id,sprite:r.sprite,x:a.x+(b.x-a.x)*z,y:a.y+(b.y-a.y)*z,dir:boatFace(a,b),phase:Math.floor(u/4)&1}];
+      });
+    }
     function boatMove(prev){
       if(s.layer==='lower'){
         if(!['r145','lower'].includes(s.room))return false;
         const {room,x,y,dir}=s,b=s.quest.lowerBoat;
         if(s.aboard&&chapterTransition(s)?.boat)return false;
-        if(!s.aboard&&b?.room===room&&b.x===x&&b.y===y){s.aboard=true;gainedBoarding();return true;}
+        if(!s.aboard&&b?.room===room&&b.x===x&&b.y===y){s.aboard=true;gainedBoarding();s.goal='ふねに　のった';absorbBoatParty();return true;}
         if(!s.aboard)return false;
         if(waterAt(room,x,y)){
           s.quest.lowerBoat={room,x,y,dir};
@@ -1555,17 +1612,20 @@
           // port/warp checks; do not roll again here.
           return false;
         }
-        s.aboard=false;s.quest.lowerBoat={room,x:prev[0],y:prev[1],dir};
-        return false;
+        s.aboard=false;s.quest.lowerBoat={room,x:prev[0],y:prev[1],dir};s.goal='ふねを　おりた';
+        return releaseBoatParty(prev);
       }
       if(!s.quest.shipGranted||!['r10','surface'].includes(s.room))return false;
       const {room,x,y,dir}=s,b=s.quest.boat;
-      if(s.aboard&&room==='r10'&&y===40){
-        s.quest.f60b8&=~64;s.quest.boat={room:'surface',x:24,y:98,dir:'down'};
-        s.goal='ふねで　そとうみへ';setScene('surface',[24,98],'down');return true;
+      if(s.aboard&&room==='r10'&&shipQuest?.harborExit(x,y,dir,(a,b)=>waterAt(room,a,b))){
+        const exit=shipQuest.sailFromPort(s.quest);
+        if(exit){
+          Object.assign(s.quest,exit);
+          s.goal='ふねで　そとうみへ';setScene('surface',[exit.boat.x,exit.boat.y],'down');return true;
+        }
       }
       if(!s.aboard&&b?.room===room&&b.x===x&&b.y===y){
-        s.aboard=true;gainedBoarding();s.quest.boat={room,x,y,dir};s.goal='ふねに　のった';return true;
+        s.aboard=true;gainedBoarding();s.quest.boat={room,x,y,dir};s.goal='ふねに　のった';absorbBoatParty();return true;
       }
       if(!s.aboard)return false;
       if(waterAt(room,x,y)){
@@ -1583,8 +1643,8 @@
         }else s.quest.boat={room,x,y,dir};
         return true;
       }
-      s.aboard=false;s.quest.boat={room,x:prev[0],y:prev[1],dir:b.dir};s.goal='ふねを　おりた';
-      return false;
+      s.aboard=false;s.quest.boat={room,x:prev[0],y:prev[1],dir:b?.dir??dir};s.goal='ふねを　おりた';
+      return releaseBoatParty(prev);
     }
     function hazardAt(x,y){
       if(worldLayer(s.room))return fieldTile(s.room,x,y)===7?2:0;
@@ -1636,8 +1696,9 @@
       ]);else cross();
       return true;
     }
-    function changeForStep(prev){
+    function changeForStep(prev,resumeBoat=false){
       const {room:id,x,y,dir}=s;
+      if(!resumeBoat){
       if(ancient?.isFissure(id,x,y)){
         if(enterAncientRift())return;
         if(!fxEnabled)sound('giaga-drop');
@@ -1660,6 +1721,7 @@
         const berth=s.quest.ghostReturn;if(berth){s.aboard=false;setScene('surface',berth.at,berth.dir);s.goal='ゆうれいせんを　おりた';emit();return;}
       }
       if(boatMove(prev))return;
+      }
       if(fieldHazard())return;
       if(id==='r8'&&globalThis.DQ3Endgame?.statueAdvance)s.quest.f60c4=globalThis.DQ3Endgame.statueAdvance(s.quest,s);
       if(id==='r56'&&x===5&&y===2&&s.quest.f60c5===128&&!s.quest.lateEscaped&&doQuest('escapeCave'))return;
@@ -1923,7 +1985,7 @@
       if(s.room==='surface'&&x===162&&y===58&&(s.quest.f60b6&4))return true;
       if(s.room==='r2'&&x===14&&y===36&&s.y>=37&&!s.edinInvisible&&!s.remuolSteps)return false;
       if(b&&b.room===s.room&&b.x===x&&b.y===y)return true;
-      if(s.aboard&&(waterAt(s.room,x,y)||(s.room==='r10'&&y===40&&x===3)))return true;
+      if(s.aboard&&(waterAt(s.room,x,y)||(s.room==='r10'&&shipQuest?.harborExit(x,y,s.dir,(a,b)=>waterAt(s.room,a,b)))))return true;
       const lowerAllowance=globalThis.DQ3LowerRoute?.canEnter({...s,x,y},(id,i,j)=>worldLayer(id)?fieldTile(id,i,j):nativeTile(i,j,id));
       if(lowerAllowance!=null)return lowerAllowance;
       if(globalThis.DQ3MerchantQuest?.phases.some(p=>s.room===p.room&&x===p.x+1&&y===p.y&&s.dir==='right'))return true;
@@ -2035,7 +2097,7 @@
        // that step commits the new clock, rather than guessing here.
        if(target&&s.room!=='surface')bitmap(phasedBackground(source(target),target));
       }
-      walk={x,y,n:0,forced};
+      walk={x,y,n:0,forced,boatExit:!forced&&!opt.fastTransitions&&!reducedMotion&&isBoatLanding(x,y)};
     }
     const bookStore=globalThis.DQ3AdventureBookStorage.create({decode:decodeBook});
     const strictBook=opt.requireBookSelection===true,comparisonOnly=opt.comparisonOnly===true;
@@ -2232,7 +2294,7 @@
       else delete s.rotoTitle;
       screenCut=null;s.lastLevelUps=[];
       endingPlayer?.release();endingPlayer=null;
-      dlg=walk=sequence=townCut=battle=registration=shop=stairsCut=restCut=sealCut=itemPanel=fieldPanel=chapterCut=rescuePose=rockMove=innCut=lateCut=olivia=null;mainReveal?.clear();panelReveal?.clear();clearInputs();
+      dlg=walk=sequence=townCut=battle=registration=shop=stairsCut=restCut=sealCut=itemPanel=fieldPanel=chapterCut=rescuePose=rockMove=innCut=lateCut=olivia=boatTransit=null;mainReveal?.clear();panelReveal?.clear();clearInputs();
       discoveredJobs=new Set();
       if(Array.isArray(d.discoveredJobs))noteJobs(d.discoveredJobs);
       s.allstarCycle=globalThis.DQ3Allstars.cycle(d.allstarCycle??(d.allstarUnlocked===1023&&globalThis.DQ3Allstars.mask(quest?.restore(d.quest)?.riftWins)!==1023?2:1));
@@ -5213,6 +5275,7 @@
     };
     const crownCommandNotice=()=>s.quest.crownKing&&s.event?.startsWith('crownCommand:');
     function input(btn){
+      if(boatTransit)return;
       if(screenCut||innCut||restCut)return;
       syncPanel();
       if(['guild','registration','shop'].includes(s.mode)&&!panelDone())return;
@@ -5319,6 +5382,7 @@
     }
     function tick(){
       frame++;
+      if(boatTransit){const q=boatTransit;inputs.length=0;if(++q.age>=q.frames){boatTransit=null;q.after?.();emit();}return;}
       if(wallSoundAt!==null){
         if(s.mode!=='walk'||screenCut)wallSoundAt=null;
         else if(frame>=wallSoundAt){wallSoundAt=null;sound('wall-bump');}
@@ -5457,7 +5521,7 @@
         if(p.warpAt?dlg.age>=p.warpAt:scripted?dlg.age>=scripted:autoDialogue(p)&&dlg.age>maxChars(p)*1.35+(p.autoFrames||45))advance();
       }
       if(walk&&(!walk.olivia||s.mode==='walk')){
-        const dash=dashSources.size>0&&canDash()&&!walk.forced&&!walk.arena&&!walk.olivia&&!walk.flight&&!rockMove;
+        const dash=dashSources.size>0&&canDash()&&!walk.forced&&!walk.arena&&!walk.olivia&&!walk.flight&&!walk.boatExit&&!rockMove;
         walk.n=Math.min(16,walk.n+(dash?2:1));
         if(walk.n===16){
           if(sequence?.hd){
@@ -5503,6 +5567,7 @@
           emit();
         }
       }
+      if(boatTransit)return;
       if(!dlg&&!sequence&&!townCut&&s.mode==='walk')residents?.tick(s,walk,residentVisible);
       if(sequence&&!walk&&!dlg)nextAuto();
       if(floorFlash&&frame<floorFlash.nextStep)return;
@@ -5781,7 +5846,7 @@
         const haunted=s.room==='surface'?ghost?.at(s.quest):null;
         if(haunted)people.push({key:'ghostShip',x:haunted[0],y:haunted[1],dir:'down'});
         const boat=liveBoat();
-        if(!s.aboard&&boat?.room===s.room)people.push({key:'ship',x:boat.x,y:boat.y,dir:boat.dir});
+        if((!s.aboard||walk?.boatExit)&&boat?.room===s.room)people.push({key:'ship',x:boat.x,y:boat.y,dir:boat.dir});
         const roster=displayParty(),lead=roster[0];
         const hideFallParty=screenCut?.kind==='najimi-fall'&&screenCut.age>=17&&s.room!=='surface';
         const heroLook=s.flags.travelClothes&&gfx.heroTravel?'heroTravel':'hero';
@@ -5789,11 +5854,12 @@
         const disguise=(key)=>key==='coffin'?key:staffForm?.form[1]||key;
         const leadKey=s.quest.crownKing?'r74actor5':disguise((lead?.id!=='hero'||leadSprite!=='hero')&&leadSprite||
           heroLook);
-        if(!abyssEpilogueScene&&!hideFallParty&&!airborne()&&!s.aboard&&roster.length>1&&!s.remuolSteps){
+        if(!abyssEpilogueScene&&!hideFallParty&&!airborne()&&!s.aboard&&!boatTransit&&roster.length>1&&!s.remuolSteps){
           const tail=fieldPartyVisual?.view?.(s,(walk?.n||0)/16,roster)||[];
           people.push(...tail.filter(v=>(!globalThis.DQ3Interiors||globalThis.DQ3Interiors.visible(roofView(),v))&&(!['r161','r47','r48','r219','medalWell'].includes(s.room)||campaign?.actorOnDisplayPlane?.(s.room,v,s.quest,s)!==false)).map(v=>({...v,key:disguise(v.id==='hero'&&v.sprite==='hero'?heroLook:v.sprite),phase:!walk&&s.mode==='walk'?Math.floor(frame/16)&1:v.phase})));
         }
-        if(!abyssEpilogueScene&&!hideFallParty&&(!s.remuolSteps||airborne()||s.aboard))people.push({key:airborne()?'ramia:flight':s.aboard?'ship':leadKey,x:px/16,y:py/16,dir:s.dir});
+        if(boatTransit&&!s.remuolSteps)people.push(...boatTransitActors().map(v=>({...v,key:disguise(v.id==='hero'&&v.sprite==='hero'?heroLook:v.sprite)})));
+        if(!abyssEpilogueScene&&!hideFallParty&&(!s.remuolSteps||airborne()||s.aboard))people.push({key:airborne()?'ramia:flight':s.aboard&&!walk?.boatExit?'ship':leadKey,x:px/16,y:py/16,dir:s.dir});
         people.sort((a,b)=>a.y-b.y);
         const phase=s.room==='upstairs'&&!s.flags.wake&&!sequence?.mx&&!sequence?.my?0:walk?Math.floor((frame+12)/16)%2:Math.floor(frame/16)%2;
         for(const n of people){
@@ -5904,7 +5970,7 @@
       screenCut=null;
       endingPlayer?.release();endingPlayer=null;
       innWallet=false;
-      dlg=walk=sequence=townCut=battle=guild=registration=shop=stairsCut=restCut=sealCut=itemPanel=fieldPanel=chapterCut=rescuePose=rockMove=innCut=lateCut=olivia=null;mainReveal?.clear();panelReveal?.clear();
+      dlg=walk=sequence=townCut=battle=guild=registration=shop=stairsCut=restCut=sealCut=itemPanel=fieldPanel=chapterCut=rescuePose=rockMove=innCut=lateCut=olivia=boatTransit=null;mainReveal?.clear();panelReveal?.clear();
       abyssEpilogueScene=null;splitHeroDir='down';clearInputs();encounterSampler?.reset();midSampler?.reset();sfcAreaSampler?.reset();frame=menu=elderAge=elderStep=0;elderX=112;elderY=80;elderTarget=null;elderDir='left';
       s={allstarCycle:globalThis.DQ3Allstars.cycle(allstarCycle),allstarUnlocked:globalThis.DQ3Allstars.mask(allstarUnlocked),monsterMedals:medals?.restore(),goldenClawsResearch:opt.goldenClawsResearch===true,room:'upstairs',x:4,y:6,dir:'down',mode:'walk',event:null,page:-1,goal:'おかあさんの　はなしをきく',quest:quest?.restore()||{},complete:false,aboard:false,checkpoint:false,visited:['aliahan'],gold:0,casinoCoins:0,hp:15,mp:6,experience:0,items:initialEquipment.slice(),equipment:initialEquipment.slice(),reserveBag:[],vault:{gold:0,items:[]},vaultPending:[],vaultMerchantMigrated:false,condition:null,flags:{},referenceFrame:null};
       if(heroName!=='ああああ'||starters)setGuild({hero:{name:heroName},...(starters?{roster:starters}:{})});
@@ -6055,7 +6121,7 @@
       setScene('r14',[0,12],'right');emit();draw();return true;
     }
     const canDash=()=>opt.bDash!==false&&!comparisonOnly&&s.complete&&s.mode==='walk'&&
-      !s.aboard&&!airborne()&&!dlg&&!fieldPanel&&!sequence&&!townCut&&!chapterCut&&!screenCut&&!stairsCut&&!lateCut;
+      !airborne()&&!dlg&&!fieldPanel&&!sequence&&!townCut&&!chapterCut&&!screenCut&&!stairsCut&&!lateCut&&!boatTransit;
     const press=(b,source='api:'+b,edge=true)=>{
       if(paused||(strictBook&&slot===null&&!s.checkpoint)||(!D[b]&&b!=='a'&&b!=='b')||held.has(source))return;
       const already=[...held].some(([k,v])=>v===b&&!stairSources.has(k)&&!dashSources.has(k));
