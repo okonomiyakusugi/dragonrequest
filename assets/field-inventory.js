@@ -342,10 +342,11 @@ function create(cfg={}){
   if(chosen!==a&&!commit(next))return inform(['しかし　なにも　おこらなかった！'],cancelProposal);
   mode='equipResult';return view();
  }
+ const confirm=(dialogue=false)=>cfg.onSound?.(dialogue?'dialogue-confirm':'confirm');
  function input(k){
   if(mode==='closed')return view();
   if(mode==='notice'){
-   if(!externalNotice&&(k==='a'||k==='b')&&ready()){const next=resumeNotice;notice=null;typed=null;return next();}
+   if(!externalNotice&&(k==='a'||k==='b')&&ready()){if(k==='a')confirm();const next=resumeNotice;notice=null;typed=null;return next();}
    return view();
   }
   const delta=k==='up'?-1:k==='down'?1:0,clip=(n,count)=>Math.max(0,Math.min(Math.max(0,count-1),n+delta));
@@ -397,45 +398,45 @@ function create(cfg={}){
   }
   if(k!=='a')return view();
   if(mode==='owner'){
-   if(bagEnabled()&&ownerIndex===party.length){bagBack='owner';mode='bag';bagRow=0;return view();}
+   if(bagEnabled()&&ownerIndex===party.length){confirm();bagBack='owner';mode='bag';bagRow=0;return view();}
    if(!owner())return close();
    if(operation==='equip'){
-    if(owner().stats?.hp===0||owner().status==='dead')return inform([owner().name+'は　しんでいるので','そうびできない。'],()=>{mode='owner';return view();});
-    return selectEquip(0);
+    if(owner().stats?.hp===0||owner().status==='dead'){confirm(true);return inform([owner().name+'は　しんでいるので','そうびできない。'],()=>{mode='owner';return view();});}
+    confirm();return selectEquip(0);
    }
-   if(!owner().items.length)return inform([owner().name+'は','まだ　どうぐを　もっていない。'],()=>{mode='owner';return view();});
-   row=0;mode='item';
+   if(!owner().items.length){confirm(true);return inform([owner().name+'は','まだ　どうぐを　もっていない。'],()=>{mode='owner';return view();});}
+   confirm();row=0;mode='item';
   } else if(mode==='item'){
-   if(!active())return view();act=0;mode='action';
+   if(!active())return view();confirm();act=0;mode='action';
   } else if(mode==='action'){
    if(act===0){
-    if(party.length>1&&(useTargets.has(active())||isBook(active()))){recipient=0;mode='target';return view();}
-    return use();
+    if(party.length>1&&(useTargets.has(active())||isBook(active()))){confirm();recipient=0;mode='target';return view();}
+    confirm(true);return use();
    }
    if(act===1){
-    if(party.length<2&&!bagEnabled())return give(ownerIndex);
-    recipient=0;mode='recipient';
-   }else return discard();
-  }else if(mode==='recipient')return give(recipient);
+    if(party.length<2&&!bagEnabled()){confirm(true);return give(ownerIndex);}
+    confirm();recipient=0;mode='recipient';
+   }else {confirm(true);return discard();}
+  }else if(mode==='recipient'){confirm(true);return give(recipient);}
   else if(mode==='bag'){
    const stack=bag()[bagRow];
    if(!stack)return view();
-   if(cfg.onReserveUse){act=0;mode='bagAction';return view();}
-   recipient=Math.min(ownerIndex,party.length-1);mode='bagRecipient';bagGiveBack='bag';
+   if(cfg.onReserveUse){confirm();act=0;mode='bagAction';return view();}
+   confirm();recipient=Math.min(ownerIndex,party.length-1);mode='bagRecipient';bagGiveBack='bag';
   }else if(mode==='bagAction'){
    const stack=bag()[bagRow];if(!stack){mode='bag';return view();}
    if(act===0){
-    if(party.length>1&&bagTargets(stack.item)){recipient=0;mode='bagTarget';return view();}
-    return useReserve(recipient);
+    if(party.length>1&&bagTargets(stack.item)){confirm();recipient=0;mode='bagTarget';return view();}
+    confirm(true);return useReserve(recipient);
    }
-   recipient=Math.min(ownerIndex,party.length-1);mode='bagRecipient';bagGiveBack='bagAction';
-  }else if(mode==='bagRecipient')return reserveMove('withdraw',recipient);
-  else if(mode==='bagTarget')return useReserve(recipient);
-  else if(mode==='target')return use(recipient);
-  else if(mode==='equipConfirm')return chooseStrongest();
-  else if(mode==='equipParts'&&partChanges(partIndex)){if(parts.has(partIndex))parts.delete(partIndex);else parts.add(partIndex);return view();}
-  else if(mode==='equip')return chooseEquip();
-  else if(mode==='equipResult')return close();
+   confirm();recipient=Math.min(ownerIndex,party.length-1);mode='bagRecipient';bagGiveBack='bagAction';
+  }else if(mode==='bagRecipient'){confirm(true);return reserveMove('withdraw',recipient);}
+  else if(mode==='bagTarget'){confirm(true);return useReserve(recipient);}
+  else if(mode==='target'){confirm(true);return use(recipient);}
+  else if(mode==='equipConfirm'){confirm();return chooseStrongest();}
+  else if(mode==='equipParts'&&partChanges(partIndex)){confirm();if(parts.has(partIndex))parts.delete(partIndex);else parts.add(partIndex);return view();}
+  else if(mode==='equip'&&choices()[row]){confirm();return chooseEquip();}
+  else if(mode==='equipResult'){confirm();return close();}
   return view();
  }
  function draw(first,arg){

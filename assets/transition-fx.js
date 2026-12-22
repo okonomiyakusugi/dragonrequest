@@ -11,10 +11,21 @@ function travelWave(t){
  }
  return 0;
 }
-const mapCues=Object.freeze({gaiaEruption:[1954,1,'silent'],'aliahan-in':[90,85,'town'],'aliahan-out':[77,72,'field'],'romaria-in':[96,91,'r1'],'romaria-out':[91,86,'field']});
+// FC Rev0A, direct movement/portal routine from initialized native room,
+// unmodified wait loop. Values relative to SE $82, not button onset:
+// destination first visible, BGM command, cue route, full black, routine end.
+// A single smooth black fade replaces isolated one-frame raster flicker.
+const localMap=Object.freeze({
+ 'local-152-160':[71,66,'r160',4,83],'local-160-152':[65,60,'r152',9,77],
+ 'local-146-147':[67,56,'r147',10,73],'local-147-146':[59,54,'r146',4,71],
+ 'local-6-97':[88,82,'r97',8,100],'local-97-6':[129,121,'r6',10,138],
+ 'local-10-113':[81,76,'r113',9,93],'local-113-10':[109,101,'r10',10,118]
+});
+const localRoute=(from,to)=>{const key='local-'+String(from).replace(/^r/,'')+'-'+String(to).replace(/^r/,'');return Object.hasOwn(localMap,key)?key:null;};
+const mapCues=Object.freeze({...localMap,gaiaEruption:[1954,1,'silent'],'aliahan-in':[90,85,'town'],'aliahan-out':[77,72,'field'],'romaria-in':[96,91,'r1'],'romaria-out':[91,86,'field']});
 const gaiaEnd=()=>g.DQ3GaiaEruption?.end??1954;
 const arrival=(kind,reduced)=>kind==='noanielsWake'?(reduced?5:24):kind==='gaiaEruption'?gaiaEnd():reduced?5:kind==='travelDoor'?386:kind==='all-fled'?62:kind==='defeat'?91:kind==='aliahan-castle'?104:kind==='najimi-fall'?116:mapCues[kind]?.[0]??(kind==='giagaDrop'?43:kind==='battle'?115:kind==='map-in'?93:76);
-const frames=(kind,reduced)=>kind==='noanielsWake'?(reduced?7:48):kind==='gaiaEruption'?gaiaEnd():kind==='travelDoor'&&!reduced?810:kind==='all-fled'&&!reduced?71:kind==='defeat'&&!reduced?107:kind==='najimi-fall'&&!reduced?130:kind==='aliahan-castle'&&!reduced?104:kind==='giagaDrop'&&!reduced?103:arrival(kind,reduced)+(reduced?1:9);
+const frames=(kind,reduced)=>localMap[kind]&&!reduced?localMap[kind][4]:kind==='noanielsWake'?(reduced?7:48):kind==='gaiaEruption'?gaiaEnd():kind==='travelDoor'&&!reduced?810:kind==='all-fled'&&!reduced?71:kind==='defeat'&&!reduced?107:kind==='najimi-fall'&&!reduced?130:kind==='aliahan-castle'&&!reduced?104:kind==='giagaDrop'&&!reduced?103:arrival(kind,reduced)+(reduced?1:9);
 function plan(kind,t,reduced=false){
  const a=Math.max(0,Math.floor(t)),n=arrival(kind,reduced);
  // Noaniels: a single gentle palette wash on the powder reveal. The
@@ -24,6 +35,12 @@ function plan(kind,t,reduced=false){
   if(reduced)return {scene:a<n?'old':'new',dark:0,done:a>=frames(kind,reduced)};
   const flash=Math.max(0,.42*(a<n?a/n:(48-a)/(48-n)));
   return {scene:a<n?'old':'new',dark:0,flash,done:a>=48};
+ }
+ if(localMap[kind]&&!reduced){
+  const blackAt=localMap[kind][3],end=localMap[kind][4];
+  if(a<blackAt)return {scene:'old',dark:Math.min(.95,a/blackAt)};
+  if(a<n)return {scene:'blank',dark:1};
+  return {scene:'new',dark:0,done:a>=end};
  }
  if(kind==='gaiaEruption')return {scene:'new',dark:0,done:a>=n};
  if(kind==='travelDoor'&&!reduced){
@@ -106,5 +123,5 @@ function paint(c,p){
 }
 const battleMusicAt=reduced=>reduced?1:36;
 const travelDoorCueAt=reduced=>reduced?1:84;
-const api=Object.freeze({plan,paintOld,paint,arrival,frames,rows,battleMusicAt,travelDoorCueAt,mapCues});g.DQ3TransitionFX=api;if(typeof module!=='undefined')module.exports=api;
+const api=Object.freeze({plan,paintOld,paint,arrival,frames,rows,battleMusicAt,travelDoorCueAt,mapCues,localRoute});g.DQ3TransitionFX=api;if(typeof module!=='undefined')module.exports=api;
 })(globalThis);
