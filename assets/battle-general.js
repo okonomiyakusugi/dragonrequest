@@ -1129,6 +1129,11 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>a.items?.[i]==='ゆめみのけん
      award=rewardWithLinks(award,party);
      const drop=cfg.nativeDrops&&g.DQ3NativeDrops?.select(foes,dropKnockouts,()=>Math.floor((cfg.dropRng?cfg.dropRng():rnd())*256));
      if(drop)award={...award,drop};
+     else if(cfg.smallMedalDrops){
+       const defeated=foes.filter(u=>u.hp<=0&&!u.fled&&!u.battleNoReward&&!u.battleSpectacle);
+       const rare=g.DQ3MonsterMedals?.rollSmall(defeated.length,cfg.smallMedalRng??Math.random);
+       if(rare)award={...award,drop:{...rare,monsterName:defeated[0]?.name||'まもの',multiple:defeated.length>1}};
+     }
    }
    add(type,award??{});
  }

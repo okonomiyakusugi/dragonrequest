@@ -17,7 +17,7 @@ const memberItems=new Set([LEAF,ANTIDOTE,MOON,'やくそう','ふっかつのつ
 const oneUseGroup=new Set([WATER,WEB,POWDER]);
 const unrestrictedTarget=name=>rubiss(name)||Object.hasOwn(groupEffects,name);
 const tool=name=>name===SWORD||[STAFF,'いかずちのつえ'].includes(name)||unrestrictedTarget(name);
-const RING='いのりのゆびわ',REVIVAL='ふっかつのつえ',MAGICWATER='まほうのせいすい',SMILE='ほほえみのつえ';
+const RING='いのりのゆびわ',REVIVAL='ふっかつのつえ',MAGICWATER='まほうのせいすい',SMILE='ほほえみのつえ',ORGAN='しのオルゴール';
 const prayer=(mp,maxMp,rng=Math.random)=>{
  const capacity=(maxMp??mp)-mp;
  if(capacity<=0)return {amount:0,broken:false};
@@ -56,7 +56,7 @@ function canEquipTool(actor,name){
 }
 function list(actor,{groups=[],encounterId=null}={}){
  if(unable(actor)||!Array.isArray(actor.items))return [];
- return actor.items.flatMap((name,slot)=>!eligible(actor,name)?[]:[selfHeal,RING,WING,SAGESTONE,MAGICWATER].includes(name)?[{id:slot,slot,item:name,label:name,target:'self'}]:Object.hasOwn(allEffects,name)&&groups.some(gr=>gr.members.some(v=>!dead(v)))?[{id:slot,slot,item:name,label:name,target:'self'}]:memberItems.has(name)?[{id:slot,slot,item:name,label:name,target:'member'}]:(oneUseGroup.has(name)||name===SMILE)&&groups.some(gr=>gr.members.some(x=>!dead(x)))?[{id:slot,slot,item:name,label:name,target:'enemyGroup',unrestrictedGroup:true,directIfUnequippable:true}]:name===mirrorStaff&&g.DQ3FieldInventory?.canEquip(name,actor.job)?[{id:slot,slot,item:name,label:name,target:'self'}]:tool(name)&&(unrestrictedTarget(name)?groups.some(a=>a.members.some(v=>!dead(v))):toolGroups(groups,encounterId).length)?[{id:slot,slot,item:name,label:name,target:'enemyGroup',allEnemies:rubiss(name),canEquip:canEquipTool(actor,name),unrestrictedGroup:unrestrictedTarget(name),directIfUnequippable:[STAFF,'いかずちのつえ'].includes(name)||Object.hasOwn(groupEffects,name)}]:[]);
+ return actor.items.flatMap((name,slot)=>!eligible(actor,name)?[]:[selfHeal,RING,WING,SAGESTONE,MAGICWATER,ORGAN].includes(name)?[{id:slot,slot,item:name,label:name,target:'self'}]:Object.hasOwn(allEffects,name)&&groups.some(gr=>gr.members.some(v=>!dead(v)))?[{id:slot,slot,item:name,label:name,target:'self'}]:memberItems.has(name)?[{id:slot,slot,item:name,label:name,target:'member'}]:(oneUseGroup.has(name)||name===SMILE)&&groups.some(gr=>gr.members.some(x=>!dead(x)))?[{id:slot,slot,item:name,label:name,target:'enemyGroup',unrestrictedGroup:true,directIfUnequippable:true}]:name===mirrorStaff&&g.DQ3FieldInventory?.canEquip(name,actor.job)?[{id:slot,slot,item:name,label:name,target:'self'}]:tool(name)&&(unrestrictedTarget(name)?groups.some(a=>a.members.some(v=>!dead(v))):toolGroups(groups,encounterId).length)?[{id:slot,slot,item:name,label:name,target:'enemyGroup',allEnemies:rubiss(name),canEquip:canEquipTool(actor,name),unrestrictedGroup:unrestrictedTarget(name),directIfUnequippable:[STAFF,'いかずちのつえ'].includes(name)||Object.hasOwn(groupEffects,name)}]:[]);
 }
 function targets(party,item){return Array.isArray(party)?party.filter(row=>[REVIVAL,LEAF].includes(item)?dead(row):!dead(row)&&Number.isInteger(row.maxHp)&&row.maxHp>=row.hp):[];}
 function consume(actor,slot){
@@ -69,7 +69,7 @@ function validate({actor,party,slot,itemSlot,targetId,groups,groupId,encounterId
  if(!Number.isInteger(pick)||pick<0)return {ok:false,reason:'item'};
  const name=actor.items?.[pick];
  if(!eligible(actor,name))return {ok:false,reason:'not-usable'};
- if([selfHeal,RING,WING,SAGESTONE,MAGICWATER].includes(name)&&!equip)return {ok:true,slot:pick,item:name,target:actor};
+ if([selfHeal,RING,WING,SAGESTONE,MAGICWATER,ORGAN].includes(name)&&!equip)return {ok:true,slot:pick,item:name,target:actor};
  if((oneUseGroup.has(name)||name===SMILE)&&!equip){
    const group=groups?.find(gr=>gr.id===groupId&&gr.members.some(x=>!dead(x)));
    return group?{ok:true,slot:pick,item:name,group}:{ok:false,reason:'target'};
@@ -94,6 +94,17 @@ function use(input={}){
  }
  const rng=input.rng??Math.random;
  const failed=()=>emit('effect',{actor:actor.id,lines:['しかし　こうかが　なかった！']});
+ if(check.item===ORGAN){
+   consume(actor,check.slot);
+   emit('item',{actor:actor.id,name:ORGAN,itemMagic:true,lines:[actor.name+'は　しのオルゴールの','ふたを　あけた！']});
+   emit('effect',{actor:actor.id,lines:['かなしい　しらべが','ながれはじめた……。']});
+   for(const group of input.groups||[])for(const t of group.members||[]){
+     if(dead(t)||t.side==='party'||(input.party||[]).some(a=>a.id===t.id))continue;
+     if(g.DQ3BattleResistance?.resists(t,'death',rng,'zaraki')){emit('spell-fail',{actor:actor.id,target:t.id,spell:'zaraki',reason:'resisted'});continue;}
+     t.hp=0;t.condition='dead';emit('spell-death',{actor:actor.id,target:t.id,spell:'zaraki',remainingHp:0,lines:[t.name+'の　いきのねを　とめた！']});emit('knockout',{actor:t.id,spell:'zaraki'});
+   }
+   return {ok:true,item:ORGAN};
+ }
  if(check.item===MAGICWATER){
    emit('item',{actor:actor.id,target:actor.id,name:MAGICWATER});
    const amount=Math.max(0,Math.min(actor.maxMp-actor.mp,10+Math.floor(rng()*6)));
