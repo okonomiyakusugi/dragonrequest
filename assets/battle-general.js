@@ -194,6 +194,12 @@ const extraLinkHints=Object.freeze(Object.fromEntries(Object.values({...extraLin
 const catalog=Object.freeze({...hdCatalog,...fighterCatalog,...warriorCatalog,...expanded,...extraLinks,...finalLinks});
 const rankFor=(s,job)=>(s.spec?.some(([role])=>role==='any')?Math.min(...s.spec.filter(([role])=>role==='any'||(roleJobs[role]??[role]).includes(job)).map(x=>x[1])):s.ranks?.[job])??(s.id==='warrior-double'&&['hero','vocation-hero'].includes(job)?6:s.job===job?s.rank??hdRanks[s.id]:null);
 const jobWins=(j,r)=>g.DQ3JobMastery?.config[j]?.thresholds[r-1];
+// Career wins persist across transfer. Keep ordinary skills tied to the active
+// job; only cooperative techniques may draw on a previously learned role.
+const careerJobs=a=>a?[...new Set([a.job,...Object.keys(a.masteryWins||{})])].filter(j=>Object.hasOwn(g.DQ3JobMastery?.config||{},j)):[];
+const earnedRole=(a,j,r,id)=>Number.isInteger(r)&&(
+ Array.isArray(a?.debugSkills)?a.job===j&&a.debugSkills.includes(id):(a?.masteryWins?.[j]??0)>=(jobWins(j,r)??Infinity));
+const learnedLinkRole=(a,h)=>careerJobs(a).some(j=>earnedRole(a,j,rankFor(h,j),h.id));
 
 const requiredWins=s=>g.DQ3JobMastery?.config[s.job]?.thresholds[s.rank-1]??Math.round(s.baseWins*2/3);
 // FC jobs with no natural MP still need usable physical techniques.
@@ -215,6 +221,7 @@ const hdSkills=(a,{hd=true,fighter=hd}={})=>a?Object.values(catalog).filter(s=>{
  if(ranked?!fighter:!hd&&!fighter)return false;
  if(Array.isArray(a.debugSkills))return a.debugSkills.includes(s.id);
  if(!fighter)return !ranked&&s.job===a.job&&(a.level??1)>=s.lv;
+ if(isLinkSkill(s.id))return learnedLinkRole(a,s);
  if(s.job==='zenithian'&&a.job!=='zenithian'){
   const required=jobWins('zenithian',s.rank);
   return Number.isFinite(required)&&(a.masteryWins?.zenithian??0)>=required;
@@ -229,34 +236,53 @@ const skillDefinitions=()=>Object.values(catalog).map(s=>({id:s.id,label:s.label
 const skillPriority=id=>id==='zenith-protect'||id==='great-guard'||id==='stand-in'||id==='deflect'?1.5:id==='lullaby-link'?1.25:id==='reckless-strike'?1:id==='warrior-gust'?.5:0;
 const protectionSkills=Object.freeze(['stand-in','tailwind','great-guard','deflect','beast-mode','hire-army','love-whip','rekko-link','gospel-link','fire-link','metal-link','wave-link','medroa-link','sleep-link','gospel-sword','cross-burst','lullaby-link','swift-link','hero-dance','super-roulette','fairy-polka','shadow-link','mera-hurricane','rose-hurricane','holy-prayer','lambda-prayer',...Object.keys(extraLinks),...Object.keys(finalLinks)]);
 const partners=Object.freeze({...Object.fromEntries(Object.values({...extraLinks,...finalLinks}).map(h=>[h.id,h.ranks])),'rekko-link':{sage:6,fighter:8},'gospel-link':{cleric:6,sage:6},'fire-link':{hero:4,'vocation-hero':4},'metal-link':{hero:7,'vocation-hero':7},'wave-link':{hero:6,'vocation-hero':6},'medroa-link':{sage:8,hero:8,'vocation-hero':8},'sleep-link':{hero:6,'vocation-hero':6,warrior:8},'gospel-sword':{mage:6,sage:6},'cross-burst':{cleric:8,sage:8},'lullaby-link':{hero:6,'vocation-hero':6},'swift-link':{thief:7,hero:7,'vocation-hero':7},'hero-dance':{hero:6,'vocation-hero':6,dancer:6,jester:7,superstar:5},'super-roulette':{hero:7,'vocation-hero':7,thief:7,fighter:7},'fairy-polka':{hero:8,'vocation-hero':8,cleric:8,fighter:8},'shadow-link':{thief:3,hero:3,'vocation-hero':3},'mera-hurricane':{hero:4,'vocation-hero':4,dancer:4,jester:5,superstar:3},'rose-hurricane':{hero:7,'vocation-hero':7,sage:7,dancer:7,superstar:6},'holy-prayer':{hero:6,'vocation-hero':6,cleric:6},'lambda-prayer':{mage:7,cleric:7}});
-const linkHero=a=>['hero','vocation-hero'].includes(a?.job);
-const linkPerformer=a=>['dancer','jester','superstar'].includes(a?.job);
 const isLinkSkill=id=>Object.hasOwn(partners,id);
 const linkCrewSize=id=>finalLinks[id]?.spec.length??(['super-roulette','fairy-polka','rose-hurricane'].includes(id)?3:2);
 const linkIds=c=>[c?.partner,c?.partner2,c?.partner3].filter(Boolean);
-const isRole=(a,role,rank,id)=>!!a&&(role==='any'||(roleJobs[role]??[role]).includes(a.job))&&
- (Array.isArray(a.debugSkills)?a.debugSkills.includes(id):(a.masteryWins?.[a.job]??0)>=(jobWins(a.job,rank)??Infinity));
-function matchLinkRoles(h,list){
- const roles=h.spec;
- if(list.length>roles.length||list.some(a=>!a))return null;
- const order=[];
- function fill(n,used){
-  if(n===list.length)return true;
-  for(let j=0;j<roles.length;j++)if(!used.has(j)&&isRole(list[n],...roles[j],h.id)){
-   order[j]=list[n];used.add(j);
-   if(fill(n+1,used))return true;
-   used.delete(j);delete order[j];
+// Every participant fills just one required slot even if their past careers
+// qualify them for several. Prefer the current job when assignments tie.
+const rolesFor=(role)=>role==='any'?Object.keys(g.DQ3JobMastery?.config||{}):roleJobs[role]??[role];
+const matchRoles=(list,roles,qualify)=>{
+ if(list.length>roles.length||list.some(a=>!a)||new Set(list).size!==list.length)return null;
+ const order=[];let best=null,bestScore=-1;
+ function visit(n,used,score){
+  if(n===list.length){if(score>bestScore){best=order.slice();bestScore=score;}return;}
+  for(let j=0;j<roles.length;j++)if(!used.has(j)){
+   const points=qualify(list[n],roles[j]);
+   if(points<0)continue;
+   order[j]=list[n];used.add(j);visit(n+1,used,score+points);used.delete(j);delete order[j];
   }
-  return false;
  }
- return fill(0,new Set())?order:null;
+ visit(0,new Set(),0);return best;
+};
+const roleScore=(a,jobs,rank,id)=>{
+ const matched=jobs.filter(j=>earnedRole(a,j,rank(j),id));
+ return matched.includes(a.job)?1:matched.length?0:-1;
+};
+function matchLinkRoles(h,list){
+ return matchRoles(list,h.spec,(a,[role,rank])=>roleScore(a,rolesFor(role),()=>rank,h.id));
 }
+// The original explicitly paired techniques and three-person links must
+// still have all their distinct roles after a transfer.
+function legacyRoleSlots(id){
+ const h=extraLinks[id];
+ if(h)return [rolesFor(h.job),h.partner==='dancer'?['dancer','superstar']:rolesFor(h.partner)];
+ if(id==='lambda-prayer')return [['mage'],['cleric']];
+ if(id==='holy-prayer')return [rolesFor('hero'),['cleric']];
+ if(['hero-dance','mera-hurricane'].includes(id))return [rolesFor('hero'),rolesFor('show')];
+ if(['swift-link','shadow-link'].includes(id))return [rolesFor('hero'),['thief']];
+ if(id==='super-roulette')return [rolesFor('hero'),['thief'],['fighter']];
+ if(id==='fairy-polka')return [rolesFor('hero'),['cleric'],['fighter']];
+ if(id==='rose-hurricane')return [rolesFor('hero'),['sage'],['dancer','superstar']];
+ return null;
+}
+const matchLegacyRoles=(id,list)=>{
+ const slots=legacyRoleSlots(id);
+ return slots?matchRoles(list,slots,(a,jobs)=>roleScore(a,jobs,j=>partners[id][j],id)):null;
+};
 const distinctLinkRoles=(id,list)=>{
  if(finalLinks[id])return matchLinkRoles(finalLinks[id],list)!==null;
- if(linkCrewSize(id)!==3)return true;
- const roles=list.map(a=>linkHero(a)?'hero':id==='rose-hurricane'&&['dancer','superstar'].includes(a?.job)?'performer':a?.job);
- const needed=id==='rose-hurricane'?['hero','sage','performer']:id==='fairy-polka'?['hero','cleric','fighter']:['hero','thief','fighter'];
- return roles.every(role=>needed.includes(role))&&new Set(roles).size===roles.length;
+ return !legacyRoleSlots(id)||matchLegacyRoles(id,list)!==null;
 };
 const rewardWithLinks=(award,party)=>{
  const x=party.some(a=>a.battleRoulette)?{...award,experience:award.experience*2,gold:award.gold*2}:{...award};
@@ -273,20 +299,10 @@ function removeLinkBuffs(t){
 }
 const isLink=cmd=>cmd?.type==='skill'&&isLinkSkill(cmd.skill);
 function canLinkPartner(a,id='rekko-link',lead){
- const final=finalLinks[id];
- if(final)return !!a&&aliveToRepeat(a)&&!a.battleLinkUsed&&matchLinkRoles(final,lead?[lead,a]:[a])!==null;
- const extra=extraLinks[id];
- if(extra&&lead){
-  const main=u=>extra.job==='hero'?linkHero(u):u?.job===extra.job;
-  const other=u=>u?.job===extra.partner||extra.partner==='dancer'&&u?.job==='superstar';
-  if(!(main(lead)&&other(a)||other(lead)&&main(a)))return false;
- }
- if(id==='lambda-prayer'&&lead&&!(lead.job==='mage'&&a?.job==='cleric'||lead.job==='cleric'&&a?.job==='mage'))return false;
- if(id==='holy-prayer'&&lead&&!(linkHero(lead)&&a?.job==='cleric'||lead.job==='cleric'&&linkHero(a)))return false;
- if(['hero-dance','mera-hurricane'].includes(id)&&lead&&!(linkHero(lead)&&linkPerformer(a)||linkPerformer(lead)&&linkHero(a)))return false;
- if(['swift-link','shadow-link'].includes(id)&&lead&&!(lead.job==='thief'&&linkHero(a)||a?.job==='thief'&&linkHero(lead)))return false;
- return !!a&&isLinkSkill(id)&&aliveToRepeat(a)&&!a.battleLinkUsed&&(Array.isArray(a.debugSkills)?a.debugSkills.includes(id):
-  (a.masteryWins?.[a.job]??0)>=(jobWins(a.job,partners[id][a.job])??Infinity));
+ if(!a||!isLinkSkill(id)||!aliveToRepeat(a)||a.battleLinkUsed)return false;
+ if(finalLinks[id])return matchLinkRoles(finalLinks[id],lead?[lead,a]:[a])!==null;
+ if(legacyRoleSlots(id))return matchLegacyRoles(id,lead?[lead,a]:[a])!==null;
+ return Array.isArray(a.debugSkills)?a.debugSkills.includes(id):careerJobs(a).some(j=>earnedRole(a,j,partners[id][j],id));
 }
 const linkCastAvailable=(a,turn)=>!a.battleSeal&&!a.spellSilenced&&a.condition!=='silenced'&&!a.battleDarkness&&(a.battleBlackFogUntil??0)<turn;
 const linkAffordable=(a,id)=>id!=='cross-burst'||(a?.mp??0)>=64;
@@ -405,7 +421,7 @@ function executeSkill(c,op,{party,foes,groups,allowSpectacle=false,groupWithTarg
      }return;
     }
     if(h.mode==='finalLink'&&h.traits.support){
-     g.DQ3_LINK_SUPPORT?.apply(h.id,{party,foes,c,crew,op,turn,add,special,rnd,rules,snapshot,living});return;
+     g.DQ3_LINK_SUPPORT?.apply(h.id,{party,foes,c,crew,roleOrder:matchLinkRoles(h,[c,...crew]),op,turn,add,special,rnd,rules,snapshot,living});return;
     }
     if(h.mode==='finalLink'&&h.traits.spectacle){
      const result=g.DQ3Spectacle?.transform({groups,actor:matchLinkRoles(h,[c,...crew])?.[0]??c,rng:rnd,add,eligible:allowSpectacle,turn});
@@ -413,8 +429,8 @@ function executeSkill(c,op,{party,foes,groups,allowSpectacle=false,groupWithTarg
      return;
     }
     if(h.mode==='extraLink'||h.mode==='finalLink'){
-     const ordered=h.spec?matchLinkRoles(h,[c,...crew]):null;
-     const lead=ordered?.[0]??(c.job===h.job||h.job==='hero'&&linkHero(c)?c:partner);
+     const ordered=h.spec?matchLinkRoles(h,[c,...crew]):matchLegacyRoles(h.id,[c,...crew]);
+     const lead=ordered?.[0]??c;
      const traits=h.traits;
      const tier=(t,key)=>Math.max(0,Math.min(3,Math.trunc((g.DQ3BattleResistance?.grade(t,key)??t.resistances?.[key]))||0)-((t.battleElementField?.until??0)>=turn&&t.battleElementField.elements.includes(key)?1:0));
      const boss=t=>/^(?:zoma|baramos(?:-bros|-zombie)?|king-hydra|orochi|boss-troll)(?::|$)/.test(t.id);
@@ -449,7 +465,7 @@ function executeSkill(c,op,{party,foes,groups,allowSpectacle=false,groupWithTarg
       const attacker=traits.alternateActors?(ordered?.[index%(ordered?.length??1)]??lead):lead;
       if(!attacker.hp||!original.hp)return;
       if(traits.field){
-       if(!special?.immune(original,turn))original.battleElementField={until:turn+1,actor:lead.id,power:Math.floor((35+((lead.level??1)+(partner.level??1))*1.4)*h.ratio),elements:h.elements};
+       if(!special?.immune(original,turn))original.battleElementField={until:turn+1,actor:lead.id,power:Math.floor((35+((ordered?.[0]?.level??1)+(ordered?.[1]?.level??1))*1.4)*h.ratio),elements:h.elements};
        return;
       }
       if(special?.immune(original,turn)){add('spell-special',{actor:lead.id,target:original.id,kind:'iron-hit'});return;}
@@ -463,7 +479,7 @@ function executeSkill(c,op,{party,foes,groups,allowSpectacle=false,groupWithTarg
       if(!scale||metal&&traits.magic){add('spell-fail',{actor:lead.id,target:t.id,reason:'resisted'});return;}
       const sleep=traits.status==='sleepFirst'&&(Number.isInteger(t.battleSleep)||status(t,'sleepFirst'));
       if(traits.status==='paraFirst'&&index===0)status(t,'paralyze');
-      const sum=(traits.summed?[c,...crew]:[lead,partner]).reduce((n,a)=>n+(a.level??1),0);
+      const sum=(traits.summed?[c,...crew]:ordered?.slice(0,2)??[c,partner]).reduce((n,a)=>n+(a.level??1),0);
       const base=traits.magic?amount(40,58)+Math.floor(sum*.85):traits.summedAttack?[c,...crew].reduce((n,a)=>n+(linkCombatStats(a,turn).attack??0),0)*.5:traits.critical?(rules.criticalDamage?.(snapshot(attacker),rnd())??attacker.attack):rules.damage(snapshot(attacker),snapshot(t),rnd());
       const power=base*h.ratio*scale*(traits.family&&familyMatch(t,traits.family)?traits.bonus:1)*(sleep?traits.asleepBonus:1);
       const raw=metal?Math.min(traits.metal??1,Math.floor(power)):Math.floor(power);
@@ -484,7 +500,7 @@ function executeSkill(c,op,{party,foes,groups,allowSpectacle=false,groupWithTarg
      return;
     }
     if(h.mode==='roseHurricane'){
-     const performer=[c,...crew].find(a=>['dancer','superstar'].includes(a.job));
+     const performer=matchLegacyRoles(h.id,[c,...crew])?.[2]??c;
      const tier=(t,key)=>Math.min(3,Math.max(0,Math.trunc((g.DQ3BattleResistance?.grade(t,key)??t.resistances?.[key]))||0));
      for(const t of living(foes)){
       if(special?.immune(t,turn)){add('spell-special',{actor:performer.id,target:t.id,kind:'iron-hit'});continue;}
@@ -499,7 +515,7 @@ function executeSkill(c,op,{party,foes,groups,allowSpectacle=false,groupWithTarg
      }return;
     }
     if(h.mode==='meraHurricane'){
-     const caster=linkHero(c)?c:partner;
+     const caster=matchLegacyRoles(h.id,[c,...crew])?.[0]??c;
      const base=Math.min(170,22+Math.floor(((c.level??1)+(partner.level??1))*1.3));
      const tiers=[1,.8,.45,0];
      const scale=(t,element)=>tiers[Math.min(3,Math.max(0,(g.DQ3BattleResistance?.grade(t,element)??t.resistances?.[element])??0))]??1;
@@ -591,7 +607,7 @@ function executeSkill(c,op,{party,foes,groups,allowSpectacle=false,groupWithTarg
     }
     if(h.mode==='shadowLink'){
      if(special?.immune(target,turn)){add('spell-special',{actor:c.id,target:target.id,kind:'iron-hit'});return;}
-     const lure=linkHero(c)?c:partner,striker=lure===c?partner:c;
+     const [lure,striker]=matchLegacyRoles(h.id,[c,...crew])??[c,partner];
      add('shadow-lure',{actor:lure.id,target:target.id});
      for(const [a,scale] of [[lure,1],[striker,1.6]]){
       if(!target.hp)break;

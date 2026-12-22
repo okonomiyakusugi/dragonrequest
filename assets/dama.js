@@ -58,7 +58,7 @@ function promote(row,next,known=[],hdJobs=false,mastery={}){
   hand.equippedSlots=hand.equippedSlots.filter(i=>inv.canEquip(hand.items[i],next));hand.equipment=hand.equippedSlots.map(i=>hand.items[i]);
   const uniq=x=>[...new Set(x.filter(k=>typeof k==='string'&&k.length<=24))].slice(0,64);
   const {spells,...record}=hand;
-  const reset=row.id==='hero'?{}:{level:1,stats:resetStats(row,next),equipment:[],equippedSlots:[]};
+  const reset={level:1,stats:resetStats(row,next),equipment:[],equippedSlots:[]};
   return {ok:true,consume:!!item,record:{...record,...reset,job:next,jobChanged:true,vocationLicenses:licenses,
     careerGrowthJob:next,retainedSpells:uniq([...(row.retainedSpells||[]),...known]),
     careerSpells:uniq([...(row.careerSpells||[]),...(mastery.learned||[])])}};
@@ -106,7 +106,7 @@ function create(cfg){
    case 'welcome': return cursor?refused(587):set('member',578);
    case 'member': {target=rows[cursor]?.[0];const n=reject(row(),mastery());return n?refused(n):set('job',581);}
    case 'job': next=rows[cursor]?.[0];return next===row()?.job?refused(582):set('confirm',583);
-   case 'confirm': return cursor?refused(587):target==='hero'&&cfg.mastery===true?commit():set('reset',584);
+   case 'confirm': return cursor?refused(587):set('reset',584);
    case 'reset': return cursor?refused(587):commit();
   }
  }
