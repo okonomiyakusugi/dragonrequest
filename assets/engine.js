@@ -950,8 +950,9 @@
       const experienceById=new Map(currentParty.map(a=>[a.id,a.experience??0]));
       const memberById=new Map(currentParty.map(a=>[a.id,a]));
       const share=(party,reward)=>{const n=party.filter(a=>a.hp>0).length;return n?Math.floor(reward.experience/n):0;};
+      const perkStat=(a,key,n)=>jobMastery?.stat(a,key,n)??n;
       const formation=currentParty.map(a=>({id:a.id,name:a.name,hp:a.hp,maxHp:Math.max(a.hp,a.maxHp||1),mp:a.mp||0,
-        side:'party',job:a.job,sex:a.sex,level:a.level,spells:a.spells,protectedCount:s.fieldRescue?.length??0,masteryWins:a.masteryWins,debugSkills:debugActor(a.id)?.skills,items:a.items?.slice()||[],equippedSlots:(a.equippedSlots??globalThis.DQ3FieldInventory?.canonicalBag(a)?.equippedSlots)?.slice(),condition:a.condition??a.status??null,maxMp:a.maxMp,attack:a.attack??a.stats?.attack??5,defense:a.defense??a.stats?.defense??5,agility:a.agi??a.stats?.agi??4,native07c:a.int??a.stats?.int??0,nativeLuck:a.luck??a.stats?.luck??0,weaponScope:a.equipment?.map(name=>globalThis.DQ3FieldInventory?.weaponScope(name)).find(Boolean)}));
+        side:'party',job:a.job,sex:a.sex,level:a.level,spells:a.spells,protectedCount:s.fieldRescue?.length??0,masteryWins:a.masteryWins,debugSkills:debugActor(a.id)?.skills,items:a.items?.slice()||[],equippedSlots:(a.equippedSlots??globalThis.DQ3FieldInventory?.canonicalBag(a)?.equippedSlots)?.slice(),condition:a.condition??a.status??null,maxMp:a.maxMp,attack:perkStat(a,'attack',a.attack??a.stats?.attack??5),defense:perkStat(a,'defense',a.defense??a.stats?.defense??5),agility:perkStat(a,'agility',a.agi??a.stats?.agi??4),native07c:a.int??a.stats?.int??0,nativeLuck:perkStat(a,'luck',a.luck??a.stats?.luck??0),weaponScope:a.equipment?.map(name=>globalThis.DQ3FieldInventory?.weaponScope(name)).find(Boolean)}));
       if(!formation.some(p=>p.hp)){if(story)doQuest('battleFinish',{battleId:story,outcome:'defeated'});return false;}
       const controller=story?storyControllers().find(a=>a?.spawn?.(story)):globalThis.DQ3_NORMAL_BATTLE;
       const canCast=!story||controller?.supportsSpells===true;
@@ -1093,8 +1094,8 @@
                   rec.level=plan.to;
                   gains.push({id:rec.id,name:rec.name,from:plan.from,level:plan.to});
                   growthFields.forEach((k,i)=>{rec.stats[k]=plan.current[i];});
-                  rec.stats.attack=(rec.stats.attack??a.attack)+plan.current[0]-plan.before[0];
-                  rec.stats.defense=(rec.stats.defense??a.defense)+Math.floor(plan.current[1]/2)-Math.floor(plan.before[1]/2);
+                  rec.stats.attack=(rec.stats.attack??memberById.get(a.id)?.stats?.attack??0)+plan.current[0]-plan.before[0];
+                  rec.stats.defense=(rec.stats.defense??memberById.get(a.id)?.stats?.defense??0)+Math.floor(plan.current[1]/2)-Math.floor(plan.before[1]/2);
                 }
               }
             }
@@ -2768,7 +2769,7 @@
           }else if(stage==='list'&&ss[choice]){
             if(book==='skills'){sound('confirm');castJobFieldSkill(ss[choice].id,member.id);return;}
             const spell=ss[choice], context=spellContext();
-            if(member.mp<globalThis.DQ3FieldSpells.mpCost(spell,context)){fieldNotice(['ＭＰが　たりない！']);return;}
+            if(member.mp<globalThis.DQ3FieldSpells.mpCost(spell,context,member)){fieldNotice(['ＭＰが　たりない！']);return;}
             if(spell.target==='destination'){
               if(context.returnBlockedText){fieldNotice([context.returnBlockedText]);return;}
               if((context.canReturn||context.blockedReturnSpends)&&context.returnDestinations.length){
