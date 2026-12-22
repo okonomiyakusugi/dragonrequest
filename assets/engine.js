@@ -1053,6 +1053,7 @@
         ...(observedHunterFly&&observedAnt?{enemyAction:q=>observedAnt.enemyAction(q)??observedHunterFly.rules.enemyAction(q)}:{}),...zomaMimic?.rules,...observedVampire,...observedHoimiSlime,...((story===ice?.fightId||story===ice?.trialFightId||story===ice?.dreamFightId||encounter?.id?.startsWith('ice-'))?ice.rules:story===tower?.fightId||encounter?.id?.startsWith('tower-')?tower.rules:{}),...(story?opt.storyBattleRules:{})};
       battle=controller.create({
         treasury,id:story,encounter,party:formation,onSound:sound,allowDebugSkills:!!debugSession,fighterSkills:!!debugSession||masteryLive()&&!zomaMimic,hdJobs:!!debugSession||opt.hdJobs===true&&!comparisonOnly&&!s.checkpoint&&!zomaMimic,skillsEnabled:opt.skillsEnabled===true&&!comparisonOnly&&!s.checkpoint&&!zomaMimic,nativeVictoryAudio:!story,nativeAllFled:!story,nativeDrops:!story&&!debugSession&&!zomaMimic&&!comparisonOnly&&!s.checkpoint,dropRng:opt.dropRandom,nativeDefeatAudio:!story&&!comparisonOnly&&!s.checkpoint,rng:opt.battleRandom,
+        nativeEnemyAI:!story&&(!!debugSession||!comparisonOnly&&!s.checkpoint),nativeEnemyPrepare:!!story&&[tower?.fightId,ice?.fightId,ice?.trialFightId,ice?.dreamFightId].includes(story),
         nativeCrowCadence:!story&&!comparisonOnly&&!s.checkpoint&&s.room==='surface'&&encounter.id==='crows-788'&&
           formation.length===1&&formation[0].id==='hero'&&formation[0].level===1,
         ...(!story||!comparisonOnly&&!s.checkpoint?{rewardLedger:rewardPlan}:{}),enemyArt:encounter?.enemyArt,dangerRed:()=>addonDanger,reducedMotion,
@@ -1081,13 +1082,13 @@
             gains.push({id:'hero',name:hero.name,from:heroPlan.from,level:heroPlan.to});
           }
           if(team){
-            for(const a of r.party){
+            for(const a of [...r.party,...(r.banished||[])]){
               if(a.id==='hero')continue;
               const rec=team.roster.find(b=>b.id===a.id);
               rec.stats.hp=a.hp;rec.stats.mp=a.mp;if('condition' in a)rec.condition=a.condition||null;
               if(useHerbs&&Array.isArray(a.items)){rec.items=a.items.slice();rec.equippedSlots=a.equippedSlots?.slice();if(Array.isArray(rec.equippedSlots))rec.equipment=rec.equippedSlots.map(i=>rec.items[i]).filter(Boolean);}
 
-              if(rec.stats.hp>0&&xp>0&&levels){
+              if(rec.stats.hp>0&&xp>0&&levels&&!(r.banished||[]).some(v=>v.id===a.id)){
                 rec.stats.exp=Math.min(levels.maxExp,(rec.stats.exp??0)+xp);
                 const plan=growthPlan?.records.get(rec.id);
                 if(plan){
@@ -1100,7 +1101,7 @@
               }
             }
             const ids=r.party.map(a=>a.id);
-            if(ids.length===team.party.length&&ids.every(a=>team.party.includes(a)))team.party=ids;
+            if(ids.length+(r.banished?.length??0)===team.party.length&&ids.every(a=>team.party.includes(a)))team.party=ids;
             setGuild(team);
           }
           if(r.outcome==='victory'&&growthPlan?.ledger.drop){
