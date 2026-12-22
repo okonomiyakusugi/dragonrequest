@@ -114,7 +114,7 @@ function createModel({party,groups,rng=Math.random,rules={},fighterSkills=false,
    const cls=tiers[element];
    return cls===3||Math.floor(rng()*256)<(cls===1?77:179);
  };
- const castArgs=(caster,c)=>({caster,spellId:c.spell,targetId:c.target,groupId:c.group,party:heroes,groups:liveGroups,rng:roll,emit:add,round:turn,nativeResistance,nativeSupport:true});
+ const castArgs=(caster,c)=>({caster,spellId:c.spell,targetId:c.target,groupId:c.group,party:heroes,groups:liveGroups,rng:roll,emit:add,round:turn,noLinkEcho:c.noLinkEcho,nativeResistance,nativeSupport:true});
  const itemArgs=(actor,c)=>({actor,itemSlot:c.item,targetId:c.target,groupId:c.group,groups:liveGroups,encounterId:id,equip:c.itemEquip===true,party:heroes,rng:roll,emit:add,round:turn,nativeResistance,nativeSupport:true});
  let phase='command',turn=1,next=0,sequence=0,attempts=0,events=[],reward=null,sent=false;
  const living=()=>heroes.filter(a=>a.hp>0);
@@ -215,7 +215,7 @@ function createModel({party,groups,rng=Math.random,rules={},fighterSkills=false,
   for(const c of commands){
    const actor=current.find(a=>a.id===c?.actor);
    if(!actor||by.has(c.actor)||!(['attack','defend','escape'].includes(c.type)
-      ||c.type==='linkWait'&&(fighterSkills||hdJobs||debugSkillsEnabled)||c.type==='cover'&&skillsEnabled&&actor.job==='warrior'&&current.some(x=>x.id===c.target&&x!==actor)||c.type==='skill'&&skillFor(actor,c)||c.type==='item'&&itemRules?.validate(itemArgs(actor,c))?.ok||c.type==='dragon'&&special?.dragon(actor,turn)||c.type==='spell'&&spellRules?.validate(castArgs(actor,c))?.ok)||(c.type==='attack'&&c.group!==id))
+      ||c.type==='linkWait'&&(fighterSkills||hdJobs||debugSkillsEnabled)||c.type==='cover'&&skillsEnabled&&actor.job==='warrior'&&current.some(x=>x.id===c.target&&x!==actor)||c.type==='skill'&&skillFor(actor,c)||c.type==='item'&&itemRules?.validate(itemArgs(actor,c))?.ok||c.type==='dragon'&&special?.dragon(actor,turn)||c.type==='spell'&&(g.DQ3DualCast?.validate(actor,c,(a,v)=>spellRules?.validate(castArgs(a,v)))??spellRules?.validate(castArgs(actor,c)))?.ok)||(c.type==='attack'&&c.group!==id))
     throw TypeError('Invalid Baramos command');
    by.set(c.actor,c);
   }
@@ -247,7 +247,7 @@ function createModel({party,groups,rng=Math.random,rules={},fighterSkills=false,
     if(cmd.type==='dragon'){special?.dragonBreath(a,[foe],turn,{rng:roll,emit:add,scheduled:true,hit:(t,n)=>hurt(a,t,n,'effectDamage')});continue;}
     if(cmd.type==='defend'){add('defend',{actor:a.id});continue;}
     if(cmd.type==='cover'){a.battleCoverTurn=turn;a.battleCoverFor=cmd.target;add('cover-ready',{actor:a.id,target:cmd.target});continue;}
-    if(cmd.type==='spell'){spellRules.cast(castArgs(a,cmd));continue;}
+    if(cmd.type==='spell'){if(cmd.secondSpell)g.DQ3DualCast.play(a,cmd,liveGroups,(b,v)=>spellRules.validate(castArgs(b,v)),(b,v)=>spellRules.cast(castArgs(b,v)),b=>!special?.immune(b,turn),{rng:roll,emit:add,round:turn});else spellRules.cast(castArgs(a,cmd));continue;}
     if(cmd.type==='item'){const out=itemRules.use(itemArgs(a,cmd));if(out?.equipped)hit(a,foe,guards);continue;}
     if(cmd.type==='skill'){
      if(!skillFor(a,cmd)){add('hd-skill-mp',{actor:a.id});continue;}

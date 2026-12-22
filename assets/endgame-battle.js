@@ -39,7 +39,7 @@ function createModel(cfg){
  const items=rule.items;
  const prizeItem=(actor,cmd)=>Number.isInteger(cmd.item)&&cmd.item!==114&&typeof actor.items[cmd.item]==='string';
  const prizeArgs=(actor,cmd)=>({actor,party,groups:liveGroups,groupId:cmd.group,itemSlot:cmd.item,targetId:cmd.target,encounterId:gr.id,equip:cmd.itemEquip===true,rng,emit:add,round:turn});
- const castArgs=(caster,cmd)=>({caster,spellId:cmd.spell,targetId:cmd.target,groupId:cmd.group,party,groups:liveGroups,rng,emit:add,round:turn});
+ const castArgs=(caster,cmd)=>({caster,spellId:cmd.spell,targetId:cmd.target,groupId:cmd.group,party,groups:liveGroups,rng,emit:add,round:turn,noLinkEcho:cmd.noLinkEcho});
  const isZomaHeal=(cmd)=>gr.id==='zoma'&&cmd.group===gr.id&&!cmd.target&&Object.hasOwn(zomaHealing,cmd.spell);
  const validateSpell=(caster,cmd)=>spellRules?.validate({...castArgs(caster,cmd),...(isZomaHeal(cmd)?{targetId:caster.id}:{})});
  const ekey=enemy.id,base=catalog[gr.id],resultAward={gold:base.gold,experience:base.experience};
@@ -160,7 +160,7 @@ function createModel(cfg){
      if(!h||a.mp<h.mp||!skillAPI.validSkillMove(h,v,p,liveGroups))throw TypeError('Invalid battle skill');}
     if(v.type==='cover'&&(!cfg.skillsEnabled||a.job!=='warrior'||!p.some(x=>x.id===v.target&&x!==a)))throw TypeError('Invalid cover target');
     if(v.type==='item'&&prizeItem(a,v)&&!items?.validate(prizeArgs(a,v))?.ok)throw TypeError('Invalid battle item for '+a.id);
-    if(v.type==='spell'&&!validateSpell(a,v)?.ok)
+    if(v.type==='spell'&&!(g.DQ3DualCast?.validate(a,v,validateSpell)??validateSpell(a,v))?.ok)
       throw TypeError('Invalid spell command for '+a.id);
    }
    events=[];
@@ -198,7 +198,7 @@ function createModel(cfg){
        if(v.type==='dragon')special?.dragonBreath(a,[enemy],turn,{rng,emit:add,scheduled:true,hit:(b,n)=>suffer(a,b,n,guard,'effectDamage')});
        if(v.type==='spell'){
         if(n&&!validateSpell(a,v)?.ok)break;
-        if(isZomaHeal(v))healingZoma(a,v);else spellRules.cast(castArgs(a,v));
+        if(v.secondSpell)g.DQ3DualCast.play(a,v,liveGroups,validateSpell,(b,w)=>isZomaHeal(w)?healingZoma(b,w):spellRules.cast(castArgs(b,w)),b=>!special?.immune(b,turn),{rng,emit:add,round:turn});else if(isZomaHeal(v))healingZoma(a,v);else spellRules.cast(castArgs(a,v));
        }
        }
      }

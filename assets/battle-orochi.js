@@ -87,7 +87,7 @@ function createModel({party,groups,rng=Math.random,rules={},onFinish,fighterSkil
      hurt(foes,target,guardedDamage(spellRules?.mitigateBreath?.(target,n,'fire')??medal?.reduce(target,n,'breath','fire')??n,target,guards),'effectDamage',guards.has(target.id));
    }
  }
- const spellInput=(actor,c)=>({caster:actor,spellId:c.spell,targetId:c.target,groupId:c.group,party:heroes,groups:spellGroups,rng:roll,emit:add,round:turn});
+ const spellInput=(actor,c)=>({caster:actor,spellId:c.spell,targetId:c.target,groupId:c.group,party:heroes,groups:spellGroups,rng:roll,emit:add,round:turn,noLinkEcho:c.noLinkEcho});
  const itemInput=(actor,c)=>({actor,itemSlot:c.item,targetId:c.target,groupId:c.group,groups:spellGroups,encounterId:gr.id,equip:c.itemEquip===true,party:heroes,rng:roll,emit:add,round:turn});
  function round(commands){
    if(phase!=='command')throw new Error('Orochi battle is not waiting for commands');
@@ -98,7 +98,7 @@ function createModel({party,groups,rng=Math.random,rules={},onFinish,fighterSkil
    for(const c of commands){
      const a=current.find(a=>a.id===c?.actor);
      if(!a||by.has(c.actor))throw new TypeError('Invalid Orochi command');
-     const valid=c.type==='dragon'?special?.dragon(a,turn):c.type==='spell'?spellRules?.validate(spellInput(a,c))?.ok:
+     const valid=c.type==='dragon'?special?.dragon(a,turn):c.type==='spell'?(g.DQ3DualCast?.validate(a,c,(b,v)=>spellRules?.validate(spellInput(b,v)))??spellRules?.validate(spellInput(a,c)))?.ok:
       c.type==='skill'?usable(a).some(v=>v.id===c.skill&&a.mp>=v.mp&&skills.validSkillMove(v,c,current,spellGroups)):
       c.type==='cover'?skillsEnabled&&a.job==='warrior'&&current.some(x=>x.id===c.target&&x!==a):
       c.type==='item'?itemRules?.validate(itemInput(a,c))?.ok:
@@ -133,7 +133,7 @@ function createModel({party,groups,rng=Math.random,rules={},onFinish,fighterSkil
         else if(chosen.type==='skill')skills.executeSkill(actor,chosen,{party:heroes,foes:[foes],groupWithTargets:id=>id===gr.id&&foes.hp>0?spellGroups[0]:null,living:list=>list.filter(x=>x.hp>0),rnd:roll,add,rules,snapshot:copy,special,turn,treasury});
         else if(chosen.type==='defend')add('defend',{actor:actor.id});
         else if(chosen.type==='cover'){actor.battleCoverTurn=turn;actor.battleCoverFor=chosen.target;add('cover-ready',{actor:actor.id,target:chosen.target});}
-        else if(chosen.type==='spell'){const args=spellInput(actor,chosen);if(n&&!spellRules.validate(args)?.ok)break;spellRules.cast(args);}
+        else if(chosen.type==='spell'){if(chosen.secondSpell)g.DQ3DualCast.play(actor,chosen,spellGroups,(b,v)=>spellRules.validate(spellInput(b,v)),(b,v)=>spellRules.cast(spellInput(b,v)),b=>!special?.immune(b,turn),{rng:roll,emit:add,round:turn});else{const args=spellInput(actor,chosen);if(n&&!spellRules.validate(args)?.ok)break;spellRules.cast(args);}}
         else if(chosen.type==='item'){const out=itemRules.use(itemInput(actor,chosen));if(out?.equipped)hit(actor,foes,guards);}
         else if(medal)medal.bossAttack(actor,foes,{rng:roll,emit:add,hit:()=>hit(actor,foes,guards),direct:(n,t)=>hurt(actor,foes,n,t,false)});
         else hit(actor,foes,guards);
