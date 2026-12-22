@@ -791,7 +791,7 @@ function executeSkill(c,op,{party,foes,groups,allowSpectacle=false,groupWithTarg
     if(h.mode==='sacrifice'){
       for(const t of party.filter(u=>u.id!==c.id)){
         const before=t.hp;t.hp=t.maxHp;
-        if(before<=0){t.condition='normal';add('spell-status',{actor:c.id,target:t.id,condition:'revived',status:'revived',remainingHp:t.hp});}
+        if(before<=0){t.condition='normal';g.DQ3BattleSpells?.clearRevivalStatus(t);add('spell-status',{actor:c.id,target:t.id,condition:'revived',status:'revived',remainingHp:t.hp});}
         else if(t.hp>before)add('hd-heal',{actor:c.id,target:t.id,amount:t.hp-before,remainingHp:t.hp});
       }
       c.hp=0;c.condition='dead';add('knockout',{actor:c.id});return;
@@ -1752,7 +1752,7 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>['ゆめみのけん','ゆめみ�
    }
    if(living(party).length)finishFireLink(foes,turn,add,special);
    for(const foe of foes)if(abyssCloakPending.has(foe.id))add('effectDamage',{target:foe.id});
-   if(!living(party).length||chooseNative&&living(party).every(u=>u.condition==='paralyzed'))result('defeated');
+   if(!living(party).length||living(party).every(u=>u.condition==='paralyzed'))result('defeated');
    else if(!living(foes).length)result(cfg.nativeAllFled&&foes.every(f=>voluntarilyFled.has(f.id))?'enemies-fled':'victory');
    else {
      if(typeof rules.regenerate==='function'||chooseNative)for(const foe of living(foes)){

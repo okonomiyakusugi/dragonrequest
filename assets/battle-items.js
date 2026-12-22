@@ -253,7 +253,7 @@ function use(input={}){
    if(item!==LEAF&&target.condition!==(item===ANTIDOTE?'poison':'paralyzed')){failed();return {ok:true,item};}
    consume(actor,slot);
    target.condition='normal';
-   if(item===LEAF){target.hp=target.maxHp;delete target.battleSleep;delete target.battleConfused;delete target.battleSeal;}
+   if(item===LEAF){target.hp=target.maxHp;g.DQ3BattleSpells.clearRevivalStatus(target);}
    emit('spell-status',{actor:actor.id,target:target.id,condition:item===LEAF?'revived':'normal',status:item===LEAF?'revived':'cured',remainingHp:target.hp});
    return {ok:true,item};
  }
@@ -268,7 +268,7 @@ function use(input={}){
      return {ok:true,item,amount,broken};
    }
    if(rng()<.5){
-     target.condition='normal';target.hp=Math.max(1,Math.floor(target.maxHp/2));
+     g.DQ3BattleSpells.clearRevivalStatus(target);target.hp=Math.max(1,Math.floor(target.maxHp/2));
      emit('spell-status',{actor:actor.id,target:target.id,spell:'zaoral',condition:'revived',remainingHp:target.hp});
    }else emit('spell-fail',{actor:actor.id,target:target.id,spell:'zaoral',reason:'no-effect'});
    return {ok:true,item};

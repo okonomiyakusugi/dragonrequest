@@ -246,7 +246,7 @@
   if(room==='r38'&&x===7&&y===13)return field(244,152);
   if(room==='r39'&&x===10&&y===14)return field(211,44);
   if(room==='r141'&&(x===0&&y===60||x===-1&&y===59))return field(194,25);
-  if(room==='r97'&&x===14&&y===31)return enter(6,[5,31],'down');
+  if(room==='r97'&&x===14&&y===31)return {...enter(6,[5,31],'down'),mapEntry:true};
   if(room==='r6'&&x===-1&&(y===13||y===14))return field(215,154);
   if(room==='r23'&&x===39&&y===57)return field(157,147);
   if(room==='r37'&&x===7&&y===19)return field(53,245);
@@ -371,8 +371,8 @@
    const shipStep={'r156:8,32':[157,[13,32],'left'],'r156:5,41':[157,[10,41],'left'],
      'r157:13,32':[156,[8,32],'right'],'r157:10,41':[156,[5,41],'right']}[room+':'+x+','+y];
    if(shipStep)return enter(shipStep[0],shipStep[1],shipStep[2],true);
-   if(room==='r97'&&x===14&&y===31)return enter(6,[5,31],'down');
-   if(room==='r6'&&x===5&&y===31)return enter(97,[14,30],'up');
+   if(room==='r97'&&x===14&&y===31)return {...enter(6,[5,31],'down'),mapEntry:true};
+   if(room==='r6'&&x===5&&y===31)return {...enter(97,[14,30],'up'),mapEntry:true};
    if(room==='r97'&&x===14&&y===6)return enter(98,[14,11],'right',true);
    if(room==='r97'&&x===25&&y===2)return enter(98,[25,3],'right',true);
    if(room==='r98'&&x===14&&y===11)return enter(97,[14,6],'left',true);
@@ -402,18 +402,41 @@
       // Indoor staircase tile 0A is also valid when paired with a down staircase;
       // same-kind portal property on a town doorway/warp must not imply stairs.
       const stairUp=n===1&&((raw&31)===15||((raw&31)===10&&(dest.properties[landRaw&31]&15)===10));
+      // Verified native portal tiles: Iza­nai entrance hole leads to an
+      // up staircase, and the Isis-side shrine entrance has a stair below.
+      const entranceStair=room==='r152'&&p.to==='r160'&&x===9&&y===3||
+        room==='r147'&&p.to==='r146'&&x===8&&y===4||
+        room==='r146'&&p.to==='r147'&&x===5&&y===5;
       const structure=[2,78,24,139,54,188,189,52,178,59,207,208,209,210,211,212,213,43,44,148];
-      return {room:p.to,pos:p.pos,dir:shampaneStairs[room+':'+p.to]||landing[room+':'+p.to]||(room==='r45'&&p.to==='r45'?(x===2?'left':'right'):dir),stair:n===10||stairUp||garunaUpper.has(room)||garunaUpper.has(p.to)||additional.has(data.rooms[room].id)||additional.has(data.rooms[p.to].id)||(structure.includes(data.rooms[room].id)&&structure.includes(data.rooms[p.to].id))};
+      return {room:p.to,pos:p.pos,dir:shampaneStairs[room+':'+p.to]||landing[room+':'+p.to]||(room==='r45'&&p.to==='r45'?(x===2?'left':'right'):dir),stair:n===10||stairUp||entranceStair||garunaUpper.has(room)||garunaUpper.has(p.to)||additional.has(data.rooms[room].id)||additional.has(data.rooms[p.to].id)||(structure.includes(data.rooms[room].id)&&structure.includes(data.rooms[p.to].id))};
      }
      if(p.world&&p.entry>=0xf0)return field(...p.world);
    }
    return globalThis.DQ3OpenPerimeter?.transition(s,tile)||null;
  }
- // Multi-level indoor Rev0A maps hide every other high-three-bit class.
- const mixedDisplayPlanes=new Set(['r29','r95','r52','r54','r161','r46','r163','r164','r47','r48','r219',medalWellId]);
+ // Rev0A selects the room plane from the tile beneath the player.
+ // These indoor/dungeon sets use blank on the other high-three-bit classes.
+ // Exterior tower/settlement roof tiles have different swatches and do
+ // not use this blank-only list.
+ const mixedDisplayPlanes=new Set([
+   'r29','r95','r52','r54','r161','r46','r163','r164','r47','r48',medalWellId,
+   'r69','r78','r160','r162','r167','r178','r189','r191','r53','r57',
+   'r88','r89','r168','r169','r170','r187','r188','r190','r200','r202','r204'
+ ]);
+ // Tower types 25–27 retain sky/drop metatiles on any plane. Other
+ // mismatched metatiles become the tower facade: in these verified
+ // native atlases indices 32 and 33 are pixel-identical (shipped as 32).
+ const towerDisplayPlanes=new Set([
+   'r60','r214','r215','r61','r219','r232','r233','r235',
+   'r62','r228','r64','r240','r241','r242'
+ ]);
+ // The Ghost Ship hold uses its ceiling (tile 32) when viewed from
+ // the exterior plane, but a blank cell (tile 33) from other planes.
+ const roofedDisplayPlanes=new Set(['r157']);
+ const usesPlayerDisplayPlane=r=>mixedDisplayPlanes.has(r)||towerDisplayPlanes.has(r)||roofedDisplayPlanes.has(r);
  function actorOnDisplayPlane(r,actor,q,source){
    if(hidden?.isRoom(r))return hidden.at(r,actor.cellX??Math.round(actor.x),actor.cellY??Math.round(actor.y));
-   if(!mixedDisplayPlanes.has(r)||!Number.isInteger(source?.x)||!Number.isInteger(source?.y))return true;
+   if(!usesPlayerDisplayPlane(r)||!Number.isInteger(source?.x)||!Number.isInteger(source?.y))return true;
    const x=actor.cellX??Math.round(actor.x),y=actor.cellY??Math.round(actor.y);
    return ((tile(r,x,y,q)^tile(r,source.x,source.y,q))&0xE0)===0;
  }
@@ -424,7 +447,8 @@
    const inter=globalThis.DQ3Interiors,view=inter?.view(m,r,source?.x,source?.y);
    // Rev0A draws only the player's current display plane in this cave network.
    // The full high-three-bit class includes the facing walls, not just the walkable floor.
-   const plane=(['r45','r159'].includes(r)||mixedDisplayPlanes.has(r))&&Number.isInteger(source?.x)&&Number.isInteger(source?.y)
+   const towerPlane=towerDisplayPlanes.has(r),roofedPlane=roofedDisplayPlanes.has(r);
+   const plane=(['r45','r159'].includes(r)||usesPlayerDisplayPlane(r))&&Number.isInteger(source?.x)&&Number.isInteger(source?.y)
      ?tile(r,source.x,source.y,q)&0xE0:null;
    for(let y=top;y<=top+15;y++)for(let x=left;x<=left+16;x++){
      // These maps use tile 31 for a chest, not for the out-of-bounds fill.
@@ -434,8 +458,10 @@
      const raw=hiddenVoid?0x16:tile(r,x,y,q);
      if((r.startsWith("ice")||r===books?.id||r===globalThis.DQ3ThirdWorld?.castleHall||r===globalThis.DQ3ThirdWorld?.spiritRoom)&&raw===0x16)continue;
      if((r===globalThis.DQ3ThirdTrials?.finalRoom||globalThis.DQ3RiftRealms?.isRoom(r))&&raw===0x17)continue;
-     if(plane!==null&&(raw&0xE0)!==plane)continue;
-     const i=inter?inter.tile(view,raw,x,y):(m.outer&&raw&32?32:raw&31);
+     const foreignPlane=plane!==null&&(raw&0xE0)!==plane;
+     if(foreignPlane&&!towerPlane&&(!roofedPlane||plane!==0))continue;
+     const i=foreignPlane&&(!towerPlane||(m.properties[raw&31]&15)!==7)?32:
+       inter?inter.tile(view,raw,x,y):(m.outer&&raw&32?32:raw&31);
      if(i==null)continue;
      ctx.drawImage(atlas,0,i*16,16,16,x*16-camx,y*16-camy,16,16);
      if(globalThis.DQ3ZomaAbyss?.unlocked(q)&&source?.rotoTitle&&!source?.checkpoint&&globalThis.DQ3ZomaAbyss.atGate({room:r,x,y}))globalThis.DQ3ZomaAbyss.drawHole(ctx,x*16-camx,y*16-camy);
@@ -446,5 +472,5 @@
      hidden?.drawRiddleGarden?.(ctx,r,x,y,x*16-camx,y*16-camy);
    }
  }
- globalThis.DQ3Campaign={data,rooms:data.rooms,transition,allows,draw,tile,actorOnDisplayPlane,medalWellEntrance};
+ globalThis.DQ3Campaign={data,rooms:data.rooms,transition,allows,draw,tile,actorOnDisplayPlane,usesPlayerDisplayPlane,medalWellEntrance};
 })();

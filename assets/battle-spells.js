@@ -75,6 +75,13 @@ const hp=u=>Number(u?.hp)||0,ceil=u=>Math.max(1,Number(u?.maxHp)||hp(u)||1);
 const dead=u=>hp(u)<=0||u?.condition==='dead';
 const unable=u=>dead(u)||u?.battleSeal===true||['paralyzed','sleep','asleep','confused','silenced'].includes(u?.condition)||u?.spellSilenced===true;
 const living=rows=>rows.filter(u=>!dead(u));
+ // Every successful resurrection returns the individual to normal status.
+ // Keep round-wide effects (e.g. black fog/time field), not the fallen
+ // individual's lingering sleep, confusion, seal or poison counters.
+ function clearRevivalStatus(u){
+  u.condition='normal';
+  for(const k of ['battleSleep','battleSeal','spellSilenced','battleConfused','blinded','battleLinkPoison','battlePoison','battleTimeStop'])delete u[k];
+ }
 const spellCost=(s,caster)=>s.effect==='allMpDamage'?Math.max(1,Math.floor(Number(caster.mp)||0)):globalThis.DQ3MedalCombat?.mpCost(caster,s.mp)??s.mp;
 function list(actor,round=actor?.linkTurn){
  if(!actor)return [];
@@ -233,7 +240,7 @@ function cast(input={}){
   }
   if(['revive','reviveOne','fullRevive'].includes(eff)){
    if(!dead(u)||eff!=='fullRevive'&&roll(rng)>=.50)continue;
-   u.condition='normal';u.hp=eff==='fullRevive'?ceil(u):eff==='reviveOne'?1:Math.max(1,Math.floor(ceil(u)/2));
+   clearRevivalStatus(u);u.hp=eff==='fullRevive'?ceil(u):eff==='reviveOne'?1:Math.max(1,Math.floor(ceil(u)/2));
    notify('spell-status',u,{condition:'revived',status:'revived',amount:u.hp,remainingHp:u.hp});
    affected.push(u.id);continue;
   }
@@ -351,7 +358,7 @@ function removeBuffs(target){
  return done;
 }
 const castItem=input=>cast({...input,itemSource:itemToken,spellWard:input.physicalItem?undefined:globalThis.DQ3SpecialSpells?.ward});
-const api=Object.freeze({castItem,catalog,list,sortBook,command,validate,validateSpell:validate,cast,useSpell:cast,mitigateBreath,mitigateMagic,removeBuffs,clearHeroDance,clearPolkaDefense,losesTurn,confusedTarget,blindMiss,
+const api=Object.freeze({clearRevivalStatus,castItem,catalog,list,sortBook,command,validate,validateSpell:validate,cast,useSpell:cast,mitigateBreath,mitigateMagic,removeBuffs,clearHeroDance,clearPolkaDefense,losesTurn,confusedTarget,blindMiss,
  provenance:'FC版の対象・MP・基本範囲。習得はレベル目安、敵耐性はFC資料と照合。乱数列・バフ上限・復活成功率などは別途検証。'});
 globalThis.DQ3BattleSpells=api;if(typeof module!=='undefined')module.exports=api;
 })();

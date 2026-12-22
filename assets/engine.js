@@ -2,6 +2,10 @@
 (() => {
   'use strict';
   const D={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]};
+  // Native Rev0A record-keeper return table, selected at the audience.
+  const revivalPlaces=Object.freeze({king:['king',[9,5],'upper'],romaria:['r74',[18,4],'upper'],edinbear:['r79',[15,8],'upper'],isis:['r86',[10,5],'upper'],dama:['r51',[15,37],'upper'],samanao:['r97',[14,12],'upper'],ladatorm:['r107',[10,5],'lower']});
+  const validRevivalOrigin=k=>typeof k==='string'&&Object.hasOwn(revivalPlaces,k);
+  const revivalDocks=Object.freeze({king:[168,220],romaria:[50,87],edinbear:[17,43],isis:[41,109],dama:[126,132],samanao:[224,171],ladatorm:[47,51]});
   const keys={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',KeyW:'up',KeyS:'down',KeyA:'left',KeyD:'right',KeyZ:'a',KeyX:'b',Space:'a',Enter:'a',Escape:'b',Backspace:'b'};
   const whiten='#fcfcfc', FRAME=1000/60, MENU=['はなす','じゅもん','つよさ','どうぐ','そうび','しらべる'];
   // Original measured tile sequences for two separate actors in the same camera.
@@ -1033,19 +1037,47 @@
         s.aboard=false;s.layer='lower';s.escapeAnchor=null;clearInputs();s.tramana=null;
         beginScreenCut('defeat',()=>setScene(ancient.village,[ancient.healer[0],ancient.healer[1]+1],'up'),()=>say('ancient-defeat',null,[['＊「よく　ぶじで　もどったね。','　　ここで　やすんでいきなさい。']]),defeatMusic);return;
       }
-      s.flags.kingFarewell=false;s.aboard=false;s.layer='upper';s.escapeAnchor=null;clearInputs();
-      s.tramana=null;
-      if(s.quest.boat?.room==='surface'){
-        s.quest.boat={room:'surface',x:168,y:220,dir:'down'};s.quest.f60b8&=~64;
+      // The native solo trial revives on the same map, reunites the
+      // original party, then offers to split it again for another try.
+      if(guild&&Array.isArray(s.quest.trialParty)&&s.quest.trialParty.length&&(s.quest.f60ba&1)){
+        const before=guild.snapshot(),valid=new Set(['hero',...before.roster.map(a=>a.id)]);
+        const ids=s.quest.trialParty.filter(id=>valid.has(id));
+        if(!ids.includes('hero')&&s.rotoTitle!==true)ids.unshift('hero');
+        if(!ids.length)ids.push('hero');
+        const solo=before.party.find(id=>valid.has(id))||ids[0];
+        s.aboard=false;s.tramana=null;clearInputs();
+        beginScreenCut('defeat',()=>{
+          s.quest.f60ba&=~3;s.quest.trialParty=null;
+          setGuild({...guild.snapshot(),party:ids});fieldPartyVisual?.reset?.(s,displayParty());resetResidents();
+        },()=>say('npc:1575',yes=>{
+          if(yes){s.quest.trialParty=ids.slice();s.quest.f60ba|=1;setGuild({...guild.snapshot(),party:[solo]});fieldPartyVisual?.reset?.(s,displayParty());resetResidents();s.goal='ひとりで　しれんを　つづける';return;}
+          say('npc:1576',null,[['＊「では　たちさるがよい。']]);
+        },[['＊「おお　ああああ！','　　しんでしまうとは　しかたのない','　　やつじゃな！'],{lines:['＊「もう　いちど','　　やってみるか？'],choice:true}]),defeatMusic);
+        return;
       }
+      const origin=validRevivalOrigin(s.revivalOrigin)?s.revivalOrigin:'king';
+      const [room,pos,layer]=revivalPlaces[origin];
+      s.flags.kingFarewell=false;s.aboard=false;s.layer=layer;s.escapeAnchor=null;clearInputs();
+      s.tramana=null;
+      // Native recovery relocates an already-launched ship to the
+      // record keeper's berth, except during the Baramos announcement gap.
+      s.quest.f60b8&=~64;
+      const boatKey=layer==='lower'?'lowerBoat':'boat',region=layer==='lower'?'lower':'surface',dock=revivalDocks[origin];
+      if((s.quest.f60b8&192)===128&&(s.quest.f60cb&0x90)!==0x80&&s.quest[boatKey]?.room===region&&waterAt(region,...dock))
+        s.quest[boatKey]={room:region,x:dock[0],y:dock[1],dir:'down'};
       beginScreenCut('defeat',()=>{
         s.quest.fieldClock=0;s.quest.overworldNight=false;
-        setScene('king',[9,5],'up');s.goal='アリアハンで　たびを　やりなおす';
-      },()=>say('npc:1715',()=>say('npc:1716',()=>kingLater('king',null,true),[
-        {lines:['　　しんでしまうとは　ふがいない！','＊「そなたに　もういちど','　　きかいを　あたえよう！'],carry:true,blink:true,wait:true}
-      ]),[
-        {lines:['＊「おお　ああああ！','　　しんでしまうとは　ふがいない！'],blink:true,wait:true}
-      ]),defeatMusic);
+        setScene(room,pos,'up');s.goal='たびを　やりなおす';
+      },()=>{
+        if(origin==='isis'){
+          say('npc:1732',()=>say('npc:1733',()=>isisQueen(true),[['＊「あなたに　もういちど','　　きかいを　あたえましょう！']]),[['＊「おお　ああああ！','　　しんでしまうとは　かわいそう。']]);return;
+        }
+        const openId={edinbear:1724,samanao:1737,ladatorm:1740}[origin]||1715;
+        const opening=({1724:['＊「おお　ああああ！','　　しんでしまうとは　なんと','　　いなかものじゃ！'],1737:['＊「おお　ああああ！','　　そなたほどのものが　やられるとは','　　なんと　おもいがけぬ！'],1740:['＊「おお　ああああ！','　　しんでしまうとは　あわれなり！']})[openId]||['＊「おお　ああああ！','　　しんでしまうとは　ふがいない！'];
+        say('npc:'+openId,()=>say('npc:1716',()=>kingLater(origin,null,true,null,true),[
+          {lines:[opening[opening.length-1],'＊「そなたに　もういちど','　　きかいを　あたえよう！'],carry:true,blink:true,wait:true}
+        ]),[{lines:opening,blink:true,wait:true}]);
+      },defeatMusic);
     }
     function startBattle(encounter,story,fieldAfter=null,soloId=null){
       staffForm=null;
@@ -1395,7 +1427,7 @@
         const service=()=>say('rift-rest',yes=>{
           if(!yes)return;
           applyFieldParty(fieldParty().map(a=>({...a,hp:a.maxHp,mp:a.maxMp,condition:null})));
-          say('rift-record',save=>{if(save){if(!guild)setGuild();const ok=writeSave(guild.snapshot(),'riftShrine');say('rift-save-result',null,[[ok?'たびの　きろくを　つけた。':'きろくが　できなかった。']]);}},[{lines:['＊「きろくも　していくか？」'],choice:true}]);
+          say('rift-record',save=>{if(save){if(!guild)setGuild();const ok=writeSave(guild.snapshot(),'riftShrine');say('rift-save-result',ok?savedContinue:null,[[ok?'たびの　きろくを　つけた。':'きろくが　できなかった。']]);}},[{lines:['＊「きろくも　していくか？」'],choice:true}]);
         },[{lines:['＊「ここで　やすんでゆくか？」'],choice:true}]);
         if(q.riftWall){const prizes=!debugSession&&!comparisonOnly&&!s.checkpoint?claimRiftGear():[];if(prizes.length)say('rift-gear-reward',service,prizes);else service();return true;}
         if(hasFieldItem(rift.ball)){say('rift-ball-hint',service,[['＊「その　まほうのたまを','　　かべのまえで　つかうのじゃ。」']]);return true;}
@@ -1661,6 +1693,18 @@
       const raw=nativeTile(x,y),p=raw===null?null:nativeData()?.properties?.[raw&31];
       return p===5?2:p===6?15:0;
     }
+    function lakeSpringStep(){
+      // The crossing in B2 has five recovery tiles on display plane $E0.
+      // Rev0A restores MP even for fallen members, but does not revive
+      // them or clear poison or any other condition.
+      if(s.room!=='r163'||s.aboard||airborne()||nativeTile(s.x,s.y)!==0xf6)return false;
+      const party=fieldParty();
+      const healed=party.map(n=>({...n,hp:n.hp>0?n.maxHp:n.hp,mp:n.maxMp}));
+      if(!healed.some((n,i)=>n.hp!==party[i].hp||n.mp!==party[i].mp))return false;
+      if(!applyFieldParty(healed))return false;
+      fieldNotice(['ふしぎな　ちからで','ＨＰとＭＰが　かいふくした！'],null,'fc-spell-cast',0);
+      return true;
+    }
     function fieldHazard(){
       const shown=displayParty(),followers=fieldPartyVisual?.view?.(s,0,shown)||[];
       const rows=fieldParty(),locations=new Map(followers.map(a=>[a.id,a]));
@@ -1733,6 +1777,7 @@
       if(boatMove(prev))return;
       }
       if(fieldHazard())return;
+      if(lakeSpringStep())return;
       if(id==='r8'&&globalThis.DQ3Endgame?.statueAdvance)s.quest.f60c4=globalThis.DQ3Endgame.statueAdvance(s.quest,s);
       if(id==='r56'&&x===5&&y===2&&s.quest.f60c5===128&&!s.quest.lateEscaped&&doQuest('escapeCave'))return;
       const chapter=chapterTransition(s);
@@ -2165,7 +2210,7 @@
           if(target.state!=='ready'&&target.state!=='empty')return false;
           expectedBookRaw=target.raw??null;
         }
-        const data={version:1,origin,...(s.allstarCycle>1?{allstarCycle:globalThis.DQ3Allstars.cycle(s.allstarCycle)}:{}),...(s.allstarUnlocked?{allstarUnlocked:globalThis.DQ3Allstars.mask(s.allstarUnlocked)}:{}),...(Object.keys(s.growthBooks||{}).length?{growthBooks:s.growthBooks}:{}),pachisiClaims:globalThis.DQ3Pachisi?.claims(s.pachisiClaims),monsterMedals:medals?.restore(s.monsterMedals),casinoCoins:counters?.normalize(s.casinoCoins)??0,discoveredJobs:[...discoveredJobs],...(s.heroCareer?{heroCareer:s.heroCareer}:{}),...(Object.keys(masteryRecord).length?{masteryRecord}:{}),...(s.fieldRescue?.length?{fieldRescue:globalThis.DQ3FieldRescue.restore(s.fieldRescue)}:{}),...(s.sneakSteps>0?{sneakSteps:boundedSneak(s.sneakSteps)}:{}),...(s.rotoTitle?{rotoTitle:true}:{}),quest:s.quest,party:snapshot,reserveBag:reserve?.restore(s.reserveBag)||[],vault:globalThis.DQ3FieldVault?.normalize(s.vault),vaultMerchantMigrated:s.vaultMerchantMigrated===true,vaultPending:s.vaultPending?.slice(),hero:{
+        const data={version:1,origin,revivalOrigin:validRevivalOrigin(s.revivalOrigin)?s.revivalOrigin:'king',...(s.allstarCycle>1?{allstarCycle:globalThis.DQ3Allstars.cycle(s.allstarCycle)}:{}),...(s.allstarUnlocked?{allstarUnlocked:globalThis.DQ3Allstars.mask(s.allstarUnlocked)}:{}),...(Object.keys(s.growthBooks||{}).length?{growthBooks:s.growthBooks}:{}),pachisiClaims:globalThis.DQ3Pachisi?.claims(s.pachisiClaims),monsterMedals:medals?.restore(s.monsterMedals),casinoCoins:counters?.normalize(s.casinoCoins)??0,discoveredJobs:[...discoveredJobs],...(s.heroCareer?{heroCareer:s.heroCareer}:{}),...(Object.keys(masteryRecord).length?{masteryRecord}:{}),...(s.fieldRescue?.length?{fieldRescue:globalThis.DQ3FieldRescue.restore(s.fieldRescue)}:{}),...(s.sneakSteps>0?{sneakSteps:boundedSneak(s.sneakSteps)}:{}),...(s.rotoTitle?{rotoTitle:true}:{}),quest:s.quest,party:snapshot,reserveBag:reserve?.restore(s.reserveBag)||[],vault:globalThis.DQ3FieldVault?.normalize(s.vault),vaultMerchantMigrated:s.vaultMerchantMigrated===true,vaultPending:s.vaultPending?.slice(),hero:{
           gold:s.gold,hp:s.hp,mp:s.mp,experience:s.experience,items:[...s.items],equipment:[...s.equipment],equippedSlots:s.equippedSlots,condition:s.condition,seedMods:globalThis.DQ3FieldStatItems?.restore(s.heroSeedMods),growthStats:validGrowthStats(s.heroGrowthStats)?s.heroGrowthStats.slice():undefined,visited:s.visited?.slice(),crowTrace:s.flags.crowTrace===true
         }};
         if(!bookStore.write(slot,data,expectedBookRaw))return false;
@@ -2317,7 +2362,7 @@
       const loadedQuest=quest?.restore(d.quest)||{};
       // Only reconcile a real adventure book, and defer disk writes to the next normal save.
       const loadedMedals=(!comparisonOnly&&!debugSession)?medals?.recoverBossMedals(d.monsterMedals,loadedQuest):medals?.restore(d.monsterMedals);
-      Object.assign(s,{gold,pachisiClaims:globalThis.DQ3Pachisi?.claims(d.pachisiClaims),monsterMedals:loadedMedals,casinoCoins:counters?.normalize(d.casinoCoins)??0,hp,mp,experience,items,heroGrowthStats:validGrowthStats(d.hero.growthStats,loadedQuest.thirdWorldUnlocked===true)?d.hero.growthStats.slice():undefined,heroSeedMods:globalThis.DQ3FieldStatItems?.restore(d.hero.seedMods),reserveBag:reserve?.restore(d.reserveBag)||[],vault:globalThis.DQ3FieldVault?.normalize(d.vault),vaultMerchantMigrated:d.vaultMerchantMigrated===true,vaultPending:cleanVaultPending(d.vaultPending),equipment:Array.isArray(d.hero.equipment)?d.hero.equipment.filter(i=>typeof i==='string'&&items.includes(i)).slice(0,8):initialEquipment.filter(i=>items.includes(i)),condition:d.hero.condition??null,equippedSlots:Array.isArray(d.hero.equippedSlots)?d.hero.equippedSlots.filter(i=>Number.isInteger(i)&&i>=0&&i<items.length):undefined,quest:loadedQuest,complete:true,
+      Object.assign(s,{gold,revivalOrigin:validRevivalOrigin(d.revivalOrigin)?d.revivalOrigin:validRevivalOrigin(d.origin)?d.origin:'king',pachisiClaims:globalThis.DQ3Pachisi?.claims(d.pachisiClaims),monsterMedals:loadedMedals,casinoCoins:counters?.normalize(d.casinoCoins)??0,hp,mp,experience,items,heroGrowthStats:validGrowthStats(d.hero.growthStats,loadedQuest.thirdWorldUnlocked===true)?d.hero.growthStats.slice():undefined,heroSeedMods:globalThis.DQ3FieldStatItems?.restore(d.hero.seedMods),reserveBag:reserve?.restore(d.reserveBag)||[],vault:globalThis.DQ3FieldVault?.normalize(d.vault),vaultMerchantMigrated:d.vaultMerchantMigrated===true,vaultPending:cleanVaultPending(d.vaultPending),equipment:Array.isArray(d.hero.equipment)?d.hero.equipment.filter(i=>typeof i==='string'&&items.includes(i)).slice(0,8):initialEquipment.filter(i=>items.includes(i)),condition:d.hero.condition??null,equippedSlots:Array.isArray(d.hero.equippedSlots)?d.hero.equippedSlots.filter(i=>Number.isInteger(i)&&i>=0&&i<items.length):undefined,quest:loadedQuest,complete:true,
         aboard:false,checkpoint:false,escapeAnchor:null,visited:restoreReturnVisits(d.hero.visited,d.origin),flags:{audience:true,reward:true,wake:true,stairs:true,departed:true,escorted:true,travelClothes:true,crowTrace},
         goal:'開発版の記録から再開'});
       if(s.quest.shipBattle)s.quest.shipBattle=null;
@@ -2325,8 +2370,10 @@
       const prehistoricSave=s.quest.thirdWorldUnlocked?ancient?.savedLocation(d.origin):null;
       if(prehistoricSave){
         s.layer='lower';setScene(prehistoricSave.room,prehistoricSave.pos,'up');
-      }else if(d.origin==='riftShrine'&&rift?.ready(s.quest)){s.layer='lower';setScene(rift.shrine,[10,17],'up');}else if(d.origin==='king'){s.layer='upper';s.quest.fieldClock=0;s.quest.overworldNight=false;setScene('king',[9,5],'up');}else if(d.origin==='isis'){s.layer='upper';s.quest.fieldClock=0;s.quest.overworldNight=false;setScene('r86',[10,5],'up');}else if(d.origin==='romaria'){s.layer='upper';s.quest.fieldClock=0;s.quest.overworldNight=false;setScene('r74',[18,4],'up');}else if(d.origin==='ladatorm'){s.layer='lower';setScene('r107',[10,5],'up');}else if(d.origin==='dama'){s.layer='upper';setScene('r51',[15,37],'up');}else {setScene('town',[2,11],'up');s.flags.luidaInterior=true;}
-      if(fromTitle&&['king','romaria','isis','ladatorm','dama'].includes(d.origin))royalContinue(d.origin);
+      }else if(d.origin==='riftShrine'&&rift?.ready(s.quest)){s.layer='lower';setScene(rift.shrine,[10,17],'up');}
+      else if(validRevivalOrigin(d.origin)){const [room,pos,layer]=revivalPlaces[d.origin];s.layer=layer;if(['king','isis','romaria','edinbear','samanao'].includes(d.origin)){s.quest.fieldClock=0;s.quest.overworldNight=false;}setScene(room,pos,'up');}
+      else {setScene('town',[2,11],'up');s.flags.luidaInterior=true;}
+      if(fromTitle&&validRevivalOrigin(d.origin))royalContinue(d.origin);
       emit();draw();return true;
     }
     const special=(key,fallback,more={})=>({...((globalThis.DQ3_NPC_DATA?.special||{})[key]||{lines:fallback}),...more});
@@ -2368,15 +2415,29 @@
       }));
       say(queen?'npc:1731':'npc:1714',xp,[{lines:[queen?'＊「よくぞ　もどられました。':'＊「よくぞ　もどった！'],blink:true}]);
     }
-    function isisQueen(){
+    // Ending a successfully recorded journey releases the active session,
+    // never the persisted adventure book. The host already owns the FC title.
+    function quitRecordedJourney(){
+      if(!mayWriteBook()||bookStore.inspect(slot).state!=='ready')return;
+      ++bookSession;slot=null;expectedBookRaw=undefined;paused=true;clearInputs();
+      s.mode='title';s.event=null;s.page=-1;s.referenceFrame=null;
+      opt.onReturnTitle?.();emit();
+    }
+    function savedContinue(){
+      say('saved-continue',yes=>{
+        if(!yes)say('saved-farewell',quitRecordedJourney,[{lines:['＊「では　しばし　やすむがよい。','　　また　あおう！」'],blink:true}]);
+      },[{lines:['＊「また　すぐに','　　たびだつ　つもりか？」'],choice:true}]);
+    }
+    function isisQueen(skipGreeting=false){
+      s.revivalOrigin='isis';
       const data=campaign?.data.messages||{};
       const pages=(id,choice=false)=>(data[id]||[]).map((lines,i,all)=>({lines,blink:true,choice:choice&&i===all.length-1}));
-      const twice=()=>say('npc:1728',yes=>say(yes?'npc:1729':'npc:1730',null,pages(yes?1729:1730)),pages(1728,true));
+      const twice=recorded=>say('npc:1728',yes=>say(yes?'npc:1729':'npc:1730',!yes&&recorded?quitRecordedJourney:null,pages(yes?1729:1730)),pages(1728,true));
       const save=()=>say('npc:1727',yes=>{
-        if(!yes){twice();return;}
+        if(!yes){if(skipGreeting)say('npc:1729',null,pages(1729));else twice(false);return;}
         if(!guild)setGuild();
-        if(writeSave(guild.snapshot(),'isis'))say('npc:1699',twice,pages(1699));
-        else say('saveUnavailable',twice,[['このブラウザでは','記録を保存できませんでした。']]);
+        if(writeSave(guild.snapshot(),'isis'))say('npc:1699',()=>twice(true),pages(1699));
+        else say('saveUnavailable',()=>twice(false),[['このブラウザでは','記録を保存できませんでした。']]);
       },pages(1727,true));
       const levelsPage=()=>say('npc:1726',save,fieldParty().map(member=>{
         const name=member.name||'ゆうしゃ';
@@ -2384,22 +2445,24 @@
         const remain=fullWidth(levels?.next(growthExperienceJob(member),member.experience,expandedGrowth())??0);
         return {lines:['＊「'+name+'が　つぎのレべルに','なるには　あと'+remain+'の','けいけんが　ひつようです。'],blink:true};
       }));
-      say('npc:1725',levelsPage,pages(1725));
+      if(skipGreeting)levelsPage();else say('npc:1725',levelsPage,pages(1725));
     }
-    function kingLater(origin='king',continueJourney=null,skipGreeting=false,afterRecord=null){
-      const goodbye=yes=>{
+    function kingLater(origin='king',continueJourney=null,skipGreeting=false,afterRecord=null,defeat=false){
+      if(validRevivalOrigin(origin))s.revivalOrigin=origin;
+      const goodbye=(yes,recorded)=>{
+       if(yes&&afterRecord){afterRecord();return;}
        if(yes&&continueJourney){continueJourney();return;}
-       say(yes?'npc:1712':'npc:1713',null,[
+       say(yes?'npc:1712':'npc:1713',!yes&&recorded?quitRecordedJourney:null,[
         special(yes?'kingGo':'kingPause',yes?['＊「では　ゆくがよい！','ああああよ！']:['＊「では　しばし　やすむがよい！','また　あおう！　ああああよ！'],
           {carry:true,blink:yes,wait:yes,autoFrames:80})
        ]);
       };
-      const go=recorded=>afterRecord?afterRecord():say('npc:1711',goodbye,[
+      const go=recorded=>!recorded&&afterRecord?afterRecord():say('npc:1711',yes=>goodbye(yes,recorded),[
         special(recorded?'kingTravelAfterSave':'kingTravelAfterNoSave',['＊「どうじゃ？　また　すぐに','たびだつ　つもりか？'],{choice:true,carry:true})
       ]);
       const save=()=>say('npc:1710',yes=>{
         if(!yes){
-          if(skipGreeting){say('npc:1717',null,[{lines:['＊「そなたのちち　オルテガのなを','　　けがさぬようにな！','　　では　ゆけ　ああああよ！'],carry:true,blink:true,wait:true}]);return;}
+          if(defeat){if(origin==='king')say('npc:1717',null,[{lines:['＊「そなたのちち　オルテガのなを','　　けがさぬようにな！','　　では　ゆけ　ああああよ！'],carry:true,blink:true,wait:true}]);else goodbye(true,false);return;}
           go(false);return;
         }
         if(!guild)setGuild();
@@ -2651,10 +2714,20 @@
         onDecline:()=>doQuest(kind,extra,{declined:true}),
         announce:false
       }))return true;
+      // A valid awakening consumes the powder exactly once at the reveal,
+      // never on the preceding colour transition. Keep the cursed actors and
+      // area silence until that moment; resume the same native action after.
+      if(kind==='noanielsWake'&&!extra.wakeAnimated&&fxEnabled&&!(s.quest.f60b7&4)&&(r.flags.f60b7&4)){
+        const args={...extra,wakeAnimated:true};
+        draw(); // capture the village after closing the item-use message
+        beginScreenCut('noanielsWake',()=>doQuest(kind,args));
+        return true;
+      }
       const receiptBefore=eventInventory(active);
       const needsActors=r.night===true||r.flags.f60ba!==s.quest.f60ba||r.flags.baharataStage!==s.quest.baharataStage||r.flags.baharataHeard!==s.quest.baharataHeard;
       const previous=s.quest;
       s.quest=r.flags;
+      if(validRevivalOrigin(r.nativeRecordOrigin))s.revivalOrigin=r.nativeRecordOrigin;
       const doorFlags=['nordDoor','bahDoor1','bahDoor2','gateDoors','blueDoor','blueTemple','portDoor'];
       const openedDoor=(kind==='commitFieldDoor'&&r.open===true&&r.door?.length>0)
         ||(['nordDoor','bahDoor','checkpointDoor','blueDoor','blueTemple','openLowerPortDoor'].includes(kind)&&doorFlags.some(k=>!!r.flags[k]&&r.flags[k]!==previous[k]))
@@ -4092,8 +4165,6 @@
       return false;
     }
     function romariaSlotAt(px,py){
-      const slot=globalThis.DQ3RomariaSlot;
-      if(slot&&s.room===slot.room&&px===slot.x&&py===slot.y)return {machine:0};
       return endor?.slotAt(s.room,px,py)||null;
     }
     function openRomariaSlot(){
@@ -4758,7 +4829,7 @@
           say('ancient-royal-record',yes=>{
             if(!yes)return;if(!guild)setGuild();
             const ok=writeSave(guild.snapshot(),a.saveOrigin(s.room));
-            say('ancient-royal-record-result',null,ok?[['たびの　きおくを','　　この　しょに　きざんだぞ。']]:[['きろくが　できなかった。']]);
+            say('ancient-royal-record-result',ok?savedContinue:null,ok?[['たびの　きおくを','　　この　しょに　きざんだぞ。']]:[['きろくが　できなかった。']]);
           },[...lines,{lines:['ぼうけんを　きろくする？'],choice:true}]);return true;
         }
         say(service.id,null,service.lines);return true;
@@ -4769,7 +4840,7 @@
           if(!yes)return;
           if(!guild)setGuild();
           const ok=writeSave(guild.snapshot(),'ancient');
-          say('ancient-record-result',null,ok?[['たびの　きおくを','　　この　しょに　きざんだぞ。']]:[['きろくが　できなかった。']]);
+          say('ancient-record-result',ok?savedContinue:null,ok?[['たびの　きおくを','　　この　しょに　きざんだぞ。']]:[['きろくが　できなかった。']]);
         },[['＊「たびびとよ。','　　そなたの　きおくを','　　きろくしておこうか？'],{lines:['ぼうけんを　きろくする？'],choice:true}]);return true;
       }
       if(s.room===a.village&&here(a.healer)){
@@ -4827,7 +4898,7 @@
         const record=()=>say(local.id+'-record',yes=>{
           if(!yes)return;if(!guild)setGuild();
           const ok=writeSave(guild.snapshot(),a.saveOrigin(local.id));
-          say(local.id+'-record-result',null,ok?[['たびの　きおくを','　　この　しょに　きざんだぞ。']]:[['きろくが　できなかった。']]);
+          say(local.id+'-record-result',ok?savedContinue:null,ok?[['たびの　きおくを','　　この　しょに　きざんだぞ。']]:[['きろくが　できなかった。']]);
         },[{lines:['ぼうけんを　きろくする？'],choice:true}]);
         say(local.id+'-keeper',yes=>{
           if(yes){applyFieldParty(fieldParty().map(p=>({...p,hp:p.maxHp,mp:p.maxMp,condition:null})));sound('fc-spell-cast');say(local.id+'-rested',record,[['いのちの　ちからが　みちた！','なかまたちは　かいふくした。']]);}
@@ -4892,8 +4963,11 @@
         if(!s.quest.overworldNight&&s.x===10&&s.y===5){isisQueen();return;}
         if(s.quest.overworldNight&&s.x===17&&s.y===8){say('isisQueenSleep',null,[['＊「むにゃむにゃ……。']]);return;}
       }
+      if(s.room==='r79'&&!regionalNight()&&s.x===15&&s.y===8&&s.dir==='up'){
+        s.revivalOrigin='edinbear';say('npc:1723',()=>kingLater('edinbear',null,true),script[1723]);return;
+      }
       if(s.room==='r107'&&s.rotoTitle&&ancient?.ready(s.quest)&&x===10&&y===4){
-        residents?.face(regionalNight()?'r107actor6night':'r107actor6',s.dir);
+        s.revivalOrigin='ladatorm';residents?.face(regionalNight()?'r107actor6night':'r107actor6',s.dir);
         if(!s.quest.ancientKingNews){
           say('ancient-king-news',()=>{
             s.quest.ancientKingNews=true;
@@ -4930,7 +5004,7 @@
         ]);return;
       }
       if(s.room==='r107'&&s.x===10&&s.y===5&&s.dir==='up'&&!s.quest.lateComplete){
-        const id= s.quest.f60c5&128?1739:1738;
+        const id= s.quest.f60c5&128?1739:1738;s.revivalOrigin='ladatorm';
         say('npc:'+id,()=>kingLater('ladatorm'),script[id]||[['このくにの　おうじゃ。']]);return;
       }
       if(s.room==='r2'&&s.x===13&&s.y===37&&s.dir==='up'&&dialogue(879))return;
@@ -5017,6 +5091,7 @@
       if(s.room==='town'&&!aliahanNight()&&s.complete&&s.x===20&&s.y===37&&s.dir==='up'){openShop();return;}
       if(luidaInside()&&s.x===2&&s.y===11&&s.dir==='up'&&s.complete){openGuild();return;}
       if(s.room==='king'&&!aliahanNight()&&s.dir==='up'&&x===9&&y===4){
+        s.revivalOrigin='king';
         if(!s.flags.audience)audience();
         else if(s.flags.kingFarewell)say('kingReturn',null,[special('kingRetalk',['＊「では　また　あおう！','ああああ　よ！'],{blink:true})]);
         else if(s.quest.abyssSplitHero)say('abyss-split-king',()=>kingLater(),[
@@ -5832,8 +5907,6 @@
           if(atlas)for(const [x,y,raw] of changes)if(globalThis.DQ3Interiors?.shouldDraw(roofView(),x,y)!==false)c.drawImage(atlas,0,(raw&31)*16,16,16,x*16-camx,y*16-camy,16,16);
          }
         }
-        const slot=globalThis.DQ3RomariaSlot;
-        if(slot?.room===s.room)slot.cabinet(c,slot.x*16-camx,slot.y*16-camy);
         if(endor?.stairAt(s.room)){
           const [ex,ey]=endor.stairAt(s.room);
           endor.drawStair(c,ex*16-camx,ey*16-camy);
@@ -5867,7 +5940,7 @@
           heroLook);
         if(!abyssEpilogueScene&&!hideFallParty&&!airborne()&&!s.aboard&&!boatTransit&&roster.length>1&&!s.remuolSteps){
           const tail=fieldPartyVisual?.view?.(s,(walk?.n||0)/16,roster)||[];
-          people.push(...tail.filter(v=>(!globalThis.DQ3Interiors||globalThis.DQ3Interiors.visible(roofView(),v))&&(!['r161','r46','r163','r164','r47','r48','r219','medalWell'].includes(s.room)||campaign?.actorOnDisplayPlane?.(s.room,v,s.quest,s)!==false)).map(v=>({...v,key:disguise(v.id==='hero'&&v.sprite==='hero'?heroLook:v.sprite),phase:!walk&&s.mode==='walk'?Math.floor(frame/16)&1:v.phase})));
+          people.push(...tail.filter(v=>(!globalThis.DQ3Interiors||globalThis.DQ3Interiors.visible(roofView(),v))&&(!campaign?.usesPlayerDisplayPlane?.(s.room)||campaign.actorOnDisplayPlane(s.room,v,s.quest,s)!==false)).map(v=>({...v,key:disguise(v.id==='hero'&&v.sprite==='hero'?heroLook:v.sprite),phase:!walk&&s.mode==='walk'?Math.floor(frame/16)&1:v.phase})));
         }
         if(boatTransit&&!s.remuolSteps)people.push(...boatTransitActors().map(v=>({...v,key:disguise(v.id==='hero'&&v.sprite==='hero'?heroLook:v.sprite)})));
         if(!abyssEpilogueScene&&!hideFallParty&&(!s.remuolSteps||airborne()||s.aboard))people.push({key:airborne()?'ramia:flight':s.aboard&&!walk?.boatExit?'ship':leadKey,x:px/16,y:py/16,dir:s.dir});
@@ -5983,7 +6056,7 @@
       innWallet=false;
       dlg=walk=sequence=townCut=battle=guild=registration=shop=stairsCut=restCut=sealCut=itemPanel=fieldPanel=chapterCut=rescuePose=rockMove=innCut=lateCut=olivia=boatTransit=null;mainReveal?.clear();panelReveal?.clear();
       abyssEpilogueScene=null;splitHeroDir='down';clearInputs();encounterSampler?.reset();midSampler?.reset();sfcAreaSampler?.reset();frame=menu=elderAge=elderStep=0;elderX=112;elderY=80;elderTarget=null;elderDir='left';
-      s={allstarCycle:globalThis.DQ3Allstars.cycle(allstarCycle),allstarUnlocked:globalThis.DQ3Allstars.mask(allstarUnlocked),monsterMedals:medals?.restore(),goldenClawsResearch:opt.goldenClawsResearch===true,room:'upstairs',x:4,y:6,dir:'down',mode:'walk',event:null,page:-1,goal:'おかあさんの　はなしをきく',quest:quest?.restore()||{},complete:false,aboard:false,checkpoint:false,visited:['aliahan'],gold:0,casinoCoins:0,hp:15,mp:6,experience:0,items:initialEquipment.slice(),equipment:initialEquipment.slice(),reserveBag:[],vault:{gold:0,items:[]},vaultPending:[],vaultMerchantMigrated:false,condition:null,flags:{},referenceFrame:null};
+      s={revivalOrigin:'king',allstarCycle:globalThis.DQ3Allstars.cycle(allstarCycle),allstarUnlocked:globalThis.DQ3Allstars.mask(allstarUnlocked),monsterMedals:medals?.restore(),goldenClawsResearch:opt.goldenClawsResearch===true,room:'upstairs',x:4,y:6,dir:'down',mode:'walk',event:null,page:-1,goal:'おかあさんの　はなしをきく',quest:quest?.restore()||{},complete:false,aboard:false,checkpoint:false,visited:['aliahan'],gold:0,casinoCoins:0,hp:15,mp:6,experience:0,items:initialEquipment.slice(),equipment:initialEquipment.slice(),reserveBag:[],vault:{gold:0,items:[]},vaultPending:[],vaultMerchantMigrated:false,condition:null,flags:{},referenceFrame:null};
       if(heroName!=='ああああ'||starters)setGuild({hero:{name:heroName},...(starters?{roster:starters}:{})});
       setScene(maps.upstairs?'upstairs':Object.keys(maps)[0],[4,6],'left');
       if(!opt.skipIntro){
