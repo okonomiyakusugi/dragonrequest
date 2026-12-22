@@ -10,7 +10,7 @@ const rows=[
  ['merchant','しょうにん',[7,8,9,16,25,30,35]],
  ['jester','あそびにん',[12,13,20,22,15,36,37]],
  ['sage','けんじゃ',[15,25,30,40,40,60,60],null,['mage','cleric']],
- ['dancer','おどりこ',[5,13,20,15,29,15,23],'jester',[],null,'jester','お'],
+ ['dancer','おどりこ',[5,13,20,15,29,15,23],'jester',[],null,'dancer','お'],
  ['monster-wrangler','まものつかい',[18,15,25,19,16,32,40]],
  ['thief','とうぞく',[8,9,13,18,18,44,30]],
  ['battle-master','バトルマスター',[15,20,30,35,40,50,60],'warrior',['warrior','fighter'],null,'battle-master','バ'],
@@ -20,7 +20,7 @@ const rows=[
  ['superstar','スーパースター',[10,15,15,30,40,50,60],'jester',['dancer','jester'],null,'superstar','ス'],
  ['vocation-hero','ゆうしゃ',[8,12,20,20,30,30,30],'hero',['battle-master','sage','ranger','superstar'],'hero','hero','ゆ'],
  ['dragon','ドラゴン',[10,20,20,35,45,60,90],'warrior',[],null,'dragon','ド'],
- ['liquid-metal','はぐれメタル',[10,10,10,20,50,100,100],'fighter',[],null,'fighter','は']
+ ['liquid-metal','はぐれメタル',[10,10,10,20,50,100,100],'fighter',[],null,'liquid-metal','は']
 ];
 const config=Object.freeze(Object.fromEntries(rows.map(([job,label,step,base,requirements=[],spellBase,sprite,symbol])=>{
  let n=0;const thresholds=Object.freeze([0,...step.map(x=>Math.round((n+=x)*2/3))]);
