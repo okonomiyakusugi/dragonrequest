@@ -149,14 +149,24 @@ const recipes=Object.freeze({
  "zaki+zaraki":{"id":"death-verdict","name":"しのせんこく","effect":"multi","enemyEffect":true,"steps":[{"side":"enemy","op":"deathOrPct","pct":33}]},
  "hoimi+rariho":{"id":"dream-healing","name":"ゆめのいやし","effect":"multi","enemyEffect":true,"steps":[{"side":"enemy","op":"status","flags":["sleep"]},{"side":"ally","op":"heal","pct":20}]}
 });
+const manaUsed=new WeakSet();
 const recipeFor=(a,b)=>recipes[[a,b].sort().join('+')]??null;
 function fuse(actor,recipe,groups,mp,{rng,emit,round=1,party=[]}){
  if(actor.mp<mp)return {ok:false,spent:0};
+ const boundless=recipe.id==='boundless-mana',price=Math.max(1,Math.floor(actor.maxHp/2));
+ if(boundless&&(manaUsed.has(party)||actor.hp<=price)){
+  emit('effect',{actor:actor.id,lines:[actor.name+'は　'+recipe.name+'を　こころみた！',manaUsed.has(party)?'しかし　もう　ちからが　のこっていない！':'しかし　いのちが　たりない！']});
+  return {ok:false,spent:0};
+ }
  actor.mp-=mp;
  const meta={actor:actor.id,spell:recipe.id,name:recipe.name,spellName:recipe.name,cost:mp,remainingMp:actor.mp};
  emit('spell-cast',meta);
  if(actor.battleDarkness||(actor.battleBlackFogUntil??0)>=round){
   emit('spell-fail',{...meta,reason:'darkness',lines:['しかし　じゅもんは　かきけされた！']});return {ok:true,spent:mp};
+ }
+ if(boundless){
+  manaUsed.add(party);actor.hp-=price;
+  emit('spell-damage',{...meta,target:actor.id,damage:price,amount:price,remainingHp:actor.hp,lines:[actor.name+'は　いのちを　けずった！','HPが　'+price+'　へった！']});
  }
  if(recipe.effect==='multi'){
   const foes=groups.flatMap(gr=>gr.members);

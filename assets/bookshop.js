@@ -94,6 +94,18 @@ const clerk=s=>s.room===id&&s.dir==='up'?cp.find(v=>v.talk[0]===s.x&&v.talk[1]==
 const shelf=[];
 for(const y of [3,6,9,12])for(const range of [[3,7],[10,13]])for(let x=range[0];x<=range[1];x++)shelf.push([x,y]);
 for(const y of [7,10,13])for(let x=16;x<=20;x++)shelf.push([x,y]);
+// A single unmarked old spellbook on an ordinary shelf. No menu advertises it.
+const hintShelf=[10,6];
+const hintPages=[
+ ['ふるい　まどうしょが　ある。','けんじゃの　みちを','きわめしものよ……。'],
+ ['じゅもんの　ひだりに','まだ　みぬ　とびらあり。'],
+ ['ふたつの　ことばは','ひとつの　ちからと　なる。']
+];
+function hintAt(s){
+ if(s.room!==id)return null;
+ const dir={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[s.dir];
+ return dir&&s.x+dir[0]===hintShelf[0]&&s.y+dir[1]===hintShelf[1]?hintPages.map(x=>[...x]):null;
+}
 function install(data){
  const src=data.rooms.r113;if(!src)return;
  const w=25,h=21,room=Array.from({length:h},()=>Array(w).fill(0x16));
@@ -123,5 +135,5 @@ function drawShelves(c,camX,camY){
   c.fillStyle='#63341c';c.fillRect(a,b+2,1,12);c.fillRect(a+15,b+2,1,12);
  }
 }
-g.DQ3Bookshop=Object.freeze({id,origin,enter,street,spawn,exit,cp,catalog,restore,restock,stock,create,atEntry,transition,clerk,install,drawShelves});
+g.DQ3Bookshop=Object.freeze({id,origin,enter,street,spawn,exit,cp,catalog,restore,restock,stock,create,atEntry,transition,clerk,hintAt,install,drawShelves});
 })(globalThis);

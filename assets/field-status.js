@@ -94,7 +94,7 @@ function create(cfg={}){
   const resistance=g.DQ3MedalCombat?.resistancePages(a)??[];
   resistance.forEach((v,i)=>detailPages.push({type:'resistance',title:'たいせい',...v,i,total:resistance.length}));
   if(masteryEnabled){
-   const totals=g.DQ3JobMastery?.perkRows(a)??[];
+   const totals=(g.DQ3JobMastery?.perkRows(a)??[]).filter(p=>p.id!=='dual');
    const perkPages=groups(totals,7);
    perkPages.forEach((rows,i)=>detailPages.push({type:'perks',title:'マスターとくてん',rows,i,total:perkPages.length}));
    const pages=groups(mastery(p),6);
@@ -218,15 +218,14 @@ function create(cfg={}){
     if(active&&!active.unknown){
      t('しょうり：'+fmt(active.wins,5),48,168);
      t(active.rank>=8?'さいこうランク':active.nextWins==null?'つぎ：－':'つぎまで：'+fmt(active.nextWins,5),48,184);
-     const perk=g.DQ3JobMastery?.jobPerkRows(active.job)||[];
-     const brief={attack:'こうげき',defense:'しゅび',critical:'かいしん',death:'そくし',agility:'すばやさ',luck:'うん',magic:'まりょく',healing:'かいふく',breath:'いき',mp:'ＭＰ',metal:'ぞくせい',dual:'れんぞく'};
-     if(perk.length)t(perk.map(p=>p.id==='dual'?'れんぞく':brief[p.id]+(p.minus?'－':'＋')+fmt(p.value,1)+'%').join(' '),48,196);
+     const perk=(g.DQ3JobMastery?.jobPerkRows(active.job)||[]).filter(p=>p.id!=='dual');
+     const brief={attack:'こうげき',defense:'しゅび',critical:'かいしん',death:'そくし',agility:'すばやさ',luck:'うん',magic:'まりょく',healing:'かいふく',breath:'いき',mp:'ＭＰ',metal:'ぞくせい'};
+     if(perk.length)t(perk.map(p=>brief[p.id]+(p.minus?'－':'＋')+fmt(p.value,1)+'%').join(' '),48,196);
 
     }
    }else if(phase==='perks'){
     v.rows.forEach(({label,value,minus},i)=>{
      const y=72+i*16;t(label,48,y);
-     if(label==='れんぞくじゅもん'){t('ＯＫ',184,y);return;}
      ctx.fillStyle='#fff';ctx.fillRect(155,y+3,5,1);if(!minus)ctx.fillRect(157,y+1,1,5);
      t(fmt(value,3)+'%',168,y);
     });
