@@ -70,7 +70,7 @@ function create(cfg={}){
  if(!g.DQ3_WAR_RESEARCH||!enemyArt)throw new Error('Load battle-general.js and enemy art first');
  const e=cfg.encounter, p=cfg.party,skills=cfg.skillsEnabled===true&&(!cfg.createModel||cfg.sharedBossCommands===true),hd=cfg.hdJobs===true&&(!cfg.createModel||cfg.sharedBossCommands===true||cfg.allowDebugSkills===true),fighterEnabled=(typeof cfg.fighterSkills==='boolean'?cfg.fighterSkills:hd)&&(!cfg.createModel||cfg.allowDebugSkills===true||cfg.allowFighterSkills===true);
  const model=(cfg.createModel??g.DQ3_WAR_RESEARCH.createBattle)({party:p,groups:e?.groups,sharedBossCommands:cfg.sharedBossCommands===true,encounterId:e.id,rng:cfg.rng,treasury:cfg.treasury,rules:cfg.rules,skillsEnabled:skills,hdJobs:hd,fighterSkills:fighterEnabled,debugSkillsEnabled:cfg.allowDebugSkills===true,
-   canEscape:cfg.canEscape,nativeAllFled:cfg.nativeAllFled===true,nativeDrops:cfg.nativeDrops,dropRng:cfg.dropRng,allowBattleReturn:cfg.allowBattleReturn,onFinish:out=>cfg.onFinish?.({...out,encounter:e.id})});
+   nativeEnemyAI:cfg.nativeEnemyAI===true,nativeEnemyPrepare:cfg.nativeEnemyPrepare===true,nativeEnemyWidths:Object.fromEntries(Object.entries(enemyArt.art||{}).map(([k,v])=>[k,v.w])),canEscape:cfg.canEscape,nativeAllFled:cfg.nativeAllFled===true,nativeDrops:cfg.nativeDrops,dropRng:cfg.dropRng,allowBattleReturn:cfg.allowBattleReturn,onFinish:out=>cfg.onFinish?.({...out,encounter:e.id})});
  const spellModule=!cfg.createModel&&typeof cfg.rules?.spells?.list==='function'&&typeof cfg.rules.spells.validate==='function'&&typeof cfg.rules.spells.cast==='function'?cfg.rules.spells:null;
  const spellCommand=cfg.createModel?cfg.spellCommand:spellModule&&(cfg.spellCommand??(({actor,state})=>spellModule.list(actor,state?.turn)));
  const itemModule=!cfg.createModel&&['list','targets','validate','use'].every(k=>typeof cfg.rules?.items?.[k]==='function')?cfg.rules.items:null;
@@ -240,6 +240,10 @@ function create(cfg={}){
  function renderingViews(before){
    const info=model.state();const out=[];
    const hp=Object.fromEntries([...before.party,...before.groups.flatMap(r=>r.members)].map(f=>[f.id,f.hp]));
+   // Called enemies only become visible when the call event is shown.
+   for(const gr of info.groups)for(const u of gr.members)if(!Object.hasOwn(hp,u.id)){
+     hp[u.id]=0;subjects[u.id]=u.name;
+   }
    const mp=Object.fromEntries(before.party.map(f=>[f.id,f.mp]));
    const conditions=Object.fromEntries(before.party.map(f=>[f.id,f.condition??null]));
    let spectacle=currentSpectacle;
@@ -250,7 +254,10 @@ function create(cfg={}){
    const measuredStrike=v=>v?.type==='attack'&&v.damage>0&&v.remainingHp>0&&crowIds.has(v.actor)&&partyIds.has(v.target);
    for(const [eventIndex,event] of info.events.entries()){
      const actorName=who(event.actor), targetName=who(event.target);
-     if(event.type==='dream-swing'){
+     if(event.type==='enemy-summon'){
+       hp[event.target]=event.hp;
+       emit({frames:54,lines:[event.name+'が　あらわれた！']});
+     }else if(event.type==='dream-swing'){
        emit({frames:43,attackCue:'party-attack',lines:[actorName+'の　こうげき！','ゆめみのけんが　ひかる！']});
      }else if(event.type==='dream-mend'){
        for(const a of event.healed)hp[a.id]=a.hp;
@@ -296,7 +303,7 @@ function create(cfg={}){
      }else if(event.type==='spell-banish'||event.type==='spell-death'){
        hp[event.target]=0;
        if(event.type==='spell-death'&&event.lines&&Object.hasOwn(conditions,event.target))conditions[event.target]='dead';
-       emit({frames:58,lines:event.lines??(event.type==='spell-banish'?[targetName+'は','ひかりのなかに　きえさった！']:[targetName+'は　たおれた！'])});
+       emit({frames:58,lines:event.lines??(event.type==='spell-banish'?(event.spell==='bashirura'?[targetName+'は','とおくへ　はねとばされた！']:[targetName+'は','ひかりのなかに　きえさった！']):[targetName+'は　たおれた！'])});
      }else if(event.type==='item-recover-mp'){
        mp[event.target]=event.remainingMp;
        emit({frames:58,lines:[targetName+'の MPが',japaneseDigits(event.amount)+'　かいふくした！']});
@@ -316,7 +323,8 @@ function create(cfg={}){
        const lines={mirror:[targetName+'のまえに','ひかりのかべが　あらわれた！'],iron:[actorName+'たちは','てつのかたまりに　なった！'],'iron-hit':['しかし　こうかが　なかった！'],'iron-end':['アストロンの　ききめがなくなった！'],morph:[actorName+'は　'+targetName+'に','へんしんした！'],dragon:[actorName+'は','おおきな　りゅうに　すがたをかえた！'],smash:[targetName+'は　くだけちった！'],sacrifice:[actorName+'は','ちからつき　いきたえた。'],reflected:[targetName+'は　じゅもんを','はねかえした！'],terror:[targetName+'は　にげだした！'],leave:[targetName+'は　さっていった。'],seal:['あたりは　くらやみに','おおわれた！'],critical:['すばらしい　こうげきりょくが','そなわった！'],time:['じかんが　とまった！'],surprise:['ふいを　ついた！'],order:['からだが　いれかわった！'],echo:['しかし　やまびこと　なって','かえってきた！'],nothing:['しかし　なにも　おこらなかった！']}[event.kind];
        if(lines)emit({frames:53,lines});
      }else if(event.type==='status'||event.type==='effect'){
-       if(event.type==='effect'&&event.condition==='poison'&&Object.hasOwn(conditions,event.target))conditions[event.target]='poison';
+       if(event.type==='effect'&&['poison','paralyzed','sleep'].includes(event.condition)&&Object.hasOwn(conditions,event.target))conditions[event.target]=event.condition==='sleep'?'asleep':event.condition;
+       if(Number.isFinite(event.remainingMp)&&Object.hasOwn(mp,event.target))mp[event.target]=event.remainingMp;
        const suffix={confused:'は　こんらんしている！',resisted:'には　きかなかった。',recovered:'は　しょうきに　もどった。'}[event.condition];
        const lines=event.enemyGuard?[actorName+'は　みをまもっている。']:event.lines??(suffix?[targetName+suffix]:[]);
        if(lines.length){
@@ -657,6 +665,18 @@ function create(cfg={}){
    const f=(str,x,y)=>line(uiCtx,gfx,str,x,y);
    const win=(x,y,w,h,title)=>gfx.drawWindow(uiCtx,x,y,w,h,title?{title}:undefined);
    const sceneMembers=v.groups.flatMap(r=>r.members);
+   const summonPortrait=u=>g.DQ3DebugMonsters?.portrait(u.nativeId);
+   const visible=u=>(renderHp?.[u.id]??u.hp)>0||box?.flash===u.id||box?.spellTarget===u.id;
+   const called=sceneMembers.some(u=>!slots[u.id]&&visible(u));
+   let drawSlots=slots;
+   if(called){
+     const live=sceneMembers.filter(visible);
+     const dims=u=>enemyArt.art[u.group]??summonPortrait(u)??{w:24,h:24,baseY:112};
+     const width=live.reduce((n,u)=>n+dims(u).w,0)+8*(live.length-1);
+     let x=Math.max(0,Math.floor((256-width)/2));
+     drawSlots={};
+     for(const u of live){const d=dims(u);drawSlots[u.id]=[u.group,x,d.baseY??136-d.h];x+=d.w+8;}
+   }
    // Original Mera/Mahyado briefly replace the entire field palette before
    // the caster caption. A single low-brightness pulse keeps the coverage
    // and ordering without reproducing the native 30 Hz strobe.
@@ -684,7 +704,8 @@ function create(cfg={}){
    const showHud=()=>{if(phase!=='appearance'&&HUD)HUD.draw(ctx,{window:win,text:f,separator:(x,y)=>gfx.drawTile(uiCtx,120,x,y)},shown);};
    if(e.id==='zoma')showHud();
    for(const u of sceneMembers){
-     const [id,x,y]=slots[u.id];
+     if(!drawSlots[u.id])continue;
+     const [id,x,y]=drawSlots[u.id];
      const spellHit=box?.spellFx==='hit'&&box.spellTarget===u.id&&age<(box.meraHit?30:25);
      if(!(renderHp?.[u.id]??u.hp)&&box?.flash!==u.id&&!spellHit)continue;
      const fxAge=age-(box?.hold??0)-9,zomaBlink=fxAge,meraBlink=age-2;
@@ -696,7 +717,14 @@ function create(cfg={}){
      if(display){
        if(display.scale===1)display.source.draw(paint,display.x,display.y);
        else {paint.save();paint.translate(display.x,display.y);paint.scale(display.scale,display.scale);display.source.draw(paint,0,0);paint.restore();}
-     }else enemyArt.drawEnemy(paint,id,x,y);
+     }else if(enemyArt.art[id])enemyArt.drawEnemy(paint,id,x,y);
+     else {
+       const art=summonPortrait(u);
+       if(art?.rows)for(let j=0;j<art.h;j++)for(let i=0;i<art.w;i++){
+         const n=parseInt(art.rows[j][i],16);
+         if(n&&art.pal[n]){paint.fillStyle=art.pal[n];paint.fillRect(x+i,y+j,1,1);}
+       }
+     }
    }
    if(e.id!=='zoma')showHud();
    if(phase==='command'||phase==='target'||phase==='runMenu'||itemView()||spellView()||skillView()){
