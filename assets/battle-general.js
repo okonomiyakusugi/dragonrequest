@@ -1281,7 +1281,7 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>a.items?.[i]==='ゆめみのけん
        const u=pickTarget(living(party),actor);
        if(u){
         add('effect',{actor:actor.id,lines:[actor.name+'は　あやしいひとみで',u.name+'を　みつめた！']});
-        if(!special?.immune(u,turn)){
+        if(!special?.immune(u,turn)&&!medal?.protects(u,'sleep',rnd)){
          u.battleSleep=3;
          add('effect',{actor:actor.id,target:u.id,lines:[u.name+'は　ねむってしまった！']});
         }

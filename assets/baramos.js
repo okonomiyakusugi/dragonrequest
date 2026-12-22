@@ -175,7 +175,7 @@ function createModel({party,groups,rng=Math.random,rules={},fighterSkills=false,
     if(ward?.reflected)add('spell-special',{actor:foe.id,target:b.id,kind:'reflected'});
     if(ward?.blocked){add('spell-special',{actor:foe.id,target:ward.target?.id,kind:'iron-hit'});return;}
     b=ward?.target||b;
-    const lands=rules.confusion?.(foe,b,roll())??(roll()<0.32);
+    const lands=!(g.DQ3BattleResistance?.resists(b,'confuse',roll)??false)&&!medal?.protects(b,'confuse',roll)&&(rules.confusion?.(foe,b,roll())??(roll()<0.32));
     if(lands){b.confusion=2;b.condition='confused';add('status',{actor:foe.id,target:b.id,condition:'confused'});}
     else add('status',{actor:foe.id,target:b.id,condition:'resisted'});
     return;
