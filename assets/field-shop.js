@@ -25,6 +25,7 @@ for(const [index,rows] of Object.entries(remakeStock))for(const [item,price] of 
 }
 // Treasure-only items use a notional valuation; never put them into shop stock.
 for(const [item,price] of [['にげにげリング',100],['おしゃぶり',410],['ルーズソックス',2200],['いしのかつら',200],['うさぎのしっぽ',270],['モヒカンのけ',60],['ぎんのロザリオ',880],['うさみみバンド',520],['シルクハット',1200],['きのぼうし',140],['はがねのはりせん',1300],['パーティドレス',11800],['アサシンダガー',5500],['まじゅうのツメ',550],['やみのころも',16500]])if(!catalog.some(x=>x.item===item))catalog.push({id:catalog.length,item,price});
+for(const [item,price] of [['ほほえみのつえ',120],['まほうのせいすい',0],['ふしぎなきのみ',0],['ぎんのかみかざり',760],['ふうじんのたて',770],['カメのこうら',330],['ルーンスタッフ',6800],['くろしょうぞく',2400],['まほうのまえかけ',9900],['すごろくけん',0]])if(!catalog.some(v=>v.item===item))catalog.push({id:catalog.length,item,price});
 const keyed=new Map(catalog.filter(r=>r.item).map(r=>[r.item.normalize('NFC'),r]));
 const aliases={'いなずまのけん':'いなづまのけん','オりハルコン':'オリハルコン','どくけしそう':'どくけしそう','ラーのかがみ':'ラーのかがみ','とうぞくのカギ':'とうぞくのかぎ','まほうのカギ':'まほうのかぎ','さいごのカギ':'さいごのかぎ','こしょう':'くろこしょう','ぎんのたてごと':'ぎんのたてごと'};
 const lookupItem=item=>keyed.get(aliases[item]||item?.normalize?.('NFC'));

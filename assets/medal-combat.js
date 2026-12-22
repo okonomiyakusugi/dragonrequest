@@ -60,7 +60,7 @@ function damageFactor(target,kind,element,gear=true){
   }
   if(kind==='spell'&&has(target,'まほうのたて')){numerator*=3;denominator*=4;}
   if(thermal&&has(target,'ドラゴンシールド')){numerator*=3;denominator*=4;}
-  if(kind==='spell'&&has(target,'マジカルスカート')){numerator*=3;denominator*=4;}
+  if(kind==='spell'&&(has(target,'マジカルスカート')||has(target,'まほうのまえかけ'))){numerator*=3;denominator*=4;}
   if((thermal||majorSpell)&&has(target,'ひかりのドレス')){numerator*=2;denominator*=3;}
   if(thermal&&has(target,'ドラゴンローブ')){numerator*=2;denominator*=3;}
   if((thermal||majorSpell)&&has(target,'めがみのたて')){numerator*=3;denominator*=4;}

@@ -7,16 +7,17 @@ const items=Object.freeze({
  'スタミナのたね': ['vit','たいりょく',2],
  'かしこさのたね': ['int','かしこさ',3],
  'ラックのたね': ['luck','うんのよさ',4],
- 'いのちのきのみ': ['maxHp','さいだいＨＰ',5]
+ 'いのちのきのみ': ['maxHp','さいだいＨＰ',5],
+ 'ふしぎなきのみ': ['maxMp','さいだいＭＰ',6]
 });
 function lookup(name){return Object.hasOwn(items,name)?items[name]:null;}
 function roll(name,rng=Math.random){
  const spec=lookup(name);if(!spec)return null;
  const r=Math.max(0,Math.min(255,Math.floor((Number(rng())||0)*256)));
- return name==='いのちのきのみ'?2+(r&3):1+(r&1)+((r>>1)&1);
+ return name==='ふしぎなきのみ'?2+(r&1):name==='いのちのきのみ'?2+(r&3):1+(r&1)+((r>>1)&1);
 }
-const value=(key,base,delta)=>key==='maxHp'?Math.max(1,((base||0)+delta)&65535):((base||0)+delta)&255;
-const fields=['str','agi','vit','int','luck','maxHp'];
+const value=(key,base,delta)=>['maxHp','maxMp'].includes(key)?Math.max(key==='maxHp'?1:0,((base||0)+delta)&65535):((base||0)+delta)&255;
+const fields=['str','agi','vit','int','luck','maxHp','maxMp'];
 function restore(v){
  const out={};for(const k of fields)if(Number.isInteger(v?.[k])&&Math.abs(v[k])<=65535)out[k]=v[k];return out;
 }
