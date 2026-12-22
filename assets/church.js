@@ -7,7 +7,7 @@ const full=n=>String(n).replace(/[0-9]/g,k=>'０１２３４５６７８９'[+k]
 const fee=level=>10+10*Math.floor(Math.max(1,Math.min(99,Math.trunc(level)||1))**2/10);
 const poisonFee=level=>4+(Math.max(1,Math.min(99,Math.trunc(level)||1))>>2);
 const curseFee=level=>30*Math.max(1,Math.min(99,Math.trunc(level)||1));
-const cursed=Object.freeze(['はかいのつるぎ','もろはのつるぎ','じごくのよろい','なげきのたて','ふこうのかぶと','はんにゃのめん']);
+const cursed=Object.freeze(['はかいのつるぎ','もろはのつるぎ','じごくのよろい','なげきのたて','ふこうのかぶと','はんにゃのめん','にげにげリング','いしのかつら']);
 function curseSlot(row){
  if(!row||!row.items)return -1;
  const gear=Array.isArray(row.equippedSlots)?row.equippedSlots:(row.equipment||[]).flatMap(x=>[row.items.indexOf(x)]);

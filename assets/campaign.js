@@ -432,6 +432,7 @@
      const i=inter?inter.tile(view,raw,x,y):(m.outer&&raw&32?32:raw&31);
      if(i==null)continue;
      ctx.drawImage(atlas,0,i*16,16,16,x*16-camx,y*16-camy,16,16);
+     hidden?.drawRiddleGarden?.(ctx,r,x,y,x*16-camx,y*16-camy);
    }
  }
  globalThis.DQ3Campaign={data,rooms:data.rooms,transition,allows,draw,tile,actorOnDisplayPlane,medalWellEntrance};

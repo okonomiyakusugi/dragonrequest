@@ -23,6 +23,8 @@ for(const [index,rows] of Object.entries(remakeStock))for(const [item,price] of 
  if(!row){row={id:catalog.length,item,price};catalog.push(row);}
  stockIds[index].push(row.id);
 }
+// Treasure-only items use a notional valuation; never put them into shop stock.
+for(const [item,price] of [['にげにげリング',100],['おしゃぶり',410],['ルーズソックス',2200],['いしのかつら',200],['うさぎのしっぽ',270],['モヒカンのけ',60],['ぎんのロザリオ',880],['うさみみバンド',520],['シルクハット',1200],['きのぼうし',140],['はがねのはりせん',1300],['パーティドレス',11800],['アサシンダガー',5500],['まじゅうのツメ',550],['やみのころも',16500]])if(!catalog.some(x=>x.item===item))catalog.push({id:catalog.length,item,price});
 const keyed=new Map(catalog.filter(r=>r.item).map(r=>[r.item.normalize('NFC'),r]));
 const aliases={'いなずまのけん':'いなづまのけん','オりハルコン':'オリハルコン','どくけしそう':'どくけしそう','ラーのかがみ':'ラーのかがみ','とうぞくのカギ':'とうぞくのかぎ','まほうのカギ':'まほうのかぎ','さいごのカギ':'さいごのかぎ','こしょう':'くろこしょう','ぎんのたてごと':'ぎんのたてごと'};
 const lookupItem=item=>keyed.get(aliases[item]||item?.normalize?.('NFC'));
@@ -199,6 +201,8 @@ function create(cfg={}){
    if(!reserveSale(stacks(),tx))return goto('cannotSell',570);
    pending=tx;return goto('sellConfirm',571,{item,cost:tx.price});
   }
+  const owner=who(ownerId);
+  if(owner?.equippedSlots?.includes(cursor)&&g.DQ3Church?.cursed?.includes(item))return goto('cannotSell',570);
   // The single quest ore cannot be bought by ordinary merchants; the Mayra smith can.
   const price=lookupItem(item)?.id===94&&def.id!=='maira-items'?0:salePrice(item);if(!price)return goto('cannotSell',570);
   pending={kind:'sell',item,price,slot:cursor};
@@ -211,7 +215,7 @@ function create(cfg={}){
    return goto('sold',572);
   }
   const rows=party(),p=rows.find(a=>a.id===ownerId);
-  if(!p||!pending||p.items[pending.slot]!==pending.item)return moreSell();
+  if(!p||!pending||p.items[pending.slot]!==pending.item||p.equippedSlots?.includes(pending.slot)&&g.DQ3Church?.cursed?.includes(pending.item))return moreSell();
   p.items.splice(pending.slot,1);p.equippedSlots=p.equippedSlots.filter(i=>i!==pending.slot).map(i=>i>pending.slot?i-1:i);
   p.equipment=p.equippedSlots.map(i=>p.items[i]);
   if(!commit(rows,Math.min(999999,gold()+pending.price),{...pending,ownerId}))return moreSell();

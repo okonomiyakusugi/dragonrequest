@@ -7,15 +7,14 @@ const dragons=new Set(Array.from(dragonNames,n=>named(n)));
 const isDragon=row=>row?.family==='dragon'||dragons.has(named(row?.name));
 const equipment=row=>Array.isArray(row?.equippedSlots)?row.equippedSlots.map(i=>row.items?.[i]):row?.equipment||[];
 const has=(row,key)=>equipment(row).includes(key);
-const enhancedWeapon=new Set(['どくばり','はやぶさのけん','まじんのオノ','はかいのつるぎ','りりょくのつえ','ドラゴンキラー','ゾンビキラー','ドラゴンテイル','ドラゴンクロウ','ほのおのブーメラン','もろはのつるぎ']);
+const enhancedWeapon=new Set(['どくばり','アサシンダガー','はやぶさのけん','まじんのオノ','はかいのつるぎ','りりょくのつえ','ドラゴンキラー','ゾンビキラー','ドラゴンテイル','ドラゴンクロウ','ほのおのブーメラン','もろはのつるぎ']);
 const weapon=row=>equipment(row).find(k=>globalThis.DQ3FieldInventory?.iteminfo(k)?.[0]===0||enhancedWeapon.has(k));
-const boss=row=>row?.battleBoss===true||(row?.nativeId??row?.monsterRecordId??-1)>=129||/^(カンダタ|やまたのおろち|ボストロール|バラモス|ゾーマ|キングヒドラ|しんりゅう|グランドラゴーン|ダークドレアム|グランドラグーン)/.test(row?.name||'');
+const boss=row=>row?.battleBoss===true||((row?.nativeId??row?.monsterRecordId??-1)>=129&&(row?.nativeId??row?.monsterRecordId??-1)<=138)||/^(カンダタ|やまたのおろち|ボストロール|バラモス(?!エビル)|ゾーマ|キングヒドラ|しんりゅう|グランドラゴーン|ダークドレアム|グランドラグーン)/.test(row?.name||'');
 const banishable=(row,rng)=>!boss(row)&&!(g.DQ3BattleResistance?.resists(row,'banish',rng)??((row?.resistances?.banish??0)>0&&rng()>=([1,.70,.30,0][row.resistances.banish]??0)));
 function mpCost(row,cost){
  if(cost<=0)return cost;
  const hat=has(row,'ふしぎなぼうし')?Math.min(cost,Math.floor(cost*3/4)+1):cost;
- const robe=has(row,'ふしぎなボレロ')?Math.min(cost,Math.floor(cost/2)+1):cost;
- const raw=Math.min(hat,robe);return g.DQ3JobMastery?.discount(row,raw)??raw;
+ const raw=has(row,'ふしぎなボレロ')?Math.min(hat,Math.floor(hat/2)+1):hat;return g.DQ3JobMastery?.discount(row,raw)??raw;
 }
 function protectDeath(row,spell,rng=Math.random){
  if(row?.side!=='party')return null;
@@ -26,6 +25,7 @@ function protectDeath(row,spell,rng=Math.random){
  if(Array.isArray(row.equippedSlots))row.equippedSlots=row.equippedSlots.filter(s=>s!==i).map(s=>s>i?s-1:s);
  return 'stone';
 }
+const assassination=(target,rng)=>target?.side==='enemy'&&!boss(target)&&rng()<1/8;
 const normal=actor=>actor?.hp>0&&!(Number.isInteger(actor.battleSleep)||['sleep','asleep','paralyzed','dead'].includes(actor.condition));
 // The grade table is the port's measured FC Gira-family table, used as a
 // fallback where a synthetic encounter does not supply its own fire affinity.
@@ -81,6 +81,7 @@ function statusRate(target,raw,gear=true){
  if(masteredMetal(target)&&covered.has(kind))return 100;
  const career=kind==='death'?(g.DQ3JobMastery?.perk(target,'death')??0):0;
  if(!gear)return career;
+ if(kind==='sacrifice'&&has(target,'せいなるまもり'))return 100;
  if(kind==='death')return has(target,'せいなるまもり')?100:raw==='zaki'&&has(target,'てんしのローブ')?100-(100-career)*.5:career;
  const rates=[];
  if(['poison','sleep','paralysis'].includes(kind)&&has(target,'そうてんのトーガ'))rates.push(30);
@@ -113,7 +114,7 @@ function physical(actor,target,damage,rng=Math.random,critical=false){
     default:return damage;
   }
 }
-const evade=(target,rng)=>normal(target)&&(has(target,'しのびのふく')||has(target,'みかわしのふく'))&&rng()<.125;
+const evade=(target,rng)=>normal(target)&&(has(target,'やみのころも')?rng()<.25:(has(target,'しのびのふく')||has(target,'みかわしのふく'))&&rng()<.125);
 const protects=(target,kind,rng)=>{const rate=statusRate(target,kind);return rate===100||rate>0&&rng()<rate/100;};
 function curseStops(actor,type,rng,emit){
  if(!has(actor,'じごくのよろい')&&!(type==='attack'&&weapon(actor)==='はかいのつるぎ'))return false;
@@ -153,6 +154,6 @@ function bossShieldEcho(target,damage,party,rng,emit){
  if(!hit.hp){hit.condition='dead';emit('knockout',{actor:hit.id});}
 }
 const spellElement=(id,element)=>/^io(?:ra|nazun|grande)?$/.test(id)?'blast':element;
-const api=Object.freeze({equipment,has,weapon,boss,banishable,mpCost,protectDeath,curseStops,bossAttack,bossShield,bossShieldEcho,isDragon,physical,evade,protects,reduce,spellElement,masteredMetal,resistancePages,damageFactor,statusRate});
+const api=Object.freeze({equipment,has,weapon,boss,banishable,assassination,mpCost,protectDeath,curseStops,bossAttack,bossShield,bossShieldEcho,isDragon,physical,evade,protects,reduce,spellElement,masteredMetal,resistancePages,damageFactor,statusRate});
 g.DQ3MedalCombat=api;if(typeof module!=='undefined')module.exports=api;
 })(globalThis);

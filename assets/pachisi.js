@@ -135,13 +135,13 @@ function create(api,course=1){
   if(steps<=0){arrive();return;}
   const node=topology[at],prev=route.at(-2);
   if(!back&&at===goal&&!node?.[0].length)back=true;
-  if(!back&&tag(at)==='stairs'&&node?.[2]!=null&&!node[0].length){
+  if(tag(at)==='stairs'&&node?.[2]!=null&&!node[0].length){
    // At the end of a lane, the original stair stops the roll here.
    steps=0;arrive();return;
   }
   let choices=back?(node?.[1]??[]):(node?.[0]??((next.get(at)||[]).filter(x=>x!==prev)));
   if(back&&choices.length>1&&choices.includes(prev))choices=[prev];
-  if(back&&at!==start&&!choices.length&&prev!=null&&tiles.has(prev))choices=[prev];
+  if(back&&at!==start&&!node&&!choices.length&&prev!=null&&tiles.has(prev))choices=[prev];
   if(choices.length>1){mode='fork';options=choices;selected=0;return;}
   if(!choices.length){steps=0;arrive();return;}
   at=choices[0];
@@ -162,7 +162,7 @@ function create(api,course=1){
   const target=random?randomDrops[course]?.[Math.floor(at/512)]:boardDrops[course]?.[at];
   if(target!=null&&tiles.has(target)){
    at=target;route=[fallEntryFrom[course][target],target];portalLock=null;back=false;steps=0;
-   return note(['おとしあなに　おちた！','したの　かいに　ついた。'],()=>settle(tiles.get(target)));
+   return note(['おとしあなに　おちた！','したの　かいに　ついた。'],()=>{const k=tiles.get(target);if(['stairs','portal'].includes(tag(target))||Array.isArray(k)&&k[0]==='shift'&&k[1]<0||k==='a'||k==='b')return ready();settle(k);});
   }
   return stop(['おとしあなに　おちた！','すごろくは　おしまい。']);
  };
@@ -200,11 +200,9 @@ function create(api,course=1){
    case 'shift':return shift(a);
    case 'roll':turns+=a;return note(['サイコロが　'+w(a)+'かい','ふえた！']);
    case 'inn':{
-    const same=[...tiles].filter(([p,k])=>Math.floor(p/512)===Math.floor(at/512)&&k==='inn');
-    const inns=same.length?same:[...tiles].filter(([,k])=>k==='inn');
-    const to=inns[0]?.[0];
-    if(to===undefined)return ready();
-    shiftTo(to);return note(['やどやに　とばされた！'],()=>settle('inn'));
+    const to=g.DQ3PachisiInnTargets?.[course]?.[Math.floor(at/512)];
+    if(to===undefined||tag(to)!=='inn')return ready();
+    at=to;route=[to];portalLock=null;back=false;api.sound('warp');return note(['やどやに　とばされた！'],()=>settle('inn'));
    }
    case 'exp':return note(api.experience?.(a)??[w(a)+'の　けいけんち！']);
    case 'personality':{
