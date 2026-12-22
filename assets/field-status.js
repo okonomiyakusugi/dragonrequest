@@ -124,12 +124,13 @@ function create(cfg={}){
   if(cfg.onReorder?.(first)===false){error='この　ならびかたには　できない。';phase='notice';return changed();}
   phase='orderComplete';return changed();
  }
+ const confirm=()=>cfg.onSound?.('confirm');
  function input(k){
   const p=get(),n=p.length;
   if(phase==='closed')return view();
   if(phase==='notice'||phase==='orderComplete'){
    if(k==='b'&&cfg.stepBack){phase='menu';chosen=[];error='';return changed();}
-   if(k==='a'||k==='b')return close();
+   if(k==='a'||k==='b'){if(k==='a')confirm();return close();}
    return view();
   }
   if(phase==='menu'){
@@ -137,7 +138,7 @@ function create(cfg={}){
    if(k==='right'&&typeof cfg.onSettings==='function'){cfg.onSettings();return view();}
    if(k==='up'||k==='down'){cursor=Math.max(0,Math.min(commands().length-1,cursor+(k==='up'?-1:1)));return changed();}
    if(k!=='a'||!n)return view();
-   member=0;
+   confirm();member=0;
    const commanded=commands()[cursor];
    if(commanded==='ずかん'){cfg.onMonsterBook();return view();}
    if(commanded==='ふくろせいり'||commanded==='まんたん'){
@@ -157,6 +158,7 @@ function create(cfg={}){
     phase='member';return changed();
    }
    if(k==='a'){
+    confirm();
     if(page+1<detailPages.length)return go(page+1);
     return close();
    }
@@ -169,7 +171,7 @@ function create(cfg={}){
   if(k==='b'&&cfg.stepBack){
    if(phase==='summary'||phase==='member'||phase==='order'&&chosen.length<=(onlyHero?1:0)){phase='menu';chosen=[];return changed();}
   }
-  if(phase==='summary'){if(k==='a'||k==='b')return close();return view();}
+  if(phase==='summary'){if(k==='a'||k==='b'){if(k==='a')confirm();return close();}return view();}
   if(!n)return close();
   if(k==='b'){
    if(phase==='order'&&chosen.length>(onlyHero?1:0)){const id=chosen.pop();member=p.findIndex(a=>a.id===id);return changed();}
@@ -183,9 +185,9 @@ function create(cfg={}){
    return changed();
   }
   if(k!=='a')return view();
-  if(phase==='member'){prepare(p);return go(-1);}
+  if(phase==='member'){confirm();prepare(p);return go(-1);}
   if(phase==='order'&&p[member]&&!chosen.includes(p[member].id)){
-   chosen.push(p[member].id);
+   confirm();chosen.push(p[member].id);
    member=p.findIndex(a=>!chosen.includes(a.id));
    return doOrder(p);
   }

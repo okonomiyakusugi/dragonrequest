@@ -864,12 +864,12 @@
       const mapCue=transitionFx.mapCues?.[kind];
       screenCut={kind,arrive,after,defeatMusic,age:0,old,music:defeatMusic?[reducedMotion?4:86,'castle']:mapCue?[reducedMotion?1:mapCue[1],mapCue[2]]:null};inputs.length=0;emit();
     }
-    const crossMap=(id,pos,dir,silent=false)=>{
+    const crossMap=(id,pos,dir,silent=false,stairs=false)=>{
       bitmap(phasedBackground(source(id),id));
       if(!silent)sound('stairs');
-      const measured=s.room==='surface'&&id==='town'?'aliahan-in':s.room==='town'&&id==='surface'?'aliahan-out':
-           s.room==='surface'&&id==='r1'?'romaria-in':s.room==='r1'&&id==='surface'?'romaria-out':null;
-      beginScreenCut(measured??(worldLayer(id)?'map':'map-in'),()=>setScene(id,pos,dir));
+      const measured=transitionFx?.localRoute?.(s.room,id)??(s.room==='surface'&&id==='town'?'aliahan-in':s.room==='town'&&id==='surface'?'aliahan-out':
+           s.room==='surface'&&id==='r1'?'romaria-in':s.room==='r1'&&id==='surface'?'romaria-out':null);
+      beginScreenCut(measured??(worldLayer(id)?'map':'map-in'),()=>setScene(id,pos,dir,stairs));
     };
     let sfcAreaSampler=null;
     // FC Happy Shoes: experience only where a natural encounter profile exists.
@@ -1813,6 +1813,7 @@
           if(!fxEnabled)sound('travel-door');
           beginScreenCut('travelDoor',()=>setScene(chapter.room,chapter.pos,chapter.dir,true));
         }
+        else if(transitionFx?.localRoute?.(id,chapter.room))crossMap(chapter.room,chapter.pos,chapter.dir,false,chapter.stair===true);
         else if(chapter.stair)stairScene(chapter.room,chapter.pos,chapter.dir,chapter.frames||80);
         else if(chapter.cut==='giagaDrop'){
           if(!fxEnabled)sound('giaga-drop');
@@ -3608,12 +3609,12 @@
     function openFieldPanel(kind){
       let api=null;
       if(kind==='status')api=globalThis.DQ3FieldStatus?.create({
-        getParty:fieldParty,getGold:()=>s.gold,onReorder:reorderFieldParty,...(growthBooks&&!comparisonOnly&&!s.checkpoint?{getGrowthRates:growthRates}:{}),stepBack:opt.stepBack===true,onClose:back=>closeFieldPanel(back===true),onChange:emit,
+        getParty:fieldParty,getGold:()=>s.gold,onReorder:reorderFieldParty,onSound:sound,...(growthBooks&&!comparisonOnly&&!s.checkpoint?{getGrowthRates:growthRates}:{}),stepBack:opt.stepBack===true,onClose:back=>closeFieldPanel(back===true),onChange:emit,
         ...(medals&&!comparisonOnly&&!s.checkpoint&&!debugSession?{onMonsterBook:()=>openMedalPanel('book')}:{}),
         ...(addonBag?{onBagSort:packReserve}:{}),...(preferences.mantan?{onAutoHeal:healPartyFully}:{}),...(canSettings?{onSettings:openSettings}:{}),...(canSettings||debugSession?{getKnownSpells,getKnownSkills}:{}),...(masteryLive()||debugSession?.party.some(x=>x.masterAll)?{getMasteryRows:masteryRows}:{})});
       else if(kind==='spell')api=basicSpellMenu();
       else api=globalThis.DQ3FieldInventory?.create({fastText:opt.fastText,equipmentExtras:preferences.equip&&!s.checkpoint,
-        getParty:fieldParty,onCommit:applyFieldParty,onUse:doFieldUse,
+        getParty:fieldParty,onCommit:applyFieldParty,onUse:doFieldUse,onSound:sound,
         ...(addonBag&&kind==='items'?{
           getReserve:()=>reserve.restore(s.reserveBag),onReserveMove:moveReserve,
           onReserveUse:({item,slot,target})=>doFieldUse({item,slot,target,owner:'reserve'})
