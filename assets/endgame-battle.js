@@ -198,7 +198,7 @@ function createModel(cfg){
        if(v.type==='dragon')special?.dragonBreath(a,[enemy],turn,{rng,emit:add,scheduled:true,hit:(b,n)=>suffer(a,b,n,guard,'effectDamage')});
        if(v.type==='spell'){
         if(n&&!validateSpell(a,v)?.ok)break;
-        if(v.secondSpell)g.DQ3DualCast.play(a,v,liveGroups,validateSpell,(b,w)=>isZomaHeal(w)?healingZoma(b,w):spellRules.cast(castArgs(b,w)),b=>!special?.immune(b,turn),{rng,emit:add,round:turn});else if(isZomaHeal(v))healingZoma(a,v);else spellRules.cast(castArgs(a,v));
+        if(v.secondSpell)g.DQ3DualCast.play(a,v,liveGroups,validateSpell,(b,w)=>isZomaHeal(w)?healingZoma(b,w):spellRules.cast(castArgs(b,w)),b=>!special?.immune(b,turn),{rng,emit:add,round:turn,party});else if(isZomaHeal(v))healingZoma(a,v);else spellRules.cast(castArgs(a,v));
        }
        }
      }

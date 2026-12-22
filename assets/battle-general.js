@@ -1404,7 +1404,7 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>a.items?.[i]==='ゆめみのけん
        if(op.type==='defend'){add('defend',{actor:c.id});continue;}
        if(op.type==='spell'){
         if(op.secondSpell){
-         const out=g.DQ3DualCast.play(c,op,groups,(a,v)=>spellRules.validate(spellInput(a,v)),(a,v)=>spellRules.cast(spellInput(a,v)),a=>!special?.immune(a,turn),{rng:rnd,emit:add,round:turn});
+         const out=g.DQ3DualCast.play(c,op,groups,(a,v)=>spellRules.validate(spellInput(a,v)),(a,v)=>spellRules.cast(spellInput(a,v)),a=>!special?.immune(a,turn),{rng:rnd,emit:add,round:turn,party});
          if(out?.departure==='rura'){departure='rura';phase='escaped';return state();}
          if(out?.interruptRound)break actions;
          continue;

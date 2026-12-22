@@ -133,7 +133,7 @@ function createModel({party,groups,rng=Math.random,rules={},onFinish,fighterSkil
         else if(chosen.type==='skill')skills.executeSkill(actor,chosen,{party:heroes,foes:[foes],groupWithTargets:id=>id===gr.id&&foes.hp>0?spellGroups[0]:null,living:list=>list.filter(x=>x.hp>0),rnd:roll,add,rules,snapshot:copy,special,turn,treasury});
         else if(chosen.type==='defend')add('defend',{actor:actor.id});
         else if(chosen.type==='cover'){actor.battleCoverTurn=turn;actor.battleCoverFor=chosen.target;add('cover-ready',{actor:actor.id,target:chosen.target});}
-        else if(chosen.type==='spell'){if(chosen.secondSpell)g.DQ3DualCast.play(actor,chosen,spellGroups,(b,v)=>spellRules.validate(spellInput(b,v)),(b,v)=>spellRules.cast(spellInput(b,v)),b=>!special?.immune(b,turn),{rng:roll,emit:add,round:turn});else{const args=spellInput(actor,chosen);if(n&&!spellRules.validate(args)?.ok)break;spellRules.cast(args);}}
+        else if(chosen.type==='spell'){if(chosen.secondSpell)g.DQ3DualCast.play(actor,chosen,spellGroups,(b,v)=>spellRules.validate(spellInput(b,v)),(b,v)=>spellRules.cast(spellInput(b,v)),b=>!special?.immune(b,turn),{rng:roll,emit:add,round:turn,party:heroes});else{const args=spellInput(actor,chosen);if(n&&!spellRules.validate(args)?.ok)break;spellRules.cast(args);}}
         else if(chosen.type==='item'){const out=itemRules.use(itemInput(actor,chosen));if(out?.equipped)hit(actor,foes,guards);}
         else if(medal)medal.bossAttack(actor,foes,{rng:roll,emit:add,hit:()=>hit(actor,foes,guards),direct:(n,t)=>hurt(actor,foes,n,t,false)});
         else hit(actor,foes,guards);

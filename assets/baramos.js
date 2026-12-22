@@ -247,7 +247,7 @@ function createModel({party,groups,rng=Math.random,rules={},fighterSkills=false,
     if(cmd.type==='dragon'){special?.dragonBreath(a,[foe],turn,{rng:roll,emit:add,scheduled:true,hit:(t,n)=>hurt(a,t,n,'effectDamage')});continue;}
     if(cmd.type==='defend'){add('defend',{actor:a.id});continue;}
     if(cmd.type==='cover'){a.battleCoverTurn=turn;a.battleCoverFor=cmd.target;add('cover-ready',{actor:a.id,target:cmd.target});continue;}
-    if(cmd.type==='spell'){if(cmd.secondSpell)g.DQ3DualCast.play(a,cmd,liveGroups,(b,v)=>spellRules.validate(castArgs(b,v)),(b,v)=>spellRules.cast(castArgs(b,v)),b=>!special?.immune(b,turn),{rng:roll,emit:add,round:turn});else spellRules.cast(castArgs(a,cmd));continue;}
+    if(cmd.type==='spell'){if(cmd.secondSpell)g.DQ3DualCast.play(a,cmd,liveGroups,(b,v)=>spellRules.validate(castArgs(b,v)),(b,v)=>spellRules.cast(castArgs(b,v)),b=>!special?.immune(b,turn),{rng:roll,emit:add,round:turn,party:heroes});else spellRules.cast(castArgs(a,cmd));continue;}
     if(cmd.type==='item'){const out=itemRules.use(itemArgs(a,cmd));if(out?.equipped)hit(a,foe,guards);continue;}
     if(cmd.type==='skill'){
      if(!skillFor(a,cmd)){add('hd-skill-mp',{actor:a.id});continue;}
