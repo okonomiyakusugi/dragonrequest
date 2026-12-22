@@ -70,8 +70,10 @@ function create(cfg={}){
  const HUD=g.DQ3_BATTLE_STATUS??(typeof module!=='undefined'?require('./battle-status.js'):null);
  const enemyArt=cfg.enemyArt??g.DQ3_ENCOUNTERS;
  if(!g.DQ3_WAR_RESEARCH||!enemyArt)throw new Error('Load battle-general.js and enemy art first');
+ const aff=cfg.cycleBoss;
+ if(aff)cfg={...cfg,encounter:g.DQ3CycleBosses.encounter(cfg.encounter,aff),rules:g.DQ3CycleBosses.rules(cfg.rules,aff)};
  const e=cfg.encounter, p=cfg.party,skills=cfg.skillsEnabled===true&&(!cfg.createModel||cfg.sharedBossCommands===true),hd=cfg.hdJobs===true&&(!cfg.createModel||cfg.sharedBossCommands===true||cfg.allowDebugSkills===true),fighterEnabled=(typeof cfg.fighterSkills==='boolean'?cfg.fighterSkills:hd)&&(!cfg.createModel||cfg.allowDebugSkills===true||cfg.allowFighterSkills===true);
- const model=(cfg.createModel??g.DQ3_WAR_RESEARCH.createBattle)({party:p,groups:e?.groups,sharedBossCommands:cfg.sharedBossCommands===true,encounterId:e.id,rng:cfg.rng,treasury:cfg.treasury,rules:cfg.rules,skillsEnabled:skills,hdJobs:hd,fighterSkills:fighterEnabled,debugSkillsEnabled:cfg.allowDebugSkills===true,
+ const model=(cfg.createModel??g.DQ3_WAR_RESEARCH.createBattle)({party:p,groups:e?.groups,sharedBossCommands:cfg.sharedBossCommands===true,encounterId:e.id,cycleBoss:aff,rng:cfg.rng,treasury:cfg.treasury,rules:cfg.rules,skillsEnabled:skills,hdJobs:hd,fighterSkills:fighterEnabled,debugSkillsEnabled:cfg.allowDebugSkills===true,
    nativeEnemyAI:cfg.nativeEnemyAI===true,nativeEnemyPrepare:cfg.nativeEnemyPrepare===true,nativeEnemyWidths:Object.fromEntries(Object.entries(enemyArt.art||{}).map(([k,v])=>[k,v.w])),canEscape:cfg.canEscape,allowSpectacle:cfg.allowSpectacle,nativeAllFled:cfg.nativeAllFled===true,nativeDrops:cfg.nativeDrops,dropRng:cfg.dropRng,allowBattleReturn:cfg.allowBattleReturn,onFinish:out=>cfg.onFinish?.({...out,encounter:e.id})});
  const spellModule=!cfg.createModel&&typeof cfg.rules?.spells?.list==='function'&&typeof cfg.rules.spells.validate==='function'&&typeof cfg.rules.spells.cast==='function'?cfg.rules.spells:null;
  const spellCommand=cfg.createModel?cfg.spellCommand:spellModule&&(cfg.spellCommand??(({actor,state})=>spellModule.list(actor,state?.turn)));
@@ -204,7 +206,7 @@ function create(cfg={}){
   [(p.find(a=>a.hp>0)?.name||p[0]?.name||'')+'は　たからばこを','あけた！'],
   ['なんと　'+drop.item+'を','みつけた！', ...(drop.location==='bag'?['ふくろに　いれた。']:drop.location==='full'?['もちきれなかった。']:[])]
  ];
- const rewardCopy=(ledger)=>{const living=ledger.rows.filter(v=>v.alive);return [living.length>1?'それぞれ':(living[0]?.name||ledger.rows[0]?.name||'')+'は',
+ const rewardCopy=(ledger)=>{const living=ledger.rows.filter(v=>v.alive);if(ledger.perMember>=100000)return [(living.length>1?'それぞれ':(living[0]?.name||ledger.rows[0]?.name||'')+'は')+'　'+japaneseDigits(ledger.perMember)+'ポイントの','けいけんちを　かくとく！',...(ledger.drop&&phase!=='result'?[]:[japaneseDigits(ledger.gainGold)+'ゴールドを　てにいれた！'])];return [living.length>1?'それぞれ':(living[0]?.name||ledger.rows[0]?.name||'')+'は',
   japaneseDigits(ledger.perMember)+'ポイントの　けいけんちをかくとく！',...(ledger.drop&&phase!=='result'?[]:[japaneseDigits(ledger.gainGold)+'ゴールドを　てにいれた！'])];};
  const growthWait=()=>ledgerCache?.growth?.[growthIndex]?.head?levelMusicFrames:16;
  const mpCostView=s=>{
@@ -635,7 +637,7 @@ function create(cfg={}){
    const previousAge=age;age+=frames;noSpellMp=Math.max(0,noSpellMp-frames);
    if(phase==='action'&&box?.impactCue&&previousAge<box.hold&&age>=box.hold)announce(box.impactCue);
    if(phase==='action'&&box?.timedCue&&previousAge<box.timedCueAt&&age>=box.timedCueAt)announce(box.timedCue);
-   if(phase==='appearance'&&age>=112)choose();
+   if(phase==='appearance'&&age>=(aff?180:112))choose();
    if(phase==='action'&&age>=box.frames)advance();
    if(phase==='rewardText'&&age>=16){if(ledgerFor(model.state())?.growth?.length)phase='growthPrompt';else afterGrowth();age=0;}
    return state();
@@ -744,7 +746,7 @@ function create(cfg={}){
      }
      else {
        const art=summonPortrait(u);
-       if(art?.rows)for(let j=0;j<art.h;j++)for(let i=0;i<art.w;i++){
+       if(art?.rows)for(let j=0;j<art.rows.length;j++)for(let i=0;i<art.w;i++){
          const n=parseInt(art.rows[j][i],16);
          if(n&&art.pal[n]){paint.fillStyle=art.pal[n];paint.fillRect(x+i,y+j,1,1);}
        }
@@ -859,7 +861,7 @@ function create(cfg={}){
      }
    }else{
      win(32,144,192,80);
-     let rows=phase==='appearance'?e.groups.map(gr=>gr.name+'が　あらわれた！'):phase==='no-usable-item'?['つかえる　どうぐが　ない。']:phase==='not-yet'?['どうぐは　この　たたかいでは','まだ　つかえません。']:box?.lines??[];
+     let rows=phase==='appearance'&&aff&&age>=112?[aff.matched?'ときの　えにしが　かがやく！':'まものの　まもりが　つよまった！']:phase==='appearance'?e.groups.map(gr=>gr.name+'が　あらわれた！'):phase==='no-usable-item'?['つかえる　どうぐが　ない。']:phase==='not-yet'?['どうぐは　この　たたかいでは','まだ　つかえません。']:box?.lines??[];
      if(hasReward()){
        if(v.modelPhase==='victory'){
         const ledger=v.rewardLedger;
@@ -874,11 +876,11 @@ function create(cfg={}){
      const rowsShown=box?.attackTextAt!==undefined?age<box.attackTextAt?0:age<box.damageTextAt?1:3:preHit?1:3;
      (box?.spellFx==='cast'&&age<(box.castTextAt??18)?[]:rows.slice(0,rowsShown)).forEach((str,i)=>f(str,40,160+i*16));
      if(phase==='result'&&v.rewardLedger){
-       const q=v.rewardLedger,rows=q.rows,y=80;
-       const digitsAt=(v,y)=>{const n=japaneseDigits(v);f(n,176-Array.from(n).length*8,y);};
-       win(64,y,128,32+16*rows.length);
+       const q=v.rewardLedger,rows=q.rows,y=80,wide=rows.some(r=>r.experience>=10000000);
+       const digitsAt=(v,y)=>{const n=japaneseDigits(v);f(n,(wide?208:176)-Array.from(n).length*8,y);};
+       win(wide?48:64,y,wide?176:128,32+16*rows.length);
        f('G：',104,y+16);digitsAt(q.gold,y+16);
-       rows.forEach((r,i)=>{const yy=y+32+16*i;f((r.name||who(r.id))+'：',80,yy);digitsAt(r.experience,yy);});
+       rows.forEach((r,i)=>{const yy=y+32+16*i;f((r.name||who(r.id))+'：',wide?64:80,yy);digitsAt(r.experience,yy);});
      }
      const pulseAge=box?.paletteWave?age-47:age,duration=box?.paletteWave?8:17;
      if(!reduced&&(box?.paletteFlash||box?.paletteWave)&&pulseAge>=0&&pulseAge<duration){

@@ -128,17 +128,17 @@ function create(cfg={}){
      let ok;
      try{ok=cfg.onSave?.(snapshot(),{source:'registration'});}catch{ok=false;}
      if(ok===false||ok?.then)return bye();
-     return currentRoster().length>=capacity?full():enterName();
+     return (g.DQ3Allstars?.ordinaryCount(currentRoster())??currentRoster().length)>=capacity?full():enterName();
    },bye);
  }
  function full(){
    return ask('full',589,()=>select('delete-list',591,
-     currentRoster().map(c=>({id:c.id,label:c.name,character:c})),remove,()=>say(590,bye),windows('dialogue','roster')),()=>say(590,bye));
+     currentRoster().filter(c=>!g.DQ3Allstars?.isMember(c.id)).map(c=>({id:c.id,label:c.name,character:c})),remove,()=>say(590,bye),windows('dialogue','roster')),()=>say(590,bye));
  }
  function remove(id){
    const c=currentRoster().find(v=>v.id===id);
    if(!c)return bye();
-   if(c.job==='hero'||activeBlocked(id))return say(663,bye);
+   if(c.job==='hero'||g.DQ3Allstars?.isMember(id)||activeBlocked(id))return say(663,bye);
    if(c.equipment?.length||c.items?.length||c.inventory?.length)return say(639,bye);
    return ask('delete-confirm',592,()=>{
      let ok;

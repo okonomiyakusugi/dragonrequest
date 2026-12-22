@@ -94,7 +94,7 @@ function createModel({party,groups,rng=Math.random,rules={},fighterSkills=false,
   ...(Array.isArray(a.spells)?{spells:a.spells.slice()}:{})});
  const heroes=party.map(a=>{
    if(!a?.id||typeof a.name!=='string'||!a.name)throw TypeError('Battle actor id/name required');
-   const maxHp=clamp(a.maxHp??a.hp,1,999);
+   const maxHp=clamp(a.maxHp??a.hp,1,a.thirdWorldUnlocked===true?9999:999);
    return {...copy(a),side:'party',maxHp,hp:clamp(a.hp,0,maxHp),mp:clamp(a.mp,0,999),confusion:0};
  });
  if(!heroes.some(a=>a.hp>0)||new Set(heroes.map(a=>a.id)).size!==heroes.length)throw TypeError('Unique actors and a living party required');
@@ -226,7 +226,7 @@ function createModel({party,groups,rng=Math.random,rules={},fighterSkills=false,
    attempts++;add('escape-attempt',{actor:flee.id,attempts});add('escape-blocked',{actor:flee.id,allowed:false});
    foeTurn(new Set());
   }else{
-   const order=[...current,foe].map((a,i)=>[a,rules.initiative?.(a,roll())??((g.DQ3_NATIVE_RULES?.nativeInitiative(Math.min(255,Math.max(0,a.agility|0)),Math.floor(roll()*256))??(a.agility+randint(0,7)))),i,(special?.prioritizes(by.get(a.id))||0)+(fighterSkills&&by.get(a.id)?.type==='skill'?(skills?.skillPriority?.(by.get(a.id).skill)||0):0)]).sort((a,b)=>b[3]-a[3]||b[1]-a[1]||a[2]-b[2]);
+   const order=[...current,foe].map((a,i)=>[a,rules.initiative?.(a,roll())??((g.DQ3_NATIVE_RULES?.nativeInitiative(Math.min(a.thirdWorldUnlocked===true?999:255,Math.max(0,a.agility|0)),Math.floor(roll()*256))??(a.agility+randint(0,7)))),i,(special?.prioritizes(by.get(a.id))||0)+(fighterSkills&&by.get(a.id)?.type==='skill'?(skills?.skillPriority?.(by.get(a.id).skill)||0):0)]).sort((a,b)=>b[3]-a[3]||b[1]-a[1]||a[2]-b[2]);
    for(const [a] of order){
     if(!a.hp||!foe.hp||!living().length||special?.immune(a,turn)||special&&!special.canAct(a,[...heroes,foe],turn))continue;
     if(by.get(a.id)?.type==='linkWait')continue;

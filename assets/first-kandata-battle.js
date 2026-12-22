@@ -41,7 +41,7 @@ function create(cfg={}){
    },
    targetIndex:(count,r,actor,rng)=>actor.side!=='enemy'?Math.floor(r*count):actor.id.startsWith('kandar:')
     ?n.kandarTargetIndex(count,Math.floor(r*256),rng):n.nativeTargetIndex(count,Math.floor(r*256)),
-   initiative:({agility},r)=>n.nativeInitiative(Math.min(255,agility),Math.floor(r*256)),
+   initiative:({agility,thirdWorldUnlocked},r)=>n.nativeInitiative(Math.min(thirdWorldUnlocked===true?999:255,agility),Math.floor(r*256)),
    ...cfg.rules
   }})
  });

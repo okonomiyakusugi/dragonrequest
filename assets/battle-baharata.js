@@ -63,7 +63,7 @@ function create(cfg={}){
         playerHitGate:g.DQ3_NATIVE_RULES.baharataPlayerHitGate,
         playerCritical:(a,_d,rng)=>g.DQ3_NATIVE_RULES.nativePlayerCritical(a,rng)
        }:{}),
-       initiative:({agility},r)=>g.DQ3_NATIVE_RULES.nativeInitiative(Math.min(255,agility),Math.floor(r*256)),
+       initiative:({agility,thirdWorldUnlocked},r)=>g.DQ3_NATIVE_RULES.nativeInitiative(Math.min(thirdWorldUnlocked===true?999:255,agility),Math.floor(r*256)),
        regenerate:({foe},r)=>foe.regeneration===2?g.DQ3_NATIVE_RULES.kandarRegeneration(Math.floor(r*256)):0,
        ...cfg.rules,
        ...(cfg.rules?.spells&&g.DQ3StatusTactics?{

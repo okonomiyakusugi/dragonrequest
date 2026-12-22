@@ -13,8 +13,10 @@
   const X = [48,64,80,96,112,136,152,168,184,200];
   const CELLS = KANA.flatMap((r,y)=>r.flatMap((label,x)=>label?
     [{label,x,y,span:y===5&&x>=6?2:1}]:[]));
-  const NUM = '０１２３';
-  const COMMANDS = [['resume','ぼうけんをする'],['new','ぼうけんのしょをつくる'],['copy','ぼうけんのしょをうつす'],['debug','デバッグ']];
+  const NUM = '０１２３４５６７';
+  // Same seven-dot star as the mastery/growth status pages.
+  const STAR=['0001000','0001000','1111111','0111110','0011100','0110110','0100010'];
+  const COMMANDS = [['resume','ぼうけんをする'],['new','ぼうけんのしょをつくる'],['copy','ぼうけんのしょをうつす'],['newPlus','つぎのぼうけんへ'],['debug','デバッグ']];
   const ACTIVE = new Set(['a','b','up','right','down','left']);
 
   function create(canvas, cfg={}) {
@@ -29,7 +31,7 @@
       let data=[];try{data=cfg.books?.()||[];}catch{}
       return [1,2,3].flatMap(slot=>{
         const n=data.find?.(b=>b?.slot===slot);if(!n)return [];
-        return [{slot,status:n.status||n.state,name:typeof n.name==='string'?Array.from(n.name).slice(0,4).join(''):''}];
+        return [{slot,status:n.status||n.state,nextCycle:n.nextCycle===true,rank:Number.isInteger(n.rank)&&n.rank>=1&&n.rank<=7?n.rank:0,name:typeof n.name==='string'?Array.from(n.name).slice(0,4).join(''):''}];
       });
     };
     const text=(str,x,y)=>{
@@ -53,14 +55,23 @@
       cursorAt(56,80+top*16);
     }
     function slotScreen(){
-      const named=kind==='resume'||kind==='copy';
-      const x=named?80:112, y=named?96:128, w=named?144:96;
+      const named=kind==='resume'||kind==='copy'||kind==='newPlus';
+      const ranked=named&&options.some(b=>b.rank>0);
+      const x=named?(ranked?56:80):112, y=named?96:128, w=named?(ranked?168:144):96;
       win(x,y,w,16+16*Math.max(options.length,1));
-      options.forEach((b,i)=>text('ぼうけんのしょ　'+NUM[b.slot]+(named?'：'+(b.name||'ああああ'):''),x+16,y+16+i*16));
+      options.forEach((b,i)=>{
+        const rowY=y+16+i*16;
+        text('ぼうけんのしょ　'+NUM[b.slot]+(named?'：'+(b.name||'ああああ'):''),x+16,rowY);
+        if(ranked&&b.rank){
+          const sx=x+w-32;ctx.fillStyle='#fff';
+          STAR.forEach((row,j)=>Array.from(row).forEach((v,k)=>{if(v==='1')ctx.fillRect(sx+k,rowY+j,1,1);}));
+          text(NUM[b.rank],sx+8,rowY);
+        }
+      });
       if(options.length)cursorAt(x+8,y+16+choice*16);
     }
     function copyScreen(){
-      win(112,128,96,16+16*copySlots.length);
+      win(112,128,96,16+16*copySlots.length,kind==='newPlus'?'つぎのしょ':undefined);
       copySlots.forEach((b,i)=>text('ぼうけんのしょ　'+NUM[b.slot],128,144+i*16));
       if(copySlots.length)cursorAt(120,144+copyCursor*16);
     }
@@ -98,11 +109,11 @@
     }
     function refresh(){
       rows=acquireRows();
-      commands=COMMANDS.filter(([key])=>key==='debug'? !active()&&typeof cfg.onDebug==='function' : key==='copy'
+      commands=COMMANDS.filter(([key])=>key==='newPlus'? !active()&&rows.some(b=>b.status==='empty')&&rows.some(b=>b.nextCycle) : key==='debug'? !active()&&typeof cfg.onDebug==='function' : key==='copy'
         ? !active()&&typeof cfg.prepareCopy==='function'&&rows.some(b=>b.status==='empty')&&rows.some(b=>b.status==='ready')
         : rows.some(b=>b.status===(key==='new'?'empty':'ready')));
       top=Math.min(top,Math.max(commands.length-1,0));
-      if(kind){options=rows.filter(b=>b.status===(kind==='new'?'empty':'ready'));choice=Math.min(choice,Math.max(options.length-1,0));}
+      if(kind){options=rows.filter(b=>kind==='newPlus'?b.status==='ready'&&b.nextCycle:b.status===(kind==='new'?'empty':'ready'));choice=Math.min(choice,Math.max(options.length-1,0));}
     }
     function open(){
       resetCopy();top=choice=cell=0;chars=[];edit=0;error='';refresh();draw();
@@ -177,8 +188,9 @@
           if(kind!=='copy')cfg.onConfirm?.();
           picked=options[choice];
           if(kind==='new'){chars=[];edit=0;cell=0;phase='name';}
-          else if(kind==='copy'){
-            copyCommit=cfg.prepareCopy(picked.slot);
+          else if(kind==='copy'||kind==='newPlus'){
+            if(kind==='newPlus'){const src=picked.slot;copyCommit=to=>cfg.select?.(to,'newPlus',undefined,src)===true;}
+            else copyCommit=cfg.prepareCopy(picked.slot);
             copySlots=rows.filter(b=>b.status==='empty');copyCursor=0;
             if(copyCommit&&copySlots.length)phase='copyTo';
             else {resetCopy();error='うつせませんでした';}
@@ -189,7 +201,8 @@
         else if(dy&&copyCursor+dy>=0&&copyCursor+dy<copySlots.length)copyCursor+=dy;
         else if(key==='a'){
           const ok=copyCommit?.(copySlots[copyCursor]?.slot)===true;
-          resetCopy();if(!ok)error='うつせませんでした';
+          if(ok&&kind==='newPlus'){close();return true;}
+          resetCopy();if(!ok)error='つかえませんでした';
         }
       }else if(phase==='name'){
         if(key==='a'){if(CELLS[cell].label!=='おわり'||edit>0)cfg.onConfirm?.();enterKana();}

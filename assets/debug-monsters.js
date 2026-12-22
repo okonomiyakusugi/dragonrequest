@@ -19,7 +19,14 @@ function measuredArt(){
    }).join(''));
    r={...r,rows};
   }
-  if(!out.has(id)&&Number.isInteger(id)&&id>=0&&id<COUNT&&Array.isArray(r?.rows)&&r.rows.length&&Number.isInteger(r.w)&&r.w>0&&Array.isArray(r.pal))out.set(id,r);
+  if(!out.has(id)&&Number.isInteger(id)&&id>=0&&id<COUNT&&Array.isArray(r?.rows)&&r.rows.length&&Number.isInteger(r.w)&&r.w>0&&Array.isArray(r.pal)){
+   // Arena records store row strings but historically omit height. Normalize
+   // all sources before the native field allocator or called-enemy renderer
+   // consumes them, while keeping their original pixels and baseline.
+   const h=r.rows.length;
+   if(!r.rows.every(row=>typeof row==='string'&&row.length===r.w))return;
+   out.set(id,{...r,h,baseY:Number.isFinite(r.baseY)?r.baseY:136-h});
+  }
  };
  for(const lib of [g.DQ3NajimiObserved,g.DQ3NoanielsDungeonObserved,g.DQ3UpperDungeonObserved]){
   for(const key of lib?.certifiedKeys||[]){

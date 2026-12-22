@@ -56,7 +56,7 @@ function decide(e={}){
  const visit=state(e.visit),roster=e.roster,party=e.party;
  if(!accessible(e)||visit.spent||!Array.isArray(roster)||!Array.isArray(party)||!e.current||e.token!==e.current.id||e.current.serial!==visit.serial||e.current.id!=='luida-traveler-'+visit.serial||e.current.record?.id!==e.token)return {ok:false,reason:'unavailable'};
  if(e.yes!==true)return {ok:false,reason:'declined'};
- if(roster.length>=MAX_ROSTER)return {ok:false,reason:'full'};
+ if((g.DQ3Allstars?.ordinaryCount(roster)??roster.length)>=MAX_ROSTER)return {ok:false,reason:'full'};
  if(roster.some(a=>a.id===e.token||a.name===e.current.record.name)||e.hero?.name===e.current.record.name)return {ok:false,reason:'duplicate'};
  return {ok:true,visit:{serial:visit.serial,spent:true},roster:[...roster,clone(e.current.record)],party:party.slice(),removeActor:true};
 }

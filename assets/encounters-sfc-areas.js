@@ -141,8 +141,8 @@
    if(span>248)return null;
    let x=Math.floor((256-span)/2);const art={},positions={},groups=[];
    rows.forEach(({id,count},i)=>{
-     const f=catalog[id],sprite=sprites[i],key='fc-enemy-'+id+'-'+i,y=sprite.baseY??136-sprite.h;
-     art[key]={...sprite,baseY:y};
+     const f=catalog[id],sprite=sprites[i],key='fc-enemy-'+id+'-'+i,h=sprite.rows.length,y=sprite.baseY??136-h;
+     art[key]={...sprite,h,baseY:y};
      const members=Array.from({length:count},(_,j)=>{
        const mid=key+':'+j;positions[mid]=[x,y];x+=sprite.w+8;
        return {id:mid,nativeId:id,maxHp:f.maxHP,hp:f.maxHP,mp:f.mp,maxMp:f.mp};

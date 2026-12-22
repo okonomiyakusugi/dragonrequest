@@ -143,9 +143,10 @@ function resists(v,element,rng){
  return Number.isInteger(n)&&n>0&&roll(rng)>=[1,.70,.30,0][Math.min(3,n)];
 }
 function baseOf(u,k){const initial='battleBase'+k[0].toUpperCase()+k.slice(1);if(!Number.isFinite(u[initial]))u[initial]=Number(u[k])||0;return u[initial];}
-const cap=v=>Math.max(0,Math.min(999,Math.floor(v)));
+const statLimit=(u,k)=>u.thirdWorldUnlocked===true&&(k==='attack'||k==='defense')?1999:999;
+const cap=(v,max=999)=>Math.max(0,Math.min(max,Math.floor(v)));
 function changeStat(u,k,v){
- const prev=Number(u[k])||0;u[k]=cap(v);
+ const prev=Number(u[k])||0;u[k]=cap(v,statLimit(u,k));
  return u[k]-prev;
 }
 function cast(input={}){
@@ -204,7 +205,7 @@ function cast(input={}){
    const span=args.enemyPower;
    const power=caster.side==='enemy'&&Array.isArray(span)&&span.length===2&&span.every(Number.isInteger)&&span[0]>=0&&span[1]>=span[0]&&span[1]<=999?{min:span[0],max:span[1]}:s;
    const raw=eff==='allMpDamage'?s.mp*2:amount(power,rng);
-   const rolled=!fromItem&&eff!=='allMpDamage'?(globalThis.DQ3JobMastery?.boosted(caster,'magic',raw)??raw):raw;
+   const rolled=!fromItem&&eff!=='allMpDamage'?Math.floor((globalThis.DQ3JobMastery?.boosted(caster,'magic',raw)??raw)*(globalThis.DQ3MedalCombat?.has(caster,'オーロラのつえ')?1.5:1)):raw;
    const powered=eff!=='allMpDamage'&&(caster.battleMagicBoostUntil??0)>=(args.round??1)?rolled*2:rolled;
    const turn=args.round??1,fieldBonus=(s.element==='fire'&&(u.battleFireLink?.until??0)>=turn||(u.battleElementField?.until??0)>=turn&&u.battleElementField.elements.includes(s.element))?1.25:1;
    const base=eff==='singlePierceDamage'?Math.max(0,Math.floor(support?.spellDamage(caster,powered,turn)??powered)):mitigateMagic(u,(eff==='allMpDamage'?powered:(support?.spellDamage(caster,powered,turn)??powered))*fieldBonus,turn,globalThis.DQ3MedalCombat?.spellElement(s.id,s.element));
@@ -254,22 +255,23 @@ function cast(input={}){
   if(eff==='defenseUp'){
    stat='defense';const base=baseOf(u,stat),now=Number(u[stat])||0,polka=u.battlePolkaDefense;
    const before=now-(polka?.gain??0);
-   const raised=cap(args.nativeSupport?Math.min(999,before+Math.floor(base*s.min/100)):Math.min(base*3,before+base*s.min/100));
+   const limit=statLimit(u,stat);
+   const raised=cap(args.nativeSupport?Math.min(limit,before+Math.floor(base*s.min/100)):Math.min(base*3,before+base*s.min/100),limit);
    if(polka)polka.gain=Math.max(0,now-raised);
    delta=changeStat(u,stat,polka?Math.max(now,raised):raised);
   }else if(eff.startsWith('defenseDown')){
    stat='defense';const base=baseOf(u,stat),now=Number(u[stat])||0;
-   const changed=cap(now-Math.floor((s.id==='rukanan'?now:base)*s.min/100)),polka=u.battlePolkaDefense;
+   const changed=cap(now-Math.floor((s.id==='rukanan'?now:base)*s.min/100),statLimit(u,stat)),polka=u.battlePolkaDefense;
    if(polka){
     const baseline=now-polka.gain;
-    const without=cap(baseline-Math.floor((s.id==='rukanan'?baseline:base)*s.min/100));
+    const without=cap(baseline-Math.floor((s.id==='rukanan'?baseline:base)*s.min/100),statLimit(u,stat));
     polka.gain=Math.max(0,changed-without);
    }
    delta=changeStat(u,stat,changed);
   }else if(eff==='agilityUp'||eff==='attackUp'){
    stat=eff==='agilityUp'?'agility':'attack';const base=baseOf(u,stat);
    if(stat==='attack')delete u.battleHeroDance; // Baikiruto replaces the dance.
-   delta=changeStat(u,stat,eff==='agilityUp'?Math.min(255,(Number(u[stat])||0)+base):base*2);
+   delta=changeStat(u,stat,eff==='agilityUp'?Math.min(u.thirdWorldUnlocked===true?999:255,(Number(u[stat])||0)+base):base*2);
   }else if(eff==='celestialGuard'){
    const turn=args.round??1;
    u.battleCelestialWardUntil=Math.max(turn+3,u.battleCelestialWardUntil??0);

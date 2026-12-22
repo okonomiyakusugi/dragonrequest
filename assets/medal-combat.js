@@ -66,6 +66,7 @@ function damageFactor(target,kind,element,gear=true){
   if(thermal&&has(target,'ドラゴンローブ')){numerator*=2;denominator*=3;}
   if((thermal||majorSpell)&&has(target,'めがみのたて')){numerator*=3;denominator*=4;}
   if((thermal||majorSpell&&element!=='blast')&&has(target,'そうてんのトーガ')){numerator*=3;denominator*=4;}
+  if((kind==='spell'&&elementFamily(element)||kind==='breath')&&(has(target,'ウロボロスのたて')||has(target,'むきゅうのたて')))denominator*=2;
   const family=elementFamily(element);
   if((thermal||kind==='spell')&&(family==='fire'&&has(target,'ほのおのゆびわ')||family==='ice'&&has(target,'こおりのゆびわ'))){numerator*=3;denominator*=4;}
   return [numerator,denominator];
@@ -85,6 +86,7 @@ function statusRate(target,raw,gear=true){
  if(kind==='sacrifice'&&has(target,'せいなるまもり'))return 100;
  if(kind==='death')return has(target,'せいなるまもり')?100:raw==='zaki'&&has(target,'てんしのローブ')?100-(100-career)*.5:career;
  const rates=[];
+ if(['poison','sleep','paralysis','confuse','blind','seal'].includes(kind)&&has(target,'ゆうしゃのうでわ'))rates.push(50);
  if(['poison','sleep','paralysis'].includes(kind)&&has(target,'そうてんのトーガ'))rates.push(30);
  if(kind==='sleep'&&has(target,'めざましリング'))rates.push(50);
  if(['confuse','seal'].includes(kind)&&has(target,'まよけのすず'))rates.push(50);
@@ -108,12 +110,17 @@ function resistancePages(target){
 function physical(actor,target,damage,rng=Math.random,critical=false){
   if(damage<=0)return damage;
   switch(weapon(actor)){
+    case 'ゆうしゃのつるぎ':case 'ハイパーノヴァ':return Math.floor(damage*([1,.8,.45,0][g.DQ3BattleResistance?.grade(target,'lightning')??target.resistances?.lightning??0]??1));
     case 'ドラゴンテイル':case 'ドラゴンクロウ':return isDragon(target)?Math.min(65535,Math.floor(damage*13/10)):damage;
     case 'ドラゴンキラー':return !critical&&isDragon(target)?damage+16+Math.floor(rng()*17):damage;
     case 'ゾンビキラー':return !critical&&banishable(target,rng)?damage+16+Math.floor(rng()*17):damage;
     case 'ほのおのブーメラン':return reduce(target,Math.floor(damage*fireScale(target)),'elemental-weapon','fire');
     default:return damage;
   }
+}
+function weaponDebuff(actor,target,rng){
+ if(!['ぎんがのつるぎ','てんがいのつるぎ','ゴッドアックス'].includes(weapon(actor))||target.side!=='enemy'||!target.hp||rng()>=.5||g.DQ3BattleResistance?.resists(target,'defenseDown',rng))return 0;
+ const before=target.defense;target.battleBaseDefense??=before;target.defense=Math.max(0,before-Math.max(1,Math.floor(before*.25)));return before-target.defense;
 }
 const evade=(target,rng)=>normal(target)&&(has(target,'やみのころも')?rng()<.25:(has(target,'しのびのふく')||has(target,'みかわしのふく'))&&rng()<.125);
 const protects=(target,kind,rng)=>{const rate=statusRate(target,kind);return rate===100||rate>0&&rng()<rate/100;};
@@ -155,6 +162,6 @@ function bossShieldEcho(target,damage,party,rng,emit){
  if(!hit.hp){hit.condition='dead';emit('knockout',{actor:hit.id});}
 }
 const spellElement=(id,element)=>/^io(?:ra|nazun|grande)?$/.test(id)?'blast':element;
-const api=Object.freeze({equipment,has,weapon,boss,banishable,assassination,mpCost,protectDeath,curseStops,bossAttack,bossShield,bossShieldEcho,isDragon,physical,evade,protects,reduce,spellElement,masteredMetal,resistancePages,damageFactor,statusRate});
+const api=Object.freeze({equipment,has,weapon,boss,banishable,assassination,mpCost,protectDeath,curseStops,bossAttack,bossShield,bossShieldEcho,isDragon,physical,weaponDebuff,evade,protects,reduce,spellElement,masteredMetal,resistancePages,damageFactor,statusRate});
 g.DQ3MedalCombat=api;if(typeof module!=='undefined')module.exports=api;
 })(globalThis);

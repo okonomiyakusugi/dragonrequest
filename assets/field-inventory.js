@@ -10,6 +10,13 @@ const liquidShield=Object.freeze([2,60,255]);
 const table=()=>g.DQ3NativeGearData||equipmentTable;
 // Medal prizes that have no FC record. Original equipment retains its FC data.
 const medalGear=Object.freeze({
+ 'そうせいのよろい':[1,650,511],'むきゅうのたて':[2,550,511],'てんめいのかぶと':[3,450,511],'てんがいのつるぎ':[0,500,511],
+ 'ルビスのしんけん':[0,550,255],'ゆめみのしんけん':[0,500,255],'ほしのかけら':[4,0,511],
+ 'ゆうしゃのつるぎ':[0,500,511],'ひかりのたいけん':[0,600,511],'ぎんがのつるぎ':[0,450,511],
+ 'オーロラのつえ':[0,280,511],'さいしゅうおうぎ':[0,350,511],'ハイパーノヴァ':[0,380,511],
+ 'ゴッドアックス':[0,480,511],'じごくのまそう':[0,470,511],
+ 'しんわのよろい':[1,600,511],'ウロボロスのたて':[2,500,511],'しんぱんのかぶと':[3,400,511],'ぎんがのうでわ':[4,0,511],'ゆうしゃのうでわ':[4,250,511],
+ 'ムーのけん':[0,140,511],'ムーのしんけん':[0,320,511],'ムーのたて':[2,72,511],'しんムーのたて':[2,145,511],
  'ルビスのけん':[0,160,255],'ルビスのけん＋':[0,206,255],'ゆめみのけん':[0,220,255],'おうごんのティアラ':[3,50,255],'ごうけつのうでわ':[4,0,255],
  'はかいのてっきゅう':[0,135,33],'ルビーのうでわ':[4,0,255],'しあわせのくつ':[4,0,255],
  'かわのドレス':[1,16,255],'ガーターベルト':[4,4,255],
@@ -49,11 +56,14 @@ const remakeGear=Object.freeze({
  'まじゅうのツメ':[0,95,320],'やみのころも':[1,78,448]
 });
 const medalBonuses=Object.freeze({
+ 'ぎんがのうでわ':{attack:400},'ゆうしゃのうでわ':{attack:450},
  'ごうけつのうでわ':{attack:15},'ルビーのうでわ':{defense:3},'しあわせのくつ':{luck:50},'いのちのゆびわ':{vitality:25},'めがみのゆびわ':{intelligence:33},'ちからのゆびわ':{attack:9},'インテリめがね':{intelligence:15},
  'はやてのリング':{agility:22},'にげにげリング':{agility:7},'うさぎのしっぽ':{luck:8},'パワーベルト':{attack:13},
  'はやてのベスト':{agility:30},'しっぷうのバンダナ':{agility:36}
 });
 const medalWeaponScopes=Object.freeze({
+ 'ゆめみのしんけん':'all',
+ 'ハイパーノヴァ':'all',
  'ゆめみのけん':'all','はかいのてっきゅう':'all','とげのむち':'group','ブーメラン':'all','やいばのブーメラン':'all','ほのおのブーメラン':'all',
  'モーニングスター':'group','チェーンクロス':'group','はがねのむち':'group','ドラゴンテイル':'group','バスターウィップ':'group','グリンガムのむち':'group'
 });
@@ -73,7 +83,7 @@ function iteminfo(item){
  if(Object.hasOwn(remakeGear,item))return remakeGear[item];
  return Object.hasOwn(source,item)?source[item]:Object.hasOwn(source,key)?source[key]:Object.hasOwn(medalGear,item)?medalGear[item]:null;
 }
-const neverDiscard=new Set(['ルビスのけん','ルビスのけん＋','ゆめみのけん','ゆめのしずく','とうぞくのカギ','まほうのカギ','さいごのカギ','とうぞくのかぎ','まほうのかぎ','さいごのかぎ','まほうのたま','おうのてがみ','くろこしょう','ドラゴンのさとり','はぐれのさとり','てんくうのさとり']);
+const neverDiscard=new Set(['ルビスのしんけん','ゆめみのしんけん','ときのすいしょう','ルビスのけん','ルビスのけん＋','ゆめみのけん','ゆめのしずく','とうぞくのカギ','まほうのカギ','さいごのカギ','とうぞくのかぎ','まほうのかぎ','さいごのかぎ','まほうのたま','おうのてがみ','くろこしょう','ドラゴンのさとり','はぐれのさとり','てんくうのさとり']);
 const gearJob=job=>{
  const native=g.DQ3JobMastery?.gear(job)||job;
  return native==='thief'||native==='monster-wrangler'?'merchant':native;
@@ -82,6 +92,11 @@ const useTargets=new Set(['やくそう','どくけしそう','せかいじゅ�
 const isBook=item=>!!g.DQ3GrowthBooks?.lookup(item);
 const bagTargets=item=>item==='まほうのせいすい'||useTargets.has(item)||!!g.DQ3FieldStatItems?.lookup(item)||isBook(item);
 const gearEffects=Object.freeze({
+ 'そうせいのよろい':'まいターン　ＨＰかいふく','むきゅうのたて':'じゅもん・いき　５０％へる','てんがいのつるぎ':'しゅびはんぶん　むし・ダウン',
+ 'ルビスのしんけん':'てきの　よいこうかを　けす','ゆめみのしんけん':'ぜんたいこうげき・ＨＰかいふく','ほしのかけら':'せんとうで　メダパニ',
+ 'ゆうしゃのつるぎ':'いなずまの　ちから','ひかりのたいけん':'りょうてもち　たてふか','ぎんがのつるぎ':'しゅびりょくを　さげる','ゴッドアックス':'しゅびりょくを　さげる',
+ 'オーロラのつえ':'じゅもんのいりょくアップ','さいしゅうおうぎ':'かいしんが　でやすい','ハイパーノヴァ':'ぜんたい　いなずまこうげき','じごくのまそう':'しゅびりょくを　むしする',
+ 'しんわのよろい':'まいターン　ＨＰかいふく','ウロボロスのたて':'じゅもん・いきを　５０％けいげん','ぎんがのうでわ':'こうげきカ　＋４００','ゆうしゃのうでわ':'こうげき＋４５０　しゅび＋２５０',
  'はやぶさのけん':'２かい　こうげき','どくばり':'１ダメージか　いちげき',
  'まじんのオノ':'かいしんやミスが　でやすい','はかいのつるぎ':'のろいで　うごけないことも',
  'りりょくのつえ':'こうげきで　ＭＰをつかう','ドラゴンキラー':'りゅうに　つよい',
@@ -107,7 +122,7 @@ function equipmentBonuses(equipment=[],job){
  const used=new Set();
  for(const item of equipment||[]){
   const row=iteminfo(item);
-  if(!row||used.has(row[0]))continue;
+  if(!row||used.has(row[0])||row[0]===2&&equipment.some(twoHanded))continue;
   used.add(row[0]);if(row[0]===0)attack+=job==='fighter'&&Number.isInteger(row[3])?row[3]:row[1];else defense+=row[1];
   const extra=medalBonuses[item];
   attack+=extra?.attack??0;defense+=extra?.defense??0;luck+=extra?.luck??0;agility+=extra?.agility??0;intelligence+=extra?.intelligence??0;vitality+=extra?.vitality??0;
@@ -131,6 +146,7 @@ function itemAllowed(item,row,job){
  return i>=0&&!!(row[2]&(1<<i));
 }
 const wearable=(item,row,a)=>itemAllowed(item,row,a.job)&&(!sexRestrictedGear.has(item)||a.sex==='female')&&(!maleRestrictedGear.has(item)||a.sex==='male');
+const twoHanded=item=>item==='ひかりのたいけん';
 function clean(p){
  const items=(p.items||[]).filter(v=>typeof v==='string').slice(0,capacity);
  const equipped=[];
@@ -142,7 +158,8 @@ function clean(p){
    if(i>=0)equipped.push(i);
   }
  }
- return {...p,items,equippedSlots:equipped,equipment:equipped.map(i=>items[i]),stats:p.stats?{...p.stats}:undefined};
+ const slots=equipped.some(i=>twoHanded(items[i]))?equipped.filter(i=>iteminfo(items[i])?.[0]!==2):equipped;
+ return {...p,items,equippedSlots:slots,equipment:slots.map(i=>items[i]),stats:p.stats?{...p.stats}:undefined};
 }
 function remove(from,index){const p=clean(from);p.items.splice(index,1);p.equippedSlots=p.equippedSlots.filter(i=>i!==index).map(i=>i>index?i-1:i);p.equipment=p.equippedSlots.map(i=>p.items[i]);return p;}
 function strongestHeld(p){
@@ -162,9 +179,10 @@ function strongestHeld(p){
  p.items.forEach((item,i)=>{
   const r=iteminfo(item);if(!valid(r)||lock.has(r[0])||bad.has(item)||!wearable(item,r,p))return;
   const n=r[0]===0&&job==='fighter'&&Number.isInteger(r[3])?r[3]:r[1],prior=best.get(r[0]);
-  if(n<0||(n===0&&!old.includes(i)))return;
+  if(n<0||(n===0&&!old.includes(i))||twoHanded(item)&&lock.has(2))return;
   if(!prior||n>prior.n||n===prior.n&&old.includes(i)&&!old.includes(prior.i))best.set(r[0],{n,i});
  });
+ if(twoHanded(p.items[best.get(0)?.i]))best.delete(2);
  for(const {i} of best.values())keep.add(i);
  const equippedSlots=[...old.filter(i=>keep.delete(i)),...keep];
  return equippedSlots.length===old.length&&equippedSlots.every((i,k)=>i===old[k])?p:{...p,equippedSlots,equipment:equippedSlots.map(i=>p.items[i])};
@@ -182,7 +200,7 @@ function create(cfg={}){
  const owner=()=>party[ownerIndex];
  const active=()=>owner()?.items[row]||null;
  const choices=()=>owner()?.items.map((item,slot)=>({item,slot,record:iteminfo(item)}))
-   .filter(v=>v.record?.[0]===category&&wearable(v.item,v.record,owner()))
+   .filter(v=>v.record?.[0]===category&&wearable(v.item,v.record,owner())&&!(category===2&&owner().equipment.some(twoHanded))&&!(twoHanded(v.item)&&owner().equippedSlots.some(i=>iteminfo(owner().items[i])?.[0]===2&&owner().cursed?.includes(owner().items[i]))))
    .concat({item:'なにももたない',slot:-1,record:null})||[{item:'なにももたない',slot:-1}];
  const slotAt=(a,i)=>a.equippedSlots.find(n=>iteminfo(a.items[n])?.[0]===i);
  const partChanges=i=>proposed&&slotAt(owner(),i)!==slotAt(proposed,i);
@@ -190,7 +208,8 @@ function create(cfg={}){
   const a=owner();if(!proposed||!a)return a;
   const part=i=>iteminfo(a.items[i])?.[0];
   const keep=new Set([...a.equippedSlots.filter(i=>!parts.has(part(i))),...proposed.equippedSlots.filter(i=>parts.has(part(i)))]);
-  const equippedSlots=[...a.equippedSlots.filter(i=>keep.delete(i)),...keep];
+  const selected=[...a.equippedSlots.filter(i=>keep.delete(i)),...keep];
+  const equippedSlots=clean({...a,equippedSlots:selected}).equippedSlots;
   return equippedSlots.length===a.equippedSlots.length&&equippedSlots.every((i,k)=>i===a.equippedSlots[k])?a:
    {...a,equippedSlots,equipment:equippedSlots.map(i=>a.items[i])};
  };
@@ -201,10 +220,10 @@ function create(cfg={}){
   for(const item of list)if(!categories[iteminfo(item)?.[0]])rows.push({category:'そのほか',item});
   return rows;
  };
- const status=(a=owner())=>{return a?{attack:Math.max(0,Number(a.stats?.str||0)+equipmentBonuses(a.equipment,a.job).attack),
-  defense:Math.floor(Number(a.stats?.agi||0)/2)+equipmentBonuses(a.equipment,a.job).defense}:null;};
+ const status=(a=owner())=>{const cap=a?.thirdWorldUnlocked===true?1999:Infinity;return a?{attack:Math.min(cap,Math.max(0,Number(a.stats?.str||0)+equipmentBonuses(a.equipment,a.job).attack)),
+  defense:Math.min(cap,Math.floor(Number(a.stats?.agi||0)/2)+equipmentBonuses(a.equipment,a.job).defense)}:null;};
  const cursedPrior=(a,cur)=>a.equippedSlots.find(i=>iteminfo(a.items[i])?.[0]===category&&i!==cur.slot&&a.cursed?.includes(a.items[i]));
- const candidateSlots=(a,cur)=>[...a.equippedSlots.filter(i=>iteminfo(a.items[i])?.[0]!==category),...(cur.slot>=0?[cur.slot]:[])];
+ const candidateSlots=(a,cur)=>[...a.equippedSlots.filter(i=>iteminfo(a.items[i])?.[0]!==category&&!(twoHanded(cur.item)&&iteminfo(a.items[i])?.[0]===2)),...(cur.slot>=0?[cur.slot]:[])];
  const preview=()=>{
   const a=owner(),cur=mode==='equip'?choices()[row]:null;
   return cfg.equipmentExtras===true&&a&&cur&&cursedPrior(a,cur)===undefined?status(clean({...a,equippedSlots:candidateSlots(a,cur)})):null;
@@ -482,12 +501,12 @@ function create(cfg={}){
    if(realMode==='equip'||realMode==='equipResult'){
     const z=status(),q=realMode==='equip'?preview():null;
     if(q&&z){
-     const n=v=>digits(v).padStart(3,'　');
-     box(16,16,128,48,'そうびご');
-     text('こうげきカ'+n(z.attack)+'→'+n(q.attack),24,32);
-     text('　しゅびカ'+n(z.defense)+'→'+n(q.defense),24,48);
-    }else{box(48,32,96,48);
-     if(z){text('こうげきカ：'+digits(z.attack).padStart(3,'　'),64,48);text('　しゅびカ：'+digits(z.defense).padStart(3,'　'),64,64);}
+     const wide=owner()?.thirdWorldUnlocked===true,n=v=>digits(v).padStart(wide?4:3,'　'),y=wide?184:16;
+     box(16,y,wide?144:128,48,'そうびご');
+     text('こうげきカ'+n(z.attack)+'→'+n(q.attack),24,y+16);
+     text('　しゅびカ'+n(z.defense)+'→'+n(q.defense),24,y+32);
+    }else{const wide=owner()?.thirdWorldUnlocked===true;box(48,32,wide?112:96,48);
+     if(z){text('こうげきカ：'+digits(z.attack).padStart(wide?4:3,'　'),64,48);text('　しゅびカ：'+digits(z.defense).padStart(wide?4:3,'　'),64,64);}
     }
     if(realMode==='equip')itemList(choices(),row,categories[category]);
    }
@@ -513,11 +532,13 @@ function shopPreview(item,party=[]){
   const eq=Array.isArray(a.equippedSlots)?clean(a).equipment:[...(a.equipment||[])];
   const identical=eq.includes(item), prior=bangle?undefined:eq.find(v=>iteminfo(v)?.[0]===row[0]);
   const eligible=bangle||wearable(item,row,a);
-  const locked=!identical&&!!prior&&(a.cursed||[]).includes(prior);
+  const locked=!identical&&((!!prior&&(a.cursed||[]).includes(prior))||twoHanded(item)&&eq.some(v=>iteminfo(v)?.[0]===2&&(a.cursed||[]).includes(v))||row?.[0]===2&&eq.some(twoHanded));
   const old=equipmentBonuses(eq,a.job), next=bangle?old:equipmentBonuses([...eq.filter(v=>iteminfo(v)?.[0]!==row[0]),item],a.job);
   const strength=a.stats?.str??a.str, agility=a.stats?.agi??a.agi;
-  const difference=bangle?identical?0:Number.isFinite(agility)?Math.floor(Math.min(255,agility*2)/2)-Math.floor(agility/2):null
-   :stat==='attack'&&Number.isFinite(strength)?Math.max(0,strength+next.attack)-Math.max(0,strength+old.attack):next[stat]-old[stat];
+  const cap=a.thirdWorldUnlocked===true?1999:Infinity;
+  const base=stat==='attack'?strength:Number.isFinite(agility)?Math.floor(agility/2):null;
+  const difference=bangle?identical?0:Number.isFinite(agility)?Math.floor(Math.min(a.thirdWorldUnlocked===true?999:255,agility*2)/2)-Math.floor(agility/2):null
+   :Number.isFinite(base)?Math.min(cap,Math.max(0,base+next[stat]))-Math.min(cap,Math.max(0,base+old[stat])):next[stat]-old[stat];
   return {id:a.id,name:a.name||a.id,eligible,locked,delta:eligible&&!locked?difference:null};
  });
  return rows.length?{item,stat,rows}:null;
@@ -541,7 +562,7 @@ function drawShopPreview(preview,{box,text,sign}){
   else text(label,x,y);
  });
 }
-const api=Object.freeze({create,shopPreview,drawShopPreview,equipmentNames:()=>[...new Set([...Object.keys(table()),...Object.keys(medalGear),...Object.keys(remakeGear),'はぐメタのたて'])],equipAccessory,accessory,weaponScope:item=>medalWeaponScopes[item]??null,canonicalBag:clean,removeBagSlot:remove,isNeverDiscard:item=>neverDiscard.has(item),equipmentBonuses,iteminfo,strongestHeld,canEquip:(item,job,sex)=>sex===undefined?itemAllowed(item,iteminfo(item),job):wearable(item,iteminfo(item),{job,sex}),categories:Object.freeze(categories)});
+const api=Object.freeze({create,shopPreview,drawShopPreview,equipmentNames:()=>[...new Set([...Object.keys(table()),...Object.keys(medalGear),...Object.keys(remakeGear),'はぐメタのたて'])],equipAccessory,accessory,weaponScope:item=>medalWeaponScopes[item]??null,canonicalBag:clean,twoHanded,removeBagSlot:remove,isNeverDiscard:item=>neverDiscard.has(item),equipmentBonuses,iteminfo,strongestHeld,canEquip:(item,job,sex)=>sex===undefined?itemAllowed(item,iteminfo(item),job):wearable(item,iteminfo(item),{job,sex}),categories:Object.freeze(categories)});
 g.DQ3FieldInventory=api;
 if(typeof module!=='undefined')module.exports=api;
 })(globalThis);

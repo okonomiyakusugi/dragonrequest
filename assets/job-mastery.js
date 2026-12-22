@@ -42,6 +42,7 @@ const zenithianMasters=wins=>zenithianPrerequisites.filter(id=>info(id,wins?.[id
 const zenithianClaims=q=>Array.isArray(q?.zenithianClaims)?[...new Set(q.zenithianClaims.filter(id=>typeof id==='string'&&id.length>0&&id.length<=64))].slice(0,256):[];
 function eligible(job,wins={}){
  if(job==='zenithian')return zenithianMasters(wins)>=2;
+ if(job==='sage'&&info('jester',wins?.jester)?.rank===8)return true;
  const c=entry(job);return !!c?.requirements.length&&c.requirements.every(id=>info(id,wins?.[id])?.rank===8);
 }
 function restore(x,allowedIds){
@@ -98,7 +99,7 @@ function perkValues(actor){
 const perk=(actor,key)=>perkValues(actor)[key]??0;
 function stat(actor,key,value){
  if(!Number.isFinite(value))return value;
- const cap=key==='agility'||key==='luck'?255:999;
+ const cap=actor?.thirdWorldUnlocked===true&&(key==='attack'||key==='defense')?1999:(key==='agility'||key==='luck')&&actor?.thirdWorldUnlocked!==true?255:999;
  const n=perk(actor,key);return n?Math.min(cap,Math.floor(value*(100+n)/100)):value;
 }
 const boosted=(actor,key,value)=>Math.floor(value*(100+perk(actor,key))/100);

@@ -1,0 +1,97 @@
+/* Original primordial-world story. Three independent sacred trials, using FC III
+ * cave tiles and existing monster art. The final sanctum leads toward the
+ * future Nizelpha confrontation; this is an original scenario, not XI canon. */
+(()=>{'use strict';
+const defs=[
+ {code:'tree',site:'ancientTree',name:'いのちの　めいきゅう',altar:'いのちの　さいだん',seal:'いのちのひかり',bit:1,floor:0x13,wall:0x14,boss:'だいまじん',hp:11000,atk:510,def:330,agi:205,xp:600000,spells:[],attacks:[null,{type:'critical'},{type:'sweep'},{type:'dispel'}],monsters:['うごくせきぞう','ラゴンヌ','アークマージ'],hint:'おくの　いわのまものが　ひかりを　うばった。'},
+ {code:'snow',site:'ancientSnow',name:'こおりの　めいきゅう',altar:'こおりの　さいだん',seal:'こおりのひかり',bit:2,floor:0x16,wall:0x14,boss:'スカルゴン',hp:17000,atk:580,def:360,agi:280,xp:850000,spells:['mahyado'],attacks:[null,{type:'breath',name:'かがやくいき',power:[280,350]},{type:'spell',id:'mahyado'},{type:'dispel'}],monsters:['スノードラゴン','フロストギズモ','スカルゴン'],hint:'こおりの　まものが　ひかりを　とざした。'},
+ {code:'fire',site:'ancientVolcano',name:'ほのおの　めいきゅう',altar:'ほのおの　さいだん',seal:'ほのおのひかり',bit:4,floor:0x11,wall:0x0a,boss:'サラマンダー',hp:24000,atk:680,def:420,agi:340,xp:1100000,spells:['merazoma','ionazun'],attacks:[null,{type:'breath',name:'しゃくねつのほのお',power:[340,430]},{type:'spell',id:'merazoma'},{type:'spell',id:'ionazun'},{type:'critical'}],monsters:['サラマンダー','ドラゴン','ヒドラ'],hint:'ひのやまの　まものが　ひかりを　のみこんだ。'}
+].map(d=>({...d,level1:'ancientTrial-'+d.code+'-1',level2:'ancientTrial-'+d.code+'-2',fight:'ancient-guardian-'+d.code,gate:[10,10],start:[12,19],exit:[12,20],stairs:[12,2],altarStart:[9,15],altarExit:[9,16],guardian:[9,3]}));
+const finalRoom='ancientDarkSanctum',finalGate=[10,10],finalSpawn=[11,20],finalExit=[11,21],finalOracle=[11,3];
+const find=r=>defs.find(d=>r===d.level1||r===d.level2)||null;
+const site=r=>defs.find(d=>r===d.site)||null, fight=id=>defs.find(d=>id===d.fight)||null;
+const isRoom=r=>r===finalRoom||!!find(r);
+const restore=q=>({ancientTrials:q?.thirdWorldUnlocked===true&&q?.abyssSplitHero===true&&q?.abyssZomaBest>0&&Number.isInteger(q?.ancientTrials)?q.ancientTrials&7:0});
+const mask=q=>restore(q).ancientTrials;
+const done=(q,d)=>!!(mask(q)&d.bit),ready=q=>mask(q)===7;
+const same=(s,p)=>s.x===p[0]&&s.y===p[1];
+function install(data){
+ const base=data.rooms.r46;
+ const rect=(rows,a,b,c,d,t)=>{for(let y=b;y<=d;y++)for(let x=a;x<=c;x++)rows[y][x]=t;};
+ const cells=(w,h,v)=>Array.from({length:h},()=>Array(w).fill(v));
+ const room=(id,name,rows,floor,outer=0x17)=>{const props=Array(32).fill(128);for(const i of [floor,0x0e,0x0f])props[i]=0;return {id,name,type:19,w:rows[0].length,h:rows.length,outside:outer,outer:false,pad:0,image:base.image,properties:props,tileIDs:rows.map(r=>r.map(t=>t.toString(16).padStart(2,'0')).join(''))};};
+ const actor=(id,at)=>({id,sprite:'r9actor4',x:at[0],y:at[1],dir:'down',turn:true,wander:false,interval:128,zone:'chapter'});
+ function changeTile(id,p,t){const r=data.rooms[id];const [x,y]=p;const arr=r.tileIDs.slice();arr[y]=arr[y].slice(0,x*2)+t.toString(16).padStart(2,'0')+arr[y].slice(x*2+2);r.tileIDs=arr;}
+ for(let i=0;i<defs.length;i++){
+  const d=defs[i],f=d.floor;
+  // Only this stair connects each separate dungeon, so the other floor is never exposed.
+  changeTile(d.site,d.gate,10);
+  const a=cells(25,21,0x17);
+  // The three layouts have different winding paths and side chambers.
+  const shapes=[
+     [[11,17,13,19],[5,15,19,17],[5,11,7,15],[17,11,19,15],[5,9,19,11],[11,5,13,9],[3,4,13,5],[3,2,5,4],[3,2,12,2],[16,5,20,8],[17,8,18,9]],
+     [[11,17,13,19],[12,16,21,17],[19,10,21,16],[10,9,21,11],[9,5,11,10],[3,5,10,6],[3,2,5,5],[5,2,12,3],[4,12,8,15],[8,13,19,14]],
+     [[11,17,13,19],[3,16,12,17],[3,11,5,16],[3,9,16,11],[14,6,16,9],[14,5,21,6],[19,2,21,5],[12,2,19,3],[7,5,11,7],[10,7,10,9]]
+  ][i];
+  for(const r of shapes)rect(a,...r,f);
+  // Decorative cliffs around the corridors, distinct from passable terrain.
+  for(let y=1;y<20;y++)for(let x=1;x<24;x++)if(a[y][x]===0x17&&a[y-1][x]===f)a[y][x]=d.wall;
+  a[d.exit[1]][d.exit[0]]=0x0e;a[d.stairs[1]][d.stairs[0]]=0x0f;
+  data.rooms[d.level1]=room(d.level1,d.name,a,f);
+  const b=cells(19,17,0x17);rect(b,7,12,11,15,f);rect(b,3,9,15,12,f);rect(b,3,3,15,9,f);
+  rect(b,5,7,6,8,d.wall);rect(b,12,7,13,8,d.wall);rect(b,7,2,11,3,f);
+  b[d.altarExit[1]][d.altarExit[0]]=0x0e;
+  data.rooms[d.level2]=room(d.level2,d.altar,b,f);
+  data.actors[d.level2]=[actor(d.fight,d.guardian)];
+ }
+ changeTile('ancientSanctuary',finalGate,10);
+ const r=cells(23,22,0x17),f=0x08;
+ // Temple masonry, paved nave and pillars, using the original town atlas.
+ rect(r,9,17,13,20,0x0b);rect(r,2,5,20,17,0x0b);rect(r,8,1,14,6,0x0b);
+ rect(r,10,16,12,20,f);rect(r,3,6,19,16,f);rect(r,9,2,13,6,f);
+ rect(r,10,5,12,15,0x18);
+ for(const y of [8,11,14]){r[y][6]=0x10;r[y][16]=0x10;}
+ r[2][11]=0x11;r[21][11]=0x09;
+ const temple=room(finalRoom,'やみのしんでん',r,f);temple.image=data.rooms.r20.image;temple.properties=Array(32).fill(128);for(const t of [0x08,0x09,0x18])temple.properties[t]=0;
+ data.rooms[finalRoom]=temple;data.actors[finalRoom]=[{...actor('ancient-final-oracle',finalOracle),sprite:'nizelpha-field'}];
+ // Future fragments are non-traversable visions shown only during the epilogue.
+ const vision=(id,name,rows,actors)=>{data.rooms[id]={id,name,type:19,w:rows[0].length,h:rows.length,outer:false,pad:0,outside:25,image:data.rooms.r20.image,properties:Array(32).fill(128),tileIDs:rows.map(row=>row.map(t=>t.toString(16).padStart(2,'0')).join(''))};data.actors[id]=actors;};
+ const rosh=cells(17,15,29);
+ rect(rosh,0,0,16,1,25);rect(rosh,0,2,1,14,25);rect(rosh,15,2,16,14,25);rect(rosh,4,3,12,5,25);rect(rosh,6,6,10,11,30);
+ vision('ancientFutureRosh','とおい　みらい',rosh,[{...actor('future-rosh',[8,8]),sprite:'heroTravel',dir:'up'},{...actor('future-senica',[9,9]),sprite:'r20actor5',dir:'up'}]);
+ const ishi=cells(17,15,25);rect(ishi,3,2,13,12,11);rect(ishi,4,3,12,11,8);rect(ishi,7,11,9,12,30);ishi[5][7]=2;ishi[5][8]=3;ishi[7][10]=0;ishi[5][4]=12;
+ vision('ancientFutureIshi','とおい　とおい　みらい',ishi,[{...actor('future-mother',[7,6]),sprite:'r20actor5',dir:'up'}]);
+}
+const go=(room,pos,dir)=>({room,pos,dir,layer:'lower',aboard:false,stair:true,frames:80});
+function transition(s){
+ if(!s.rotoTitle||s.checkpoint||!s.quest?.thirdWorldUnlocked)return null;
+ const d=site(s.room);if(d&&same(s,d.gate))return go(d.level1,d.start,'up');
+ const t=find(s.room);
+ if(t&&s.room===t.level1){
+  if(same(s,t.exit))return go(t.site,[t.gate[0]-1,t.gate[1]],'left');
+  if(same(s,t.stairs))return go(t.level2,t.altarStart,'up');
+ }
+ if(t&&s.room===t.level2&&same(s,t.altarExit))return go(t.level1,[t.stairs[0]+(t.code==='fire'?1:-1),t.stairs[1]],t.code==='fire'?'right':'left');
+ if(s.room==='ancientSanctuary'&&same(s,finalGate)&&ready(s.quest))return go(finalRoom,finalSpawn,'up');
+ if(s.room===finalRoom&&same(s,finalExit))return go('ancientSanctuary',[finalGate[0]-1,finalGate[1]],'left');
+ return null;
+}
+const sealed=s=>s.room==='ancientSanctuary'&&same(s,finalGate)&&!ready(s.quest);
+const monsterId=name=>globalThis.DQ3DebugMonsters?.catalog()?.find(m=>m.name===name)?.id;
+function spawn(id){
+ const d=fight(id);if(!d)return null;const mid=monsterId(d.boss),src=globalThis.DQ3DebugMonsters?.field([mid]);if(!src)return null;
+ const resistances={death:3,sacrifice:3,banish:3,sleep:3,paralysis:3,confuse:3,seal:2,blind:2,mpDrain:2,defenseDown:1,agilityDown:1,fire:d.code==='fire'?3:1,ice:d.code==='snow'?3:0,wind:1,blast:1};
+ return {...src,id:d.fight,nativeDungeon:false,canEscape:false,groups:src.groups.map(g=>({...g,attack:d.atk,defense:d.def,agility:d.agi,experience:d.xp,gold:3000*d.bit,members:g.members.map(m=>({...m,hp:d.hp,maxHp:d.hp,mp:999,maxMp:999,spells:d.spells,battleBoss:true,resistances}))}))};
+}
+function roll(s,rng=Math.random,forced=false){
+ const d=find(s.room);if(!d||s.room===d.level2||!forced&&rng()>=1/16)return null;
+ if([d.start,d.exit,d.stairs].some(p=>Math.abs(s.x-p[0])+Math.abs(s.y-p[1])<=2))return null;
+ const index=Math.min(2,Math.floor(rng()*3)),id=monsterId(d.monsters[index]);
+ let e=globalThis.DQ3DebugMonsters?.field([id,id]);if(!e)e=globalThis.DQ3DebugMonsters?.field([id]);if(!e)return null;
+ const total=d.code==='tree'?300000:d.code==='snow'?380000:440000;
+ return {...e,id:'ancient-trial-'+d.code,nativeDungeon:false,groups:e.groups.map(g=>({...g,experience:Math.floor(total/g.members.length),gold:Math.min(6000,g.gold*4),attack:Math.min(650,g.attack+250+d.bit*20),defense:g.defense+120+d.bit*15,agility:g.agility+85,members:g.members.map(m=>({...m,hp:650+m.maxHp*3,maxHp:650+m.maxHp*3}))}))};
+}
+const rulesFor=id=>{const d=fight(id);return d?{enemyActionCount:()=>2,enemyAction:({rng})=>d.attacks[Math.min(d.attacks.length-1,Math.floor(rng()*d.attacks.length))]}:{};};
+const finish=(q,id,outcome)=>{const d=fight(id);if(!d||outcome!=='victory'||done(q,d))return null;q.ancientTrials=mask(q)|d.bit;return d;};
+globalThis.DQ3ThirdTrials=Object.freeze({defs,find,site,fight,isRoom,restore,mask,done,ready,install,transition,sealed,spawn,roll,rulesFor,finish,finalRoom,finalGate,finalSpawn,finalExit,finalOracle,supportsSpells:true,supportsItems:true,create:q=>globalThis.DQ3_NORMAL_BATTLE.create({...q,allowSpectacle:false})});
+})();

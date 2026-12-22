@@ -1,8 +1,8 @@
 /* Rev 0A standard physical arithmetic recovered in bank 4; not original RNG/AI. */
 (function(g){
 'use strict';
-// Native allocators use ten-bit defense; はぐれメタル is legal at 0x3ff.
-const word=n=>Number.isInteger(n)&&n>=0&&n<=0x3ff;
+// FC arithmetic retained; third-world combat permits attack/defense up to 1999.
+const word=n=>Number.isInteger(n)&&n>=0&&n<=1999;
 function physicalDamage(attack,defense,randomByte){
  if(!word(attack)||!word(defense)||!Number.isInteger(randomByte)||randomByte<0||randomByte>255)
    throw new RangeError('Attack/defense and raw roll must be legal integers');
@@ -13,7 +13,7 @@ function physicalDamage(attack,defense,randomByte){
 }
 // Bank4 $81F4-$8207 native descending priority; tie order is stable by slot.
 function nativeInitiative(agility,randomByte){
- if(!Number.isInteger(agility)||agility<0||agility>255||!Number.isInteger(randomByte)||randomByte<0||randomByte>255)throw new RangeError('Invalid native initiative input');
+ if(!Number.isInteger(agility)||agility<0||agility>999||!Number.isInteger(randomByte)||randomByte<0||randomByte>255)throw new RangeError('Invalid native initiative input');
  const floor=agility>>2;
  return floor+(((agility-floor)*randomByte)>>8);
 }

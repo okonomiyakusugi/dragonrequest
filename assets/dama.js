@@ -28,7 +28,7 @@ const choices=(row,hdJobs=false,mastery={})=>{
  const api=g.DQ3JobMastery;
  if(mastery.enabled!==true||!api)return [...ordinary,...(hdJobs?extra:[]),...(row.job==='jester'||row.items?.includes(BOOK)?['sage']:[])];
  const wins=mastery.wins??row.masteryWins??{},licenses=api.cleanLicenses(row.vocationLicenses);
- return [...basic,...advanced.filter(job=>api.eligible(job,wins)),
+ return [...basic,...advanced.filter(job=>api.eligible(job,wins)||job==='sage'&&row.items?.includes(BOOK)),
   ...(row.id==='hero'?['hero']:api.eligible('vocation-hero',wins)?['vocation-hero']:[]),
   ...Object.keys(api.hiddenItems).filter(k=>licenses.includes(k)||(row.items?.includes(api.hiddenItems[k])&&(k!=='zenithian'||api.eligible(k,wins))))];
 };
@@ -49,11 +49,11 @@ function promote(row,next,known=[],hdJobs=false,mastery={}){
  if(!choices(row,hdJobs,mastery).includes(next))return {ok:false,messageId:587};
  if(mastery.enabled===true){
   const api=g.DQ3JobMastery,inv=g.DQ3FieldInventory,licenses=api.cleanLicenses(row.vocationLicenses);
-  const item=Object.hasOwn(api.hiddenItems,next)&&!licenses.includes(next)?api.hiddenItems[next]:null;
+  const item=next==='sage'&&!api.eligible(next,mastery.wins??row.masteryWins??{})?BOOK:Object.hasOwn(api.hiddenItems,next)&&!licenses.includes(next)?api.hiddenItems[next]:null;
   const hand=inv.canonicalBag(row);
   if(item){
    const idx=hand.items.indexOf(item);if(idx<0)return {ok:false,messageId:587};
-   Object.assign(hand,inv.removeBagSlot(hand,idx));licenses.push(next);
+   Object.assign(hand,inv.removeBagSlot(hand,idx));if(Object.hasOwn(api.hiddenItems,next))licenses.push(next);
   }
   hand.equippedSlots=hand.equippedSlots.filter(i=>inv.canEquip(hand.items[i],next));hand.equipment=hand.equippedSlots.map(i=>hand.items[i]);
   const uniq=x=>[...new Set(x.filter(k=>typeof k==='string'&&k.length<=24))].slice(0,64);
@@ -75,7 +75,7 @@ function create(cfg){
  const row=()=>cfg.getParty().find(a=>a.id===target);
  const mastery=()=>({enabled:cfg.mastery===true,wins:cfg.masteryWins?.(row())});
  const opts=()=>mode==='member'?cfg.getParty().map(a=>[a.id,a.name]):mode==='job'?choices(row(),cfg.hdJobs===true,mastery()).map(a=>[a,jobLabel(a)]):['welcome','confirm','reset'].includes(mode)?[['yes','はい'],['no','いいえ']]:[];
- const view=()=>({mode,cursor,page,messageId:id,lines:pages[page]||[],choices:opts().map(([id,label])=>({id,label})),target,next});
+ const view=()=>({mode,cursor,page,messageId:id,lines:pages[page]||[],choices:(mode==='welcome'&&page<pages.length-1?[]:opts()).map(([id,label])=>({id,label})),target,next});
  function set(m,t,fn){
   mode=m;id=t;page=cursor=0;after=fn;
   let a=row(),name=a?.name||'',job=jobLabel(next||a?.job);

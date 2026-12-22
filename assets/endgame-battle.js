@@ -122,7 +122,7 @@ function createModel(cfg){
    add('item',{actor:a.id,name:key});
    if(!effect.changed){add('effect',{lines:['しかし　なにも　おこらなかった！']});return;}
    lightRemoved=true;script=0;
-   const light=catalog['zoma-light'];
+   const light=cfg.cycleBoss?g.DQ3CycleBosses.adjustUnit(catalog['zoma-light'],cfg.cycleBoss):catalog['zoma-light'];
    spellRules?.removeBuffs?.(enemy);
    Object.assign(enemy,{nativeId:light.nativeId,monsterRecordId:light.monsterRecordId,attack:light.attack,defense:light.defense,agility:light.agility,regen:light.regen});
    add('effect',{lines:['たまは　いちだんと　あかるくかがやく！']});

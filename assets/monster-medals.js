@@ -1,7 +1,7 @@
 /* One collectible per species. Reward milestones are cumulative, never spend medals. */
 (function(g){
 'use strict';
-const bossNames=['カンダタ','やまたのおろち','ボストロール','バラモス','キングヒドラ','バラモスブロス','バラモスゾンビ','ゾーマ','しんりゅう','グランドラゴーン','ダークドレアム','しんゾーマ'];
+const bossNames=['カンダタ','やまたのおろち','ボストロール','バラモス','キングヒドラ','バラモスブロス','バラモスゾンビ','ゾーマ','しんりゅう','グランドラゴーン','ダークドレアム','しんゾーマ','ニズゼルファ'];
 const key=name=>typeof name==='string'?name.normalize('NFC').replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60)).replace(/[\s　・]/g,''):'';
 const bossKeys=new Set(bossNames.map(key));
 const prizes=Object.freeze([
@@ -16,7 +16,7 @@ function catalog(){
    const name=r?.[0],k=key(name);if(!k||k==='おるてが'||found.has(k))continue;
    found.set(k,{key:k,name,id});
  }
- for(const name of [...(g.DQ3HiddenTower?.bookNames||[]),...(g.DQ3IceCave?.bookNames||[]),...(g.DQ3ZomaAbyss?.bookNames||[])]){const k=key(name);if(!found.has(k))found.set(k,{key:k,name});}
+ for(const name of [...(g.DQ3HiddenTower?.bookNames||[]),...(g.DQ3IceCave?.bookNames||[]),...(g.DQ3ZomaAbyss?.bookNames||[]),...(g.DQ3Nizelpha?.bookNames||[]),...(g.DQ3RiftRealms?.names||[])]){const k=key(name);if(!found.has(k))found.set(k,{key:k,name});}
  return found;
 }
 function restore(src){
@@ -28,6 +28,7 @@ function restore(src){
 function plan(before,groups,story,rng=Math.random){
  const saved=restore(before),names=catalog(),seen=new Map(),earned=[];
  for(const gr of groups||[])for(const enemy of gr?.members||[]){
+   if(g.DQ3Nizelpha?.armIds.includes(gr.id))continue;
    if(enemy.hp>0||enemy.fled||enemy.battleSpectacle||(!story&&enemy.battleNoReward))continue;
    const name=gr.name||enemy.name,k=key(name);
    if(!k||seen.has(k)||k==='おるてが'||!/^[ぁ-ゖーa-z0-9-]{1,36}$/u.test(k))continue;
@@ -62,6 +63,9 @@ function recoverBossMedals(data,q){
  const position=late.findIndex(([value])=>value===stage);
  for(let i=0;i<=position;i++)earned.push(late[i][1]);
  if(q?.abyssZomaBest>0)earned.push('しんゾーマ');
+ if(q?.nizelphaBest>0&&g.DQ3Nizelpha?.ready(q))earned.push('ニズゼルファ');
+ for(const d of g.DQ3RiftRealms?.defs||[])if(g.DQ3RiftRealms.won(q,d))earned.push(d.boss.name);
+ if(q?.finisBest>0)earned.push('フィニス');
  const known=catalog();
  for(const name of earned){
    const k=key(name),label=out.owned[k]||known.get(k)?.name||name;
@@ -89,7 +93,7 @@ function panel({getData,onClose,onClaim,kind='book',onSound=()=>{}}){
    });
    return cache={rows,owned,total:book.length};
  };
- const dreamArt=r=>r?.key===key('ダークドレアム')?g.DQ3ArenaExArt?.['dark-dream']:r?.key===key('しんゾーマ')?g.DQ3ZomaAbyss?.portrait():null;
+ const dreamArt=r=>r?.key===key('ダークドレアム')?g.DQ3ArenaExArt?.['dark-dream']:r?.key===key('しんゾーマ')?g.DQ3ZomaAbyss?.portrait():r?.key===key('ニズゼルファ')?g.DQ3Nizelpha?.portrait():g.DQ3RiftRealms?.portrait(r?.name)??null;
  const goldArt=r=>{
    if(!r?.owned)return null;
    const native=g.DQ3GbcMedalArt?.get(r.key),custom=dreamArt(r);

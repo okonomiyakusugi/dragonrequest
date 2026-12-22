@@ -308,7 +308,7 @@ const beastActive=(actor,turn)=>(actor.battleBeastFrom??Infinity)<=turn&&(actor.
 const beastActionCount=(actor,cmd,turn)=>cmd.secondSpell?1:(beastActive(actor,turn)||g.DQ3_LINK_SUPPORT?.active(actor,'beast',turn))&&['attack','spell','skill'].includes(cmd.type)&&cmd.skill!=='beast-mode'&&!isLink(cmd)&&!(cmd.type==='spell'&&g.DQ3_LINK_SUPPORT?.extraSpell(actor,turn))?2:1;
 const initiativeActor=(actor,turn)=>{
  if(!beastActive(actor,turn)&&!actor.linkSupport)return actor;
- return {...actor,agility:Math.max(beastActive(actor,turn)?Math.min(255,Math.floor((actor.agility||0)*1.5)):0,g.DQ3_LINK_SUPPORT?.speed(actor,turn)??actor.agility)};
+ return {...actor,agility:Math.max(beastActive(actor,turn)?Math.min(actor.thirdWorldUnlocked===true?999:255,Math.floor((actor.agility||0)*1.5)):0,g.DQ3_LINK_SUPPORT?.speed(actor,turn)??actor.agility)};
 };
 const linkCombatStats=(a,round)=>a.linkSupport?{...a,...g.DQ3_LINK_SUPPORT?.physicalStats(a,round)}:a;
 function linkKnockout(a,turn,add){
@@ -552,7 +552,7 @@ function executeSkill(c,op,{party,foes,groups,allowSpectacle=false,groupWithTarg
      for(const t of living(party)){
       if(special?.immune(t,turn)||(t.battleLinkDampen??0)>=turn)continue;
       const base=t.battleBaseDefense??t.defense;
-      const gain=Math.min(999,base*2)-t.defense;
+      const gain=Math.min(t.thirdWorldUnlocked===true?1999:999,base*2)-t.defense;
       if(gain>0){t.battleBaseDefense=base;t.defense+=gain;t.battlePolkaDefense={until:turn+3,gain};}
       else if(t.battlePolkaDefense)t.battlePolkaDefense.until=Math.max(t.battlePolkaDefense.until,turn+3);
       t.battleHolyPrayerUntil=Math.max(turn+3,t.battleHolyPrayerUntil??0);
@@ -567,8 +567,8 @@ function executeSkill(c,op,{party,foes,groups,allowSpectacle=false,groupWithTarg
       if(special?.immune(t,turn)||(t.battleLinkDampen??0)>=turn)continue;
       // Do not multiply current buffs or downgrade a stronger effect.
       const atk=t.battleBaseAttack??t.attack,def=t.battleBaseDefense??t.defense;
-      const atkGain=Math.min(999,Math.floor(atk*1.5))-t.attack;
-      const defGain=Math.min(999,def*2)-t.defense;
+      const atkGain=Math.min(t.thirdWorldUnlocked===true?1999:999,Math.floor(atk*1.5))-t.attack;
+      const defGain=Math.min(t.thirdWorldUnlocked===true?1999:999,def*2)-t.defense;
       if(atkGain>0){t.battleBaseAttack=atk;t.attack+=atkGain;t.battleHeroDance={until:turn+3,gain:atkGain};}
       else if(t.battleHeroDance)t.battleHeroDance.until=Math.max(t.battleHeroDance.until,turn+3);
       if(defGain>0){t.battleBaseDefense=def;t.defense+=defGain;t.battlePolkaDefense={until:turn+3,gain:defGain};}
@@ -581,7 +581,7 @@ function executeSkill(c,op,{party,foes,groups,allowSpectacle=false,groupWithTarg
     if(h.mode==='heroDance'){
      for(const t of living(party)){
       if(special?.immune(t,turn)||(t.battleLinkDampen??0)>=turn)continue;
-      const base=t.battleBaseAttack??t.attack,up=Math.min(999,Math.floor(base*1.5)),gain=up-t.attack;
+      const base=t.battleBaseAttack??t.attack,up=Math.min(t.thirdWorldUnlocked===true?1999:999,Math.floor(base*1.5)),gain=up-t.attack;
       if(gain<=0)continue; // Keep stronger (or already identical) effects.
       t.battleBaseAttack=base;
       t.battleHeroDance={until:turn+3,gain};
@@ -978,6 +978,7 @@ function finishFireLink(foes,turn,add,special){
  }
 }
 function finishSkills(party,turn,add){
+ for(const a of party)if(a.hp>0&&(g.DQ3MedalCombat?.has(a,'しんわのよろい')||g.DQ3MedalCombat?.has(a,'そうせいのよろい'))){const gain=Math.min(a.maxHp-a.hp,Math.max(1,Math.floor(a.maxHp*.08)));if(gain>0){a.hp+=gain;add('hd-heal',{actor:a.id,target:a.id,amount:gain,remainingHp:a.hp});}}
  for(const a of party)if(a.hp>0&&Number.isInteger(a.battleMpFocusStart)&&a.battleMpFocusStart<=turn&&a.battleMpFocusEnd>=turn){
   const n=Math.max(0,Math.min((a.maxMp??a.mp)-a.mp,Math.max(1,Math.floor((a.level??1)/10)+2)));
   if(n){a.mp+=n;add('hd-mp-restored',{actor:a.id,amount:n,remainingMp:a.mp});}
@@ -1013,12 +1014,13 @@ function fighter(v,side,base,abilities,items){
    if(side==='party'){
      if(Array.isArray(v.debugSkills))o.debugSkills=v.debugSkills.filter(i=>Object.hasOwn(catalog,i));
      if(typeof v.job==='string')o.job=v.job;
-     if(INT(v.level,1,99))o.level=v.level;
+     if(INT(v.level,1,v.thirdWorldUnlocked===true?255:99))o.level=v.level;
+     if(v.thirdWorldUnlocked===true)o.thirdWorldUnlocked=true;
      if(INT(v.protectedCount,0,99))o.protectedCount=v.protectedCount;
      const career=Object.keys(v.masteryWins||{}).filter(k=>Object.hasOwn(g.DQ3JobMastery?.config||{},k)&&INT(v.masteryWins[k],0,Number.MAX_SAFE_INTEGER));
      if(career.length)o.masteryWins=Object.fromEntries(career.map(k=>[k,v.masteryWins[k]]));
-     if(INT(v.native07c,0,255))o.native07c=v.native07c;
-     if(INT(v.nativeLuck,0,255))o.nativeLuck=v.nativeLuck;
+     if(INT(v.native07c,0,v.thirdWorldUnlocked===true?999:255))o.native07c=v.native07c;
+     if(INT(v.nativeLuck,0,v.thirdWorldUnlocked===true?999:255))o.nativeLuck=v.nativeLuck;
    }
    if(Array.isArray(v.spells))o.spells=v.spells.slice();
    if(INT(v.maxMp))o.maxMp=v.maxMp;
@@ -1039,6 +1041,7 @@ function fighter(v,side,base,abilities,items){
    if(Array.isArray(v.equippedSlots))o.equippedSlots=v.equippedSlots.slice();
    if(typeof v.condition==='string')o.condition=v.condition;
  }
+ if(side==='enemy'&&v.battleBoss===true)o.battleBoss=true;
  if(side==='enemy'&&(v.family??base?.family)==='machine')o.family='machine';
  if(side==='enemy'&&INT(v.nativeId??base?.nativeId,0,255))o.nativeId=v.nativeId??base.nativeId;
  if(side==='enemy'&&INT(v.monsterRecordId??base?.monsterRecordId,0,255))o.monsterRecordId=v.monsterRecordId??base.monsterRecordId;
@@ -1072,7 +1075,7 @@ function createBattle(cfg={}){
  const groups=cfg.groups.map(group=>{
    if(!text(group.id)||!text(group.name)||!Array.isArray(group.members)||!group.members.length||group.members.length>9)
      throw new TypeError('Invalid enemy group');
-   if(!INT(group.gold??0)||!INT(group.experience??0))throw new RangeError('Invalid enemy reward');
+   if(!INT(group.gold??0)||!INT(group.experience??0,0,99999999))throw new RangeError('Invalid enemy reward');
    return {id:group.id,name:group.name,gold:group.gold??0,experience:group.experience??0,
      members:group.members.map((m,i)=>{
        const unit={...fighter({id:m.id??group.id+':'+i,name:m.name??group.name,...m},'enemy',group,spellRules),group:group.id};
@@ -1190,7 +1193,7 @@ function createBattle(cfg={}){
    if(crossing)events.push({sequence:sequence++,turn,type:'abyss-recloak',actor:crossing.id,target:crossing.id,remainingHp:crossing.hp,
      lines:[crossing.name+'は　ふしのころもを','まとった！','また　ちからが　とどかない！']});
  }
-const dreamWeapon=a=>a.equippedSlots?.some(i=>a.items?.[i]==='ゆめみのけん');
+const dreamWeapon=a=>a.equippedSlots?.some(i=>['ゆめみのけん','ゆめみのしんけん'].includes(a.items?.[i]));
  let dreamSwing=false,departure=null;
  function result(type){
    phase=type;if(type==='victory'){
@@ -1227,6 +1230,11 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>a.items?.[i]==='ゆめみのけん
    if(medal?.has(target,'やいばのよろい')&&medal.banishable(attacker,rnd))backlash(attacker,Math.floor(dealt/2)+1);
    if(medal?.has(target,'なげきのたて'))backlash(pick(living(party),rnd),dealt);
  }
+ function rubissDispel(attacker,actor){
+   let changed=false;for(const [key,stat] of [['battleBaseAttack','attack'],['battleBaseDefense','defense'],['battleBaseAgility','agility']])if(Number.isFinite(actor[key])&&actor[stat]>actor[key]){actor[stat]=actor[key];delete actor[key];changed=true;}
+   for(const k of ['battleMagicWardUntil','battleMagicWardStages','battleBreathWard','battleCelestialWardUntil','battleMirror','battleMagicBoostUntil','linkSupport','battlePolkaDefense','battleHeroDance'])if(Object.hasOwn(actor,k)){delete actor[k];changed=true;}
+   if(changed)add('hd-skill-effect',{actor:attacker.id,target:actor.id,kind:'dispel',ok:true});
+ }
  function landCritical(attacker,actor,guards){
    if(abyssLocked(actor)){add('abyss-block',{actor:attacker.id,target:actor.id});return 0;}
    let damage=rules.criticalDamage?.(snapshot(linkCombatStats(attacker,turn)),rnd())??g.DQ3_NATIVE_RULES?.criticalDamage(linkCombatStats(attacker,turn).attack,Math.floor(rnd()*256))??linkCombatStats(attacker,turn).attack;
@@ -1243,6 +1251,7 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>a.items?.[i]==='ゆめみのけん
    const dealt=oldHp-actor.hp;
    add('critical-hit',{actor:attacker.id,target:actor.id,damage,remainingHp:actor.hp,defended});
    if(actor.hp===0)linkKnockout(actor,turn,add);
+   else if(dealt>0&&!abyssLocked(actor)&&attacker.side==='party'&&medal?.weapon(attacker)==='ルビスのしんけん')rubissDispel(attacker,actor);
    hurtArmor(attacker,actor,damage);
    cursedRecoil(attacker,actor,dealt);
    return dealt;
@@ -1306,11 +1315,12 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>a.items?.[i]==='ゆめみのけん
    const miss=!focus&&physicalMiss(attacker,actor);
    if(miss){add(miss,{actor:attacker.id,target:actor.id});return;}
    // Native party crits, where enabled, are rolled after the hit gates.
-   const perkCrit=normalAttack?(g.DQ3JobMastery?.perk(attacker,'critical')??0):0;
+   const perkCrit=normalAttack?(g.DQ3JobMastery?.perk(attacker,'critical')??0)+(eq==='さいしゅうおうぎ'?25:0):0;
    if(attacker.side==='party'&&(critOverride??((perkCrit>0&&rnd()<perkCrit/100)||(typeof rules.criticalDamage==='function'&&rules.playerCritical?.(snapshot(attacker),snapshot(actor),rnd))))){
      return landCritical(attacker,actor,guards);
    }
    let amt=attacker.linkSupport||actor.linkSupport?rules.damage(snapshot(linkCombatStats(attacker,turn)),snapshot(linkCombatStats(actor,turn)),rnd()):estimate??rules.damage(snapshot(attacker),snapshot(actor),rnd());
+   if(eq==='じごくのまそう'||eq==='てんがいのつるぎ')amt=rules.damage(snapshot(linkCombatStats(attacker,turn)),{...snapshot(actor),defense:eq==='じごくのまそう'?0:Math.floor(linkCombatStats(actor,turn).defense/2)},rnd());
    if(focus&&!/メタル/.test(actor.name))amt=Math.min(65535,amt*2);
    actor=deflectTarget(attacker,actor,party,foes,turn,spellRules?.special,rnd,add);
    if(abyssLocked(actor)){add('abyss-block',{actor:attacker.id,target:actor.id});return 0;}
@@ -1324,6 +1334,7 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>a.items?.[i]==='ゆめみのけん
    const dealt=oldHp-actor.hp;
    add('attack',{actor:attacker.id,target:actor.id,damage:amt,remainingHp:actor.hp,defended:guards.has(actor.id)});
    if(actor.hp===0)linkKnockout(actor,turn,add);
+   if(eq&&dealt>0&&actor.hp>0&&!abyssLocked(actor)){const down=medal?.weaponDebuff(attacker,actor,rnd)??0;if(down)add('spell-buff',{actor:attacker.id,target:actor.id,stat:'defense',amount:-down,delta:-down});if(eq==='ルビスのしんけん')rubissDispel(attacker,actor);}
    hurtArmor(attacker,actor,amt);
    cursedRecoil(attacker,actor,dealt);
    if(attacker.side==='enemy'&&amt>0)linkCounter(actor,attacker,{intercepted:requested!==actor,damage:amt},turn,add,rules,rnd,spellRules?.special);
@@ -1342,7 +1353,7 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>a.items?.[i]==='ゆめみのけん
      for(const target of living(foes))total+=combat(c,target,guards)??0;
    }finally{dreamSwing=false;}
    if(!total)return;
-   const amount=Math.min(50,Math.max(1,Math.floor(total/4))), healed=[];
+   const amount=Math.min(medal?.weapon(c)==='ゆめみのしんけん'?9999:50,Math.max(1,Math.floor(total/4))), healed=[];
    for(const a of living(party)){
      if(a.condition==='dead')continue;
      const gain=Math.max(0,Math.min(amount,a.maxHp-a.hp));
@@ -1379,12 +1390,18 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>a.items?.[i]==='ゆめみのけん
    const line=status==='sleep'?'は　ねむってしまった！':status==='poison'?'は　どくに　おかされた！':'は　からだが　しびれた！';
    add('effect',{actor:actor.id,target:target.id,condition:status,lines:[target.name+line]});
  }
+ let lastTimeStop=-1;
  function enemyAction(actor,guards){
    {
      const q={actor:snapshot(actor),party:clone(party),enemies:clone(foes),turn,rng:rnd,canCall:(species)=>!!summonInfo(species,actor)};
      const traced=rules.enemyAction?.(q);
      if(nativeAI&&!traced)prepareEnemy(actor);
      const choice=traced??chooseNative?.(q);
+     if(choice?.type==='time-stop'&&lastTimeStop!==turn){
+       const target=pickTarget(living(party).filter(u=>!u.battleTimeStop),actor);
+       if(target){lastTimeStop=turn;target.battleTimeStop=true;
+         add('effect',{actor:actor.id,target:target.id,lines:[actor.name+'は　ときを　とめた！',target.name+'の　ときが　とまった！']});return;}
+     }
      if(choice?.type==='wait'){add('effect',{actor:actor.id,lines:[actor.name+'は　ようすを　みている。']});return;}
      if(choice?.type==='summon'){
        add('effect',{actor:actor.id,lines:[actor.name+'は　なかまを　よんだ！']});
@@ -1579,6 +1596,9 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>a.items?.[i]==='ゆめみのけん
      if(rules.reserveBeforeInitiative!==true)rules.reserveEnemy?.({foes:clone(usable),party:clone(actors),rng:rnd,turn});
      actions:for(const [c] of order){
        if(!c.hp||!living(party).length||!living(foes).length||special?.immune(c,turn)||special&&!special.canAct(c,[...party,...foes],turn))continue;
+       if(c.side==='party'&&c.battleTimeStop){
+         delete c.battleTimeStop;add('effect',{actor:c.id,lines:[c.name+'は　ときが　とまり','うごけない！']});continue;
+       }
        if(by.get(c.id)?.type==='linkWait')continue;
        if(c.side==='enemy'&&(flinch.delete(c.id)||c.battleSmile)){delete c.battleSmile;add('hd-flinch',{actor:c.id});continue;}
        if(special?.immune(c,turn)||sleepUsesTurn(c))continue;

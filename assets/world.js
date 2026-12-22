@@ -37,5 +37,18 @@
   };
   const surface=globalThis.DQ3_SURFACE_GRID?open(globalThis.DQ3_SURFACE_GRID,{wrap:true}):null;
   const lower=globalThis.DQ3_LOWER_GRID?open(globalThis.DQ3_LOWER_GRID):null;
-  globalThis.DQ3World={open,surface,lower};
+  // FC multi-tile landmarks: exact neighboring graphics identify the
+  // implicit halves of a castle, town or tower without touching blank terrain.
+  function iconFootprint(map,x,y){
+    if(!map||!Number.isInteger(x)||!Number.isInteger(y))return null;
+    const n=map.get(x,y),valid=(a,b)=>a>=0&&b>=0&&a<map.w&&b<map.h;
+    let left=x,top=y,pattern,anchor;
+    if([8,9,12,13].includes(n)){left=x-(n===9||n===13?1:0);top=y-(n===12||n===13?1:0);pattern=[[0,0,8],[1,0,9],[0,1,12],[1,1,13]];anchor=[left,top+1];}
+    else if(n===10||n===11){left=x-(n===11?1:0);pattern=[[0,0,10],[1,0,11]];anchor=[left,top];}
+    else if(n===18||n===14){top=y-(n===14?1:0);pattern=[[0,0,18],[0,1,14]];anchor=[left,top+1];}
+    else return null;
+    if(!pattern.every(([i,j,t])=>valid(left+i,top+j)&&map.get(left+i,top+j)===t))return null;
+    return {anchor,cells:pattern.map(([i,j])=>[left+i,top+j])};
+  }
+  globalThis.DQ3World={open,surface,lower,iconFootprint};
 })();
