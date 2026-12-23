@@ -4,7 +4,7 @@ const KEYS=Object.freeze(['とうぞくのカギ','まほうのかぎ','さい�
 const NAMES=new Map([[0x58,0],[0x59,1],[0x5a,2],[KEYS[0],0],['とうぞくのかぎ',0],[KEYS[1],1],['まほうのカギ',1],[KEYS[2],2],['さいごのカギ',2]]);
 const itemRank=item=>NAMES.get(item)??-1;
 const lockRank=p=>p===11?0:p===12?1:p===13?2:-1;
-const LEGACY={town:0,castle:70,king:71,upstairs:237,registration:109};
+const LEGACY={town:0,castle:70,king:71,upstairs:237,registration:109,riftMuCastleFloor:254};
 const DIR=Object.freeze([[0,-1],[1,0],[0,1],[-1,0]].map(Object.freeze)), DIRIDX={up:0,right:1,down:2,left:3};
 const roomNumber=(name)=>typeof name==='number'?name:LEGACY[name]??(/^r\d+$/.test(name||'')?Number(name.slice(1)):null);
 const isInt=v=>Number.isInteger(v);
@@ -15,10 +15,10 @@ function edits(room,q){const id=roomNumber(room);return restore(q).fieldDoors.fi
 function reset(q,_from,to){return {...q,fieldDoors:to==='new game'||to==='newGame'||to==='loadGame'?[]:restore(q).fieldDoors};}
 // $9962, including the additional 45..64 branch after the $97AE range test.
 function usesLargeGeometry(id,type){
- return id>=159||id>=45&&id<65||type!==0&&[8,88,91,133].includes(id);
+ return id!==254&&(id>=159||id>=45&&id<65||type!==0&&[8,88,91,133].includes(id));
 }
 function plan(q,e){
- const dir=DIRIDX[e.dir], id=e.roomId??roomNumber(e.room);
+ const dir=DIRIDX[e.dir], id=e.room==='riftMuCastleFloor'?roomNumber(e.room):e.roomId??roomNumber(e.room);
  if(!isInt(dir)||!byte(id)||!isInt(e.x)||!isInt(e.y)||typeof e.rawTile!=='function'||!e.properties)return null;
  const large=usesLargeGeometry(id,e.roomType),flags={...q,...restore(q)};
  const current=new Map(edits(e.room,flags).map(([x,y,t])=>[x+','+y,t]));

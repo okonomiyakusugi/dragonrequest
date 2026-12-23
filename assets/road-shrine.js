@@ -245,8 +245,8 @@
   return fromWell?{room:fromWell.origin,pos:fromWell.returnPos,dir:fromWell.returnDir,stair:true}:null;
  }
  const normal={'#':0x1b,'.':0x00,'+':0x08,C:0x0e,P:0x06,I:0x15,O:0x05,b:0x02,U:0x09};
- const cavern={...normal,'.':0x1a,'~':0x1c,'#':0x1b};
- const rock={'#':0x00,'.':0x04,'+':0x12,C:0x0c,P:0x0a,I:0x16,O:0x0c,U:0x0e};
+ const cavern={...normal,'.':0x08,'~':0x1c,'#':0x1b};
+ const rock={'#':0x00,'.':0x13,'+':0x13,C:0x13,P:0x0a,I:0x13,O:0x0a,U:0x0e};
  function draw(ctx,atlas,camx,camy,room=id,claims=[]){
   const z=layouts[room];if(!z)return;
   const indices=room===id?{...normal,'.':0x08,'+':0x08,R:0x0b,'~':0x1c}:z.cave==='rock'?rock:z.cave?cavern:normal,left=Math.floor(camx/16),top=Math.floor(camy/16);
@@ -255,7 +255,7 @@
    const ch=tile(room,x,y),t=rewards[room];
    const portal=room==='pachisi4'&&Object.entries(prizeSpots).some(([kind,p])=>p.x===x&&p.y===y&&unlocked(claims,kind));
    const prizeRock=z.cave==='rock'&&!!rewards[room];
-   const i=portal?indices.U:prizeRock&&['.','F','B','~'].includes(ch)?0x13:ch==='F'?0x0f:ch==='B'?0x0c:indices[ch];if(i===undefined)continue;
+   const i=portal?indices.U:prizeRock&&['.','F','B','~'].includes(ch)?0x13:ch==='F'?0x0f:ch==='B'?(z.cave==='rock'?0x13:0x08):indices[ch];if(i===undefined)continue;
    ctx.drawImage(atlas,0,i*16,16,16,x*16-camx,y*16-camy,16,16);
    if(room===id&&ch==='+'){
     // Carry a single rug border along adjoining cells instead of tiling
@@ -270,7 +270,20 @@
     if(tile(room,x,y-1)!=='+')ctx.fillRect(px,py,16,2);
     if(tile(room,x,y+1)!=='+')ctx.fillRect(px,py+14,16,2);
    }
-   if(prizeRock){
+   // Use true floor under the marked counters/pillars; the rock atlas
+   // has bed halves and chests at the old placeholder indices.
+   if(z.cave==='rock'&&(ch==='C'||ch==='I')){
+    const px=x*16-camx,py=y*16-camy;
+    const rect=(color,a,b,w,h)=>{ctx.fillStyle=color;ctx.fillRect(px+a,py+b,w,h);};
+    if(ch==='C'){rect('#5c1800',0,2,16,12);rect('#ec844c',0,2,16,3);rect('#fce4a0',0,5,16,2);rect('#ac5000',0,7,16,4);rect('#e7d5c4',1,12,14,2);}
+    else{rect('#585858',3,1,10,14);rect('#e7d5c4',3,1,10,3);rect('#b8a090',5,4,6,9);rect('#e7d5c4',3,13,10,2);}
+   }
+   if(z.cave==='rock'&&ch==='+'){
+    const px=x*16-camx,py=y*16-camy;
+    ctx.fillStyle='#881044';ctx.fillRect(px,py,16,16);ctx.fillStyle='#b82848';
+    for(let j=1;j<16;j+=4)for(let k=(j&4)?1:3;k<16;k+=4)ctx.fillRect(px+k,py+j,1,1);
+   }
+   if(prizeRock||ch==='B'){
     const px=x*16-camx,py=y*16-camy;
     const rect=(color,a,b,w,h)=>{ctx.fillStyle=color;ctx.fillRect(px+a,py+b,w,h);};
     if(ch==='~'){

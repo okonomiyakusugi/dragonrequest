@@ -76,8 +76,11 @@ function install(data){
  const g=grid(25,21,23);
  rect(g,1,1,23,19,11);rect(g,2,2,22,12,8);rect(g,8,14,16,19,8);
  g[wall[1]][wall[0]]=11;g[shrineExit[1]][shrineExit[0]]=9;g[finalGate[1]][finalGate[0]]=10;
+ // Five aligned portals per dividing wall; side aisles keep both halls
+ // accessible without stepping into any portal. The portal glow remains.
+ for(const y of [4,9])for(let x=3;x<=21;x++)g[y][x]=27;
  for(const d of defs)g[d.at[1]][d.at[0]]=13;
- for(const x of [2,22])for(const y of [3,6,9,12])g[y][x]=15;
+ for(const x of [2,22])for(const y of [6,12])g[y][x]=15;
  room(shrine,'ときのほこら',g);
  data.actors[shrine]=[actor('rift-keeper','r9actor4',keeper)];
  // Preserve distinct architecture with native III tile sets, never import
