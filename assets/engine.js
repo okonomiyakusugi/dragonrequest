@@ -415,7 +415,7 @@
     // forcing players through the several-million-point former EXP ceiling.
     function normalizeThirdWorldGrowth(){
       if(expandedGrowth()||!levels)return false;
-      if(levels.levelFor(debugActor('hero')?.job||'hero',s.experience)>=99)s.experience=levels.maxExp;
+      if(levels.levelFor(heroExperienceJob(),s.experience)>=99)s.experience=levels.maxExp;
       if(Array.isArray(s.heroGrowthStats))s.heroGrowthStats=s.heroGrowthStats.map((v,i)=>Math.min(v,levels.statLimit(i,true)));
       s.hp=Math.min(s.hp,9999);s.mp=Math.min(s.mp,999);
       const team=guild?.snapshot();
@@ -483,7 +483,8 @@
       const v=guild?.snapshot(),h=v?.hero,c=heroCap();
       const equipment=(s.equipment||initialEquipment).slice();
       const status={str:c[0],agi:bangleAgi(c[1],{items:s.items,equipment,equippedSlots:s.equippedSlots}),vit:c[2],int:c[3],luck:c[4],hp:s.hp,mp:s.mp,maxHp:Math.max(c[5],s.hp),maxMp:Math.max(c[6],s.mp),exp:s.experience};
-      const career=masteryLive()?s.heroCareer:null;
+      // Disabling mastery stops mastery features, not an already chosen vocation.
+      const career=!comparisonOnly&&!s.checkpoint?s.heroCareer:null;
       const calc=globalThis.DQ3FieldInventory?.equipmentBonuses,heroJob=debugActor('hero')?.job||career?.job||'hero';
       if(calc){
         const e=calc(equipment,heroJob);status.agi=Math.min(growthLimit(1),status.agi+(e.agility??0));status.int=Math.min(growthLimit(3),status.int+(e.intelligence??0));status.vit=Math.min(growthLimit(2),status.vit+(e.vitality??0));status.luck=equipment.includes('ふこうのかぶと')?0:Math.min(growthLimit(4),status.luck+(e.luck??0));status.attack=Math.max(0,c[0]+e.attack+(s.checkpoint&&!s.checkpointKit?32:0));status.defense=Math.floor(status.agi/2)+e.defense+(s.checkpoint&&!s.checkpointKit?34:0);
@@ -967,7 +968,7 @@
       if(encounter){beginScreenCut('battle',()=>startBattle(encounter,null));return true;}
       return false;
     }
-    const heroExperienceJob=()=>debugActor('hero')?.job||(masteryLive()?s.heroCareer?.careerGrowthJob:null)||'hero';
+    const heroExperienceJob=()=>debugActor('hero')?.job||(!comparisonOnly&&!s.checkpoint?s.heroCareer?.careerGrowthJob:null)||'hero';
     const heroLevel=()=>levels?.levelFor(heroExperienceJob(),s.experience,expandedGrowth())||1;
     // Existing adventure books preserve their old EXP curve until their next transfer.
     const growthExperienceJob=member=>member.id==='hero'?heroExperienceJob():member.careerGrowthJob||member.job;
@@ -1086,9 +1087,13 @@
       const experienceById=new Map(currentParty.map(a=>[a.id,a.experience??0]));
       const memberById=new Map(currentParty.map(a=>[a.id,a]));
       const share=(party,reward)=>{const n=party.filter(a=>a.hp>0).length;return n?Math.floor(reward.experience/n):0;};
-      const perkStat=(a,key,n)=>jobMastery?.stat(a,key,n)??n;
+      // Both ordinary native attacks and optional combat paths consume the same
+      // legal physical-stat range. Preserve pre-cap equipment attack separately
+      // so swapping a weapon while capped can recompute the real base.
+      const perkStat=(a,key,n)=>{const v=jobMastery?.stat(a,key,n)??n;return key==='attack'||key==='defense'?Math.min(1999,Math.max(0,v)):v;};
+      const rawWeaponAttack=a=>{const raw=(a.str??a.stats?.str??0)+(globalThis.DQ3FieldInventory?.equipmentBonuses(a.equipment||[],a.job)?.attack??0);return Math.max(a.attack??a.stats?.attack??0,raw);};
       const formation=currentParty.map(a=>({id:a.id,name:a.name,hp:a.hp,maxHp:Math.max(a.hp,a.maxHp||1),mp:a.mp||0,
-        side:'party',thirdWorldUnlocked:expandedGrowth(),job:a.job,sex:a.sex,level:a.level,spells:a.spells,protectedCount:s.fieldRescue?.length??0,masteryWins:a.masteryWins,retainedSkills:a.retainedSkills,debugSkills:debugActor(a.id)?.skills,items:a.items?.slice()||[],equippedSlots:(a.equippedSlots??globalThis.DQ3FieldInventory?.canonicalBag(a)?.equippedSlots)?.slice(),condition:a.condition??a.status??null,maxMp:a.maxMp,attack:perkStat(a,'attack',a.attack??a.stats?.attack??5),defense:perkStat(a,'defense',a.defense??a.stats?.defense??5),agility:perkStat(a,'agility',a.agi??a.stats?.agi??4),native07c:a.int??a.stats?.int??0,nativeLuck:perkStat(a,'luck',a.luck??a.stats?.luck??0),weaponScope:a.equipment?.map(name=>globalThis.DQ3FieldInventory?.weaponScope(name)).find(Boolean)}));
+        side:'party',thirdWorldUnlocked:expandedGrowth(),job:a.job,sex:a.sex,level:a.level,spells:a.spells,protectedCount:s.fieldRescue?.length??0,masteryWins:a.masteryWins,retainedSkills:a.retainedSkills,debugSkills:debugActor(a.id)?.skills,items:a.items?.slice()||[],equippedSlots:(a.equippedSlots??globalThis.DQ3FieldInventory?.canonicalBag(a)?.equippedSlots)?.slice(),condition:a.condition??a.status??null,maxMp:a.maxMp,attack:perkStat(a,'attack',a.attack??a.stats?.attack??5),defense:perkStat(a,'defense',a.defense??a.stats?.defense??5),agility:perkStat(a,'agility',a.agi??a.stats?.agi??4),...(expandedGrowth()?{battleRawWeaponAttack:rawWeaponAttack(a),battleAttackPerk:jobMastery?.perk(a,'attack')??0}:{}),native07c:a.int??a.stats?.int??0,nativeLuck:perkStat(a,'luck',a.luck??a.stats?.luck??0),weaponScope:a.equipment?.map(name=>globalThis.DQ3FieldInventory?.weaponScope(name)).find(Boolean)}));
       if(!formation.some(p=>p.hp)){if(story)doQuest('battleFinish',{battleId:story,outcome:'defeated'});return false;}
       const controller=story?storyControllers().find(a=>a?.spawn?.(story)):globalThis.DQ3_NORMAL_BATTLE;
       const canCast=!story||controller?.supportsSpells===true;

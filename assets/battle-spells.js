@@ -138,8 +138,11 @@ function manusaFoeResists(u,rng){
  return undefined;
 }
 function manusaPartyResists(u,rng){
- const luck=u.nativeLuck;
- if(!Number.isInteger(luck)||luck<0||luck>255)return undefined;
+ const rawLuck=u.nativeLuck;
+ if(!Number.isInteger(rawLuck)||rawLuck<0||rawLuck>(u.thirdWorldUnlocked===true?999:255))return undefined;
+ // Keep the FC byte-domain formula at its best native value after the
+ // third-world cap is unlocked, rather than falling through to a guaranteed hit.
+ const luck=Math.min(255,rawLuck);
  const threshold=(((384-luck)>>1)*160)>>7;
  return Math.floor(roll(rng)*256)>=threshold;
 }
@@ -237,9 +240,9 @@ function cast(input={}){
    notify('spell-heal',u,{amount:next-old,healed:next-old,remainingHp:next});
    if(eff==='celestialHeal'){
     const bad=['poison','poisoned','paralyzed','sleep','asleep','confused','silenced','blind','blinded','venom','toxic'];
-    const changed=bad.includes(u.condition)||u.battleSleep!=null||u.battleConfused||u.battleSeal||u.spellSilenced||u.blinded||u.battlePoison;
+    const changed=bad.includes(u.condition)||u.battleSleep!=null||u.battleConfused||u.battleSeal||u.spellSilenced||u.blinded||u.battlePoison||u.battleLinkPoison;
     if(bad.includes(u.condition))u.condition='normal';
-    for(const k of ['battleSleep','battleConfused','battleSeal','spellSilenced','blinded','battlePoison'])delete u[k];
+    for(const k of ['battleSleep','battleConfused','battleSeal','spellSilenced','blinded','battlePoison','battleLinkPoison'])delete u[k];
     if(changed)notify('spell-status',u,{condition:u.condition??'normal',status:'cured'});
    }
    affected.push(u.id);continue;
@@ -259,10 +262,12 @@ function cast(input={}){
   }
   if(eff==='cure'){
    const sleepy=s.element==='sleep'&&(u.condition==='asleep'||Number.isInteger(u.battleSleep));
-   if(u.condition!==s.element&&!sleepy)continue;
+   const poisoned=s.element==='poison'&&(Object.hasOwn(u,'battleLinkPoison')||Object.hasOwn(u,'battlePoison'));
+   if(u.condition!==s.element&&!sleepy&&!poisoned)continue;
+   if(poisoned){delete u.battleLinkPoison;delete u.battlePoison;}
    if(s.element==='sleep')delete u.battleSleep;
-   if(u.condition===s.element||u.condition==='asleep')u.condition='normal';
-   notify('spell-status',u,{condition:'normal',status:'cured',previous:s.element});affected.push(u.id);continue;
+   if(u.condition===s.element||s.element==='sleep'&&u.condition==='asleep')u.condition='normal';
+   notify('spell-status',u,{condition:u.condition??'normal',status:'cured',previous:s.element});affected.push(u.id);continue;
   }
   let stat=null;
   if(eff==='defenseUp'){
@@ -283,7 +288,7 @@ function cast(input={}){
    delta=changeStat(u,stat,changed);
   }else if(eff==='agilityUp'||eff==='attackUp'){
    stat=eff==='agilityUp'?'agility':'attack';const base=baseOf(u,stat);
-   if(stat==='attack')delete u.battleHeroDance; // Baikiruto replaces the dance.
+   if(stat==='attack'){delete u.battleHeroDance;if(u.thirdWorldUnlocked===true)u.battleAttackScale=200;} // Baikiruto replaces the dance.
    delta=changeStat(u,stat,eff==='agilityUp'?Math.min(u.thirdWorldUnlocked===true?999:255,(Number(u[stat])||0)+base):base*2);
   }else if(eff==='celestialGuard'){
    const turn=args.round??1;
@@ -343,7 +348,10 @@ function mitigateBreath(target,damage,element,turn=1){
 }
 function clearHeroDance(target){
  const dance=target.battleHeroDance;if(!dance)return false;
- target.attack=Math.max(0,target.attack-dance.gain);
+ if(target.thirdWorldUnlocked===true&&Number.isFinite(target.battleAttackScale)&&Number.isFinite(target.battleBaseAttack)){
+  target.battleAttackScale=Math.max(100,target.battleAttackScale-50);
+  target.attack=Math.min(1999,Math.floor(target.battleBaseAttack*target.battleAttackScale/100));
+ }else target.attack=Math.max(0,target.attack-dance.gain);
  delete target.battleHeroDance;
  return true;
 }
@@ -355,7 +363,7 @@ function removeBuffs(target){
  let done=target.linkSupport!=null||target.battlePolka!=null||target.battlePolkaDefense!=null||target.battleHolyPrayerUntil!=null||target.battleLambdaUntil!=null;
  delete target.battleLambdaUntil;delete target.linkSupport;delete target.linkTurn;
  delete target.battleHolyPrayerUntil;
- delete target.battleHeroDance;delete target.battlePolka;delete target.battlePolkaDefense;
+ delete target.battleHeroDance;delete target.battleAttackScale;delete target.battlePolka;delete target.battlePolkaDefense;
  if(target.battleBeastUntil!=null){delete target.battleBeastFrom;delete target.battleBeastUntil;done=true;}
  for(const [k,t] of [['battleBaseDefense','defense'],['battleBaseAttack','attack'],['battleBaseAgility','agility']])if(Number.isFinite(target[k])){target[t]=target[k];delete target[k];done=true;}
  if(target.battleBreathWard){delete target.battleBreathWard;done=true;}

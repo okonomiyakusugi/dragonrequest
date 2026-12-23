@@ -221,9 +221,34 @@ function use(input={}){
      const old=known.find(i=>inv.iteminfo(actor.items[i])?.[0]===0);
      const fresh=known.filter(i=>inv.iteminfo(actor.items[i])?.[0]!==0).concat(check.slot).sort((a,b)=>a-b);
      const delta=inv.equipmentBonuses([name],actor.job).attack-(old===undefined?0:inv.equipmentBonuses([actor.items[old]],actor.job).attack);
-     const cap=actor.thirdWorldUnlocked===true?1999:Infinity;
-     actor.equippedSlots=fresh;actor.attack=Math.max(0,Math.min(cap,actor.attack+delta));
-     if(Number.isFinite(actor.battleBaseAttack))actor.battleBaseAttack=Math.max(0,Math.min(cap,actor.battleBaseAttack+delta));
+     // Remember clipped overflow on the combat instance; otherwise A→B→A
+     // on the 1999 boundary permanently loses the amount clipped by B.
+     // An intervening stat change supersedes the old visible-value record.
+     const cap=1999;
+     const change=(key,memo)=>{
+       if(!Number.isFinite(actor[key])){delete actor[memo];return;}
+       const prev=actor[memo],before=actor[key],raw=Math.max(0,(prev?.visible===before?prev.raw:before)+delta);
+       actor[key]=Math.min(cap,raw);
+       if(raw>cap)actor[memo]={visible:actor[key],raw};else delete actor[memo];
+     };
+     actor.equippedSlots=fresh;
+     if(actor.thirdWorldUnlocked===true&&Number.isFinite(actor.battleRawWeaponAttack)){
+       // The initial field attack was already capped. Recompute from the
+       // uncapped intrinsic/equipment total and permanent mastery bonus.
+       actor.battleRawWeaponAttack=Math.max(0,actor.battleRawWeaponAttack+delta);
+       const base=Math.min(cap,Math.floor(actor.battleRawWeaponAttack*(100+(actor.battleAttackPerk??0))/100));
+       if(Number.isFinite(actor.battleBaseAttack)){
+         const oldBase=actor.battleBaseAttack;
+         const scale=actor.battleAttackScale??(oldBase>0?Math.max(100,Math.round(actor.attack*100/oldBase)):100);
+         actor.battleBaseAttack=base;
+         actor.attack=Math.min(cap,Math.floor(base*scale/100));
+         if(actor.battleHeroDance)actor.battleHeroDance.gain=actor.attack-Math.min(cap,Math.floor(base*Math.max(100,scale-50)/100));
+       }else actor.attack=base;
+       delete actor.battleSwapOverflow;delete actor.battleSwapBaseOverflow;
+     }else{
+       change('attack','battleSwapOverflow');
+       change('battleBaseAttack','battleSwapBaseOverflow');
+     }
      return {ok:true,equipped:true,item:name};
    }
    if(rubiss(check.item)){
