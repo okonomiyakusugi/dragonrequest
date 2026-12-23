@@ -456,7 +456,7 @@
      const hiddenVoid=hidden?.isRoom(r)&&!hidden.at(r,x,y);
      if(hiddenVoid&&!hidden.isSky(r))continue;
      const raw=hiddenVoid?0x16:tile(r,x,y,q);
-     if((r.startsWith("ice")||r===books?.id||r===globalThis.DQ3ThirdWorld?.castleHall||r===globalThis.DQ3ThirdWorld?.spiritRoom)&&raw===0x16)continue;
+     if((r.startsWith("ice")||r===books?.id||r===globalThis.DQ3ThirdWorld?.castleHall||r===globalThis.DQ3ThirdWorld?.spiritRoom||globalThis.DQ3ThirdWorld?.castleWingRooms?.includes(r))&&raw===0x16)continue;
      if((r===globalThis.DQ3ThirdTrials?.finalRoom||globalThis.DQ3RiftRealms?.isRoom(r))&&raw===0x17)continue;
      const foreignPlane=plane!==null&&(raw&0xE0)!==plane;
      if(foreignPlane&&!towerPlane&&(!roofedPlane||plane!==0))continue;

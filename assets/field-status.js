@@ -154,6 +154,9 @@ function create(cfg={}){
   if(reading()){
    if(k==='b'){
     if(page>=0)return go(page-1);
+    // FC Rev0A: leaving the base status detail plays the normal decision cue.
+    // Other back navigation (including extension pages) remains silent.
+    confirm();
     if(!detailPages.length&&cfg.stepBack!==true)return close();
     phase='member';return changed();
    }

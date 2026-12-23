@@ -238,7 +238,6 @@ function create(cfg={}){
  function input(key){
    if(!active())return view();
    if(timedShop()&&(messageId===559||messageId===566&&elapsed<31))return view();
-   if(timedShop()&&messageId===566&&key==='a')cfg.onSound?.('dialogue-confirm');
    const opts=choices();
    if((key==='up'||key==='down')&&opts.length){cursor=Math.max(0,Math.min(opts.length-1,cursor+(key==='up'?-1:1)));return view();}
    if(stockSelection()&&(key==='left'||key==='right')&&opts.length>STOCK_PAGE){
@@ -248,6 +247,7 @@ function create(cfg={}){
    }
    if(key!=='a'&&key!=='b')return view();
    const yes=key==='a'&&cursor===0, a=key==='a';
+   if(a&&opts[cursor]!==undefined)cfg.onSound?.('dialogue-confirm');
    if(key==='b'&&cfg.stepBack){
      if(phase==='buyWho'){
        const i=def.stock.findIndex(x=>x.item===pending?.item);

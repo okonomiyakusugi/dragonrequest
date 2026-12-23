@@ -70,6 +70,7 @@ function create(cfg){
   const rows=party(),count=phase==='service'?services.length:phase==='target'?rows.length:phase==='confirm'||phase==='more'?2:0;
   if(count&&(k==='up'||k==='down')){cursor=(cursor+(k==='down'?1:count-1))%count;cfg.onChange?.();return;}
   if(k!=='a'&&k!=='b')return;
+  if(k==='a'&&count>0)cfg.onSound?.('dialogue-confirm');
   if(phase==='notice'){if(k==='a'){if(page+1<pages.length){page++;cfg.onChange?.();}else after?.();}return;}
   if(phase==='service'){if(k==='b'){another();return;}service=cursor;set('target',[519,523,526][service]);return;}
   if(phase==='target'){if(k==='b'){set('service',518);return;}pick(rows[cursor]);return;}
