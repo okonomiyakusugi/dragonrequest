@@ -168,6 +168,7 @@
     for(const id of regionalNightRooms)nightBackgroundNames.add(id+'-atlas');
     const phasedBackground=(url,id=s.room)=>{
       if(typeof url!=='string')return url;
+      if(globalThis.DQ3WorldTree?.isRoom(id)&&s.quest.overworldNight&&url.endsWith('/world-tree-atlas.png'))return url.replace(/\.png$/,'-night.png');
       if(id==='r61'&&url.endsWith('/r61-atlas.png'))return url+'?v=1.0.274';
       if((id==='surface'||id===ancient?.field||id===rift?.continent)&&url.endsWith('/surface-atlas.png')){
         const phase=surfacePhase();
@@ -324,7 +325,6 @@
     // Rev 0A packs the night table independently; day slot numbers are not night identities.
     const aliahanNightResidents={
       town:[
-        ['gate',16,52,4,'down',391],
         ['watch',4,37,4,'up',1466],
         ['east',22,33,7,'right',769],
         ['southeast',23,38,5,'right',768]
@@ -344,6 +344,9 @@
       778:[['＊「こんやは　やどに　とまるなどし','あさになったら　くるがよい。']],
       1466:[['＊「まあ　おそかったのねっ。','でも　ぶじで　ほんとうに','よかったわ！'],['＊「もう　うえにいって','おやすみなさい。']]
     };
+    // FC Rev0A message records 1641–1654: return from defeating Baramos.
+    // Text recovered verbatim; resident assignment reconstructed by context.
+    const aliahanBaramosText={"1641":[["＊「なんと　まおうバラモスを","たおしなさったか！？　そなたこそ","まことの　ゆうしゃ　じゃ！"]],"1642":[["＊「アりアハンに","おかえりなさいまし！"],["＊「バラモスを　たおしたという","うわさは　すでに　ここにも","とどいていますわ！"]],"1643":[["＊「あなたこそ","まことの　ゆうしゃです！"]],"1644":[["＊「ああ！","バラモスが　いなくなったなんて","ゆめのよう　ですわ！"]],"1645":[["＊「さあ　はやく　おしろに！","おうさまも　きっと","およろこび　でしょう！"]],"1646":[["＊「これで　きっと","へいわな　よのなかが","おとずれること　でしょう。"]],"1647":[["＊「さすが　オルテガの　むすこ！","わかき　えいゆうの","たんじょうだ！"]],"1648":[["＊「おかえりなさい　ああああ。","かあさんは　うれしくて……。"],["＊「いまの　おまえの　すがたを","とうさんにも　みせたかったわ。","ああ　ああああ……。"]],"1649":[["＊「ああああくらい","りっぱな　ゆうしゃは　おらん！","このじいの　まごじゃ！"]],"1650":[["＊「さあ　はやく　おうさまの","もとへ！","おまちかね　ですぞ！"]],"1651":[["＊「バラモスが　いなくなったのに","おしろの　そとに","あそびに　いかせてもらえないの。"],["＊「おとうさまったら","けっきょく　わたしを　そとに","だしたくなかっただけなのね……。"]],"1652":[["＊「ゆうしゃ　ああああ　ばんざい"]],"1653":[["＊「おいたわしや。","おうさまは　すっかり　ちからを","なくされたようじゃ。"]],"1654":[["＊「これで　また　アりアハンのな　が","せかいに　とどろくだろう！","じつに　めでたい！"]]};
     const phaseResidents=(id,rows)=>{
       // FC Rev0A r51 actor table: slots 0–3 have both day/night flags;
       // slots 4–9 are day-only. Four visitors reappear in the inn's own
@@ -371,6 +374,13 @@
         const c=purple.actors.find(a=>a.slot===v.slot);
         return c?{...v,x:c.x,y:c.y,dir:c.facing,sprite:s.room+'actor'+c.type,turn:false,wander:false}:v;
       });
+      if(s.room==='r117'&&s.quest.f60cd===255&&!(s.quest.f60b7&128)){
+        // The merchant's mansion resident moves to the prison after revolution;
+        // the existing FC event dispatch expects the actor at (2,23).
+        base=base.map(n=>n.slot===12?{...n,x:2,y:23,dir:'right',turn:false,wander:false}:n);
+      }
+      if(s.room==='r10'&&(s.quest.f60cb&128)&&!regionalNight())
+        base=base.map(n=>n.slot===5?{...n,sprite:'r10actor5night',sleeping:false}:n);
       // Rev0A has the same resident positions before and after the powder.
       // Their dialogues identify the lone awake elder in the west house.
       if(!(s.quest.f60b7&4)&&['r11','r120'].includes(s.room))
@@ -413,8 +423,8 @@
     const initialEquipment=['どうのつるぎ','たびびとのふく'];
     const hasBangle=({items=[],equipment=[],equippedSlots})=>
       Array.isArray(equippedSlots)?equippedSlots.some(i=>items[i]===quest?.BANGLE):equipment.includes(quest?.BANGLE);
-    const expandedGrowth=()=>s.quest?.thirdWorldUnlocked===true;
-    // The first entry bridges the unused remainder of the old EXP track.
+    const expandedGrowth=()=>s.quest?.growthUnlocked===true;
+    // The World Tree blessing bridges the unused remainder of the old EXP track.
     // Every max-level character (including reserves) retains Lv99, without
     // forcing players through the several-million-point former EXP ceiling.
     function normalizeThirdWorldGrowth(){
@@ -434,6 +444,26 @@
         }
         if(changed)setGuild(team);
       }
+      s.quest.growthUnlocked=true;
+      return true;
+    }
+    // Called only by the World Tree summit interaction. Keep this separate
+    // from the story flag that identifies entrance into the ancient world.
+    function unlockGrowthAtWorldTree(){
+      if(comparisonOnly||s.checkpoint||!(s.quest.shinryuWins>0))return false;
+      if(expandedGrowth()){
+        say('world-tree-growth-already',null,[['たいじゅの　ひかりが','やさしく　ふりそそいでいる。']]);
+        return true;
+      }
+      say('world-tree-growth',()=>{
+        if(normalizeThirdWorldGrowth())say('world-tree-growth-unlocked',null,[
+          {lines:['いのちの　ちからが','からだじゅうに　みなぎった！'],cue:'fc-spell-cast'},
+          ['さらなる　せいちょうの','とびらが　ひらかれた！']
+        ]);
+      },[
+        ['たいじゅの　こえが','こころに　ひびいた。'],
+        ['いのちある　ものよ。','そなたたちに　あらたな','ちからを　さずけましょう。']
+      ]);
       return true;
     }
     const growthLimit=i=>levels?.statLimit(i,expandedGrowth())??(i<5?255:65535);
@@ -632,7 +662,7 @@
       if(id!=='r26'&&id!=='r142')mayraForgeDelay=false;
       if(worldLayer(s.room)&&!worldLayer(id)){
        s.fieldArrival={room:id,pos:(pos||[]).slice(),dir};
-       s.escapeAnchor=escapeEntrances.has(id)
+       s.escapeAnchor=globalThis.DQ3WorldTree?.isRoom(id)?globalThis.DQ3WorldTree.escape():escapeEntrances.has(id)
          ?{id:'entrance',name:'そとへ　でた',room:s.room,pos:[s.x,s.y],dir:'down'}:null;
       }
       if(worldLayer(id))s.escapeAnchor=null;
@@ -1126,7 +1156,7 @@
         !!mid&&encounter?.enemyArt===mid||!!nativeEncounterRules&&encounter?.enemyArt===nativeEncounterRules;
       let growthPlan=null;
       const planDrop=(party,drop)=>{
-        if(!drop)return null;
+        if(!drop||drop.item===worldTreeLeaf&&hasWorldTreeLeaf(party))return null;
         const receiver=party.find(a=>a.items?.length<8);
         const location=receiver?'pocket':addonBag&&reserve?.receive(s.reserveBag,drop.item,{allowImportant:drop.item==='ちいさなメダル'}).ok?'bag':'exchange';
         return {...drop,location,receiver:receiver?.id??null};
@@ -1736,16 +1766,23 @@
     }
     function enterAncientRift(){
       if(!s.rotoTitle||s.checkpoint||!ancient?.canEnter(s.quest))return false;
+      if(!expandedGrowth()){
+        say('ancient-rift-growth-required',()=>setScene(ancient.gate.room,ancient.gateLanding,'down'),[
+          ['ルビス「いにしえの　ちへ','　　おもむくまえに','　　せかいじゅへ　ゆくのです。'],
+          ['　　たいじゅの　ちからを','　　うけとりなさい。']
+        ]);
+        return true;
+      }
       const first=!s.quest.thirdWorldUnlocked;
       const cross=()=>{
-        if(first){normalizeThirdWorldGrowth();s.quest.thirdWorldUnlocked=true;}
+        if(first)s.quest.thirdWorldUnlocked=true;
         s.layer='lower';s.aboard=false;s.escapeAnchor=null;
         beginScreenCut('travelDoor',()=>setScene(ancient.village,ancient.spawn,'up',true),first?()=>say('ancient-arrival',null,[
           ['ひかりの　むこうから','ふしぎな　こえが　きこえた。'],
           ['＊「ようこそ。ここは　せかいが','　　まだ　わかかったころの','　　ロトゼタシア。'],
           ['　　わたしは　いのちのたいじゅ。','　　いのちの　ひかりが　やみに','　　うばわれつつあるのです。'],
           ['　　このちには　いままでにない','　　ちからが　みちています。'],
-          ['　　そなたたちも　さらなる','　　たかみへ　とどくでしょう。']
+          ['　　たいじゅの　ちからが','　　そなたたちを　みちびくでしょう。']
         ]):null);
       };
       if(first)say('ancient-rift',cross,[
@@ -1798,14 +1835,12 @@
         say('grandragon-trial-sealed',null,[['とびらは　かたく　とざされている。','かすかに　ゆめの　かおりがする。']]);return;
       }
       if(chapter){
-        const wasAncient=s.quest.thirdWorldUnlocked;
         if(chapter.layer||chapter.world)s.layer=chapter.layer||chapter.world;
         if(typeof chapter.aboard==='boolean')s.aboard=chapter.aboard;
         if(chapter.boat){
           const code=chapter.layer==='lower'?'lowerBoat':'boat';s.quest[code]=chapter.boat;
           if(chapter.layer==='lower')s.quest.lowerVisited=true;
         }
-        if(chapter.flags?.thirdWorldUnlocked===true&&!wasAncient)normalizeThirdWorldGrowth();
         if(chapter.flags)s.quest={...s.quest,...chapter.flags};
         s.goal=maps[chapter.room]?.name||'フィールド';
         if((chapter.room==='r43'||chapter.room==='r44')&&id!==chapter.room)s.quest.gateDoors=0;
@@ -2100,6 +2135,7 @@
       return null;
     }
     function chapterTransitionRaw(next){
+      const worldTreeEntry=!comparisonOnly&&globalThis.DQ3WorldTree?.transition(next);if(worldTreeEntry)return worldTreeEntry;
       const riftEntry=rift?.transition(next);if(riftEntry)return riftEntry;
       const ancientEntry=ancient?.transition(next);if(ancientEntry)return ancientEntry;
       const abyssEntry=abyss?.transition(next);if(abyssEntry)return abyssEntry;
@@ -2303,7 +2339,7 @@
         const d=JSON.parse(raw,(_key,value)=>value==='はぐれメタルのたて'?'はぐメタのたて':value);
         if(!d||d.version!==1||!d.party||!d.hero)return null;
         const h=d.hero;
-        if(!['gold','hp','mp','experience'].every(k=>Number.isInteger(h[k])&&h[k]>=0&&h[k]<=(k==='experience'&&d.quest?.thirdWorldUnlocked===true?levels.xpLimit(true):9999999)))return null;
+        if(!['gold','hp','mp','experience'].every(k=>Number.isInteger(h[k])&&h[k]>=0&&h[k]<=(k==='experience'&&quest?.restore(d.quest)?.growthUnlocked===true?levels.xpLimit(true):9999999)))return null;
         if(!Array.isArray(h.items)||h.items.length>8||!h.items.every(x=>typeof x==='string'&&x.length<=16))return null;
         globalThis.DQ3Party.create({...d.party,allowHeroReserve:d.rotoTitle===true});
         return d;
@@ -2368,7 +2404,7 @@
       const loadedQuest=quest?.restore(d.quest)||{};
       // Only reconcile a real adventure book, and defer disk writes to the next normal save.
       const loadedMedals=(!comparisonOnly&&!debugSession)?medals?.recoverBossMedals(d.monsterMedals,loadedQuest):medals?.restore(d.monsterMedals);
-      Object.assign(s,{gold,revivalOrigin:validRevivalOrigin(d.revivalOrigin)?d.revivalOrigin:validRevivalOrigin(d.origin)?d.origin:'king',pachisiClaims:globalThis.DQ3Pachisi?.claims(d.pachisiClaims),monsterMedals:loadedMedals,casinoCoins:counters?.normalize(d.casinoCoins)??0,hp,mp,experience,items,heroGrowthStats:validGrowthStats(d.hero.growthStats,loadedQuest.thirdWorldUnlocked===true)?d.hero.growthStats.slice():undefined,heroSeedMods:globalThis.DQ3FieldStatItems?.restore(d.hero.seedMods),reserveBag:reserve?.restore(d.reserveBag)||[],vault:globalThis.DQ3FieldVault?.normalize(d.vault),vaultMerchantMigrated:d.vaultMerchantMigrated===true,vaultPending:cleanVaultPending(d.vaultPending),equipment:Array.isArray(d.hero.equipment)?d.hero.equipment.filter(i=>typeof i==='string'&&items.includes(i)).slice(0,8):initialEquipment.filter(i=>items.includes(i)),condition:d.hero.condition??null,equippedSlots:Array.isArray(d.hero.equippedSlots)?d.hero.equippedSlots.filter(i=>Number.isInteger(i)&&i>=0&&i<items.length):undefined,quest:loadedQuest,complete:true,
+      Object.assign(s,{gold,revivalOrigin:validRevivalOrigin(d.revivalOrigin)?d.revivalOrigin:validRevivalOrigin(d.origin)?d.origin:'king',pachisiClaims:globalThis.DQ3Pachisi?.claims(d.pachisiClaims),monsterMedals:loadedMedals,casinoCoins:counters?.normalize(d.casinoCoins)??0,hp,mp,experience,items,heroGrowthStats:validGrowthStats(d.hero.growthStats,loadedQuest.growthUnlocked===true)?d.hero.growthStats.slice():undefined,heroSeedMods:globalThis.DQ3FieldStatItems?.restore(d.hero.seedMods),reserveBag:reserve?.restore(d.reserveBag)||[],vault:globalThis.DQ3FieldVault?.normalize(d.vault),vaultMerchantMigrated:d.vaultMerchantMigrated===true,vaultPending:cleanVaultPending(d.vaultPending),equipment:Array.isArray(d.hero.equipment)?d.hero.equipment.filter(i=>typeof i==='string'&&items.includes(i)).slice(0,8):initialEquipment.filter(i=>items.includes(i)),condition:d.hero.condition??null,equippedSlots:Array.isArray(d.hero.equippedSlots)?d.hero.equippedSlots.filter(i=>Number.isInteger(i)&&i>=0&&i<items.length):undefined,quest:loadedQuest,complete:true,
         aboard:false,checkpoint:false,escapeAnchor:null,visited:restoreReturnVisits(d.hero.visited,d.origin),flags:{audience:true,reward:true,wake:true,stairs:true,departed:true,escorted:true,travelClothes:true,crowTrace},
         goal:'開発版の記録から再開'});
       if(s.quest.shipBattle)s.quest.shipBattle=null;
@@ -2400,6 +2436,8 @@
           ['　　ふたりとも　わたしの','　　たいせつな　こどもですよ。','　　あなたも　やすんでいきなさい。']
         ]);return;
       }
+
+      if((s.quest.f60cb&128)&&!s.quest.ortegaRevived){say('npc:1648',()=>beginMotherRest(false),aliahanBaramosText[1648]);return;}
 
       say('motherWelcome',()=>beginMotherRest(false),[
         special('motherWelcome',['＊「おかえりなさい','わたしのかわいい　ああああ。'],{blink:true}),
@@ -2613,6 +2651,44 @@
     const reserveQuestItems=()=>reserve?.restore(s.reserveBag)||[];
     const inReserve=item=>typeof item==='string'&&reserveQuestItems().some(row=>row.item===item);
     const ownsFieldItem=item=>!!item&&(fieldParty().some(row=>row.items.includes(item))||inReserve(item));
+    // FC Rev0A: four isolated mountain tiles surround the upper world's
+    // (123,76) forest. The lower-world same-coordinate event is a documented
+    // FC quirk (Rimuldar NE). Normal play has additional storage; possession
+    // means a leaf anywhere in the adventure book, not just active pockets.
+    const worldTreeLeaf='せかいじゅのは';
+    function hasWorldTreeLeaf(currentParty=fieldParty()){
+      if(currentParty.some(row=>row.items?.includes(worldTreeLeaf)))return true;
+      if(comparisonOnly)return false;
+      const active=new Set(currentParty.map(row=>row.id));
+      if(!active.has('hero')&&s.items?.includes(worldTreeLeaf))return true;
+      if(guild?.snapshot()?.roster.some(row=>!active.has(row.id)&&row.items?.includes(worldTreeLeaf)))return true;
+      return inReserve(worldTreeLeaf)||!!s.vault?.items?.includes(worldTreeLeaf)||!!s.vaultPending?.includes(worldTreeLeaf);
+    }
+    function worldTreeLeafSearch(){
+      if(!s.complete||s.checkpoint||s.aboard||airborne())return false;
+      const tree=globalThis.DQ3WorldTree,opened=!comparisonOnly&&tree?.unlocked(s.quest);
+      const leaf=opened&&tree?.isLeaf(s);
+      const old=!opened&&['surface','lower'].includes(s.room)&&s.x===123&&s.y===76;
+      if(!leaf&&!old)return false;
+      const leader=fieldParty()[0]?.name||'ああああ';
+      const examined=leader+'は　あしもとを　しらべた。';
+      if(hasWorldTreeLeaf()){
+        say('worldTreeLeaf-empty',null,[[examined,'しかし　なにも　みつからなかった！']]);return true;
+      }
+      const give=()=>{const rows=fieldParty(),who=rows.find(a=>a.items.length<8);
+        if(who&&!hasWorldTreeLeaf()){
+          who.items.push(worldTreeLeaf);
+          if(applyFieldParty(rows)){
+            say('worldTreeLeaf-received',null,[eventItemReceipt(worldTreeLeaf,who.name)]);return;
+          }
+        }
+        if(offerReceiveReserve(worldTreeLeaf,{onCommit:()=>true,onDecline:()=>say('worldTreeLeaf-full',null,[['これいじょう　どうぐを','もてない。']])}))return;
+        say('worldTreeLeaf-full',null,[['これいじょう　どうぐを','もてない。']]);
+      };
+      say('worldTreeLeaf-found',give,[[examined,'なんと　'+worldTreeLeaf+'を　みつけた！']]);
+      return true;
+    }
+
     function settleReserveQuest(before,after){
       const left=(after||[]).slice(),bag0=reserveQuestItems();
       let bag=bag0;
@@ -2672,6 +2748,12 @@
     }
     function doQuest(kind,extra={},reserveDecision=null){
       if(!quest)return false;
+      // Do not consume the Zoma chest's claim while the unique leaf is
+      // already stored elsewhere. Original research mode keeps its chest behavior.
+      if(!comparisonOnly&&kind==='search'&&s.room==='r203'&&s.x===21&&s.y===19&&
+         !s.quest.treasureClaims?.includes('r203:21,19')&&hasWorldTreeLeaf()){
+        say('worldTreeLeaf-held',null,[['せかいじゅのはは','すでに　もっている。']]);return true;
+      }
       const talking=kind==='talk';
       const storyItem=talking&&s.room==='r113'&&s.x===9&&s.y===7&&s.dir==='up'?shipQuest?.PEPPER:
         talking&&s.room==='r141'&&({'4,4':'right','6,4':'left','5,3':'down','5,5':'up'})[s.x+','+s.y]===s.dir?globalThis.DQ3SamanaoQuest?.STAFF:
@@ -3243,7 +3325,7 @@
     function spellContext(){
       const openSky=travelSky()&&!airborne()&&!s.quest.crownKing;
       const travel=wingContext();
-      const dungeon=abyss?.isRoom(s.room)||hidden?.isDungeon(s.room)||[...newEscapeEntrances,'r45','r62','r228','r229','r230','r231','r46','r163','r164','r165','r47','r48','r52','r59','r60','r151','r152','r159','r160','r161','r162','r178','r207','r208','r209','r210','r211','r212','r213','r214','r215','r216','r237','r8','r57','r167','r64','r239','r240','r241','r242','r200','r201','r202','r203'].includes(s.room);
+      const dungeon=globalThis.DQ3WorldTree?.isRoom(s.room)||abyss?.isRoom(s.room)||hidden?.isDungeon(s.room)||[...newEscapeEntrances,'r45','r62','r228','r229','r230','r231','r46','r163','r164','r165','r47','r48','r52','r59','r60','r151','r152','r159','r160','r161','r162','r178','r207','r208','r209','r210','r211','r212','r213','r214','r215','r216','r237','r8','r57','r167','r64','r239','r240','r241','r242','r200','r201','r202','r203'].includes(s.room);
       const sealing=['r197','r195','r56'].includes(s.room);
       const escapeBlocked=sealing||['r204','r7','r146','r147','r83'].includes(s.room)||worldLayer(s.room)&&!s.aboard;
       return {room:s.room,x:s.x,y:s.y,surface:s.room==='surface',outdoors:openSky,
@@ -4400,7 +4482,7 @@
     function markPachisi(id){s.pachisiClaims=globalThis.DQ3Pachisi?.claims([...pachisiClaims(),id]);}
     function awardPachisi(name,id=null){
       if(id!==null&&pachisiClaims().includes(id))return 'already';
-      if(name==='せかいじゅのは'&&ownsFieldItem(name))return false;
+      if(name===worldTreeLeaf&&hasWorldTreeLeaf())return false;
       const rows=fieldParty(),owner=rows.find(row=>row.items.length<8);
       if(owner){owner.items.push(name);if(!applyFieldParty(rows))return false;}
       else{
@@ -4989,6 +5071,41 @@
       }
       fieldPanel={kind:'cycle-hints',api:{view:()=>({rows,cursor}),input,draw}};s.mode='fieldPanel';clearInputs();emit();
     }
+    // FC Rev0A recovered dialogue records. Text is from the verified original
+    // archive; actor-to-record assignment here is semantic (native dispatch
+    // addresses have not yet been traced for these post-event variants).
+    const postEventSpeech={"844":[["＊「ふたたび　サブりナの","かおを　みられるなんて……。","ありがとうございました。"]],"845":[["＊「ああ　カルロス……。"]],"846":[["＊「あなたさまが　バラモスを","たおしたおかげで　ふたりの","のろいが　とけたようです。"]],"1508":[["＊「ついに　かくめいが　おこり","{ED}は　ろうやに……。","なんとしたことじゃ……。"]],"1660":[["＊「おお　あれは　まさゆめじゃった！","たいようのいし　しかと","あずかりましたぞ！"]],"1661":[["＊「よろこんで　くださいまし！","むすこのガライが　やっと","かえってくるというのです！"]],"1662":[["＊「こどもは　ゆきのふ　と","なづけました。"],["＊「この　なまえは　きっと","わたしの　いちぞくに","ひきつがれてゆくでしょう。"]],"1664":[["＊「やあ　ぼくです　ガライです。"],["＊「いつまでも　ぶらぶら　できないし","いえに　かえることに　しました！"]],"1658":[["＊「まあ！　だいまおうの　しろにいき","かえってきた　ゆうしゃさまは","はじめてですわ！"]],"1659":[["＊「やれ　いそがしい！","はやく　うたげの　じゅんびを","しなくっちゃ。"]],"1118":[["＊「おかげで　かうことができた。","ありがとうございました。"]],"1166":[["＊「あのヒミコさまが　おろちだった","なんて！　あな　おそろし！"]],"1167":[["＊「ありがとうございました。"]],"1168":[["＊「やまたのおろちが","ヒミコさまに　なりすまして","おったとは…。"]],"1169":[["＊「きっと　ほんとうの　ヒミコさまは","おろちのキバに　かかって…。"]],"1170":[["＊「なにはともあれ　めでたいことよ！"]],"1171":[["＊「ありがとうございました。"]],"1172":[["＊「ありがとうございました。"]],"1173":[["＊「ほんに　あなたは","りっぱなことを　されましたなあ！"]],"1174":[["＊「うちあけますけど","うちのこども　じつは","むすめだったんですよ。"]],"1175":[["＊「わーい！","やよいねえちゃんが","たすかったんよお！"]],"1187":[["＊「これで　このくににも","へいわな　ひびが","かえってきますわ。"]],"1188":[["＊「ありがとうございました。"]],"1189":[["＊「ほんものの　おうさまが","もどられたそうじゃ。","ながいきは　するもんじゃのう。"]],"1190":[["＊「やさしい　おとうさまが","もどってきたんです！","まるで　ゆめのようですわ！"]],"1191":[["＊「もう　こうもりや　やもりを","りょうりしなくても　いいんです！","うれしくて……。"]],"1192":[["＊「そのせつは　ごぶれいしました。","ゆるしてください。"]],"1548":[["＊「なんということじゃ！","むすこが　しんでいたなど……。"]],"1736":[["＊「そなたらは　わしのいのちの","おんじんじゃ。","きをつけて　ゆくのだぞ！"]]};
+    function postEventMessage(n){
+      if(!n)return null;
+      const slot=n.slot,night=regionalNight();
+      if(s.room==='r14'&&s.quest.baharataStage===5&&slot===14)return 1118;
+      if(s.room==='r132'&&slot===4&&((s.quest.f60b7&4)||hasFieldItem('めざめのこな')))return 1548;
+      if(s.quest.orochiRevealed&&s.room==='r23'){
+        // Sleeping night residents retain their own unrelated sleep dialogue.
+        const messages=night?{0:1167,1:1168,3:1170,6:1166,17:1172}:
+          {0:1167,1:1168,3:1170,7:1169,9:1174,11:1166,12:1171,13:1168,14:1172,15:1173};
+        return messages[slot]??null;
+      }
+      if(s.quest.f60cd&32){
+        if(s.room==='r6')return ({1:1188,11:1189})[slot]??null;
+        if(s.room==='r97')return ({0:1192,2:1187,3:1188,4:1188,6:1736,7:1190,8:1192,10:1191,11:1192,12:1192})[slot]??null;
+        if(s.room==='r93'&&slot===0)return 1188;
+      }
+      if(s.room==='r117'&&s.quest.f60cd===255&&!(s.quest.f60b7&128)&&slot===13)return 1508;
+      if(s.quest.f60c5&128){
+        if(s.room==='r104'&&slot===0)return 1660;
+        if(s.room==='r40'&&slot===1)return 1661;
+        if(s.room==='r18'&&slot===11)return 1662;
+        if(s.room==='r16'&&slot===6)return 1664;
+        if(s.room==='r105'&&slot===0)return 1658;
+        if(s.room==='r105'&&slot===3)return 1659;
+      }
+      if(s.quest.f60cb&128){
+        if(s.room==='r10'&&slot===5)return 844;
+        if(s.room==='r111'&&slot===1)return 846;
+      }
+      return null;
+    }
     function talk(){
       const towards=D[s.dir];
       if(s.room==='r9'&&towards&&s.x+towards[0]===11&&s.y+towards[1]===2)residents?.face(regionalNight()?'r9actor0night':'r9actor0',s.dir);
@@ -4996,7 +5113,7 @@
       if(openBookshop()||elfDreamQueen()||!royalSleeping&&doQuest('talk'))return;
       const script=campaign?.rooms[s.room]?campaign.data.messages:(globalThis.DQ3_NPC_DATA?.messages||{});
       const dialogue=id=>{
-        const raw=globalThis.DQ3Reeve?.dialog(id)||(aliahanNight()?aliahanNightText[id]:null)||script[id];
+        const raw=globalThis.DQ3Reeve?.dialog(id)||(aliahanNight()?aliahanNightText[id]:null)||aliahanBaramosText[id]||script[id];
         if(raw){say('npc:'+id,null,raw);return true;}
         return false;
       };
@@ -5021,7 +5138,7 @@
       if(elderReserves(x,y)){
        const d={up:'down',down:'up',left:'right',right:'left'}[s.dir];
        if(elderX%16===0)elderDir=d;
-       if(!dialogue(1023))say('elder',null,[['おまえの　ちちオルテガは','りっぱな　ゆうしゃじゃった。']]);
+       if(!dialogue((s.quest.f60cb&128)?1649:1023))say('elder',null,[['おまえの　ちちオルテガは','りっぱな　ゆうしゃじゃった。']]);
        return;
       }
       if(s.room==='r86'&&s.dir==='up'){
@@ -5076,7 +5193,7 @@
           ['　　あなたたちの　ゆくさきに','　　ひかりが　ありますように。」']
         ]);return;
       }
-      if(s.room==='r107'&&s.x===10&&s.y===5&&s.dir==='up'&&!s.quest.lateComplete){
+      if(s.room==='r107'&&s.x===10&&s.y===5&&s.dir==='up'){
         const id= s.quest.f60c5&128?1739:1738;s.revivalOrigin='ladatorm';
         say('npc:'+id,()=>kingLater('ladatorm'),script[id]||[['このくにの　おうじゃ。']]);return;
       }
@@ -5182,11 +5299,23 @@
       const exact=s.room==='castle'?({'12,28':links.castle?.['11'],'17,28':links.castle?.['12']})[x+','+y]:
         s.room==='king'&&x===11&&y===5?links.king?.['6']:
         null;
-      if(exact&&!aliahanNight()&&dialogue(exact))return;
+      if(exact&&!aliahanNight()&&dialogue(s.room==='castle'&&(s.quest.f60cb&128)&&!(s.quest.f60cb&16)?1650:exact))return;
       const speakers=npcs().filter(n=>n.talkable!==false);
       const n=speakers.find(n=>(n.cellX??n.x)===x&&(n.cellY??n.y)===y)
         ||speakers.find(n=>n.walk?.x===x&&n.walk?.y===y&&Math.abs(n.x-x)+Math.abs(n.y-y)<=0.55)
         ||(counter||prisonBars?speakers.find(n=>(n.cellX??n.x)===x+dx&&(n.cellY??n.y)===y+dy&&(!prisonBars||n.slot===0||n.slot===2)):null);
+      // Celebration replaces only the residents whose native dialogue topic changes.
+      // Do not force daytime greetings into the independently packed night roster.
+      if(n&&s.quest.f60cb&128){
+        const townReturn={'town-5':1642,'town-8':1641,'town-9':1643,'town-11':1647,'town-13':1646,'town-14':1644,'town-15':s.quest.f60cb&16?1646:1645};
+        const castleReturn={'castle-0':1651,'castle-6':1650};
+        const id=n.id==='baramos-celebration-maid'?(s.quest.f60cb&16?1653:1654):
+          n.id?.startsWith('baramos-celebration-guard-')?1652:
+          !aliahanNight()&&s.room==='town'?townReturn[n.id]:
+          !aliahanNight()&&s.room==='castle'?
+            (n.id==='castle-6'&&s.quest.f60cb&16?1031:castleReturn[n.id]):null;
+        if(id&&dialogue(id)){if(n.id)residents?.face(n.id,s.dir);return;}
+      }
       // Service entrances above retain their original approach and dialogue.
       // If spoken to from elsewhere, tell the player where to stand.
       const otherSide=s.room==='registration'&&n?.sprite==='registrationClerk'?
@@ -5197,6 +5326,14 @@
           'endor-actor-15':['＊「コインを　おもとめなら','　　まどぐちの　まえへ　どうぞ。']
         })[n?.id]:null;
       if(otherSide){say('counter-approach',null,[otherSide]);return;}
+      // Actor slot 2: original message 1604 is a question, but its
+      // affirmative branch was absent from the decoded runtime packet table.
+      if(s.room==='r34'&&['r34actor2','r34actor2night'].includes(n?.id)){
+        residents?.face(n.id,s.dir);
+        say('hobbit-cat-question',yes=>{if(yes)say('hobbit-cat-hint',null,[
+          ['＊「では　ここから　みなみ。','　　４つのいわやまの　まんなかを','　　しらべてください。']
+        ]);},[{lines:['＊「にゃーん？'],choice:true}]);return;
+      }
       if(s.room==='r10'&&(n?.id==='r10actor2'||n?.id==='r10actor2night')){
         residents?.face(n.id,s.dir);
         // The visible pier bard is marked 'none' in both decoded town tables.
@@ -5277,6 +5414,10 @@
       if(n?.id==='motherHome'){residents?.face(n.id,s.dir);motherVisit();return;}
       if(n?.id){
         residents?.face(n.id,s.dir);
+        const postId=postEventMessage(n);
+        if(postId!==null){
+          say('npc:'+postId,null,postEventSpeech[postId].map(page=>page.map(line=>line.replaceAll('{ED}',s.quest.merchant?.name||s.quest.merchantRecord?.name||'しょうにん'))));return;
+        }
         // Resolve the gift through the elder, not one approach tile.
         const questResidentIds=['r110actor0','r216actor0','r160actor0','r42actor0','r88actor0','r37actor0','r37actor1','r81actor1night','r137actor4','r137actor4night'];
         if(questResidentIds.includes(n.id)&&doQuest('talk',{actorId:n.id}))return;
@@ -5480,7 +5621,7 @@
           else if(menu===2)openFieldPanel('status');
           else if(menu===3)openFieldPanel('items');
           else if(menu===4)openFieldPanel('equip');
-          else if(menu===5){if(!hiddenSearch()&&!pachisiTreasure()&&!openRomariaSlot()&&!isisPrayerSearch()&&!doQuest('search')){
+          else if(menu===5){if(!comparisonOnly&&globalThis.DQ3WorldTree?.atGrowthPoint(s)&&typeof unlockGrowthAtWorldTree==='function'&&unlockGrowthAtWorldTree())return;if(!worldTreeLeafSearch()&&!hiddenSearch()&&!pachisiTreasure()&&!openRomariaSlot()&&!isisPrayerSearch()&&!doQuest('search')){
            const script=campaign?.data.messages||{};
            const lines=[...(script[327]||[['ああああは　あしもとを　しらべた。']]),...(script[326]||[['しかし　なにも　みつからなかった！']])];
            say('emptySearch',null,lines);
@@ -5972,6 +6113,14 @@
           grid?.draw(c,bg,camx,camy,(x,y)=>fieldTile(s.room,x,y));
         }
         else if(bg)c.drawImage(bg,bx,by);
+        if(!comparisonOnly&&s.room==='surface'&&globalThis.DQ3WorldTree?.unlocked(s.quest)){
+          const [tx,ty]=globalThis.DQ3WorldTree.entry;
+          const x=tx*16-camx,y=ty*16-camy;
+          if(x>-16&&x<256&&y>-16&&y<240){
+            const marker=bitmap('./assets/world-tree-atlas'+(nativeColorNight('surface')?'-night':'')+'.png')?.image;
+            if(marker)c.drawImage(marker,0,7*16,16,16,x,y,16,16);
+          }
+        }
         roadShrine?.drawEntrance?.(c,camx,camy,s);
         if(bookshop?.id===s.room)bookshop.drawShelves(c,camx,camy);
         if(!campaign?.rooms[s.room]){

@@ -1,7 +1,7 @@
 /* Exact recovered local geometry; only selected verified entrances are enabled. */
 (() => {
  const data=globalThis.DQ3_CHAPTER_DATA||{rooms:{},portals:{}};
- const hidden=globalThis.DQ3HiddenCave,books=globalThis.DQ3Bookshop;hidden?.install(data);globalThis.DQ3ZomaAbyss?.install(data);globalThis.DQ3ThirdWorld?.install(data);globalThis.DQ3RiftRealms?.install(data);books?.install(data);
+ const hidden=globalThis.DQ3HiddenCave,books=globalThis.DQ3Bookshop;hidden?.install(data);globalThis.DQ3ZomaAbyss?.install(data);globalThis.DQ3ThirdWorld?.install(data);globalThis.DQ3RiftRealms?.install(data);books?.install(data);globalThis.DQ3WorldTree?.install(data);
  // Optional HD-2D-inspired medal king extension, built with existing FC tiles.
  const medalWellId='medalWell',medalWellAt=[28,38],medalWellLadder=[3,3];
  if(data.rooms.r113){
@@ -271,6 +271,7 @@
   return null;
  }
  function allows(room,x,y,q,dir){
+  const worldTree=globalThis.DQ3WorldTree?.allows(room,x,y,q,dir);if(worldTree!==null&&worldTree!==undefined)return worldTree;
   if(pyramidDrop(room,x,y,dir,q))return true;
   const tower=globalThis.DQ3FirstKandata;
   if(tower?.boundary(room,x,y,dir,q))return true;

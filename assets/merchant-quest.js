@@ -40,7 +40,7 @@ function action(q,e){
   flags.f60cd|=dest.seen;return out(null,{destination:dest});
  }
  if(e.kind==='talk'&&e.room==='r114'&&flags.f60cd&1&&nextTo(e.x,e.y,e.dir,6,15))return out([1491],{merchantName:flags.merchant?.name||''});
- if(e.kind==='talk'&&e.room==='r117'&&flags.f60cd===255&&!(flags.f60b7&128)&&nextTo(e.x,e.y,e.dir,2,23))
+ if(e.kind==='talk'&&e.room==='r117'&&flags.f60cd===255&&!(flags.f60b7&128)&&(nextTo(e.x,e.y,e.dir,2,23)||e.x===4&&e.y===23&&e.dir==='left'))
   return out(flags.yellowTaken?[1507]:[1505,1506],{merchantName:flags.merchant?.name||''});
  if(e.kind==='talk'&&elder&&(flags.f60cd&1))return out([787]);
  if(e.kind==='talk'&&elder&&!(flags.f60cd&1)){
