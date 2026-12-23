@@ -5,8 +5,12 @@ const dragonNames=new Set(['スカイドラゴン','スノードラゴン','サ�
 const named=x=>x?.normalize?.('NFKC').replace(/[ァ-ヶ]/g,k=>String.fromCharCode(k.charCodeAt(0)-96)).replace(/[\s　]/g,'');
 const dragons=new Set(Array.from(dragonNames,n=>named(n)));
 const isDragon=row=>row?.family==='dragon'||dragons.has(named(row?.name));
-const equipment=row=>Array.isArray(row?.equippedSlots)?row.equippedSlots.map(i=>row.items?.[i]):row?.equipment||[];
+const equipment=row=>(Array.isArray(row?.equippedSlots)?row.equippedSlots.map(i=>row.items?.[i]):row?.equipment||[]).filter(item=>!g.DQ3FieldInventory?.legendItem?.(item)||g.DQ3FieldInventory.legendEligible(item,row?.job,row?.id));
+const skyFull=row=>g.DQ3FieldInventory?.skySolo?.(row?.id)&&['てんくうのつるぎ','てんくうのよろい','てんくうのたて','てんくうのかぶと'].every(item=>equipment(row).includes(item));
 const has=(row,key)=>equipment(row).includes(key);
+const reckFull=row=>g.DQ3FieldInventory?.dq6Reck(row?.id)&&['ラミアスのつるぎ','オルゴーのよろい','スフィーダのたて','セバスのかぶと'].every(item=>has(row,item));
+const ramiasRepeat=(row,rng)=>has(row,'ラミアスのつるぎ')&&(reckFull(row)||rng()<(g.DQ3FieldInventory?.dq6Reck(row.id)?.5:.25));
+const orgoHeal=row=>has(row,'オルゴーのよろい')?Math.min(Math.max(0,row.maxHp-row.hp),Math.max(1,Math.floor(row.maxHp*(reckFull(row)?10:g.DQ3FieldInventory?.dq6Reck(row.id)?6:3)/100))):0;
 const enhancedWeapon=new Set(['どくばり','アサシンダガー','はやぶさのけん','まじんのオノ','はかいのつるぎ','りりょくのつえ','ドラゴンキラー','ゾンビキラー','ドラゴンテイル','ドラゴンクロウ','ほのおのブーメラン','もろはのつるぎ']);
 const weapon=row=>equipment(row).find(k=>globalThis.DQ3FieldInventory?.iteminfo(k)?.[0]===0||enhancedWeapon.has(k));
 const boss=row=>row?.battleBoss===true||((row?.nativeId??row?.monsterRecordId??-1)>=129&&(row?.nativeId??row?.monsterRecordId??-1)<=138)||/^(カンダタ|やまたのおろち|ボストロール|バラモス(?!エビル)|ゾーマ|しん[・]?ゾーマ|キングヒドラ|しんりゅう|グランドラゴーン|ダークドレアム|グランドラグーン)/.test(row?.name||'');
@@ -59,6 +63,13 @@ function damageFactor(target,kind,element,gear=true){
    // FC fire/ice breath gear is one reduction, never armor × shield.
    numerator*=2;denominator*=3;
   }
+  if(kind==='spell'&&majorSpell&&has(target,'てんくうのよろい')){numerator*=2;denominator*=3;}
+  if(thermal&&has(target,'てんくうのたて')){numerator*=2;denominator*=3;}
+  if(kind==='breath'&&has(target,'てんくうのよろい')){numerator*=85;denominator*=100;}
+  if(kind==='spell'&&elementFamily(element)&&has(target,'てんくうのたて')){numerator*=85;denominator*=100;}
+  // Solo's full set remains useful after the attack/defense ceiling.
+  // Its ward halves the remaining spell/breath damage, not physical hits.
+  if(skyFull(target)&&(kind==='spell'&&elementFamily(element)||kind==='breath'))denominator*=2;
   if(kind==='spell'&&has(target,'まほうのたて')){numerator*=3;denominator*=4;}
   if(thermal&&has(target,'ドラゴンシールド')){numerator*=3;denominator*=4;}
   if(kind==='spell'&&(has(target,'マジカルスカート')||has(target,'まほうのまえかけ'))){numerator*=3;denominator*=4;}
@@ -69,13 +80,19 @@ function damageFactor(target,kind,element,gear=true){
   if((kind==='spell'&&elementFamily(element)||kind==='breath')&&(has(target,'ウロボロスのたて')||has(target,'むきゅうのたて')))denominator*=2;
   if((kind==='spell'&&elementFamily(element)||kind==='breath')&&has(target,'せいれいのたて')){numerator*=3;denominator*=4;}
   const family=elementFamily(element);
+  if((thermal||kind==='spell')&&family==='fire'&&has(target,'オルゴーのよろい')){numerator*=2;denominator*=3;}
+  if((thermal||kind==='spell')&&family==='ice'&&has(target,'スフィーダのたて')){numerator*=2;denominator*=3;}
   if((thermal||kind==='spell')&&(family==='fire'&&has(target,'ほのおのゆびわ')||family==='ice'&&has(target,'こおりのゆびわ'))){numerator*=3;denominator*=4;}
   return [numerator,denominator];
 }
 function reduce(target,damage,kind,element){
   if(damage<=0)return damage;
   const [numerator,denominator]=damageFactor(target,kind,element);
-  return numerator===denominator?damage:Math.floor(damage*numerator/denominator);
+  const reduced=numerator===denominator?damage:Math.floor(damage*numerator/denominator);
+  // Preserve the SFC fixed reductions too. The new ratio is the scalable floor.
+  const family=elementFamily(element),thermal=kind==='breath'||kind==='elemental-weapon'&&element==='fire';
+  const nativeFloor=(thermal||kind==='spell')?(family==='fire'&&has(target,'オルゴーのよろい')?35:family==='ice'&&has(target,'スフィーダのたて')?30:0):0;
+  return Math.max(0,Math.min(reduced,damage-nativeFloor));
 }
 const statusKind=k=>({paralyzed:'paralysis',asleep:'sleep',confused:'confuse',silenced:'seal',expel:'banish',drain:'mpDrain',slow:'agilityDown',zaki:'death'})[k]??k;
 const covered=new Set(['poison','sleep','paralysis','confuse','blind','seal','death','sacrifice','mpDrain','agilityDown','defenseDown','banish']);
@@ -85,8 +102,15 @@ function statusRate(target,raw,gear=true){
  const career=kind==='death'?(g.DQ3JobMastery?.perk(target,'death')??0):0;
  if(!gear)return career;
  if(kind==='sacrifice'&&has(target,'せいなるまもり'))return 100;
- if(kind==='death')return has(target,'せいなるまもり')?100:raw==='zaki'&&has(target,'てんしのローブ')?100-(100-career)*.5:career;
+ if(kind==='death'){
+  if(has(target,'せいなるまもり'))return 100;
+  const remaining=(100-career)*(raw==='zaki'&&has(target,'てんしのローブ')?.5:1)*(has(target,'てんくうのかぶと')?.5:1)*(has(target,'セバスのかぶと')?.125:1);
+  return Math.round(100-remaining);
+ }
  const rates=[];
+ if(['sleep','confuse','seal'].includes(kind)&&has(target,'セバスのかぶと'))rates.push(87.5);
+ if(['blind','mpDrain'].includes(kind)&&has(target,'セバスのかぶと'))rates.push(50);
+ if(['sleep','confuse','paralysis'].includes(kind)&&has(target,'てんくうのかぶと'))rates.push(67);
  if(['poison','sleep','paralysis','confuse','blind','seal'].includes(kind)&&has(target,'ゆうしゃのうでわ'))rates.push(50);
  if(['poison','sleep','paralysis'].includes(kind)&&has(target,'そうてんのトーガ'))rates.push(30);
  if(['poison','sleep','paralysis'].includes(kind)&&has(target,'せいれいのよろい'))rates.push(25);
@@ -111,6 +135,11 @@ function resistancePages(target){
 }
 function physical(actor,target,damage,rng=Math.random,critical=false){
   if(damage<=0)return damage;
+  if(weapon(actor)==='てんくうのつるぎ'){
+    const boost=g.DQ3FieldInventory?.skySolo?.(actor?.id)?1.2:1.1;
+    return Math.min(65535,Math.floor(damage*boost*(skyFull(actor)?1.2:1)));
+  }
+  if(reckFull(actor)&&weapon(actor)==='ラミアスのつるぎ')return Math.min(65535,Math.floor(damage*115/100));
   switch(weapon(actor)){
     case 'ゆうしゃのつるぎ':case 'ハイパーノヴァ':return Math.floor(damage*([1,.8,.45,0][g.DQ3BattleResistance?.grade(target,'lightning')??target.resistances?.lightning??0]??1));
     case 'ドラゴンテイル':case 'ドラゴンクロウ':return isDragon(target)?Math.min(65535,Math.floor(damage*13/10)):damage;
@@ -164,6 +193,6 @@ function bossShieldEcho(target,damage,party,rng,emit){
  if(!hit.hp){hit.condition='dead';emit('knockout',{actor:hit.id});}
 }
 const spellElement=(id,element)=>/^io(?:ra|nazun|grande)?$/.test(id)?'blast':element;
-const api=Object.freeze({equipment,has,weapon,boss,banishable,assassination,mpCost,protectDeath,curseStops,bossAttack,bossShield,bossShieldEcho,isDragon,physical,weaponDebuff,evade,protects,reduce,spellElement,masteredMetal,resistancePages,damageFactor,statusRate});
+const api=Object.freeze({equipment,has,weapon,reckFull,ramiasRepeat,orgoHeal,boss,banishable,assassination,mpCost,protectDeath,curseStops,bossAttack,bossShield,bossShieldEcho,isDragon,physical,weaponDebuff,evade,protects,reduce,spellElement,masteredMetal,resistancePages,damageFactor,statusRate});
 g.DQ3MedalCombat=api;if(typeof module!=='undefined')module.exports=api;
 })(globalThis);

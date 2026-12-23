@@ -784,7 +784,7 @@ function executeSkill(c,op,{party,foes,groups,allowSpectacle=false,groupWithTarg
         const changed=g.DQ3BattleSpells?.removeBuffs?.(t)===true;
         if(h.id==='zenith-wave')removeLinkBuffs(t);
         const dodge=fighterDodge?.delete(t.id)===true,charge=warriorCharge?.delete(t.id)===true;
-        let masked=false;for(const k of ['battleMirror','battleTailwindUntil','battleMagicBoostUntil','battleCritical'])if(Object.hasOwn(t,k)){delete t[k];masked=true;}
+        let masked=false;for(const k of ['battleMirror','battleMirrorOnce','battleTailwindUntil','battleMagicBoostUntil','battleCritical'])if(Object.hasOwn(t,k)){delete t[k];masked=true;}
         announce(t,'dispel',changed||dodge||charge||masked);
       }
       return;
@@ -830,7 +830,7 @@ function executeSkill(c,op,{party,foes,groups,allowSpectacle=false,groupWithTarg
     if(h.mode==='blackFog'){
       for(const t of [...living(party),...living(foes)]){
         g.DQ3BattleSpells?.removeBuffs?.(t);fighterDodge?.delete(t.id);warriorCharge?.delete(t.id);
-        for(const k of ['battleMirror','battleTailwindUntil','battleMagicBoostUntil','battleCritical','battleSpellFrailtyUntil','battleSpellFrailtyStages','battleMpFocusStart','battleMpFocusEnd'])delete t[k];
+        for(const k of ['battleMirror','battleMirrorOnce','battleTailwindUntil','battleMagicBoostUntil','battleCritical','battleSpellFrailtyUntil','battleSpellFrailtyStages','battleMpFocusStart','battleMpFocusEnd'])delete t[k];
         t.battleBlackFogUntil=Math.min(turn+5,Math.max(turn-1,t.battleBlackFogUntil??turn-1)+3);
       }
       announce(c,'black-fog',true);return;
@@ -1523,7 +1523,7 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>['ゆめみのけん','ゆめみ�
        add('effect',{actor:actor.id,lines:[actor.name+'は　いてつくはどうを','はなった！']});
        for(const u of living(party)){
         g.DQ3BattleSpells?.removeBuffs?.(u);removeLinkBuffs(u);
-        delete u.battleMirror;delete u.battleMagicBoostUntil;delete u.battleTailwindUntil;
+        delete u.battleMirror;delete u.battleMirrorOnce;delete u.battleMagicBoostUntil;delete u.battleTailwindUntil;
         fighterDodge.delete(u.id);warriorCharge.delete(u.id);guards.delete(u.id);
        }
        return;
@@ -1749,7 +1749,7 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>['ゆめみのけん','ゆめみ�
        if(!target){add('no-target',{actor:c.id,group:op.group});continue;}
        lastTarget=target.id;
        combat(c,target,guards,false,chosen?.damage,false,true);
-       if(op.type==='attack'&&eq==='はやぶさのけん'&&aliveToRepeat(c)){
+       if(op.type==='attack'&&(eq==='はやぶさのけん'||eq==='ラミアスのつるぎ'&&medal?.ramiasRepeat(c,rnd))&&aliveToRepeat(c)){
          const next=target.hp>0?target:pick(living(group?.members??[]),rnd);
          if(next)combat(c,next,guards,false,null,false,true);
        }
@@ -1757,6 +1757,10 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>['ゆめみのけん','ゆめみ�
      }
    }
    if(living(party).length)finishFireLink(foes,turn,add,special);
+   if(living(foes).length)for(const a of living(party)){
+     if(special?.immune(a,turn))continue;
+     const amount=medal?.orgoHeal(a)??0;if(amount>0){a.hp+=amount;add('regenerate',{actor:a.id,amount,remainingHp:a.hp});}
+   }
    for(const foe of foes)if(abyssCloakPending.has(foe.id))add('effectDamage',{target:foe.id});
    if(!living(party).length||living(party).every(u=>u.condition==='paralyzed'))result('defeated');
    else if(!living(foes).length)result(cfg.nativeAllFled&&foes.every(f=>voluntarilyFled.has(f.id))?'enemies-fled':'victory');

@@ -90,7 +90,7 @@
      const world=worldProfile(loc);
      if(!world)return null;
      if(!sfc)return world.key;
-     if(loc.aboard)return loc.room==='lower'?'lower-sea':upperSeaBand[world.id-4]??world.key;
+     if(loc.aboard)return loc.room==='lower'?'lower-sea':upperSeaBand[world.id]??world.key;
      if(loc.room==='lower')return world.key;
      if(world.id===8)return 'romaria';
      if(world.id===9)return 'kazave';

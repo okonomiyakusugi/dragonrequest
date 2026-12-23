@@ -168,7 +168,7 @@ function create(cfg={}){
   const p=who(id);if(!p)return moreBuy();ownerId=id;
   if(p.items.length>=capacity)return goto('full',wp()?547:562,{name:p.name});
   const eq=g.DQ3_FIELD_INVENTORY||g.DQ3FieldInventory||globalThis.DQ3FieldInventory;
-  if(eq?.iteminfo?.(pending.item)&&!eq.canEquip(pending.item,p.job,p.sex))return goto('equipConfirm',wp()?550:561,{name:p.name});
+  if(eq?.iteminfo?.(pending.item)&&!eq.canEquip(pending.item,p.job,p.sex,p.id))return goto('equipConfirm',wp()?550:561,{name:p.name});
   return buy();
  }
  function buyReserve(){

@@ -5,13 +5,23 @@ const defs=[...(globalThis.DQ3RiftEarly||[]),...(globalThis.DQ3RiftMiddle||[]),.
 const first='riftFirst',second='riftSecond',continent='riftAliahan',capital='riftCapital',city='riftMuCity',castleFloor='riftMuCastleFloor',shrine='riftShrine',last='riftFinis',finalFight='rift-finis',ball='まほうのたま';
 const full=(1<<defs.length)-1, all=q=>defs.length===10&&(q?.riftWins&full)===full;
 const ready=q=>globalThis.DQ3Nizelpha?.ready(q)&&Number.isInteger(q.nizelphaBest)&&q.nizelphaBest>0;
-const rewardDefs=Object.freeze([[1,'ゴッドアックス'],[2,'ウロボロスのたて'],[4,'しんわのよろい'],[5,'オーロラのつえ'],[6,'じごくのまそう'],[7,'さいしゅうおうぎ'],[8,'しんぱんのかぶと'],[9,'ぎんがのつるぎ'],[9,'ぎんがのうでわ'],[10,'ひかりのたいけん'],[10,'ハイパーノヴァ'],[11,'ゆうしゃのつるぎ'],[11,'ゆうしゃのうでわ'],...defs.map(d=>[d.n,'ときのすいしょう'])].map(([n,item],i)=>({n,item,bit:1<<i})));
+const rewardDefs=Object.freeze([[1,'ゴッドアックス'],[2,'ウロボロスのたて'],[4,'しんわのよろい'],[5,'オーロラのつえ'],[6,'じごくのまそう'],[7,'さいしゅうおうぎ'],[8,'しんぱんのかぶと'],[9,'ぎんがのつるぎ'],[9,'ぎんがのうでわ'],[10,'ひかりのたいけん'],[10,'ハイパーノヴァ'],[11,'ゆうしゃのつるぎ'],[11,'ゆうしゃのうでわ'],...defs.map(d=>[d.n,'ときのすいしょう']),...['ラミアスのつるぎ','オルゴーのよろい','スフィーダのたて','セバスのかぶと'].map(item=>[6,item])].map(([n,item],i)=>({n,item,bit:1<<i})));
+// v306 and earlier: 13 fixed series rewards + 10 time crystals.
+ // DQ VI's four relics occupy appended bits 23 through 26; never insert
+ // before a historical reward. V3 distinguishes old save masks explicitly.
+const legacyRewardMask=(1<<23)-1;
 const rewardMask=(1<<rewardDefs.length)-1;
-const restoreRewards=q=>{if(!ready(q)||!Number.isInteger(q?.riftRewards))return 0;const mask=q.riftRewards&rewardMask;return q.riftRewardsV2===true?mask:mask&256?(mask&~256)|4096:mask;};
-const restore=q=>({riftRewardsV2:true,riftRewards:restoreRewards(q),muChests:ready(q)&&Array.isArray(q?.muChests)?[0,1].map(i=>[1,2].includes(q.muChests[i])?q.muChests[i]:0):[0,0],riftWall:ready(q)&&q?.riftWall===true,riftWins:ready(q)&&Number.isInteger(q?.riftWins)?q.riftWins&full:0,finisBest:ready(q)&&all(q)&&Number.isInteger(q?.finisBest)&&q.finisBest>0?Math.min(65535,q.finisBest):0,finisWish:ready(q)&&all(q)&&q?.finisBest>0&&q?.finisWish===true});
+const restoreRewards=q=>{
+ if(!ready(q)||!Number.isInteger(q?.riftRewards)||q.riftRewards<0)return 0;
+ if(q.riftRewardsV3===true)return q.riftRewards&rewardMask;
+ const mask=q.riftRewards&legacyRewardMask;
+ // Keep the existing V1 -> V2 relocation of bit 8 to bit 12.
+ return q.riftRewardsV2===true?mask:mask&256?(mask&~256)|4096:mask;
+};
+const restore=q=>({riftRewardsV2:true,riftRewardsV3:true,riftRewards:restoreRewards(q),muChests:ready(q)&&Array.isArray(q?.muChests)?[0,1].map(i=>[1,2].includes(q.muChests[i])?q.muChests[i]:0):[0,0],riftWall:ready(q)&&q?.riftWall===true,riftWins:ready(q)&&Number.isInteger(q?.riftWins)?q.riftWins&full:0,finisBest:ready(q)&&all(q)&&Number.isInteger(q?.finisBest)&&q.finisBest>0?Math.min(65535,q.finisBest):0,finisWish:ready(q)&&all(q)&&q?.finisBest>0&&q?.finisWish===true});
 const won=(q,d)=>!!(restore(q).riftWins&d.bit);
 const pendingRewards=q=>rewardDefs.filter(r=>won(q,defs.find(d=>d.n===r.n))&&!(restore(q).riftRewards&r.bit));
-const claimReward=(q,r)=>{if(!pendingRewards(q).includes(r))return false;q.riftRewards=restore(q).riftRewards|r.bit;q.riftRewardsV2=true;return true;};
+const claimReward=(q,r)=>{if(!pendingRewards(q).includes(r))return false;q.riftRewards=restore(q).riftRewards|r.bit;q.riftRewardsV2=true;q.riftRewardsV3=true;return true;};
 const at=(s,p)=>s.x===p[0]&&s.y===p[1], get=(r)=>defs.find(d=>r===d.room), findFight=id=>defs.find(d=>id===d.fight);
 const isRoom=r=>[first,second,continent,city,castleFloor,capital,shrine,last].includes(r)||!!get(r);
 const find=(layout,ch)=>{for(let y=0;y<layout.length;y++){const x=layout[y].indexOf(ch);if(x>=0)return [x,y];}return null;};

@@ -9,7 +9,24 @@ const equipmentTable=Object.freeze({"ひのきのぼう":[0,2,255,-1],"こんぼ
 const liquidShield=Object.freeze([2,60,255]);
 const table=()=>g.DQ3NativeGearData||equipmentTable;
 // Medal prizes that have no FC record. Original equipment retains its FC data.
+// Zenithian equipment is limited by current vocation or Solo's immutable
+// historical companion ID. The personal bonus is independent of name/job.
+const skyGear=Object.freeze({'てんくうのつるぎ':[350,650],'てんくうのよろい':[320,700],'てんくうのたて':[260,600],'てんくうのかぶと':[180,500]});
+const skySolo=id=>id==='allstar-4-0';
+const skyEligible=(job,id)=>job==='zenithian'||skySolo(id);
+const skyItem=item=>Object.hasOwn(skyGear,item);
+const skyPower=(item,id)=>skyGear[item]?.[skySolo(id)?1:0];
+const dq6Gear=Object.freeze({'ラミアスのつるぎ':[400,700],'オルゴーのよろい':[320,650],'スフィーダのたて':[260,550],'セバスのかぶと':[180,450]});
+const dq6Reck=id=>id==='allstar-6-0';
+const dq6Item=item=>Object.hasOwn(dq6Gear,item);
+const dq6Eligible=(job,id)=>job==='hero'||job==='vocation-hero'||dq6Reck(id);
+const legendItem=item=>skyItem(item)||dq6Item(item);
+const legendEligible=(item,job,id)=>skyItem(item)?skyEligible(job,id):dq6Eligible(job,id);
+const legendPower=(item,id)=>skyItem(item)?skyPower(item,id):dq6Gear[item]?.[dq6Reck(id)?1:0];
 const medalGear=Object.freeze({
+ 'ラミアスのつるぎ':[0,400,0],'オルゴーのよろい':[1,320,0],'スフィーダのたて':[2,260,0],'セバスのかぶと':[3,180,0],
+ 'てんくうのつるぎ':[0,350,0],'てんくうのよろい':[1,320,0],
+ 'てんくうのたて':[2,260,0],'てんくうのかぶと':[3,180,0],
  // Third-world bridge equipment: purchasable, not a replacement for unique
  // realm trophies or upgraded Rubiss/Dream swords.
  'せいれいのつるぎ':[0,300,511],'せいれいのよろい':[1,240,511],
@@ -89,7 +106,7 @@ function iteminfo(item){
  return Object.hasOwn(source,item)?source[item]:Object.hasOwn(source,key)?source[key]:Object.hasOwn(medalGear,item)?medalGear[item]:null;
 }
 // One-cycle trophies cannot be discarded; intentional transfer/equip/bag use remain available.
-const neverDiscard=new Set(['ゆうしゃのつるぎ', 'ひかりのたいけん', 'ぎんがのつるぎ', 'オーロラのつえ', 'さいしゅうおうぎ', 'ハイパーノヴァ', 'ゴッドアックス', 'じごくのまそう', 'しんわのよろい', 'ウロボロスのたて', 'しんぱんのかぶと', 'ぎんがのうでわ', 'ゆうしゃのうでわ', 'そうせいのよろい', 'むきゅうのたて', 'てんめいのかぶと', 'てんがいのつるぎ', 'ムーのけん', 'ムーのしんけん', 'ムーのたて', 'しんムーのたて','ルビスのしんけん','ゆめみのしんけん','ときのすいしょう','ルビスのけん','ルビスのけん＋','ゆめみのけん','ゆめのしずく','とうぞくのカギ','まほうのカギ','さいごのカギ','とうぞくのかぎ','まほうのかぎ','さいごのかぎ','まほうのたま','おうのてがみ','くろこしょう','ドラゴンのさとり','はぐれのさとり','てんくうのさとり']);
+const neverDiscard=new Set([...Object.keys(skyGear),...Object.keys(dq6Gear),'ゆうしゃのつるぎ', 'ひかりのたいけん', 'ぎんがのつるぎ', 'オーロラのつえ', 'さいしゅうおうぎ', 'ハイパーノヴァ', 'ゴッドアックス', 'じごくのまそう', 'しんわのよろい', 'ウロボロスのたて', 'しんぱんのかぶと', 'ぎんがのうでわ', 'ゆうしゃのうでわ', 'そうせいのよろい', 'むきゅうのたて', 'てんめいのかぶと', 'てんがいのつるぎ', 'ムーのけん', 'ムーのしんけん', 'ムーのたて', 'しんムーのたて','ルビスのしんけん','ゆめみのしんけん','ときのすいしょう','ルビスのけん','ルビスのけん＋','ゆめみのけん','ゆめのしずく','とうぞくのカギ','まほうのカギ','さいごのカギ','とうぞくのかぎ','まほうのかぎ','さいごのかぎ','まほうのたま','おうのてがみ','くろこしょう','ドラゴンのさとり','はぐれのさとり','てんくうのさとり']);
 const gearJob=job=>{
  const native=g.DQ3JobMastery?.gear(job)||job;
  return native==='thief'||native==='monster-wrangler'?'merchant':native;
@@ -98,6 +115,14 @@ const useTargets=new Set(['やくそう','どくけしそう','せかいじゅ�
 const isBook=item=>!!g.DQ3GrowthBooks?.lookup(item);
 const bagTargets=item=>item==='まほうのせいすい'||useTargets.has(item)||!!g.DQ3FieldStatItems?.lookup(item)||isBook(item);
 const gearEffects=Object.freeze({
+ 'ラミアスのつるぎ':'バイキルト／ついげき',
+ 'オルゴーのよろい':'ほのおけいげん／ＨＰかいふく',
+ 'スフィーダのたて':'つめたいいき／マホターン',
+ 'セバスのかぶと':'そくし・じょうたいいじょう・ＭＰに　つよい',
+ 'てんくうのつるぎ':'いてつくはどう／ぶつりきょうか',
+ 'てんくうのよろい':'じゅもん・いきに　つよい',
+ 'てんくうのたて':'じゅもん・いき／マホカンタ',
+ 'てんくうのかぶと':'ねむり・こんらん・マヒ・そくしに　つよい',
  'せいれいのたて':'じゅもん・いきを　２５％けいげん',
  'せいれいのよろい':'どく・ねむり・マヒに　つよい',
  'せいれいのしずく':'せんとうでＨＰ３０％　ＭＰ２０％',
@@ -126,14 +151,15 @@ const gearEffects=Object.freeze({
  'さばきのつえ':'せんとうで　バギ','ふぶきのつるぎ':'せんとうで　ヒャダルコ',
  'いなずまのけん':'せんとうで　イオラ','らいじんのけん':'せんとうで　ベギラゴン',
  'くさなぎのけん':'せんとうで　ルカナン','ねむりのつえ':'せんとうで　ラリホー','けんじゃのつえ':'せんとうで　ベホイミ','さざなみのつえ':'せんとうで　マホカンタ','ゆうわくのけん':'せんとうで　メダパニ','チェーンクロス':'グループこうげき','はがねのむち':'グループこうげき','まほうのたて':'じゅもんダメージをへらす','ドラゴンシールド':'ほのお・ふぶきを　ふせぐ','ルビスのけん':'せんとうで　ギガデイン','ルビスのけん＋':'せんとうで　ギガデイン','ゆめみのけん':'ぜんたいこうげき・みかたのＨＰかいふく','いのちのゆびわ':'たいりょく＋２５／１ほでＨＰ＋１','まふうじのつえ':'せんとうで　マホトーン','マジカルスカート':'こうげきじゅもんに　つよい','モーニングスター':'てき１グループをこうげき','ひかりのドレス':'じゅもんと　いきに　つよい','ふっかつのつえ':'せんとうで　ザオラル','しんぴのビキニ':'５ほで　HPが１かいふく','せいぎのそろばん':'しょうにんが　Gをかぞえる','とげのむち':'てき１グループをこうげき','やいばのブーメラン':'てきぜんたいをこうげき','ドラゴンテイル':'１グループ・りゅうに　つよい','しのびのふく':'こうげきを　よけやすい','ほのおのブーメラン':'ぜんたいに　ほのおのこうげき','バスターウィップ':'てき１グループをこうげき','ドラゴンクロウ':'りゅうに　つよい','ドラゴンローブ':'ほのお・ふぶきを　へらす','めがみのたて':'じゅもんと　いきに　つよい','グリンガムのむち':'てき１グループをこうげき','そうてんのトーガ':'じゅもん・どく・ねむり・マヒに つよい','ほしふるうでわ':'すばやさが　２ばい','いかづちのつえ':'せんとうで　ベギラマ','おうじゃのけん':'せんとうで　バギクロス', 'おうごんのつめ':'もっていると　てきがふえる','ひかりのよろい':'じゅもん・いきに　つよくＨＰかいふく','ゆうしゃのたて':'いきに　つよい','はかいのつるぎ':'かいしん・のろいで　うごけないことも','もろはのつるぎ':'のろい・こうげきの　はんどう','じごくのよろい':'じゅもんに　つよいが　のろい','なげきのたて':'なかまにも　ダメージ','ふこうのかぶと':'うんのよさが　０になる','はんにゃのめん':'のろいで　こんらんする','にげにげリング':'すばやさ＋７／のろいあり','いしのかつら':'しゅび＋１５／のろいあり','まほうのまえかけ':'じゅもんダメージをへらす','ほほえみのつえ':'てきを　ほほえませる','うさぎのしっぽ':'うんのよさ＋８','アサシンダガー':'ときどき　てきをいちげきでたおす','やみのころも':'こうげきを４ぶんの１で　よける','しあわせのくつ':'うん＋５０／あるくと　けいけんち','めがみのゆびわ':'かしこさ＋３３／あるくとＭＰかいふく'});
-function equipmentBonuses(equipment=[],job){
- job=gearJob(job);
+function equipmentBonuses(equipment=[],job,id){
+ const originalJob=job;job=gearJob(job);
  let attack=0,defense=0,agility=0,intelligence=0,vitality=0,luck=0;
  const used=new Set();
  for(const item of equipment||[]){
   const row=iteminfo(item);
-  if(!row||used.has(row[0])||row[0]===2&&equipment.some(twoHanded))continue;
-  used.add(row[0]);if(row[0]===0)attack+=job==='fighter'&&Number.isInteger(row[3])?row[3]:row[1];else defense+=row[1];
+  if(!row||used.has(row[0])||row[0]===2&&equipment.some(twoHanded)||legendItem(item)&&!legendEligible(item,originalJob,id))continue;
+  const power=legendItem(item)?legendPower(item,id):row[0]===0&&job==='fighter'&&Number.isInteger(row[3])?row[3]:row[1];
+  used.add(row[0]);if(row[0]===0)attack+=power;else defense+=power;
   const extra=medalBonuses[item];
   attack+=extra?.attack??0;defense+=extra?.defense??0;luck+=extra?.luck??0;agility+=extra?.agility??0;intelligence+=extra?.intelligence??0;vitality+=extra?.vitality??0;
  }
@@ -148,14 +174,15 @@ function allowed(row,job){
 }
 const sexRestrictedGear=new Set(['ゆうわくのけん','あぶないみずぎ','まほうのみずぎ','まほうのビキニ','ぎんのかみかざり','かわのドレス','ガーターベルト','マジカルスカート','しんぴのビキニ','ひかりのドレス','ルーズソックス','うさみみバンド','パーティドレス']);
 const maleRestrictedGear=new Set(['シルクハット']);
-function itemAllowed(item,row,job){
+function itemAllowed(item,row,job,id){
+ if(legendItem(item))return legendEligible(item,job,id);
  if(!Object.hasOwn(remakeGear,item))return allowed(row,job);
  const base=g.DQ3JobMastery?.gear(job)||job;
  const jobs=['hero','mage','cleric','sage','warrior','merchant','fighter','jester','thief'];
  const i=jobs.indexOf(base==='monster-wrangler'?'merchant':base);
  return i>=0&&!!(row[2]&(1<<i));
 }
-const wearable=(item,row,a)=>itemAllowed(item,row,a.job)&&(!sexRestrictedGear.has(item)||a.sex==='female')&&(!maleRestrictedGear.has(item)||a.sex==='male');
+const wearable=(item,row,a)=>itemAllowed(item,row,a.job,a.id)&&(!sexRestrictedGear.has(item)||a.sex==='female')&&(!maleRestrictedGear.has(item)||a.sex==='male');
 const twoHanded=item=>item==='ひかりのたいけん';
 function clean(p){
  const items=(p.items||[]).filter(v=>typeof v==='string').slice(0,capacity);
@@ -168,7 +195,8 @@ function clean(p){
    if(i>=0)equipped.push(i);
   }
  }
- const slots=equipped.some(i=>twoHanded(items[i]))?equipped.filter(i=>iteminfo(items[i])?.[0]!==2):equipped;
+ const permitted=equipped.filter(i=>!legendItem(items[i])||legendEligible(items[i],p.job,p.id));
+ const slots=permitted.some(i=>twoHanded(items[i]))?permitted.filter(i=>iteminfo(items[i])?.[0]!==2):permitted;
  return {...p,items,equippedSlots:slots,equipment:slots.map(i=>items[i]),stats:p.stats?{...p.stats}:undefined};
 }
 function remove(from,index){const p=clean(from);p.items.splice(index,1);p.equippedSlots=p.equippedSlots.filter(i=>i!==index).map(i=>i>index?i-1:i);p.equipment=p.equippedSlots.map(i=>p.items[i]);return p;}
@@ -188,7 +216,7 @@ function strongestHeld(p){
  }
  p.items.forEach((item,i)=>{
   const r=iteminfo(item);if(!valid(r)||lock.has(r[0])||bad.has(item)||!wearable(item,r,p))return;
-  const n=r[0]===0&&job==='fighter'&&Number.isInteger(r[3])?r[3]:r[1],prior=best.get(r[0]);
+  const n=legendItem(item)?legendPower(item,p.id):r[0]===0&&job==='fighter'&&Number.isInteger(r[3])?r[3]:r[1],prior=best.get(r[0]);
   if(n<0||(n===0&&!old.includes(i))||twoHanded(item)&&lock.has(2))return;
   if(!prior||n>prior.n||n===prior.n&&old.includes(i)&&!old.includes(prior.i))best.set(r[0],{n,i});
  });
@@ -230,8 +258,8 @@ function create(cfg={}){
   for(const item of list)if(!categories[iteminfo(item)?.[0]])rows.push({category:'そのほか',item});
   return rows;
  };
- const status=(a=owner())=>{const cap=a?.thirdWorldUnlocked===true?1999:Infinity;return a?{attack:Math.min(cap,Math.max(0,Number(a.stats?.str||0)+equipmentBonuses(a.equipment,a.job).attack)),
-  defense:Math.min(cap,Math.floor(Number(a.stats?.agi||0)/2)+equipmentBonuses(a.equipment,a.job).defense)}:null;};
+ const status=(a=owner())=>{const cap=a?.thirdWorldUnlocked===true?1999:Infinity;return a?{attack:Math.min(cap,Math.max(0,Number(a.stats?.str||0)+equipmentBonuses(a.equipment,a.job,a.id).attack)),
+  defense:Math.min(cap,Math.floor(Number(a.stats?.agi||0)/2)+equipmentBonuses(a.equipment,a.job,a.id).defense)}:null;};
  const cursedPrior=(a,cur)=>a.equippedSlots.find(i=>iteminfo(a.items[i])?.[0]===category&&i!==cur.slot&&a.cursed?.includes(a.items[i]));
  const candidateSlots=(a,cur)=>[...a.equippedSlots.filter(i=>iteminfo(a.items[i])?.[0]!==category&&!(twoHanded(cur.item)&&iteminfo(a.items[i])?.[0]===2)),...(cur.slot>=0?[cur.slot]:[])];
  const preview=()=>{
@@ -544,7 +572,7 @@ function shopPreview(item,party=[]){
   const identical=eq.includes(item), prior=bangle?undefined:eq.find(v=>iteminfo(v)?.[0]===row[0]);
   const eligible=bangle||wearable(item,row,a);
   const locked=!identical&&((!!prior&&(a.cursed||[]).includes(prior))||twoHanded(item)&&eq.some(v=>iteminfo(v)?.[0]===2&&(a.cursed||[]).includes(v))||row?.[0]===2&&eq.some(twoHanded));
-  const old=equipmentBonuses(eq,a.job), next=bangle?old:equipmentBonuses([...eq.filter(v=>iteminfo(v)?.[0]!==row[0]),item],a.job);
+  const old=equipmentBonuses(eq,a.job,a.id), next=bangle?old:equipmentBonuses([...eq.filter(v=>iteminfo(v)?.[0]!==row[0]),item],a.job,a.id);
   const strength=a.stats?.str??a.str, agility=a.stats?.agi??a.agi;
   const cap=a.thirdWorldUnlocked===true?1999:Infinity;
   const base=stat==='attack'?strength:Number.isFinite(agility)?Math.floor(agility/2):null;
@@ -586,7 +614,7 @@ const ancientStock=(id,base=[])=>{
     return [...rows(['せいれいのしずく']),['いのちのいし',10000],...base];
  return base;
 };
-const api=Object.freeze({ancientStock,ancientPrice,create,shopPreview,drawShopPreview,equipmentNames:()=>[...new Set([...Object.keys(table()),...Object.keys(medalGear),...Object.keys(remakeGear),'はぐメタのたて'])],equipAccessory,accessory,weaponScope:item=>medalWeaponScopes[item]??null,canonicalBag:clean,twoHanded,removeBagSlot:remove,isNeverDiscard:item=>neverDiscard.has(item),equipmentBonuses,iteminfo,strongestHeld,canEquip:(item,job,sex)=>sex===undefined?itemAllowed(item,iteminfo(item),job):wearable(item,iteminfo(item),{job,sex}),categories:Object.freeze(categories)});
+const api=Object.freeze({ancientStock,ancientPrice,create,shopPreview,drawShopPreview,equipmentNames:()=>[...new Set([...Object.keys(table()),...Object.keys(medalGear),...Object.keys(remakeGear),'はぐメタのたて'])],equipAccessory,accessory,weaponScope:item=>medalWeaponScopes[item]??null,canonicalBag:clean,twoHanded,removeBagSlot:remove,isNeverDiscard:item=>neverDiscard.has(item),equipmentBonuses,iteminfo,strongestHeld,skyItem,skyEligible,skySolo,skyPower,dq6Item,dq6Reck,dq6Eligible,legendItem,legendEligible,legendPower,canEquip:(item,job,sex,id)=>sex===undefined?itemAllowed(item,iteminfo(item),job,id):wearable(item,iteminfo(item),{job,sex,id}),categories:Object.freeze(categories)});
 g.DQ3FieldInventory=api;
 if(typeof module!=='undefined')module.exports=api;
 })(globalThis);

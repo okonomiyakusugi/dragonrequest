@@ -55,7 +55,7 @@ function promote(row,next,known=[],hdJobs=false,mastery={}){
    const idx=hand.items.indexOf(item);if(idx<0)return {ok:false,messageId:587};
    Object.assign(hand,inv.removeBagSlot(hand,idx));if(Object.hasOwn(api.hiddenItems,next))licenses.push(next);
   }
-  hand.equippedSlots=hand.equippedSlots.filter(i=>inv.canEquip(hand.items[i],next));hand.equipment=hand.equippedSlots.map(i=>hand.items[i]);
+  hand.equippedSlots=hand.equippedSlots.filter(i=>inv.canEquip(hand.items[i],next,hand.sex,hand.id));hand.equipment=hand.equippedSlots.map(i=>hand.items[i]);
   const uniq=x=>[...new Set(x.filter(k=>typeof k==='string'&&k.length<=24))].slice(0,128);
   const {spells,...record}=hand;
   const retainedSkills=[...new Set([...(row.retainedSkills||[]),...(mastery.learnedSkills||[])].filter(x=>typeof x==='string'&&x.length<=40))].slice(0,256);

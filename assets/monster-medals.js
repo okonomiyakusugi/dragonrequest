@@ -1,7 +1,7 @@
 /* One collectible per species. Reward milestones are cumulative, never spend medals. */
 (function(g){
 'use strict';
-const bossNames=['カンダタ','やまたのおろち','ボストロール','バラモス','キングヒドラ','バラモスブロス','バラモスゾンビ','ゾーマ','しんりゅう','グランドラゴーン','ダークドレアム','しんゾーマ','ニズゼルファ'];
+const bossNames=['カンダタ','やまたのおろち','ボストロール','バラモス','キングヒドラ','バラモスブロス','バラモスゾンビ','ゾーマ','しんりゅう','グランドラゴーン','ダークドレアム','しんゾーマ','ニズゼルファ','せいなるきょぞう'];
 const key=name=>typeof name==='string'?name.normalize('NFKC').replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60)).replace(/[\s　・]/g,''):'';
 const bossKeys=new Set(bossNames.map(key));
 const prizes=Object.freeze([
@@ -16,12 +16,12 @@ function catalog(){
    const name=r?.[0],k=key(name);if(!k||k==='おるてが'||found.has(k))continue;
    found.set(k,{key:k,name,id});
  }
- for(const name of [...(g.DQ3HiddenTower?.bookNames||[]),...(g.DQ3IceCave?.bookNames||[]),...(g.DQ3ZomaAbyss?.bookNames||[]),...(g.DQ3Nizelpha?.bookNames||[]),...(g.DQ3RiftRealms?.names||[]),...(g.DQ3TimeGuard?.names||[])]){const k=key(name);if(!found.has(k))found.set(k,{key:k,name});}
+ for(const name of [...(g.DQ3HiddenTower?.bookNames||[]),...(g.DQ3IceCave?.bookNames||[]),...(g.DQ3ZomaAbyss?.bookNames||[]),...(g.DQ3Nizelpha?.bookNames||[]),...(g.DQ3RiftRealms?.names||[]),...(g.DQ3TimeGuard?.names||[]),...(g.DQ3WorldTree?.guardianName?[g.DQ3WorldTree.guardianName]:[])]){const k=key(name);if(!found.has(k))found.set(k,{key:k,name});}
  return found;
 }
 function restore(src){
  const clean=rows=>Object.fromEntries(Object.entries(rows&&typeof rows==='object'?rows:{}).slice(0,256)
-   .filter(([k,v])=>/^[ぁ-ゖーa-z0-9-]{1,36}$/u.test(k)&&typeof v==='string'&&v.length>0&&v.length<=24).map(([k,v])=>[k,k===key('しんゾーマ')?'しんゾーマ':v]));
+   .filter(([k,v])=>/^[ぁ-ゖーa-z0-9-]{1,36}$/u.test(k)&&typeof v==='string'&&v.length>0&&v.length<=24).map(([k,v])=>k===key('せいなるもんばん')?[key('せいなるきょぞう'),'せいなるきょぞう']:[k,k===key('しんゾーマ')?'しんゾーマ':v]));
  const seen=clean(src?.seen),owned=clean(src?.owned);
  return {seen:{...seen,...owned},owned,claimed:[...new Set((Array.isArray(src?.claimed)?src.claimed:[]).filter(n=>prizes.some(([i])=>i===n)))]};
 }
@@ -66,6 +66,7 @@ function recoverBossMedals(data,q){
  if(q?.nizelphaBest>0&&g.DQ3Nizelpha?.ready(q))earned.push('ニズゼルファ');
  for(const d of g.DQ3RiftRealms?.defs||[])if(g.DQ3RiftRealms.won(q,d))earned.push(d.boss.name);
  if(q?.finisBest>0)earned.push('フィニス');
+ if(g.DQ3WorldTree?.guardianWon(q))earned.push(g.DQ3WorldTree.guardianName);
  const known=catalog();
  for(const name of earned){
    const k=key(name),label=out.owned[k]||known.get(k)?.name||name;
@@ -93,7 +94,7 @@ function panel({getData,onClose,onClaim,kind='book',onSound=()=>{}}){
    });
    return cache={rows,owned,total:book.length};
  };
- const dreamArt=r=>r?.key===key('ダークドレアム')?g.DQ3ArenaExArt?.['dark-dream']:r?.key===key('しんゾーマ')?g.DQ3ZomaAbyss?.portrait():r?.key===key('ニズゼルファ')?g.DQ3Nizelpha?.portrait():g.DQ3RiftRealms?.portrait(r?.name)??g.DQ3TimeGuard?.portrait(r?.name)??null;
+ const dreamArt=r=>r?.key===key('ダークドレアム')?g.DQ3ArenaExArt?.['dark-dream']:r?.key===key('しんゾーマ')?g.DQ3ZomaAbyss?.portrait():r?.key===key('ニズゼルファ')?g.DQ3Nizelpha?.portrait():g.DQ3RiftRealms?.portrait(r?.name)??g.DQ3TimeGuard?.portrait(r?.name)??g.DQ3WorldTree?.guardianPortrait(r?.name)??null;
  const normalArt=r=>r?.seen?g.DQ3DebugMonsters?.portrait(r.id)??g.DQ3GbcMedalArt?.preview(r.key)??g.DQ3GbcMedalArt?.portrait(r.key)??dreamArt(r)??null:null;
  // Unique species absent from the GBC source: derive a circular gold medal
  // from its actual campaign battle sprite, never label it original GBC art.

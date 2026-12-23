@@ -5,7 +5,7 @@ const D={up:[0,-1],right:[1,0],down:[0,1],left:[-1,0]};
 const p=(s)=>({room:s.room,x:s.x,y:s.y,dir:D[s.dir]?s.dir:'down'});
 const facing=(a,b)=>a.x<b.x?'right':a.x>b.x?'left':a.y<b.y?'down':a.y>b.y?'up':a.dir;
 const down=a=>a&&((Number.isFinite(a.hp)&&a.hp<=0)||a.condition==='dead'||a.status==='dead');
-const jobSprite=a=>a&&g.DQ3Allstars?.isMember(a.id)&&sprites['allstar:'+a.id]?'allstar:'+a.id:(!a||a.id==='hero'||a.job==='hero'||a.job==='vocation-hero'?'hero':'party:'+(g.DQ3JobMastery?.sprite(a.job)||a.job)+':'+(a.sex==='female'?'female':'male'));
+const jobSprite=a=>a&&g.DQ3Allstars?.isMember(a.id)&&sprites['allstar:'+a.id]?'allstar:'+a.id:(g.DQ3Allstars?.secretArt(a?.id)||(!a||a.id==='hero'||a.job==='hero'||a.job==='vocation-hero'?'hero':'party:'+(g.DQ3JobMastery?.sprite(a.job)||a.job)+':'+(a.sex==='female'?'female':'male')));
 const outfitKey='bikini:';
 const spriteFor=a=>down(a)?'coffin':a?.equipment?.includes('しんぴのビキニ')?outfitKey+jobSprite(a):jobSprite(a);
 // Native 16x16 coffin poses; the horizontal counterpart mirrors the side art.

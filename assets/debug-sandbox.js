@@ -48,7 +48,7 @@ function party(overrides,ids){
    if(!Array.isArray(r[key])||r[key].length>max||new Set(r[key]).size!==r[key].length||r[key].some(y=>!sets[key].has(y)))return null;x[key]=r[key].slice();
   }
   const items=x.equipment.map(i=>g.DQ3FieldInventory?.iteminfo(i)?.[0]);
-  if(new Set(items).size!==items.length||x.equipment.some(i=>!g.DQ3FieldInventory?.canEquip(i,r.job)))return null;
+  if(new Set(items).size!==items.length||x.equipment.some(i=>!g.DQ3FieldInventory?.canEquip(i,r.job,undefined,r.id)))return null;
   if(x.masterAll){
    x.spells=defs.spells.map(q=>q.id);
    x.skills=defs.skills.map(q=>q.id);

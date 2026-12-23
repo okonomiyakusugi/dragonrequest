@@ -19,7 +19,11 @@ function decoder(){const table=(a,len)=>Uint8Array.from(tables[a]); const upper=
   }
   const z=world==='lower'?lower[(((y-5)&0x70)>>1)|(((x-15)&0x7f)>>4)]:upper[(y&0xf0)|(x>>4)];
   if(z===255)return null;
-  return aboard?4+(z>>6)+(world==='lower'?0x40:0):(terrain<8||terrain===30?z&63:null);
+  // Rev0A $8927 upper packed region byte: its low six bits select
+  // the land deck, high two bits select sea decks $00-$03.
+  // Alefgard has one separate sea deck $40 ($8A27 entries are land only).
+  // Adding 4 here instead selects the opening land enemy decks $04-$07.
+  return aboard?(world==='lower'?0x40:z>>6):(terrain<8||terrain===30?z&63:null);
  }
  const grp=(id,count)=>({id,count});
  function valid(i,{world='upper',room,night}){

@@ -327,7 +327,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)releasePad(
   // Exact FC profiles are the default. The previous SFC regional override is deliberately selectable for comparison.
   const nativeEncountersPrecise=options.get('encounters')!=='sfc';
   const [nativeReady,clawReady,localDungeonReady,noanielsReady]=await Promise.all([
-    (standardPlay||compareEncounter||compareDungeon||debug.enabled)&&loadEncounterScript('encounters-native-candidate?v=1.0.165','DQ3NativeEncounters'),
+    (standardPlay||compareEncounter||compareDungeon||debug.enabled)&&loadEncounterScript('encounters-native-candidate?v=1.0.307','DQ3NativeEncounters'),
     (standardPlay||compareDungeon)&&loadEncounterScript('encounter-golden-claws','DQ3GoldenClawEncounter'),
     (sfcEncounterAreas||compareDungeon||debug.enabled)&&loadEncounterScript('encounters-upper-dungeons-observed','DQ3UpperDungeonObserved'),
     (sfcEncounterAreas||compareDungeon||debug.enabled)&&loadEncounterScript('encounters-noaniels-observed','DQ3NoanielsDungeonObserved')
@@ -344,7 +344,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)releasePad(
   function prepareLowerField(){
     if(comparisonRun)return;
     lowerLoad??=Promise.all([
-     loadEncounterScript('encounters-native-candidate?v=1.0.165','DQ3NativeEncounters'),
+     loadEncounterScript('encounters-native-candidate?v=1.0.307','DQ3NativeEncounters'),
      loadEncounterScript('encounter-golden-claws','DQ3GoldenClawEncounter'),
      loadEncounterScript('encounters-upper-dungeons-observed','DQ3UpperDungeonObserved'),
      (compareEncounter||compareDungeon)?Promise.resolve(true):loadEncounterScript('encounters-noaniels-observed','DQ3NoanielsDungeonObserved')

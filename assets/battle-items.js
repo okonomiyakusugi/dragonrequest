@@ -3,20 +3,22 @@
 const STAFF='いかづちのつえ',fireClasses="0000000002000000100010110011110301130110131100210310212103312121110011001100213121011210112000310121232200123022001110122121210013102230111",
  SWORD='おうじゃのけん',windClasses="0000000001000000000000000000000300102000000100100300111003000001100000000001111101100210022001300111101001113010311012001121122020101233000",midSpecies=Object.freeze({"dream-slime":0,"dream-crow":1,"horn-rabbit":2,"poison-toad":12,"caterpillar":13,"death-flutter":21,"varied-dog":22,"matango":23,"armor":27,"frog":29,"mage-matango":37,"hunter-fly":38,"ant":42,"bear":70,"kong":84,"snow-dragon":91});
 const rubiss=name=>['ルビスのけん','ルビスのけん＋','ゆめみのけん','ルビスのしんけん','ゆめみのしんけん'].includes(name);
+const ramias='ラミアスのつるぎ',sfida='スフィーダのたて';
+const skySword='てんくうのつるぎ',skyShield='てんくうのたて';
 const sealStaff='まふうじのつえ';
 const sleepStaff='ねむりのつえ',healingStaff='けんじゃのつえ',mirrorStaff='さざなみのつえ',temptation='ゆうわくのけん';
 const groupEffects=Object.freeze({[sealStaff]:'mahotone',[sleepStaff]:'rariho',[temptation]:'medapani',
  'まどうしのつえ':'mera','あまぐものつえ':'mahotone','さばきのつえ':'bagi',
  'ふぶきのつるぎ':'hyadaruko','らいじんのけん':'begiragon','くさなぎのけん':'rukanan'});
 const allEffects=Object.freeze({'いなずまのけん':'iora','いなづまのけん':'iora'});
-const limited=new Set(['あまぐものつえ','さばきのつえ','ふぶきのつるぎ','らいじんのけん','くさなぎのけん',...Object.keys(allEffects)]);
-const eligible=(actor,name)=>!limited.has(name)||g.DQ3FieldInventory?.canEquip(name,actor.job,actor.sex);
+const limited=new Set([skySword,skyShield,ramias,sfida,'あまぐものつえ','さばきのつえ','ふぶきのつるぎ','らいじんのけん','くさなぎのけん',...Object.keys(allEffects)]);
+const eligible=(actor,name)=>!limited.has(name)||g.DQ3FieldInventory?.canEquip(name,actor.job,actor.sex,actor.id);
 const selfHeal='ちからのたて',SAGESTONE='けんじゃのいし';
 const LEAF='せかいじゅのは', ANTIDOTE='どくけしそう', MOON='まんげつそう', WING='キメラのつばさ', WATER='せいすい', WEB='まだらくもいと', POWDER='どくがのこな';
 const memberItems=new Set([LEAF,ANTIDOTE,MOON,'やくそう','ふっかつのつえ',healingStaff]);
 const oneUseGroup=new Set([WATER,WEB,POWDER]);
 const shard='ほしのかけら', SPIRIT='せいれいのしずく';
-const unrestrictedTarget=name=>rubiss(name)||Object.hasOwn(groupEffects,name);
+const unrestrictedTarget=name=>name===ramias||name===skySword||rubiss(name)||Object.hasOwn(groupEffects,name);
 const tool=name=>name===SWORD||[STAFF,'いかずちのつえ'].includes(name)||unrestrictedTarget(name);
 const RING='いのりのゆびわ',REVIVAL='ふっかつのつえ',MAGICWATER='まほうのせいすい',SMILE='ほほえみのつえ',ORGAN='しのオルゴール';
 const prayer=(mp,maxMp,rng=Math.random)=>{
@@ -51,14 +53,14 @@ function toolGroups(groups=[],encounterId){
 function canEquipTool(actor,name){
  if(name===temptation||name===STAFF&&!['mage','sage'].includes(actor.job))return false;
  const inv=g.DQ3FieldInventory;
- return inv?.canEquip(name,actor.job)===true&&!(actor.equippedSlots||[]).some(i=>{
+ return inv?.canEquip(name,actor.job,undefined,actor.id)===true&&!(actor.equippedSlots||[]).some(i=>{
    const item=actor.items[i],type=inv.iteminfo(item)?.[0];
    return type==null||type===0&&g.DQ3Church?.cursed?.includes(item);
  });
 }
 function list(actor,{groups=[],encounterId=null}={}){
  if(unable(actor)||!Array.isArray(actor.items))return [];
- return actor.items.flatMap((name,slot)=>!eligible(actor,name)?[]:(name===ORB&&encounterId==='zoma-abyss'&&groups.some(g=>g.members.some(u=>u.abyssGuard))||rubiss(name)&&encounterId==='zoma-abyss'&&groups.some(g=>g.members.some(u=>u.abyssSecondGuard===true)))?[{id:slot,slot,item:name,label:name,target:'self'}]:[selfHeal,RING,WING,SAGESTONE,MAGICWATER,ORGAN,SPIRIT].includes(name)?[{id:slot,slot,item:name,label:name,target:'self'}]:Object.hasOwn(allEffects,name)&&groups.some(gr=>gr.members.some(v=>!dead(v)))?[{id:slot,slot,item:name,label:name,target:'self'}]:memberItems.has(name)?[{id:slot,slot,item:name,label:name,target:'member'}]:(oneUseGroup.has(name)||name===SMILE||name===shard)&&groups.some(gr=>gr.members.some(x=>!dead(x)))?[{id:slot,slot,item:name,label:name,target:'enemyGroup',unrestrictedGroup:true,directIfUnequippable:true}]:name===mirrorStaff&&g.DQ3FieldInventory?.canEquip(name,actor.job)?[{id:slot,slot,item:name,label:name,target:'self'}]:tool(name)&&(unrestrictedTarget(name)?groups.some(a=>a.members.some(v=>!dead(v))):toolGroups(groups,encounterId).length)?[{id:slot,slot,item:name,label:name,target:'enemyGroup',allEnemies:rubiss(name),canEquip:canEquipTool(actor,name),unrestrictedGroup:unrestrictedTarget(name),directIfUnequippable:[STAFF,'いかずちのつえ'].includes(name)||Object.hasOwn(groupEffects,name)}]:[]);
+ return actor.items.flatMap((name,slot)=>!eligible(actor,name)?[]:(name===ORB&&encounterId==='zoma-abyss'&&groups.some(g=>g.members.some(u=>u.abyssGuard))||rubiss(name)&&encounterId==='zoma-abyss'&&groups.some(g=>g.members.some(u=>u.abyssSecondGuard===true)))?[{id:slot,slot,item:name,label:name,target:'self'}]:[selfHeal,RING,WING,SAGESTONE,MAGICWATER,ORGAN,SPIRIT,skyShield,sfida,ramias].includes(name)?[{id:slot,slot,item:name,label:name,target:'self'}]:Object.hasOwn(allEffects,name)&&groups.some(gr=>gr.members.some(v=>!dead(v)))?[{id:slot,slot,item:name,label:name,target:'self'}]:memberItems.has(name)?[{id:slot,slot,item:name,label:name,target:'member'}]:(oneUseGroup.has(name)||name===SMILE||name===shard)&&groups.some(gr=>gr.members.some(x=>!dead(x)))?[{id:slot,slot,item:name,label:name,target:'enemyGroup',unrestrictedGroup:true,directIfUnequippable:true}]:name===mirrorStaff&&g.DQ3FieldInventory?.canEquip(name,actor.job,undefined,actor.id)?[{id:slot,slot,item:name,label:name,target:'self'}]:tool(name)&&(unrestrictedTarget(name)?groups.some(a=>a.members.some(v=>!dead(v))):toolGroups(groups,encounterId).length)?[{id:slot,slot,item:name,label:name,target:'enemyGroup',allEnemies:rubiss(name)||name===skySword,canEquip:canEquipTool(actor,name),unrestrictedGroup:unrestrictedTarget(name),directIfUnequippable:[STAFF,'いかずちのつえ'].includes(name)||Object.hasOwn(groupEffects,name)}]:[]);
 }
 function targets(party,item){return Array.isArray(party)?party.filter(row=>[REVIVAL,LEAF].includes(item)?dead(row):!dead(row)&&Number.isInteger(row.maxHp)&&row.maxHp>=row.hp):[];}
 function consume(actor,slot){
@@ -73,16 +75,16 @@ function validate({actor,party,slot,itemSlot,targetId,groups,groupId,encounterId
  if(!eligible(actor,name))return {ok:false,reason:'not-usable'};
  if(name===ORB&&!equip&&encounterId==='zoma-abyss'&&groups?.some(g=>g.members.some(u=>u.abyssGuard&&u.hp>0)))return {ok:true,slot:pick,item:name};
  if(rubiss(name)&&!equip&&encounterId==='zoma-abyss'&&groups?.some(g=>g.members.some(u=>u.abyssSecondGuard===true&&u.hp>0)))return {ok:true,slot:pick,item:name};
- if([selfHeal,RING,WING,SAGESTONE,MAGICWATER,ORGAN,SPIRIT].includes(name)&&!equip)return {ok:true,slot:pick,item:name,target:actor};
+ if([selfHeal,RING,WING,SAGESTONE,MAGICWATER,ORGAN,SPIRIT,skyShield,sfida,ramias].includes(name)&&!equip)return {ok:true,slot:pick,item:name,target:actor};
  if((oneUseGroup.has(name)||name===SMILE||name===shard)&&!equip){
    const group=groups?.find(gr=>gr.id===groupId&&gr.members.some(x=>!dead(x)));
    return group?{ok:true,slot:pick,item:name,group}:{ok:false,reason:'target'};
  }
  if(Object.hasOwn(allEffects,name)&&!equip)return groups?.some(gr=>gr.members.some(v=>!dead(v)))?{ok:true,slot:pick,item:name}: {ok:false,reason:'target'};
- if(name===mirrorStaff)return !equip&&g.DQ3FieldInventory?.canEquip(name,actor.job)?{ok:true,slot:pick,item:name}:{ok:false,reason:'not-usable'};
+ if(name===mirrorStaff)return !equip&&g.DQ3FieldInventory?.canEquip(name,actor.job,undefined,actor.id)?{ok:true,slot:pick,item:name}:{ok:false,reason:'not-usable'};
  if(tool(name)){
    if(equip&&!canEquipTool(actor,name))return {ok:false,reason:'not-equippable'};
-   if(rubiss(name)&&!equip){const live=(groups||[]).filter(a=>a.members.some(v=>!dead(v)));return live.length?{ok:true,slot:pick,item:name,all:live}:{ok:false,reason:'target'};}
+   if((rubiss(name)||name===skySword)&&!equip){const live=(groups||[]).filter(a=>a.members.some(v=>!dead(v)));return live.length?{ok:true,slot:pick,item:name,all:live}:{ok:false,reason:'target'};}
    const group=(equip||unrestrictedTarget(name)?groups?.filter(a=>a.members.some(v=>!dead(v))):toolGroups(groups,encounterId))?.find(a=>a.id===groupId);
    return group?{ok:true,slot:pick,item:name,group,equip}:{ok:false,reason:'target'};
  }
@@ -207,7 +209,17 @@ function use(input={}){
      targetId:check.target?.id,spellId,rng,round:input.round,emit,nativeResistance:input.nativeResistance,nativeSupport:input.nativeSupport});
    return {ok:cast?.ok===true,item:check.item,affected:cast?.affected??[]};
  }
- if(check.item===mirrorStaff){
+ if(check.item===ramias&&!check.equip){
+   useEffect('baikiruto');
+   const cast=g.DQ3BattleSpells?.castItem({caster:actor,party:[actor],groups:input.groups,targetId:actor.id,spellId:'baikiruto',rng,round:input.round,emit,nativeSupport:input.nativeSupport});
+   return {ok:cast?.ok===true,item:ramias,affected:cast?.affected??[]};
+ }
+ if(check.item===sfida&&!check.equip){
+   useEffect('mahocanta');if(actor.battleMirror!==true)actor.battleMirrorOnce=true;
+   emit('spell-special',{actor:actor.id,target:actor.id,kind:'mirror',lines:['マホターンの　こうかに','つつまれた！']});
+   return {ok:true,item:sfida};
+ }
+ if(check.item===mirrorStaff||check.item===skyShield){
    const special=g.DQ3SpecialSpells,spell='mahocanta',s=special?.entries.find(row=>row[0]===spell);
    if(!s)return {ok:false,item:check.item};
    useEffect(spell);
@@ -220,7 +232,7 @@ function use(input={}){
      const inv=g.DQ3FieldInventory,known=Array.isArray(actor.equippedSlots)?actor.equippedSlots:[];
      const old=known.find(i=>inv.iteminfo(actor.items[i])?.[0]===0);
      const fresh=known.filter(i=>inv.iteminfo(actor.items[i])?.[0]!==0).concat(check.slot).sort((a,b)=>a-b);
-     const delta=inv.equipmentBonuses([name],actor.job).attack-(old===undefined?0:inv.equipmentBonuses([actor.items[old]],actor.job).attack);
+     const delta=inv.equipmentBonuses([name],actor.job,actor.id).attack-(old===undefined?0:inv.equipmentBonuses([actor.items[old]],actor.job,actor.id).attack);
      // Remember clipped overflow on the combat instance; otherwise A→B→A
      // on the 1999 boundary permanently loses the amount clipped by B.
      // An intervening stat change supersedes the old visible-value record.
@@ -250,6 +262,19 @@ function use(input={}){
        change('battleBaseAttack','battleSwapBaseOverflow');
      }
      return {ok:true,equipped:true,item:name};
+   }
+   if(check.item===skySword){
+     emit('item',{actor:actor.id,name,lines:[actor.name+'は　'+name+'を','かざした！']});
+     emit('effect',{actor:actor.id,lines:['いてつくはどうが','ほとばしった！']});
+     for(const group of check.all)for(const t of group.members){
+       if(dead(t)||abyssLocked(t))continue;
+       let changed=g.DQ3BattleSpells?.removeBuffs?.(t)===true;
+       for(const k of ['battleMirror','battleMirrorOnce','battleTailwindUntil','battleMagicBoostUntil','battleCritical','battleMpFocusStart','battleMpFocusEnd']){
+         if(Object.hasOwn(t,k)){delete t[k];changed=true;}
+       }
+       if(changed)emit('hd-skill-effect',{actor:actor.id,target:t.id,kind:'dispel',ok:true});
+     }
+     return {ok:true,item:name};
    }
    if(rubiss(check.item)){
      const spell='gigadein';

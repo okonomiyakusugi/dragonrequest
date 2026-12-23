@@ -30,7 +30,55 @@ const fall=(r,x,y,dir)=>{
 const allows=(r,x,y,q,dir)=>isRoom(r)?unlocked(q)&&(inRoom(r,x,y)&&walk(cell(r,x,y))||fall(r,x,y,dir)):null;
 const atEntry=s=>s?.room==='surface'&&s.complete&&!s.checkpoint&&!s.aboard&&!s.airborne&&unlocked(s.quest)&&s.x===entry[0]&&s.y===entry[1];
 const atGrowthPoint=s=>s?.room===summit&&unlocked(s.quest)&&s.x===growth[0]&&s.y===growth[1];
-const isLeaf=s=>isRoom(s?.room)&&unlocked(s.quest)&&cell(s.room,s.x,s.y)==='L';
+// Equipment glimmers in the leaves of the ancient tree. Three new
+// chests are independent of the FC IV sword site (now the growth altar).
+const zenithChests=Object.freeze([
+ {id:'helm',room:'worldTree02',x:3,y:2,item:'てんくうのかぶと',lore:[['はこの　うちがわに','もじが　きざまれている。'],['そらの　たみの　ちをひくもの。','その　ひたいを　まもらん。']]},
+ {id:'shield',room:'worldTree03',x:27,y:25,item:'てんくうのたて',lore:[['はこの　うちがわに','もじが　きざまれている。'],['そらの　たみと　ひとの　ち。','ふたつの　ちを　むすぶ　たて。']]},
+ {id:'armor',room:'worldTree04',x:16,y:26,item:'てんくうのよろい',lore:[['はこの　うちがわに','もじが　きざまれている。'],['ちじょうに　うまれし　ものにも','そらの　ちが　ながれること　あり。']]}
+]);
+const zenithGuardianSite=Object.freeze({room:'worldTree05',x:20,y:22});
+const guardianKey='zenith-tree-guardian',guardianName='せいなるきょぞう',sword='てんくうのつるぎ';
+const guardianWon=q=>q?.zenithGuardianWon===true||zenithClaims(q).includes('sword');
+const guardianAt=(r,x,y,q)=>r===zenithGuardianSite.room&&x===zenithGuardianSite.x&&y===zenithGuardianSite.y&&unlocked(q);
+const guardianVisible=q=>!guardianWon(q)||!zenithClaims(q).includes('sword');
+const guardianPortrait=n=>{
+ if(n!==guardianName)return null;
+ // FC III native measured だいまじん (id117), 58×72. Keep its
+ // original stone silhouette; silver and small gold accents only.
+ const source=globalThis.DQ3DebugMonsters?.portrait(117);
+ return source?{...source,pal:['#000000','#525252','#bcbcbc','#ffffff','#f7b400']}:null;
+};
+function drawGuardian(c,x,y,field=false){
+ const a=guardianPortrait(guardianName);if(!a)return false;
+ const scale=field?16/a.w:1,w=Math.floor(a.w*scale),h=Math.floor(a.h*scale);
+ for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+  const p=Number(a.rows[Math.floor(j/scale)][Math.floor(i/scale)]);if(!p)continue;
+  c.fillStyle=a.pal[p];c.fillRect(x+i,y+j,1,1);
+ }
+ return true;
+}
+function guardianEncounter(){
+ const a=guardianPortrait(guardianName);if(!a)return null;
+ const hp=10000,mp=160,id=guardianKey+':0';
+ const resistances={fire:1,ice:1,wind:1,blast:1,lightning:0,dark:1,death:3,expel:3,banish:3,sacrifice:3,sleep:3,paralysis:3,confuse:3,seal:2,blind:2,mpDrain:2,defenseDown:1,agilityDown:1};
+ return {id:guardianKey,groups:[{id:guardianKey,name:guardianName,attack:440,defense:300,agility:240,experience:85000,gold:0,
+  members:[{id,hp,maxHp:hp,mp,maxMp:mp,battleBoss:true,resistances,spells:['ionazun']}]}],
+  positions:{[id]:[Math.floor((256-a.w)/2),136-a.h]},enemyArt:{art:{[guardianKey]:{w:a.w,h:a.h,baseY:136-a.h}},drawEnemy:(c,k,x,y)=>k===guardianKey&&drawGuardian(c,x,y)}};
+}
+const guardianRules=Object.freeze({
+ enemyActionCount:a=>a.id?.startsWith(guardianKey+':')?2:undefined,
+ enemyAction:({actor,rng})=>{if(!actor.id?.startsWith(guardianKey+':'))return null;
+  const n=Math.floor(rng()*6);
+  return n===0?{type:'critical'}:n===1?{type:'breath',name:'かがやくいき',power:[100,140]}:n===2?{type:'dispel'}:n===3&&actor.mp>=8?{type:'spell',id:'ionazun'}:{type:'attack'};
+ }
+});
+const zenithChest=s=>unlocked(s?.quest)&&zenithChests.find(e=>e.room===s.room&&e.x===s.x&&e.y===s.y);
+const zenithClaims=q=>[...new Set(Array.isArray(q?.zenithTreeClaims)?q.zenithTreeClaims.filter(id=>zenithChests.some(e=>e.id===id)||id==='sword'):[])];
+const zenithTile=(r,x,y,q)=>{
+ const c=zenithChest({room:r,x,y,quest:q});return c?(zenithClaims(q).includes(c.id)?11:10):null;
+};
+const isLeaf=s=>isRoom(s?.room)&&unlocked(s.quest)&&cell(s.room,s.x,s.y)==='L'&&!zenithChest(s);
 const escape=()=>({id:'entrance',name:'そとへ　でた',room:'surface',pos:landing.slice(),dir:'down'});
 function transition(s){
  if(atEntry(s))return {room:root,pos:spawn.slice(),dir:'up',layer:'upper',mapEntry:true};
@@ -49,7 +97,7 @@ function install(data){
  for(let i=0;i<layout.length;i++){
   const id=names[i],r=layout[i],w=r[0].length,h=r.length;
   const properties=Array(32).fill(128);
-  for(const n of [2,3,4,5,6,8])properties[n]=0;
+  for(const n of [2,3,4,5,6,8,10,11])properties[n]=0;
   const raw=(x,y,c)=>{
    const d=doors.get(c),isUpper=d&&index(d.find(a=>a.room!==id)?.room)>i;
    let tile=d?(isUpper?5:6):tiles[c];
@@ -64,5 +112,5 @@ function install(data){
   data.actors??={};data.actors[id]=[];
  }
 }
-globalThis.DQ3WorldTree=Object.freeze({names,root,summit,entry,landing,spawn,growth,isRoom,unlocked,cell,atEntry,atGrowthPoint,isLeaf,escape,allows,transition,install,layout});
+globalThis.DQ3WorldTree=Object.freeze({names,root,summit,entry,landing,spawn,growth,zenithChests,zenithGuardianSite,guardianKey,guardianName,sword,guardianWon,guardianAt,guardianVisible,guardianPortrait,drawGuardian,guardianEncounter,guardianRules,zenithChest,zenithClaims,zenithTile,isRoom,unlocked,cell,atEntry,atGrowthPoint,isLeaf,escape,allows,transition,install,layout});
 })();

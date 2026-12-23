@@ -28,7 +28,8 @@ function ward({id,caster,target,round,kind='spell',reflected=false}){
   delete target.battleTailwindUntil;
   return {target:caster,reflected:true,blocked:immune(caster,round),reason:immune(caster,round)?'astron':undefined};
  }
- if(kind==='spell'&&!reflected&&target.battleMirror===true&&caster&&caster.id!==target.id&&!exceptions.has(id)){
+ if(kind==='spell'&&!reflected&&(target.battleMirror===true||target.battleMirrorOnce===true)&&caster&&caster.id!==target.id&&!exceptions.has(id)){
+  delete target.battleMirrorOnce;
   return {target:caster,reflected:true,blocked:immune(caster,round),reason:immune(caster,round)?'astron':undefined};
  }
  return {target,reflected:false,blocked:false};
@@ -224,7 +225,7 @@ function clearForm(a){
   delete a.battleFormBase;
  }
 }
-function clear(a){delete a.linkSupport;delete a.linkTurn;g.DQ3BattleSpells?.clearHeroDance(a);g.DQ3BattleSpells?.clearPolkaDefense(a);delete a.battlePolka;delete a.battleHolyPrayerUntil;delete a.battleLambdaUntil;for(const k of ['battleMirror','battleTailwindUntil','battleStandIn','battleDeflect','battleLinkUsed','battleRoulette','battleLinkDampen','battleBeastFrom','battleBeastUntil','battleIronUntil','battleTimeUntil','battleTimeFrom','battleSurprisedAt','battleCritical','battleDarkness','battleSeal','battleSleep','battleConfused','blinded'])delete a[k];clearForm(a);}
+function clear(a){delete a.linkSupport;delete a.linkTurn;g.DQ3BattleSpells?.clearHeroDance(a);g.DQ3BattleSpells?.clearPolkaDefense(a);delete a.battlePolka;delete a.battleHolyPrayerUntil;delete a.battleLambdaUntil;for(const k of ['battleMirror','battleMirrorOnce','battleTailwindUntil','battleStandIn','battleDeflect','battleLinkUsed','battleRoulette','battleLinkDampen','battleBeastFrom','battleBeastUntil','battleIronUntil','battleTimeUntil','battleTimeFrom','battleSurprisedAt','battleCritical','battleDarkness','battleSeal','battleSleep','battleConfused','blinded'])delete a[k];clearForm(a);}
 const rows=Object.freeze(entries.map(([id,name,mp,target,effect,_a,_b,level])=>Object.freeze({id,name,label:name,mp,target,effect,level})));
 function wrap(base){
  const byId=Object.fromEntries(rows.map(v=>[v.id,v]));
