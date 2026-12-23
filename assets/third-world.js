@@ -370,35 +370,37 @@ function install(data){
    const cell=(x,y,t)=>paint(x,y,x,y,t);
    const house=(x1,y1,x2,y2,gate)=>{
      paint(x1,y1,x2,y2,11);paint(x1+1,y1+1,x2-1,y2-1,8);
+     paint(x1,y2,x2,y2,27);
      cell(gate,y2,8);
    };
-   sketch(paint,cell,house);
+   const bed=(x,y)=>{cell(x,y,2);cell(x+1,y,3);};
+   sketch(paint,cell,house,bed);
    data.rooms[id]={id,name,type:19,w,h,outer:false,pad:0,outside,image:base.image,properties:props([7,8,9,10,26,29,30]),tileIDs:ids(rows)};
  };
  // DQ IV (FC/NES) Izmit: T-junctions around a squared central pond,
  // northwestern reception hall, divided northeast houses and a southeast inn.
- villageRoom(village,'はじまりのむら',31,29,25,(paint,cell,house)=>{
+ villageRoom(village,'はじまりのむら',31,29,25,(paint,cell,house,bed)=>{
    paint(1,1,29,26,29);
    paint(2,18,28,19,30);paint(11,8,12,26,30);paint(11,8,28,8,30);
    paint(16,19,17,26,30);
-   house(2,2,10,10,6);paint(5,3,7,4,29);
+   house(2,2,10,10,6);paint(5,3,7,4,8);
    // Walkable stairs represent the way back to the previous world.
    cell(...returnAt,10);
    cell(4,5,5);cell(8,5,5);paint(6,11,6,12,30);
-   house(2,12,9,17,6);cell(3,13,2);cell(8,13,2);
-   house(14,2,20,7,17);cell(15,3,2);cell(19,3,2);
+   house(2,12,9,17,6);bed(3,13);bed(7,13);
+   house(14,2,20,7,17);bed(15,3);bed(18,3);
    house(22,2,28,7,25);cell(25,3,17);cell(24,4,5);cell(26,4,5);
-   paint(14,10,20,16,22);paint(15,11,19,15,28);cell(17,13,16);
-   house(22,10,28,16,25);cell(23,11,12);cell(27,11,12);cell(27,15,24);
-   house(3,21,10,25,7);cell(4,22,12);cell(9,22,2);
-   house(20,20,28,25,24);cell(21,22,19);cell(27,21,2);cell(27,23,2);
+   paint(14,10,20,16,22);paint(15,11,19,15,28);cell(17,13,28);cell(17,10,16);
+   house(22,10,28,16,25);cell(23,11,0);cell(27,11,0);cell(27,15,1);
+   house(3,21,10,25,7);cell(4,22,0);bed(8,22);
+   house(20,20,28,25,24);cell(22,25,19);bed(26,21);bed(26,23);
    paint(27,26,29,26,28);paint(2,20,9,20,25);
    paint(1,24,1,26,25);paint(29,9,29,17,25);
    paint(14,26,18,26,30);paint(14,27,18,27,30);cell(...villageExit,30);
  });
  // DQ V (SFC) Faerie Village: still lake, stepping-stone causeway,
  // island garden, northern hall and a shelter on the southern shore.
- villageRoom('ancientWest','もりのむら',29,34,25,(paint,cell,house)=>{
+ villageRoom('ancientWest','もりのむら',29,34,25,(paint,cell,house,bed)=>{
    paint(8,1,20,9,29);paint(6,9,22,11,29);
    paint(3,12,25,24,28);paint(4,11,24,11,28);paint(5,10,23,10,28);
    paint(5,25,23,30,29);paint(8,24,20,25,29);paint(10,23,18,24,29);
@@ -407,25 +409,25 @@ function install(data){
    paint(14,9,14,16,7);paint(14,17,14,18,30);paint(14,19,14,24,7);
    for(const [x,y] of [[8,13],[20,12],[7,18],[21,18],[9,21],[19,22]]){cell(x,y,26);cell(x+1,y,26);}
    house(9,2,19,9,14);cell(14,3,17);cell(11,4,5);cell(17,4,5);
-   house(5,25,10,29,8);cell(6,26,12);cell(9,27,2);
-   house(20,25,24,29,22);cell(21,26,19);cell(23,26,2);
+   house(5,25,10,29,8);cell(6,26,0);bed(8,26);
+   house(20,25,24,29,22);cell(20,29,19);bed(22,26);
    paint(13,25,15,32,30);cell(14,33,30);
    cell(6,30,25);cell(24,30,25);
  });
  // DQ VI (SFC) Calcado: weathered stone boundary, staggered buildings,
  // a broad sandy open area, southern chapel and crooked grove around a well.
- villageRoom('ancientDesert','すなのオアシス',33,32,25,(paint,cell,house)=>{
+ villageRoom('ancientDesert','すなのオアシス',33,32,25,(paint,cell,house,bed)=>{
    // Limit exposed padding to non-traversable wall outside; the town floor is sand.
    paint(0,0,32,0,25);paint(0,1,0,31,25);paint(32,1,32,31,25);paint(1,31,31,31,25);paint(1,1,31,30,30);
    for(const [a,b,c,d] of [[1,3,7,3],[7,1,7,3],[7,1,9,1],[21,1,23,1],[28,1,31,1],
      [1,5,1,8],[31,2,31,4],[31,10,31,14],[31,17,31,21],[1,19,1,21],[1,26,1,29],[2,30,4,30],[8,30,10,30],[29,30,31,30]])paint(a,b,c,d,24);
-   house(3,6,9,12,6);cell(4,7,12);cell(8,7,2);
-   house(7,11,12,16,10);cell(8,12,12);
-   house(13,3,20,10,16);cell(14,4,12);cell(19,4,12);cell(18,9,24);
-   house(26,6,30,11,28);cell(27,7,12);cell(29,7,12);
-   house(4,17,9,22,7);cell(5,18,2);
+   house(3,6,9,12,6);cell(4,7,0);bed(7,7);
+   house(11,12,16,16,13);cell(12,13,0);
+   house(13,3,20,10,16);cell(14,4,0);cell(19,4,0);cell(18,9,1);
+   house(26,6,30,11,28);cell(27,7,0);cell(29,7,0);
+   house(4,17,9,22,7);bed(5,18);
    house(12,24,19,29,16);cell(16,25,17);cell(13,26,5);cell(18,26,5);
-   house(24,24,30,29,27);cell(25,25,19);cell(29,25,2);
+   house(24,24,30,29,27);cell(25,29,19);bed(28,25);
    paint(20,13,23,15,29);paint(18,16,26,20,29);paint(19,21,21,22,29);paint(23,21,26,22,29);
    for(const [x,y] of [[21,13],[22,14],[19,17],[19,19],[25,18],[25,20],[24,22]])cell(x,y,25);
    paint(21,16,24,18,28);cell(20,15,22);cell(24,19,22);cell(23,19,16);
@@ -468,7 +470,11 @@ function install(data){
  const framed=(r,l,t,b,d)=>{paint(r,l,t,b,d,11);paint(r,l+1,t+1,b-1,d-1,8);};
  const at=(r,[x,y],v)=>{r[y][x]=v;};
  const outside=(id,name,rows,walk)=>({id,name,type:19,w:rows[0].length,h:rows.length,outer:false,pad:0,outside:25,image:base.image,properties:props(walk),tileIDs:ids(rows)});
- const inside=(id,rows,walk)=>({...outside(id,'せいれいのしろ',rows,walk),image:data.rooms.r107.image,outside:22});
+ const inside=(id,rows,walk)=>{
+   for(let y=0;y<rows.length-1;y++)for(let x=0;x<rows[y].length;x++)
+     if(rows[y][x]===11&&rows[y+1][x]===22)rows[y][x]=27;
+   return {...outside(id,'せいれいのしろ',rows,walk),image:data.rooms.r107.image,outside:22};
+ };
  const court=make(43,29,25);
  paint(court,1,1,41,27,28);
  paint(court,4,9,38,23,30);paint(court,7,4,35,20,30);
@@ -489,13 +495,29 @@ function install(data){
  paint(court,31,20,31,22,30);paint(court,28,21,35,21,30);
  for(const y of [11,13,19,20,24,25])for(let x=3;x<40;x++)
   if(court[y][x]===11&&court[y+1][x]!==11)court[y][x]=27;
- for(const door of castleDoors){at(court,door.at,door.room===castleHall?20:13);at(court,door.back,30);}
- data.rooms[castle]=outside(castle,'せいれいのしろ',court,[8,10,13,20,26,29,30]);
+ // Terrace level changes here are continuous walking paths, not pretend stairs.
+ for(const row of court)for(let x=0;x<row.length;x++)if(row[x]===10)row[x]=30;
+ for(const door of castleDoors){
+   const [x,y]=door.at;
+   if(door.room===castleHall){at(court,door.at,10);}
+   else{court[y][x-1]=27;court[y][x+1]=27;at(court,door.at,13);}
+   at(court,door.back,30);
+ }
+ // The opaque core of each masonry wing is a roof, not an enormous
+ // exposed vertical wall. Native roof chip 32 is selected by bit 0x20.
+ // Preserve every impassable cell and the facade/door outline.
+ const masonry=t=>t===11||t===27;
+ const roofCore=[];
+ for(let y=1;y<court.length-1;y++)for(let x=1;x<court[y].length-1;x++){
+   if(court[y][x]===11&&[[0,-1],[1,0],[0,1],[-1,0]].every(([dx,dy])=>masonry(court[y+dy][x+dx])))roofCore.push([x,y]);
+ }
+ for(const [x,y] of roofCore)court[y][x]=0x2b;
+ data.rooms[castle]={...outside(castle,'せいれいのしろ',court,[8,10,13,26,29,30]),outer:true};
  // A/B: lower west/east rooms sharing a long corridor.
  const lower=make(30,17,22);
  framed(lower,2,2,11,9);framed(lower,12,1,22,9);framed(lower,2,8,28,15);
  paint(lower,3,8,10,9,8);paint(lower,13,8,21,9,8);paint(lower,10,12,16,14,3);
- lower[4][4]=25;lower[5][8]=17;lower[4][18]=18;lower[6][18]=18;
+ lower[4][4]=25;lower[5][8]=17;lower[4][18]=18;lower[4][19]=19;lower[6][18]=18;lower[6][19]=19;
  lower[12][12]=16;lower[13][14]=16;
  for(const d of castleDoors.filter(d=>d.room===commons))at(lower,d.out,9);
  at(lower,commonsStair,10);
@@ -523,7 +545,7 @@ function install(data){
  royal[16][8]=17;royal[16][12]=17;at(royal,spiritStair,10);at(royal,hallExit,9);
  data.rooms[castleHall]=inside(castleHall,royal,[3,7,8,9,10]);
  const chamber=make(17,15,22);framed(chamber,2,2,14,13);
- chamber[3][7]=13;chamber[3][8]=13;chamber[3][9]=13;chamber[5][4]=18;chamber[5][5]=19;
+ chamber[3][7]=2;chamber[3][8]=2;chamber[3][9]=2;chamber[5][4]=18;chamber[5][5]=19;
  chamber[4][11]=14;chamber[7][5]=16;chamber[7][4]=5;chamber[7][12]=5;at(chamber,spiritExit,9);
  data.rooms[spiritRoom]={...inside(spiritRoom,chamber,[8,9]),name:'ルビスのへや'};
  // Southern gate, stepped entrance to raised northern royal room,
@@ -539,17 +561,22 @@ function install(data){
  peacePaint(peaceCourt,12,8,14,8,8);peaceCourt[9][13]=10;
  peacePaint(peaceCourt,3,11,8,15,22);peacePaint(peaceCourt,3,12,5,14,28);peaceCourt[15][7]=26;
  peacePaint(peaceCourt,18,8,23,13,8);peacePaint(peaceCourt,18,8,23,8,11);peacePaint(peaceCourt,18,9,18,12,11);peacePaint(peaceCourt,23,9,23,12,11);
- peaceCourt[9][20]=19;peaceCourt[9][22]=19;peaceCourt[13][20]=11;peaceCourt[13][22]=11;
+ peaceCourt[9][20]=2;peaceCourt[9][21]=3;peaceCourt[13][18]=27;peaceCourt[13][19]=27;peaceCourt[13][20]=19;peaceCourt[13][22]=27;peaceCourt[13][23]=27;
  peacePaint(peaceCourt,19,17,22,19,22);
+ for(let y=0;y<peaceCourt.length-1;y++)for(let x=0;x<peaceCourt[y].length;x++)if(peaceCourt[y][x]===11&&[25,29,30].includes(peaceCourt[y+1][x]))peaceCourt[y][x]=27;
  data.rooms[peaceCastle]=peaceRoom(peaceCastle,'やすらぎのしろ',peaceCourt);
  const market=Array.from({length:19},()=>Array(31).fill(25));
  peacePaint(market,2,2,28,17,11);peacePaint(market,3,3,27,16,8);
  peacePaint(market,4,9,26,9,30);peacePaint(market,13,6,17,16,30);
+ // Four merchant stalls with real countertops and an open staff-side route.
  for(const [a,b] of [[4,8],[20,26]]){
-   peacePaint(market,a,4,b,4,11);market[7][a]=11;market[7][b]=11;
-   peacePaint(market,a,13,b,13,11);market[13][a+1]=8;
-   market[5][a]=12;market[5][b]=12;
+   peacePaint(market,a,4,b,4,11);
+   market[5][a]=0;market[5][b]=0;
+   peacePaint(market,a,7,b,7,14);
+   peacePaint(market,a,12,b,12,14);
  }
+ // A clear access aisle behind each counter remains open.
+ for(let x=2;x<=28;x++)if(market[17][x]===11)market[17][x]=27;
  peacePaint(market,10,5,16,5,11);
  for(let n=11;n<=15;n++)market[5][n]=11;
  market[17][15]=10;market[15][4]=22;market[15][5]=22;market[15][24]=22;market[15][25]=22;

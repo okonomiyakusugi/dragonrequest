@@ -4832,7 +4832,8 @@
       if(!a||!s.quest.thirdWorldUnlocked)return false;
       const here=(p)=>x===p[0]&&y===p[1];
       const face=id=>residents?.face(id,s.dir);
-      const service=a.services?.find(n=>n.room===s.room&&here(n.at));
+      const service=a.services?.find(n=>n.room===s.room&&here(n.at))||
+        ((nativeTile(x,y)&31)===14?a.services?.find(n=>n.room===s.room&&n.at[0]===x+D[s.dir][0]&&n.at[1]===y+D[s.dir][1]):null);
       if(service){
         face(service.id);
         if(service.kind==='medalVendor'){
