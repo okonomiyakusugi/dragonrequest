@@ -12,7 +12,8 @@ const digits='０１２３４５６７８９';
 function create(cfg={}){
  const extra=Array.isArray(cfg.features)?cfg.features:[];
  const rows=[...defaults,...extra.filter(r=>r&&typeof r.key==='string'&&typeof r.label==='string'&&r.label.trim())];
- const distinct=new Set(),opts=rows.filter(r=>!distinct.has(r.key)&&distinct.add(r.key));
+ const locked=new Set(cfg.lockedKeys||[]);
+ const distinct=new Set(),opts=rows.filter(r=>!locked.has(r.key)&&!distinct.has(r.key)&&distinct.add(r.key));
  const visibleCount=8;
  let phase='closed',cursor=0;
  const value=(r,all)=>r.type==='volume'?Math.min(10,Math.max(0,Number.isInteger(all[r.key])?all[r.key]:10)):r.type==='speed'

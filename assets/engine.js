@@ -16,6 +16,10 @@
   const pair=(v,fb=[0,0])=>Array.isArray(v)?v:v&&Number.isFinite(v.x)?[v.x,v.y]:fb;
   const getDir=(dx,dy)=>dx<0?'left':dx>0?'right':dy<0?'up':'down';
   async function create(canvas,opt={}){
+    const lockedGameplay=opt.lockGameplayFeatures===true&&opt.comparisonOnly!==true;
+    // Enforce at the runtime boundary as well as the browser launcher.
+    if(lockedGameplay)opt={...opt,reserveBag:true,hdJobs:true,registrationSeeds:true,equipmentExtras:true,settingsEnabled:true,skillsEnabled:true,masteryEnabled:true,fieldSettings:{...opt.fieldSettings,mastery:true,travelers:true,bag:true,equip:true,mantan:true}};
+    const lockedKeys=lockedGameplay?['bag','equip','mantan','mastery','travelers']:[];
     const transitionFx=globalThis.DQ3TransitionFX;
     const fxEnabled=!!transitionFx&&(opt.presentationEffects??!opt.manualTick)&&!opt.fastTransitions;
     const reducedMotion=opt.reducedMotion??globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches??false;
@@ -44,7 +48,7 @@
       bag:addonBag,equip:opt.equipmentExtras===true,mantan:canSettings?opt.fieldSettings?.mantan!==false:addonBag};
     function updateSettings(patch){
       for(const k of Object.keys(preferences)){
-        if(!Object.hasOwn(patch,k))continue;
+        if(!Object.hasOwn(patch,k)||lockedKeys.includes(k))continue;
         if(k==='textSpeed'||k==='battleSpeed'){if(Number.isInteger(patch[k]))preferences[k]=speed(patch[k]);}
         else if(k==='bgm'||k==='se'){if(Number.isInteger(patch[k]))preferences[k]=volume(patch[k]);}
         else if(typeof patch[k]==='boolean')preferences[k]=patch[k];
@@ -3050,8 +3054,11 @@
         if(name==='ふしぎなきのみ'&&recipient.maxMp===0){closeFieldPanel(false);fieldNotice(['しかし　こうかが　なかった。']);return true;}
         const [key,label,i]=seed,rolled=statItems.roll(name,opt.battleRandom);
         const intrinsic=recipient.id==='hero'?heroCap()[i]:guild?.snapshot().roster.find(v=>v.id===recipient.id)?.stats?.[key]??recipient.stats[key];
-        const delta=expandedGrowth()?Math.max(0,Math.min(rolled,(key==='maxHp'?9999:999)-intrinsic)):rolled;
-        if(expandedGrowth()&&!delta){closeFieldPanel(false);fieldNotice(['しかし　もうこれいじょう','ふえない！']);return true;}
+        // A normal adventure must saturate at the current stat cap; a
+        // 255+ seed must not wrap to zero. Byte-exact comparison is separate.
+        const saturate=lockedGameplay||expandedGrowth();
+        const delta=saturate?Math.max(0,Math.min(rolled,growthLimit(i)-intrinsic)):rolled;
+        if(saturate&&!delta){closeFieldPanel(false);fieldNotice(['しかし　もうこれいじょう','ふえない！']);return true;}
         closeFieldPanel(false);
         fieldNotice([[a.name+'は　'+name+'を','つかった。'],[recipient.name+'の　'+label+'が',fullWidth(delta)+'ポイントふえた！']],()=>{
           const team=fieldParty(),u=team.find(v=>v.id===recipient.id);
@@ -3064,7 +3071,7 @@
           }
           if(u.id==='hero'){
             const mods=statItems.restore(s.heroSeedMods);
-            mods[key]=expandedGrowth()?(mods[key]||0)+delta:((mods[key]||0)+delta)&(['maxHp','maxMp'].includes(key)?65535:255);
+            mods[key]=saturate?(mods[key]||0)+delta:((mods[key]||0)+delta)&(['maxHp','maxMp'].includes(key)?65535:255);
             s.heroSeedMods=mods;
           }else if(guild){
             const snap=guild.snapshot(),record=snap.roster.find(v=>v.id===u.id);
@@ -3585,7 +3592,7 @@
     function openSettings(){
       if(!canSettings||s.checkpoint||fieldPanel?.kind!=='status')return false;
       const from=fieldPanel;
-      const api=globalThis.DQ3FieldSettings?.create({getSettings:()=>({...preferences}),setSettings:updateSettings,features:[{key:'bgm',label:'BGMの おんりょう',type:'volume'},{key:'se',label:'こうかおんの おんりょう',type:'volume'},{key:'mastery',label:'じゅくれんど',default:true},{key:'travelers',label:'ルイーダの たびびと',default:false}],onChange:emit,onBack:()=>{fieldPanel=from;openFieldPanel('status');}});
+      const api=globalThis.DQ3FieldSettings?.create({getSettings:()=>({...preferences}),setSettings:updateSettings,lockedKeys,features:[{key:'bgm',label:'BGMの おんりょう',type:'volume'},{key:'se',label:'こうかおんの おんりょう',type:'volume'},{key:'mastery',label:'じゅくれんど',default:true},{key:'travelers',label:'ルイーダの たびびと',default:false}],onChange:emit,onBack:()=>{fieldPanel=from;openFieldPanel('status');}});
       if(!api)return false;
       fieldPanel={kind:'settings',api};s.mode='fieldPanel';api.open();return true;
     }
