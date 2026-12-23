@@ -1067,6 +1067,7 @@ function fighter(v,side,base,abilities,items){
    if(typeof v.condition==='string')o.condition=v.condition;
  }
  if(side==='enemy'&&v.battleBoss===true)o.battleBoss=true;
+ if(side==='enemy'&&v.thirdWorldUnlocked===true)o.thirdWorldUnlocked=true;
  if(side==='enemy'&&(v.family??base?.family)==='machine')o.family='machine';
  if(side==='enemy'&&INT(v.nativeId??base?.nativeId,0,255))o.nativeId=v.nativeId??base.nativeId;
  if(side==='enemy'&&INT(v.monsterRecordId??base?.monsterRecordId,0,255))o.monsterRecordId=v.monsterRecordId??base.monsterRecordId;

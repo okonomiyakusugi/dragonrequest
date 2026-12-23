@@ -23,7 +23,7 @@ const ids=r=>r.map(row=>row.map(v=>v.toString(16).padStart(2,'0')).join(''));
 const props=walk=>Array.from({length:32},(_,i)=>walk.includes(i)?0:128);
 function install(data){
  const base=data.rooms.r20;
- const room=(id,name,r,walk=[8,9,10,13,29,30],image=base.image,outside=23)=>{data.rooms[id]={id,name,type:19,w:r[0].length,h:r.length,outer:false,pad:0,outside,image,properties:props(walk),tileIDs:ids(r)};};
+ const room=(id,name,r,walk=[8,9,10,13,29,30],image=base.image,outside=23)=>{data.rooms[id]={id,name,type:19,w:r[0].length,h:r.length,outer:r.some(row=>row.some(t=>t&32)),pad:0,outside,image,properties:props(walk),tileIDs:ids(r)};};
  const actor=(id,sprite,[x,y])=>({id,sprite,x,y,dir:'down',turn:false,wander:false,interval:128,zone:'chapter'});
  // Two fractured transitional floors; two distinct rooms conceal distant areas.
  for(const [i,id] of [first,second].entries()){
@@ -31,8 +31,15 @@ function install(data){
   rect(g,10,16,14,19,8);rect(g,4,14,20,16,8);rect(g,i?4:18,7,i?6:20,14,8);
   rect(g,4,5,20,7,8);rect(g,i?18:4,3,i?20:6,5,8);rect(g,4,2,20,3,8);
   rect(g,10,9,14,12,8);rect(g,i?6:14,10,i?10:18,11,8);
+  // Collapse the implausibly thick masonry into a single visible wall
+  // rim; distant corridors lie in the dark instead of looking paved over.
+  const old=g.map(row=>row.slice());
+  for(let y=1;y<20;y++)for(let x=1;x<24;x++)if(old[y][x]===11&&![[0,1],[0,-1],[1,0],[-1,0]].some(([dx,dy])=>old[y+dy][x+dx]===8))g[y][x]=23;
   g[exitAt[1]][exitAt[0]]=9;g[upperStair[1]][upperStair[0]]=10;
-  room(id,i?'ときのはざま　２かい':'ときのはざま　１かい',g);
+  // Each stair hall remains hidden until its turn in the corridor is entered.
+  for(let y=1;y<=4;y++)for(let x=1;x<24;x++)if(g[y][x]!==23)g[y][x]|=32;
+  if(i){const map={8:19,11:0,9:14,10:15,23:23};for(const row of g)for(let x=0;x<row.length;x++)row[x]=(row[x]&32)|(map[row[x]&31]??23);room(id,'ときのはざま　２かい',g,[19,14,15],'./assets/rift-r239-atlas.png');}
+  else room(id,'ときのはざま　１かい',g,[8,9,10],'./assets/rift-r20-atlas.png');
  }
  // Original FC Aliahan coastline is the geographic base, with settlement
  // sites reinterpreted for the empire's legendary age.
@@ -85,15 +92,40 @@ function install(data){
  data.actors[shrine]=[actor('rift-keeper','r9actor4',keeper)];
  // Preserve distinct architecture with native III tile sets, never import
  // a newer game's tiles. Each tuple is atlas, floor, wall, stair, ornament.
- const themes={1:['r204',19,8,29,5],2:['r113',8,11,9,15],4:['r46',19,16,14,18],
-  5:['r212',19,8,21,23],6:['r239',19,0,12,22],7:['r239',16,0,12,22],
-  8:['r204',0,8,29,5],9:['r159',11,12,14,16],10:['r212',10,12,21,23],11:['r239',17,1,12,22]};
+ // The native tile indices below correspond to real masonry, stairs,
+ // rock and paved floors, rather than the visually similar object/chest tiles.
+ // Last element is an alternate traversable surface for the boss's dais.
+ const themes={1:['r204',4,19,15,5,0],2:['r113',8,11,9,5,3],4:['trial',19,20,24,16,17],
+  5:['r212',19,4,14,7,0],6:['r239',19,0,14,22,11],7:['r239',16,4,14,22,11],
+  8:['r204',0,19,15,5,4],9:['r159',19,13,14,7,0],10:['r212',19,6,14,7,4],11:['r239',16,0,14,22,19]};
  for(const d of defs){
-  const [theme,f,w,s,deco]=themes[d.n],r=d.layout.map(row=>Array.from(row,c=>({'#':23,'W':w,'.':f,'S':s,'B':f,'D':deco===23?18:deco})[c]??23));
-  room(d.room,d.title,r,[f,s],data.rooms[theme].image);data.actors[d.room]=[actor(d.fight,'rift-field-'+d.n,d.bossAt)];
+  const [theme,f,w,s,deco,trim]=themes[d.n],width=d.layout[0].length;
+  const open=(x,y)=>'.SB'.includes(d.layout[y]?.[x]??'#');
+  const r=d.layout.map((row,y)=>Array.from(row,(c,x)=>{
+   if(c==='D')return [[0,1],[0,-1],[1,0],[-1,0]].filter(([dx,dy])=>open(x+dx,y+dy)).length>1?deco:w;
+   return ({'#':23,'W':w,'.':f,'S':s,'B':f})[c]??23;
+  }));
+  // Missing side walls were represented by naked void next to walkable cells.
+  // Complete those walls without adding/removing any traversal cells.
+  for(let y=0;y<r.length;y++)for(let x=0;x<width;x++)if(d.layout[y][x]==='#'&&[[0,1],[0,-1],[1,0],[-1,0]].some(([dx,dy])=>open(x+dx,y+dy)))r[y][x]=w;
+  const [bx,by]=d.bossAt;
+  // Paved, walkable central approach and a distinct boss dais, with no
+  // extra barriers or new coordinates. Mask the upper throne chamber.
+  for(let y=Math.max(1,by-1);y<=Math.min(r.length-2,by+2);y++)for(let x=bx-2;x<=bx+2;x++)if(r[y][x]===f)r[y][x]=trim;
+  const threshold={1:9,2:7,4:9,5:7,6:5,7:10,8:6,9:9,10:10,11:7}[d.n];
+  for(let y=0;y<=threshold;y++)for(let x=1;x<width-1;x++)if(r[y][x]!==23)r[y][x]|=32;
+  room(d.room,d.title,r,[f,s,trim],theme==='trial'?'./assets/trial-atlas.png':['r113','r239'].includes(theme)?'./assets/rift-'+theme+'-atlas.png':data.rooms[theme].image);data.actors[d.room]=[actor(d.fight,'rift-field-'+d.n,d.bossAt)];
  }
- const z=grid(25,19,23);rect(z,10,4,14,17,8);rect(z,7,4,17,9,8);
- z[finalExit[1]][finalExit[0]]=9;room(last,'ときのさいはて',z);
+ // A temple at the edge of time: dark nave, paired pillars, luminous
+ // white-rock enclosure framing the final dais. All original floor cells
+ // remain traversable, including the exit and the boss's approach.
+ const z=grid(25,19,23);rect(z,10,4,14,17,16);rect(z,7,4,17,9,16);
+ rect(z,10,4,14,12,19);rect(z,8,5,16,7,11);
+ const zz=z.map(row=>row.slice());for(let y=1;y<18;y++)for(let x=1;x<24;x++)if(zz[y][x]===23&&[[0,1],[0,-1],[1,0],[-1,0]].some(([dx,dy])=>[16,19,11].includes(zz[y+dy][x+dx])))z[y][x]=0;
+ for(const [x,y] of [[6,5],[18,5],[9,11],[15,11],[9,14],[15,14]])z[y][x]=22;
+ z[finalExit[1]][finalExit[0]]=14;
+ for(let y=1;y<=9;y++)for(let x=1;x<24;x++)if(z[y][x]!==23)z[y][x]|=32;
+ room(last,'ときのさいはて',z,[16,19,11,14],'./assets/rift-r239-atlas.png');
  data.actors[last]=[actor('finis','rift-field-finis',finalActor)];
 }
 const go=(room,pos,dir='up',cut='travelDoor')=>({room,pos,dir,layer:'lower',aboard:false,cut});
@@ -149,30 +181,75 @@ const draw=(ctx,art,x,y)=>{if(!art)return false;for(let j=0;j<art.h;j++)for(let 
 const fieldSprite=(ctx,k,x,y)=>{const d=k==='rift-field-finis'?finis:defs.find(d=>'rift-field-'+d.n===k)?.boss;const a=d?.art;if(!a)return false;const scale=Math.min(28/a.w,30/a.h),w=Math.round(a.w*scale),h=Math.round(a.h*scale);for(let j=0;j<h;j++)for(let i=0;i<w;i++){const p=parseInt(a.rows[Math.min(a.h-1,Math.floor(j/scale))][Math.min(a.w-1,Math.floor(i/scale))],16);if(p){ctx.fillStyle=a.pal[p];ctx.fillRect(x+8-Math.floor(w/2)+i,y+12-h+j,1,1);}}return true;};
 const resistances={death:3,sacrifice:3,banish:3,sleep:3,paralysis:3,confuse:3,seal:2,blind:2,mpDrain:2,defenseDown:1,agilityDown:1,fire:1,ice:1,wind:1,blast:1,lightning:1,dark:2};
 const spellIds=m=>Array.from(new Set((m.attacks||[]).filter(a=>a?.type==='spell').map(a=>a.id)));
+// Each era keeps its own foe tables. Different strengths reward exploiting
+// actual weaknesses instead of all ten bosses sharing one generic profile.
+const bossGrades=[
+ {fire:3,ice:0,dark:2,lightning:1},{fire:2,ice:2,wind:0,mpDrain:1},
+ {fire:1,ice:0,lightning:0,dark:2,defenseDown:0},{fire:3,ice:0,blast:2},
+ {fire:1,ice:2,wind:0,dark:2,seal:1},{fire:2,ice:0,dark:3},
+ {fire:1,ice:1,wind:0,blast:2,dark:3},{fire:1,ice:2,lightning:0,wind:1},
+ {fire:2,ice:1,dark:3,lightning:0},{fire:2,ice:0,dark:3,defenseDown:1}
+];
+const ordinaryGrades=m=>{
+ const n=m.name,dragon=/ドラゴン|レックス|フレイム/.test(n),undead=/デス|コープス|しにがみ/.test(n),
+ machine=/マシン|メイル/.test(n);
+ return {death:undead?3:1,sleep:machine?2:0,confuse:machine?2:1,paralysis:1,seal:0,defenseDown:0,
+   fire:dragon?2:undead?0:1,ice:dragon?0:1,lightning:machine?0:1,dark:undead?2:0,wind:0,blast:1};
+};
 function encounter(id,entries,boss=false,index=0){
- const groups=[],sprites={},positions={};
- const widths=entries.map(m=>m.art.w),total=widths.reduce((a,b)=>a+b,0)+Math.max(0,entries.length-1)*8;let x=Math.round((256-total)/2);
- for(const [i,m] of entries.entries()){
-  const k=m.key,unit=k+':0',isFinis=k===finalFight,hp=boss?(isFinis?65535:30000+index*3200):2000+index*190+(i*180);
-  const agi=boss?(isFinis?999:480+index*34):350+index*22,y=142-m.art.h;
-  positions[unit]=[x,y];sprites[k]={w:m.art.w,h:m.art.h,baseY:y};x+=m.art.w+8;
-  groups.push({id:k,name:m.name,attack:boss?(isFinis?999:740+index*25):510+index*27,defense:boss?(isFinis?960:560+index*32):300+index*22,agility:agi,experience:boss?(isFinis?4000000:1300000+index*180000):330000+index*35000,gold:boss?14000:1800,members:[{id:unit,hp,maxHp:hp,mp:k==='rift-boss-2'?7:999,maxMp:k==='rift-boss-2'?7:999,battleBoss:boss,spells:spellIds(m),resistances:boss?{...resistances}:{} }]});
+ const groups=[],sprites={},positions={},byKey=new Map(),span=entries.reduce((n,m)=>n+m.art.w,0)+Math.max(0,entries.length-1)*8;
+ if(span>248||entries.length>8)return null;
+ // Match species groups and their original initial order even with duplicates.
+ for(const m of entries){if(byKey.has(m.key))byKey.get(m.key).count++;else byKey.set(m.key,{m,count:1});}
+ let x=Math.round((256-span)/2);
+ const n=entries.length;
+ for(const {m,count} of byKey.values()){
+  const k=m.key,isFinis=k===finalFight,variant=Number(k.split('-').at(-1))||0;
+  const hp=boss?(isFinis?65535:24000+index*2300):1900+index*240+variant*180;
+  const agi=boss?(isFinis?999:510+index*39):370+index*29,y=boss?Math.max(32,142-m.art.h):136-m.art.h;
+  sprites[k]={w:m.art.w,h:m.art.h,baseY:y};
+  const grade=boss?{...resistances,...(isFinis?{fire:2,ice:2,wind:1,lightning:0,dark:3}:bossGrades[index])}:ordinaryGrades(m);
+  const members=Array.from({length:count},(_,j)=>{
+    const unit=k+':'+j;positions[unit]=[x,y];x+=m.art.w+8;
+    return {id:unit,hp,maxHp:hp,mp:k==='rift-boss-2'?7:boss?999:72,maxMp:k==='rift-boss-2'?7:boss?999:72,
+     battleBoss:boss,thirdWorldUnlocked:true,spells:spellIds(m),resistances:{...grade}};
+  });
+  groups.push({id:k,name:m.name,
+   attack:boss?(isFinis?1680:930+index*57):570+index*43+variant*35,
+   defense:boss?(isFinis?1150:590+index*46):310+index*34+variant*30,agility:Math.min(999,agi),
+   experience:boss?(isFinis?4000000:1450000+index*180000):Math.floor((440000+index*60000)/n),
+   gold:boss?18000+index*1200:Math.floor((5500+index*600)/n),members});
  }
- return {id,groups,positions,enemyArt:{art:sprites,drawEnemy:(c,k,x,y)=>draw(c,artOf(k),x,y)},canEscape:!boss,areaLevel:200};
+ return {id,groups,positions,enemyArt:{art:sprites,drawEnemy:(c,k,x,y)=>draw(c,artOf(k),x,y)},canEscape:!boss,areaLevel:Math.min(255,185+index*7)};
 }
 const spawn=id=>id===finalFight?encounter(id,[{...finis,key:id}],true,10):findFight(id)?encounter(id,[{...findFight(id).boss,key:id}],true,findFight(id).index):null;
 function roll(s,rng=Math.random,forced=false){
  if(!isRoom(s.room)||[city,castleFloor,capital,shrine,last].includes(s.room)||!ready(s.quest)||!forced&&rng()>=1/15)return null;
- const d=get(s.room)??defs[Math.min(defs.length-1,Math.floor(rng()*defs.length))];if(!d?.foes?.length)return null;
- if(get(s.room)&&[d.entry,d.bossAt].some(p=>Math.abs(s.x-p[0])+Math.abs(s.y-p[1])<=2))return null;
+ // Through the time corridors the worlds mingle; on ancient Mu the early eras
+ // predominate. Named realms themselves never borrow another realm's foes.
+ const local=get(s.room),pool=s.room===continent?defs.slice(0,5):s.room===first?defs.slice(0,6):defs;
+ const d=local??pool[Math.min(pool.length-1,Math.floor(rng()*pool.length))];if(!d?.foes?.length)return null;
+ if(local&&[d.entry,d.bossAt].some(p=>Math.abs(s.x-p[0])+Math.abs(s.y-p[1])<=2))return null;
+ if(!local&&[first,second].includes(s.room)&&[exitAt,upperStair].some(p=>Math.abs(s.x-p[0])+Math.abs(s.y-p[1])<=2))return null;
+ if(s.room===continent&&[landStart,landShrine,capitalReturn].some(p=>Math.abs(s.x-p[0])+Math.abs(s.y-p[1])<=3))return null;
  const choices=d.foes.map((m,i)=>({...m,key:'rift-enemy-'+d.n+'-'+i}));
- const m=choices[Math.min(choices.length-1,Math.floor(rng()*choices.length))];
- const mix=choices.length===2&&rng()<.45;return encounter('rift-encounter-'+d.n,mix?choices:[m],false,d.index);
+ const pick=()=>choices[Math.min(choices.length-1,Math.floor(rng()*choices.length))];
+ const r=rng(),n=r<.16?1:r<.56?2:r<.93?3:4,entries=Array.from({length:n},pick);
+ // Every sprite keeps its native dimensions; reject an overwide formation.
+ while(entries.length>1&&entries.reduce((sum,m)=>sum+m.art.w,0)+8*(entries.length-1)>248)entries.pop();
+ return encounter('rift-encounter-'+d.n,entries,false,d.index);
 }
 const rules={enemyActionCount:u=>u.id.startsWith(finalFight)?3:u.id.startsWith('rift-boss-')?2:1,enemyAction:({actor,rng})=>{
  const key=actor.id.split(':')[0],m=allArt.find(v=>v.key===key);if(!m?.attacks?.length)return null;
  const list=key===finalFight&&actor.hp<32768?[{type:'dispel'},{type:'critical'},{type:'sweep'},{type:'breath',name:'かがやくいき',power:[800,999]},{type:'time-stop'}]:key===finalFight?[...m.attacks,{type:'time-stop'}]:m.attacks;
- const a=list[Math.min(list.length-1,Math.floor(rng()*list.length))];return key==='rift-boss-2'&&a?.id==='behoma'&&(actor.hp>actor.maxHp/2||actor.mp<7)?null:a;
+ const a=list[Math.min(list.length-1,Math.floor(rng()*list.length))];
+ if(key==='rift-boss-2'&&a?.id==='behoma'&&(actor.hp>actor.maxHp/2||actor.mp<7))return null;
+ const spell=a?.type==='spell'?globalThis.DQ3BattleSpells?.catalog?.[a.id]:null;
+ if(spell?.effect?.includes('Damage')&&spell.effect!=='allMpDamage'&&!a.power){
+  const tier=key===finalFight?2.8:key.startsWith('rift-boss-')?2.3:1.65;
+  return {...a,power:[Math.min(999,Math.floor(spell.min*tier)),Math.min(999,Math.floor(spell.max*tier))]};
+ }
+ return a;
 }};
 function finish(q,id,outcome,turn){if(!ready(q)||outcome!=='victory')return false;const d=findFight(id);if(d){q.riftWins=restore(q).riftWins|d.bit;return true;}if(id===finalFight&&all(q)&&Number.isInteger(turn)&&turn>0){q.finisBest=Math.min(65535,turn);return true;}return false;}
 globalThis.DQ3RiftRealms=Object.freeze({defs,first,second,continent,city,castleFloor,capital,capitalKing,rewardDefs,pendingRewards,claimReward,timeChests,chestState,markChest,shrine,last,finalFight,ball,exitAt,upperStair,landStart,landShrine,shrineStart,keeper,wall,finalGate,finalStart,finalActor,all,ready,restore,won,isRoom,get,findFight,install,transition,blockedGate,edits,facingWall,drawLand,names,portrait,fieldSprite,spawn,roll,rules,finish,supportsSpells:true,supportsItems:true,create:q=>globalThis.DQ3_NORMAL_BATTLE.create({...q,allowSpectacle:false})});

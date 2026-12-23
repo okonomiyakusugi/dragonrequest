@@ -15,7 +15,7 @@ const selfHeal='ちからのたて',SAGESTONE='けんじゃのいし';
 const LEAF='せかいじゅのは', ANTIDOTE='どくけしそう', MOON='まんげつそう', WING='キメラのつばさ', WATER='せいすい', WEB='まだらくもいと', POWDER='どくがのこな';
 const memberItems=new Set([LEAF,ANTIDOTE,MOON,'やくそう','ふっかつのつえ',healingStaff]);
 const oneUseGroup=new Set([WATER,WEB,POWDER]);
-const shard='ほしのかけら';
+const shard='ほしのかけら', SPIRIT='せいれいのしずく';
 const unrestrictedTarget=name=>rubiss(name)||Object.hasOwn(groupEffects,name);
 const tool=name=>name===SWORD||[STAFF,'いかずちのつえ'].includes(name)||unrestrictedTarget(name);
 const RING='いのりのゆびわ',REVIVAL='ふっかつのつえ',MAGICWATER='まほうのせいすい',SMILE='ほほえみのつえ',ORGAN='しのオルゴール';
@@ -58,7 +58,7 @@ function canEquipTool(actor,name){
 }
 function list(actor,{groups=[],encounterId=null}={}){
  if(unable(actor)||!Array.isArray(actor.items))return [];
- return actor.items.flatMap((name,slot)=>!eligible(actor,name)?[]:(name===ORB&&encounterId==='zoma-abyss'&&groups.some(g=>g.members.some(u=>u.abyssGuard))||rubiss(name)&&encounterId==='zoma-abyss'&&groups.some(g=>g.members.some(u=>u.abyssSecondGuard===true)))?[{id:slot,slot,item:name,label:name,target:'self'}]:[selfHeal,RING,WING,SAGESTONE,MAGICWATER,ORGAN].includes(name)?[{id:slot,slot,item:name,label:name,target:'self'}]:Object.hasOwn(allEffects,name)&&groups.some(gr=>gr.members.some(v=>!dead(v)))?[{id:slot,slot,item:name,label:name,target:'self'}]:memberItems.has(name)?[{id:slot,slot,item:name,label:name,target:'member'}]:(oneUseGroup.has(name)||name===SMILE||name===shard)&&groups.some(gr=>gr.members.some(x=>!dead(x)))?[{id:slot,slot,item:name,label:name,target:'enemyGroup',unrestrictedGroup:true,directIfUnequippable:true}]:name===mirrorStaff&&g.DQ3FieldInventory?.canEquip(name,actor.job)?[{id:slot,slot,item:name,label:name,target:'self'}]:tool(name)&&(unrestrictedTarget(name)?groups.some(a=>a.members.some(v=>!dead(v))):toolGroups(groups,encounterId).length)?[{id:slot,slot,item:name,label:name,target:'enemyGroup',allEnemies:rubiss(name),canEquip:canEquipTool(actor,name),unrestrictedGroup:unrestrictedTarget(name),directIfUnequippable:[STAFF,'いかずちのつえ'].includes(name)||Object.hasOwn(groupEffects,name)}]:[]);
+ return actor.items.flatMap((name,slot)=>!eligible(actor,name)?[]:(name===ORB&&encounterId==='zoma-abyss'&&groups.some(g=>g.members.some(u=>u.abyssGuard))||rubiss(name)&&encounterId==='zoma-abyss'&&groups.some(g=>g.members.some(u=>u.abyssSecondGuard===true)))?[{id:slot,slot,item:name,label:name,target:'self'}]:[selfHeal,RING,WING,SAGESTONE,MAGICWATER,ORGAN,SPIRIT].includes(name)?[{id:slot,slot,item:name,label:name,target:'self'}]:Object.hasOwn(allEffects,name)&&groups.some(gr=>gr.members.some(v=>!dead(v)))?[{id:slot,slot,item:name,label:name,target:'self'}]:memberItems.has(name)?[{id:slot,slot,item:name,label:name,target:'member'}]:(oneUseGroup.has(name)||name===SMILE||name===shard)&&groups.some(gr=>gr.members.some(x=>!dead(x)))?[{id:slot,slot,item:name,label:name,target:'enemyGroup',unrestrictedGroup:true,directIfUnequippable:true}]:name===mirrorStaff&&g.DQ3FieldInventory?.canEquip(name,actor.job)?[{id:slot,slot,item:name,label:name,target:'self'}]:tool(name)&&(unrestrictedTarget(name)?groups.some(a=>a.members.some(v=>!dead(v))):toolGroups(groups,encounterId).length)?[{id:slot,slot,item:name,label:name,target:'enemyGroup',allEnemies:rubiss(name),canEquip:canEquipTool(actor,name),unrestrictedGroup:unrestrictedTarget(name),directIfUnequippable:[STAFF,'いかずちのつえ'].includes(name)||Object.hasOwn(groupEffects,name)}]:[]);
 }
 function targets(party,item){return Array.isArray(party)?party.filter(row=>[REVIVAL,LEAF].includes(item)?dead(row):!dead(row)&&Number.isInteger(row.maxHp)&&row.maxHp>=row.hp):[];}
 function consume(actor,slot){
@@ -73,7 +73,7 @@ function validate({actor,party,slot,itemSlot,targetId,groups,groupId,encounterId
  if(!eligible(actor,name))return {ok:false,reason:'not-usable'};
  if(name===ORB&&!equip&&encounterId==='zoma-abyss'&&groups?.some(g=>g.members.some(u=>u.abyssGuard&&u.hp>0)))return {ok:true,slot:pick,item:name};
  if(rubiss(name)&&!equip&&encounterId==='zoma-abyss'&&groups?.some(g=>g.members.some(u=>u.abyssSecondGuard===true&&u.hp>0)))return {ok:true,slot:pick,item:name};
- if([selfHeal,RING,WING,SAGESTONE,MAGICWATER,ORGAN].includes(name)&&!equip)return {ok:true,slot:pick,item:name,target:actor};
+ if([selfHeal,RING,WING,SAGESTONE,MAGICWATER,ORGAN,SPIRIT].includes(name)&&!equip)return {ok:true,slot:pick,item:name,target:actor};
  if((oneUseGroup.has(name)||name===SMILE||name===shard)&&!equip){
    const group=groups?.find(gr=>gr.id===groupId&&gr.members.some(x=>!dead(x)));
    return group?{ok:true,slot:pick,item:name,group}:{ok:false,reason:'target'};
@@ -126,6 +126,16 @@ function use(input={}){
      t.hp=0;t.condition='dead';emit('spell-death',{actor:actor.id,target:t.id,spell:'zaraki',remainingHp:0,lines:[t.name+'の　いきのねを　とめた！']});emit('knockout',{actor:t.id,spell:'zaraki'});
    }
    return {ok:true,item:ORGAN};
+ }
+ if(check.item===SPIRIT){
+   emit('item',{actor:actor.id,target:actor.id,name:SPIRIT,itemMagic:true});
+   const hp=Math.min(Math.max(0,actor.maxHp-actor.hp),Math.max(1,Math.floor(actor.maxHp*.30)));
+   const mp=Math.min(Math.max(0,actor.maxMp-actor.mp),Math.max(0,Math.floor(actor.maxMp*.20)));
+   if(!hp&&!mp){failed();return {ok:true,item:SPIRIT,hp,mp};}
+   consume(actor,check.slot);actor.hp+=hp;actor.mp+=mp;
+   if(hp)emit('effectHeal',{actor:actor.id,target:actor.id,amount:hp,remainingHp:actor.hp,lines:[actor.name+'の　きずが　かいふくした！']});
+   if(mp)emit('item-recover-mp',{actor:actor.id,target:actor.id,amount:mp,remainingMp:actor.mp});
+   return {ok:true,item:SPIRIT,hp,mp};
  }
  if(check.item===MAGICWATER){
    emit('item',{actor:actor.id,target:actor.id,name:MAGICWATER});

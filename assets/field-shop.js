@@ -26,9 +26,12 @@ for(const [index,rows] of Object.entries(remakeStock))for(const [item,price] of 
 // Treasure-only items use a notional valuation; never put them into shop stock.
 for(const [item,price] of [['にげにげリング',100],['おしゃぶり',410],['ルーズソックス',2200],['いしのかつら',200],['うさぎのしっぽ',270],['モヒカンのけ',60],['ぎんのロザリオ',880],['うさみみバンド',520],['シルクハット',1200],['きのぼうし',140],['はがねのはりせん',1300],['パーティドレス',11800],['アサシンダガー',5500],['まじゅうのツメ',550],['やみのころも',16500]])if(!catalog.some(x=>x.item===item))catalog.push({id:catalog.length,item,price});
 for(const [item,price] of [['ほほえみのつえ',120],['まほうのせいすい',0],['ふしぎなきのみ',0],['ぎんのかみかざり',760],['ふうじんのたて',770],['カメのこうら',330],['ルーンスタッフ',6800],['くろしょうぞく',2400],['まほうのまえかけ',9900],['すごろくけん',0]])if(!catalog.some(v=>v.item===item))catalog.push({id:catalog.length,item,price});
+// Ancient stock is supplied by service-specific shops. Register resale
+// values only; do not insert these into FC stock indexes.
+for(const [item,price] of Object.entries(g.DQ3FieldInventory?.ancientPrice||{}))if(!catalog.some(x=>x.item===item))catalog.push({id:catalog.length,item,price});
 const keyed=new Map(catalog.filter(r=>r.item).map(r=>[r.item.normalize('NFC'),r]));
 const aliases={'いなずまのけん':'いなづまのけん','オりハルコン':'オリハルコン','どくけしそう':'どくけしそう','ラーのかがみ':'ラーのかがみ','とうぞくのカギ':'とうぞくのかぎ','まほうのカギ':'まほうのかぎ','さいごのカギ':'さいごのかぎ','こしょう':'くろこしょう','ぎんのたてごと':'ぎんのたてごと'};
-const lookupItem=item=>keyed.get(aliases[item]||item?.normalize?.('NFC'));
+const lookupItem=item=>keyed.get(aliases[item]||item?.normalize?.('NFC'))||((g.DQ3FieldInventory?.ancientPrice?.[item]>0)?{item,price:g.DQ3FieldInventory.ancientPrice[item]}:undefined);
 const salePrice=item=>{if(item==='ゆうわくのけん')return 7350;const p=lookupItem(item)?.price;return p>0?Math.max(1,Math.floor(p*3/4)):0;};
 const RESERVE='@reserve', RESERVE_PAGE=6, STOCK_PAGE=7;
 function reserveSale(raw,tx){
@@ -219,7 +222,7 @@ function create(cfg={}){
   if(!p||!pending||p.items[pending.slot]!==pending.item||p.equippedSlots?.includes(pending.slot)&&g.DQ3Church?.cursed?.includes(pending.item))return moreSell();
   p.items.splice(pending.slot,1);p.equippedSlots=p.equippedSlots.filter(i=>i!==pending.slot).map(i=>i>pending.slot?i-1:i);
   p.equipment=p.equippedSlots.map(i=>p.items[i]);
-  if(!commit(rows,Math.min(999999,gold()+pending.price),{...pending,ownerId}))return moreSell();
+  if(!commit(rows,Math.min(9999999,gold()+pending.price),{...pending,ownerId}))return moreSell();
   return goto('sold',572);
  }
  function bargainQuote(index){
@@ -292,7 +295,7 @@ function create(cfg={}){
   if(!active()||!helpers)return view();
   const {box,text,cursor:tri}=helpers; if(!box||!text||!tri)return view();
   const revealed=presentation.revealChoices!==false;
-  const drawGold=()=>{box(160,16,64,32);text('G',168,32);const n=number(gold());text(n,216-n.length*8,32);};
+  const drawGold=()=>{const n=number(gold()),right=n.length>5?248:224;box(160,16,right-160,32);text('G',168,32);text(n,right-8-n.length*8,32);};
   if(revealed&&(stocked||['sellList','sellConfirm','sold','moreSell','buyWho','equipConfirm'].includes(phase)))drawGold();
   if(stocked&&revealed){
    const page=stockPage(),count=Math.ceil(def.stock.length/STOCK_PAGE),start=page*STOCK_PAGE,rows=def.stock.slice(start,start+STOCK_PAGE);

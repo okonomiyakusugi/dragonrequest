@@ -16,7 +16,7 @@ function catalog(){
    const name=r?.[0],k=key(name);if(!k||k==='おるてが'||found.has(k))continue;
    found.set(k,{key:k,name,id});
  }
- for(const name of [...(g.DQ3HiddenTower?.bookNames||[]),...(g.DQ3IceCave?.bookNames||[]),...(g.DQ3ZomaAbyss?.bookNames||[]),...(g.DQ3Nizelpha?.bookNames||[]),...(g.DQ3RiftRealms?.names||[])]){const k=key(name);if(!found.has(k))found.set(k,{key:k,name});}
+ for(const name of [...(g.DQ3HiddenTower?.bookNames||[]),...(g.DQ3IceCave?.bookNames||[]),...(g.DQ3ZomaAbyss?.bookNames||[]),...(g.DQ3Nizelpha?.bookNames||[]),...(g.DQ3RiftRealms?.names||[]),...(g.DQ3TimeGuard?.names||[])]){const k=key(name);if(!found.has(k))found.set(k,{key:k,name});}
  return found;
 }
 function restore(src){
@@ -93,22 +93,62 @@ function panel({getData,onClose,onClaim,kind='book',onSound=()=>{}}){
    });
    return cache={rows,owned,total:book.length};
  };
- const dreamArt=r=>r?.key===key('ダークドレアム')?g.DQ3ArenaExArt?.['dark-dream']:r?.key===key('しんゾーマ')?g.DQ3ZomaAbyss?.portrait():r?.key===key('ニズゼルファ')?g.DQ3Nizelpha?.portrait():g.DQ3RiftRealms?.portrait(r?.name)??null;
+ const dreamArt=r=>r?.key===key('ダークドレアム')?g.DQ3ArenaExArt?.['dark-dream']:r?.key===key('しんゾーマ')?g.DQ3ZomaAbyss?.portrait():r?.key===key('ニズゼルファ')?g.DQ3Nizelpha?.portrait():g.DQ3RiftRealms?.portrait(r?.name)??g.DQ3TimeGuard?.portrait(r?.name)??null;
+ const normalArt=r=>r?.seen?g.DQ3DebugMonsters?.portrait(r.id)??g.DQ3GbcMedalArt?.preview(r.key)??g.DQ3GbcMedalArt?.portrait(r.key)??dreamArt(r)??null:null;
+ // Unique species absent from the GBC source: derive a circular gold medal
+ // from its actual campaign battle sprite, never label it original GBC art.
+ const derived=new Map();
  const goldArt=r=>{
    if(!r?.owned)return null;
-   const native=g.DQ3GbcMedalArt?.get(r.key),custom=dreamArt(r);
-   return native??(custom?{...custom,pal:custom.pal.map((c,i)=>{
-     if(!i)return c;
+   const native=g.DQ3GbcMedalArt?.get(r.key);
+   if(native)return native;
+   if(derived.has(r.key))return derived.get(r.key);
+   const src=normalArt(r);if(!src)return null;
+   const pal=[null,'#503000','#ac7c00','#f8b800','#f8d878'];
+   const sw=src.w,sh=src.rows.length,scale=Math.min(32/sw,32/sh,1);
+   const dw=Math.max(1,Math.round(sw*scale)),dh=Math.max(1,Math.round(sh*scale));
+   const ox=(46-dw)>>1,oy=(46-dh)>>1;
+   const colors=src.pal.map((c,i)=>{
+     if(!i||!c)return 0;
      const v=parseInt(c.slice(1),16),light=((v>>16)*3+((v>>8)&255)*6+(v&255))/10;
-     return light<75?'#653900':light<145?'#ae6600':light<205?'#f7b500':'#fff4a8';
-   })}:null);
+     return light<60?1:light<140?2:light<205?3:4;
+   });
+   const sample=(x,y)=>{
+     if(x<0||y<0||x>=dw||y>=dh)return 0;
+     return parseInt(src.rows[Math.min(sh-1,Math.floor(y*sh/dh))][Math.min(sw-1,Math.floor(x*sw/dw))],16)||0;
+   };
+   let rows=Array.from({length:46},(_,y)=>Array.from({length:46},(_,x)=>{
+     const d=Math.hypot(x-22.5,y-22.5);
+     if(d>22.8)return 0;
+     if(d>21.6)return 1;
+     if(d>20.4)return x+y<45?4:2;
+     if(d>19.3)return 3;
+     if(d>18.5)return 1;
+     if(x>=ox&&x<ox+dw&&y>=oy&&y<oy+dh){
+       const sx=x-ox,sy=y-oy,v=sample(sx,sy);
+       if(v){
+         if([[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>!sample(sx+dx,sy+dy)))return 1;
+         if(colors[v])return colors[v];
+       }
+     }
+     return 3;
+   }).join(''));
+   const out={rows,w:46,h:46,pal,origin:'custom-battle'};
+   derived.set(r.key,out);return out;
  };
- const normalArt=r=>r?.seen?g.DQ3DebugMonsters?.portrait(r.id)??g.DQ3GbcMedalArt?.preview(r.key)??g.DQ3GbcMedalArt?.portrait(r.key)??dreamArt(r)??null:null;
+ const artSize=(r,src,gold)=>{
+   const medalFit=Math.min(3,176/src.w,112/src.rows.length);
+   const base=gold?(medalFit>=1?Math.floor(medalFit):medalFit):r.key===key('しんゾーマ')?96/src.w:
+     [key('しんりゅう'),key('グランドラゴーン')].includes(r.key)?2:
+     r.key===key('ダークドレアム')?(src.scale||1):1;
+   const fit=Math.min(base,176/src.w,128/src.rows.length);
+   return {w:Math.max(1,Math.floor(src.w*fit)),h:Math.max(1,Math.floor(src.rows.length*fit))};
+ };
  const status=()=>{
    const {rows,owned,total}=rowsFor();
    const pages=Math.max(1,Math.ceil(rows.length/PAGE)),page=Math.min(pages-1,Math.floor(row/PAGE));
    return {kind,row,page,pages,rows:rows.slice(page*PAGE,(page+1)*PAGE),count:rows.length,owned,total,note,
-     ...(detail&&kind==='book'?{detail:{name:rows[row].name,view:gold?'medal':'monster',canToggle:!!goldArt(rows[row]),owned:rows[row].owned}}:{})};
+     ...(detail&&kind==='book'?{detail:{name:rows[row].name,view:gold?'medal':'monster',canToggle:!!goldArt(rows[row]),owned:rows[row].owned,medalOrigin:goldArt(rows[row])?.origin??null}}:{})};
  };
  function input(k){
    const v=status();
@@ -142,14 +182,13 @@ function panel({getData,onClose,onClaim,kind='book',onSound=()=>{}}){
      h.windowBox(24,40,208,176,r.name);
      h.text(gold?'きんいろの　メダルえ':source?.gbc?'GBCの　すがた':'モンスターの　すがた',40,56);
      if(source){
-       const sh=source.rows.length,sw=source.w;
-       const fit=Math.min(3,176/sw,112/sh),scale=fit>=1?Math.floor(fit):fit;
-       const dw=Math.max(1,Math.floor(sw*scale)),dh=Math.max(1,Math.floor(sh*scale));
-       const ox=Math.floor((256-dw)/2),oy=72+Math.floor((112-dh)/2);
-       const step=Math.max(1,Math.floor(scale));
-       for(let y=0;y<dh;y+=step)for(let x=0;x<dw;x+=step){
-         const i=parseInt(source.rows[Math.floor(y/scale)]?.[Math.floor(x/scale)],16);
-         if(i&&source.pal[i]){ctx.fillStyle=source.pal[i];ctx.fillRect(ox+x,oy+y,step,step);}
+       const sh=source.rows.length,sw=source.w,{w:dw,h:dh}=artSize(r,source,gold);
+       const ox=Math.floor((256-dw)/2),oy=64+Math.floor((128-dh)/2);
+       // One canvas pixel per native battle pixel, except bosses drawn at a
+       // documented larger battle size. Only downsample to prevent clipping.
+       for(let y=0;y<dh;y++)for(let x=0;x<dw;x++){
+         const i=parseInt(source.rows[Math.floor(y*sh/dh)]?.[Math.floor(x*sw/dw)],16);
+         if(i&&source.pal[i]){ctx.fillStyle=source.pal[i];ctx.fillRect(ox+x,oy+y,1,1);}
        }
      }else h.text('すがたは　じゅんびちゅう',48,120);
      if(v.detail.canToggle)h.text('A きりかえ  B もどる',40,200);

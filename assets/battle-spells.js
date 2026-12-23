@@ -211,7 +211,11 @@ function cast(input={}){
   if(eff.includes('Damage')){
    const span=args.enemyPower;
    const power=caster.side==='enemy'&&Array.isArray(span)&&span.length===2&&span.every(Number.isInteger)&&span[0]>=0&&span[1]>=span[0]&&span[1]<=999?{min:span[0],max:span[1]}:s;
-   const raw=eff==='allMpDamage'?s.mp*2:amount(power,rng);
+   const baseRoll=eff==='allMpDamage'?s.mp*2:amount(power,rng);
+   // Only the unlocked third-world growth curve adds wisdom-based scaling.
+   // FC spell amounts, item powers and Madante remain exactly unchanged.
+   const raw=!fromItem&&eff!=='allMpDamage'&&caster.side==='party'&&caster.thirdWorldUnlocked===true?
+     Math.floor(baseRoll*(500+Math.max(0,Math.min(999,caster.native07c??0)))/500):baseRoll;
    const rolled=!fromItem&&eff!=='allMpDamage'?Math.floor((globalThis.DQ3JobMastery?.boosted(caster,'magic',raw)??raw)*(globalThis.DQ3MedalCombat?.has(caster,'オーロラのつえ')?1.5:1)):raw;
    const powered=eff!=='allMpDamage'&&(caster.battleMagicBoostUntil??0)>=(args.round??1)?rolled*2:rolled;
    const turn=args.round??1,fieldBonus=(s.element==='fire'&&(u.battleFireLink?.until??0)>=turn||(u.battleElementField?.until??0)>=turn&&u.battleElementField.elements.includes(s.element))?1.25:1;
@@ -224,7 +228,9 @@ function cast(input={}){
   if(eff==='heal'||eff==='fullHeal'||eff==='celestialHeal'){
    if(dead(u))continue;
    const boost=(caster.battleHolyPrayerUntil??0)>=(args.round??1)?1.5:1;
-   const rawHeal=eff==='fullHeal'?ceil(u):amount(s,rng);
+   const baseHeal=eff==='fullHeal'?ceil(u):amount(s,rng);
+   const rawHeal=eff!=='fullHeal'&&!fromItem&&caster.side==='party'&&caster.thirdWorldUnlocked===true?
+     Math.floor(baseHeal*(500+Math.max(0,Math.min(999,caster.native07c??0)))/500):baseHeal;
    const heal=eff==='fullHeal'||fromItem?rawHeal:globalThis.DQ3JobMastery?.boosted(caster,'healing',rawHeal)??rawHeal;
    const old=hp(u),next=Math.max(old,Math.min(ceil(u),old+(eff==='fullHeal'?heal:Math.floor(heal*boost))));
    u.hp=next;

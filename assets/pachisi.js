@@ -45,6 +45,8 @@ const catalog=g.DQ3PachisiCourses||{};
  const validClaim=x=>{
   if(x==='4:key-room'||x===g.DQ3GrowthBooks?.rareClaim&&typeof x==='string')return true;
   if(typeof x!=='string')return false;
+  // Third-world trial crystal gifts use the same persisted per-cycle claim list.
+  if(/^ancient-trial-crystal:(tree|snow|fire)$/.test(x))return true;
   const m=/^([2-5]):(foyer|cleared|prize[0-1]|key[0-1]|tile[0-9]+)$/.exec(x);
   if(!m)return false;
   const d=courseDefinitions[m[1]];

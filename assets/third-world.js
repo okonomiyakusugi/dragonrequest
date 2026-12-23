@@ -637,14 +637,22 @@ function transition(s){
 }
 // Classic FC battle graphics, rebalanced ancient variants. Native species
 // recognition/AI is retained, with fresh HP/strength/experience tables.
+// Local encounter composition is hand-authored, with varied frontline / support
+// pairings rather than repeating the same three enemies on every step.
 const recipes={
- plains:[[72,72,72],[84,84,84],[86,86,86],[76,76,76]],
- forest:[[70,70,70],[79,79,79,79],[83,83,83],[76,76,76]],
- desert:[[78,78,78],[91,91],[103,103],[90,90]],
- snow:[[91,91],[82,82,82],[93,93,93],[120,120,120]],
- volcano:[[78,78,78],[103,103],[122,122],[125,125]],
- night:[[71,71,71],[74,74,74],[97,97,97],[99,99,99]],
- high:[[92,92,92],[102,102,102],[120,120,120],[121,121,121]]
+ plains:[[72,72,72],[84,84,84],[86,76],[76,76],[88,72],[116,84],[85,86],[110,120]],
+ forest:[[70,70,70],[79,79,79,79],[83,83,83],[76,76],[70,79],[83,120],[88,86],[116,79]],
+ desert:[[78,78,78],[90,91],[103,103],[90,90],[77,95],[78,85],[103,78],[92,95]],
+ snow:[[91,91],[82,82,82],[93,93,93],[120,120,120],[91,93],[113,82],[113,120],[82,93,93]],
+ volcano:[[78,78,78],[103,103],[122,122],[125,125],[78,103],[124,125],[122,121],[103,124]],
+ night:[[71,71,71],[74,74,74],[97,97,97],[99,99,99],[89,97],[106,99],[109,74],[126,100]],
+ high:[[92,92,92],[102,102,102],[120,120,120],[121,121,121],[102,117],[118,119],[123,121],[127,128]]
+};
+const zones={
+ plains:{strength:1,hp:500,xp:250000,level:112},forest:{strength:1.10,hp:550,xp:275000,level:122},
+ night:{strength:1.18,hp:650,xp:300000,level:132},desert:{strength:1.28,hp:750,xp:320000,level:145},
+ high:{strength:1.40,hp:850,xp:365000,level:158},snow:{strength:1.50,hp:950,xp:405000,level:170},
+ volcano:{strength:1.65,hp:1100,xp:450000,level:180}
 };
 function roll(spot,rng=Math.random,forced=false){
  if(globalThis.DQ3RiftRealms?.isRoom(spot.room))return globalThis.DQ3RiftRealms.roll(spot,rng,forced);
@@ -652,21 +660,24 @@ function roll(spot,rng=Math.random,forced=false){
  if(spot.room!==field||!pass(fieldTile(spot.x,spot.y))||safe(spot))return null;
  const tile=fieldTile(spot.x,spot.y),region=terrain[spot.y]?.[spot.x]||'plains',zone=spot.night&&region!=='snow'&&region!=='volcano'?'night':region;
  const rate=tile===3||tile===4?1/12:1/19;if(!forced&&rng()>=rate)return null;
- const pool=recipes[zone], choice=Math.floor(rng()*pool.length);
+ const pool=recipes[zone],profile=zones[zone],choice=Math.floor(rng()*pool.length);
  let source=null;
- // Width-safe selection. No sprites are shrunk; choose the next compatible recipe.
- for(let attempt=0;attempt<pool.length&&!source;attempt++){
-  const recipe=pool[(choice+attempt)%pool.length];source=globalThis.DQ3DebugMonsters?.field(recipe);
+ // The rare metal family remains a low-HP escape-prone native enemy.
+ if(rng()<.022){
+   source=globalThis.DQ3DebugMonsters?.field(rng()<.3?[108,108]:[108]);
  }
+ for(let attempt=0;attempt<pool.length&&!source;attempt++)source=globalThis.DQ3DebugMonsters?.field(pool[(choice+attempt)%pool.length]);
  if(!source)return null;
- const strength=zone==='volcano'?1.7:zone==='snow'?1.55:zone==='high'?1.5:zone==='desert'?1.3:1;
- const count=source.groups.reduce((n,g)=>n+g.members.length,0);
- const experience=Math.floor((zone==='volcano'?320000:zone==='snow'?280000:zone==='high'?255000:zone==='desert'?220000:180000)/count);
- return {...source,id:'ancient-'+zone,zone:'ancient-'+zone,areaLevel:155,ancient:true,nativeDungeon:false,
-  evidence:'オリジナル追加世界：FC版の敵画像と種族AI、第三世界専用能力値・報酬',
-  groups:source.groups.map(g=>({...g,experience,gold:Math.round(g.gold*5+500),
-   attack:Math.round((150+g.attack)*strength),defense:Math.round((75+g.defense*.5)*strength),agility:Math.min(255,g.agility+45),
-   members:g.members.map(u=>({ ...u,hp:Math.round((180+u.maxHp*1.75)*strength),maxHp:Math.round((180+u.maxHp*1.75)*strength)}))}))};
+ const count=source.groups.reduce((n,g)=>n+g.members.length,0),strength=profile.strength;
+ return {...source,id:'ancient-'+zone,zone:'ancient-'+zone,areaLevel:profile.level,ancient:true,nativeDungeon:false,
+  evidence:'オリジナル追加世界：FC種別AIを保持、地形/昼夜別の混成と成長に見合う能力報酬',
+  groups:source.groups.map(g=>{
+   const metal=[49,108].includes(g.nativeId),hp=u=>metal?u.maxHp:Math.round(profile.hp+u.maxHp*2.8*strength);
+   return {...g,experience:metal?Math.round(550000*strength):Math.floor(profile.xp/count),gold:metal?500:Math.round((g.gold*6+900)*strength),
+     attack:metal?g.attack:Math.round((220+g.attack)*strength),defense:metal?g.defense:Math.round((110+g.defense*.65)*strength),
+     agility:Math.min(999,Math.round((g.agility+90)*strength)),
+     members:g.members.map(u=>({...u,hp:hp(u),maxHp:hp(u),thirdWorldUnlocked:true}))};
+  })};
 }
 // Once Shin Zoma has appeared, the damaged boundary darkens the lower
 // overworld. Keep its original groups, graphics, timing and AI; only stats
