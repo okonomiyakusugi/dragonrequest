@@ -23,7 +23,15 @@ function restoreBoat(v){
  if(![v.x,v.y].every(Number.isInteger)||v.x<0||v.x>=w||v.y<0||v.y>=h)return null;
  return {room:v.room,x:v.x,y:v.y,dir:['up','right','down','left'].includes(v.dir)?v.dir:'down'};
 }
-const restore=q=>({baharataStage:Number.isInteger(q?.baharataStage)&&q.baharataStage>=0&&q.baharataStage<=5?q.baharataStage:0,baharataHeard:bool(q,'baharataHeard'),baharataHint:bool(q,'baharataHint'),pepperTaken:bool(q,'pepperTaken'),shipGranted:bool(q,'shipGranted'),shipBattle:q?.shipBattle===MIN||q?.shipBattle===BOSS?q.shipBattle:null,boat:bool(q,'shipGranted')?restoreBoat(q?.boat)||{room:'r10',x:3,y:8,dir:'down'}:null,f60b8:byte(q?.f60b8),f60b9:byte(q?.f60b9),f60ba:byte(q?.f60ba)});
+// The native ownership bit and the extended save field describe the same
+// reward. Reconcile old/debug books without awarding an unearned ship.
+function restore(q){
+ const bits=byte(q?.f60b8),granted=bool(q,'shipGranted')||!!(bits&0x80);
+ let boat=granted?restoreBoat(q?.boat):null;
+ if(granted&&!boat)boat=(bits&0xc0)===0xc0?{room:'r10',x:3,y:8,dir:'down'}:{...portSeaDock};
+ const f60b8=granted?(bits&~0xc0)|0x80|(boat.room==='r10'?0x40:0):bits&~0x40;
+ return {baharataStage:Number.isInteger(q?.baharataStage)&&q.baharataStage>=0&&q.baharataStage<=5?q.baharataStage:0,baharataHeard:bool(q,'baharataHeard'),baharataHint:bool(q,'baharataHint'),pepperTaken:bool(q,'pepperTaken'),shipGranted:granted,shipBattle:q?.shipBattle===MIN||q?.shipBattle===BOSS?q.shipBattle:null,boat,f60b8,f60b9:byte(q?.f60b9),f60ba:byte(q?.f60ba)};
+}
 const reenter=(q,{resumeBattle=false}={})=>{const s=restore(q);if(!resumeBattle)s.shipBattle=null;return s;};
 function action(q,e){
  const flags={...q,...restore(q)},items=[...(e.items||[])],n=flags.baharataStage;

@@ -162,10 +162,18 @@
       return n===0&&surfaceDawnPending?'predawn':n<=60?'normal':n<=120?'bright':n<=150?'night':n<=180?'midnight':'predawn';
     };
     const gateOutdoor=id=>id==='r43'||id==='r44';
-    const nativeColorNight=(id=s.room)=>aliahanNight(id)||regionalNight(id)||((id==='r150'||id==='r86'||id==='r51'||gateOutdoor(id))&&s.quest.overworldNight===true)||
+    // Color selection is separate from NPC schedules. These rooms retain
+    // the town's field clock even when the original actor table is shared.
+    const additionalNightRooms=new Set('upstairs registration r2 r4 r6 r15 r21 r24 r27 r29 r32 r33 r35 r37 r38 r39 r44 r66 r67 r69 r72 r75 r76 r77 r78 r84 r83 r97 r98 r99 r100 r109 r110 r111 r112 r114 r115 r116 r117 r125 r126 r133 r134 r138 r139 r141 r144 r146 r147 r148 r151 r155'.split(' '));
+    // These added underground shops and reception rooms share the upper-world
+    // town clock, but are not members of the native NPC schedule table.
+    // True caves, the always-dark lower world and time-echo stages are excluded.
+    const serviceNightRooms=new Set(['isisBookshop','medalWell','endorCasino','roadShrine','pachisi2','pachisi3','pachisiJipangWell','pachisi5']);
+    const nativeColorNight=(id=s.room)=>aliahanNight(id)||regionalNight(id)||((additionalNightRooms.has(id)||serviceNightRooms.has(id))&&s.quest.overworldNight===true)||((id==='r150'||id==='r86'||id==='r51'||gateOutdoor(id))&&s.quest.overworldNight===true)||
       (id==='surface'&&['night','midnight','predawn'].includes(surfacePhase()));
     const nightBackgroundNames=new Set(['town-image','town-interiorImage','luida-town','castle-image','king-image','legacy-town-atlas','legacy-castle-atlas','legacy-king-atlas','r86-atlas','r51-atlas']);
-    for(const id of regionalNightRooms)nightBackgroundNames.add(id+'-atlas');
+    for(const id of [...regionalNightRooms,...additionalNightRooms])nightBackgroundNames.add(id+'-atlas');
+    for(const id of ['upstairs-image','registration','legacy-upstairs-atlas','legacy-registration-atlas','r42-atlas','r47-atlas','dq3-endor-casino'])nightBackgroundNames.add(id);
     const phasedBackground=(url,id=s.room)=>{
       if(typeof url!=='string')return url;
       if(globalThis.DQ3WorldTree?.isRoom(id)&&s.quest.overworldNight&&url.endsWith('/world-tree-atlas.png'))return url.replace(/\.png$/,'-night.png');
@@ -178,7 +186,7 @@
       // The oasis and Isis town use byte-identical daytime tiles, so the
       // established Isis night atlas aligns with every oasis tile as well.
       // Both aboveground halves of the Romaria checkpoint share one atlas.
-      if(ancient?.isRoom(id)&&id!==ancient.field&&s.quest.overworldNight===true&&(url.endsWith('/r20-atlas.png')||id==='ancientSnow'&&url.endsWith('/r85-atlas.png')))return url.replace(/\.png$/,'-night.png');
+      if(ancient?.isRoom(id)&&id!==ancient.field&&s.quest.overworldNight===true&&/\/(r20|r85|r107)-atlas\.png$/.test(url))return url.replace(/\.png$/,'-night.png');
       if([rift?.city,rift?.castleFloor,rift?.capital].includes(id)&&s.quest.overworldNight===true&&/legacy-(town|castle|king)-atlas\.png$/.test(url))return url.replace(/\.png$/,'-night.png');
       if(gateOutdoor(id)&&nativeColorNight(id)&&/\/r4[34]-atlas\.png$/.test(url))
         return url.replace(/r4[34]-atlas\.png$/,'r43-atlas-night.png?v=1.0.189');
@@ -364,7 +372,22 @@
         ({id:id+'-night-'+key,sprite:id+'Actor'+type,x,y,dir,message,zone:'outside'})));
     };
     // These original dialogue records identify sleeping/sleep-talking residents.
-    const sleepingResidentLines=new Set([770,782,814,837,851,856,857,859,860,889,975,1268,1596]);
+    const sleepingResidentLines=new Set([770,775,782,814,831,832,834,836,837,851,856,857,859,860,889,909,975,1268,1596]);
+    function sleepingResident(n,id=s.room,q=s.quest){
+      // The powder restores Noaniels' active daytime and nighttime dialogue.
+      // Before it, the sleeping villagers use their original sleeping poses.
+      if(['r11','r120'].includes(id))return !(q.f60b7&4);
+      if(n.sleeping===true)return true;
+      const night=q.overworldNight===true, native=globalThis.DQ3NativeNpcDialogue;
+      const phaseMessage=night?n.nightMessage??n.message:n.message;
+      const fallback=native?.lookup(n.id,night,!!(q.f60b7&4));
+      const message=phaseMessage??(fallback?.[0]==='speech'?fallback[1]:null);
+      if(sleepingResidentLines.has(message))return true;
+      const lines=n.lines??campaign?.data?.messages?.[message]??globalThis.DQ3_NPC_DATA?.messages?.[message]??native?.lines(message);
+      // The raw tables sometimes provide direct text instead of a numeric
+      // message. Match only sleep-talking cues, not references to other sleepers.
+      return Array.isArray(lines)&&/(ぐうぐう|グーグー|むにゃ|ムニャ|すやすや|スヤスヤ|スースー)/.test(lines.flat().join(' '));
+    }
     const resetResidents=()=>{
       if(assaram&&!s.quest.overworldNight){assaram=null;fieldPartyVisual?.reset?.(s,displayParty());}
       const layout=shipQuest?.placement(s.room,s.quest)||{};
@@ -386,6 +409,11 @@
       if(!(s.quest.f60b7&4)&&['r11','r120'].includes(s.room))
         base=base.map(n=>({...n,sleeping:true}));
       if(s.room==='r119')base=base.map(n=>n.slot===0?{...n,wander:true,bounds:[2,1,6,4]}:n);
+      // The town's time-observer returns to the researcher's house at night.
+      // Keep the native resident slot and its coordinates, and never replace
+      // the injured sleeper in the adjacent room.
+      if(s.room==='r67'&&s.quest.overworldNight)
+        base=base.map(n=>n.id==='r67actor1'?{...n,sprite:'townActor9',turn:false,wander:false}:n);
       const edit=globalThis.DQ3LowerRoute?.actorEdits(s.room,s.quest);
       if(edit&&s.room==='r35')base=base.map(a=>a.slot===0?{...a,id:'queen-egg',sprite:'r35actor7',turn:false,wander:false}:a);
       // The Sun Stone passage depends on this guard taking real steps.
@@ -417,7 +445,7 @@
       if(s.room==='r125')rows.push(...(shipQuest?.upstairsResidents(s.quest)||[]));
       const seedMerchant=globalThis.DQ3KazaveSeedMerchant?.placement;
       if(s.room===seedMerchant?.room&&!comparisonOnly)rows.push({...seedMerchant,solid:true,zone:'chapter'});
-      residents=globalThis.DQ3Residents?.create(rows.map(n=>sleepingResidentLines.has(regionalNight(s.room)?n.nightMessage??n.message:n.message)?{...n,sleeping:true}:n),(x,y,n)=>walkable(x,y)&&(!n||!globalThis.DQ3Interiors||globalThis.DQ3Interiors.samePlane(roofView(),n.x,n.y,x,y)))||null;
+      residents=globalThis.DQ3Residents?.create(rows.map(n=>sleepingResident(n)?{...n,sleeping:true,turn:false,wander:false}:n),(x,y,n)=>walkable(x,y)&&(!n||!globalThis.DQ3Interiors||globalThis.DQ3Interiors.samePlane(roofView(),n.x,n.y,x,y)))||null;
     };
     const room=()=>maps[s.room]||{};
     const initialEquipment=['どうのつるぎ','たびびとのふく'];
@@ -685,7 +713,7 @@
        s.edinInvisible=false;s.quest.rocks=[[3,10],[5,10],[7,10]];s.quest.puzzleOpen=false;
       }
       if(s.room==='r52'&&id!=='r52')s.quest.bahDoor1=0;
-      if(s.room==='r54'&&!['r54','r188','r189'].includes(id))s.quest.blueDoor=false;
+      if(['r54','r188','r189'].includes(s.room)&&!['r54','r188','r189'].includes(id))s.quest.blueDoor=false;
       if((id==='r208'&&s.room!=='r207')||(s.room==='r208'&&id!=='r207'&&id!=='r208'))s.quest.goldenClawStair=false;
       if(s.room==='r178'&&id!=='r178'){s.quest.bahDoor2=0;rescuePose=null;}
       if(id!==s.room)baharataNorthRetry=id==='r178'&&s.quest.baharataStage===3&&!s.quest.shipBattle;
@@ -726,7 +754,7 @@
       if(!pages?.length){after?.();return;}
       pages=pages.map(p=>typeof p==='string'?{lines:p.split('\n')}:Array.isArray(p)?{lines:p}:p);
       const name=guild?.snapshot().hero?.name;
-      if(name&&name!=='ああああ')pages=pages.map(p=>p.lines?.some(row=>row.includes('ああああ'))?{...p,rows:undefined,lines:p.lines.map(row=>row.replaceAll('ああああ',name))}:p);
+      if(name&&name!=='ああああ')pages=pages.map(p=>!p.exactName&&p.lines?.some(row=>row.includes('ああああ'))?{...p,rows:undefined,lines:p.lines.map(row=>row.replaceAll('ああああ',name))}:p);
       dlg={pages,after,age:0,choice:0,readyAge:null,holdAtReady:false,...(id==='story'?{nativeStory:storyPlan(pages[0].lines,name||'ああああ')}:{})};if(!pages[0].carry)mainReveal?.clear();
       s.mode='dialog';s.event=id;s.page=0;s.referenceFrame=pages[0].frame??null;
       syncMain();emit();
@@ -1094,12 +1122,13 @@
       const [room,pos,layer]=revivalPlaces[origin];
       s.flags.kingFarewell=false;s.aboard=false;s.layer=layer;s.escapeAnchor=null;clearInputs();
       s.tramana=null;
-      // Native recovery relocates an already-launched ship to the
-      // record keeper's berth, except during the Baramos announcement gap.
-      s.quest.f60b8&=~64;
-      const boatKey=layer==='lower'?'lowerBoat':'boat',region=layer==='lower'?'lower':'surface',dock=revivalDocks[origin];
-      if((s.quest.f60b8&192)===128&&(s.quest.f60cb&0x90)!==0x80&&s.quest[boatKey]?.room===region&&waterAt(region,...dock))
-        s.quest[boatKey]={room:region,x:dock[0],y:dock[1],dir:'down'};
+      // Recovery keeps the two worlds' ships independent and follows the
+      // measured record keeper's berth outside the Baramos announcement gap.
+      const region=layer==='lower'?'lower':'surface',dock=revivalDocks[origin];
+      const returnId=origin==='king'?'aliahan':origin==='dama'?'dharma':origin;
+      const destination=returnCatalog.find(d=>d.id===returnId);
+      if((s.quest.f60cb&0x90)!==0x80&&destination)
+        bringOwnedShip({...destination,dock},region);
       beginScreenCut('defeat',()=>{
         s.quest.fieldClock=0;s.quest.overworldNight=false;
         setScene(room,pos,'up');s.goal='たびを　やりなおす';
@@ -1317,7 +1346,13 @@
                   setGuild(guild.snapshot());
                 }
                 const prizes=!debugSession&&!comparisonOnly&&!s.checkpoint?claimRiftGear(d.n):[];
-                say('rift-boss-win',null,[['ときのひかりが　もどった！','ひとつのときの　やみが　きえた。'],...(gained&&!debugSession&&!comparisonOnly&&!s.checkpoint?[['ときの　たびびと　３にんが','ルイーダの　めいぼに　くわわった！']]:[]),...prizes,rift.all(s.quest)?['１０のときに　ひかりが　ともった。','さいはてへの　みちが　ひらく！']:['ほかのせかいも　すくわなくては。']]);
+                playHopeVision(d,'after',()=>say('rift-boss-win',null,[
+                  ['ひとつのときの　やみが　はれた。','きぼうの　ひかりが　とどいた！'],
+                  ...(gained&&!debugSession&&!comparisonOnly&&!s.checkpoint?[
+                    ['そのひかりに　３つの　こころが','しずかに　こたえた。'],
+                    ['３にんの　なまえが','ルイーダの　めいぼに　うかんだ！']
+                  ]:[]),...prizes,rift.all(s.quest)?['１０のときに　ひかりが　ともった。','さいはてへの　みちが　ひらく！']:['つぎの　ときへ　すすもう。']
+                ]));
               }
             }
           }else if(story===nizelpha?.id){
@@ -1376,7 +1411,7 @@
           if(r.outcome==='defeated'&&!soloId)returnFromDefeat(priorBattleCue==='defeat');
           if(r.outcome==='enemies-fled'){clearInputs();beginScreenCut('all-fled',()=>{});}
           if(['rura','wing'].includes(r.departure)&&!soloId){
-            if(s.quest.shipGranted&&(s.quest.f60b8&192)===128)s.quest.boat={room:'surface',x:168,y:220,dir:'down'};
+            bringOwnedShip({id:'aliahan',marker:[172,219]},'surface');
             s.aboard=false;if(r.departure==='wing')sound('rura-flight');stairScene('surface',[172,219],'down',90,false);s.goal='アリアハンに　もどってきた';
           }
           fieldAfter?.(r.outcome);
@@ -1389,7 +1424,7 @@
     // The postgame tale shows the second body, not a return of the player party.
     // The original ending/clear flags are untouched; this cinematic restores
     // the exact starting room, position and world afterwards.
-    let abyssEpilogueScene=null,splitHeroDir='down';
+    let abyssEpilogueScene=null,splitHeroDir='down',hopeVision=null;
     function finishAbyssVictory(turns,best){
       const score=[fullWidth(turns)+'ターンで　たおした！',...(best?['さいこうきろくを　こうしんした！']:[])];
       if(s.quest.abyssSplitHero===true){
@@ -1397,7 +1432,9 @@
       }
       say('abyss-zoma-victory',abyssSecretLight,[score,
         ['しんゾーマ「……フフフ……。','　　わたしの　つめで　せかいは','　　ふたつに　ひきさかれた！'],
-        ['　　なにを　かんがえておる。','　　おまえの　からださえも','　　ふたつに　ひきさいたのだ！'],
+        ['　　わがつめが　さくのは','　　だいちばかりでは　ない。'],
+        ['　　ひとの　こころと　からだを','　　べつべつの　せかいへ','　　おいやることさえ　できる！'],
+        ['　　おまえの　いのちもまた','　　ふたつに　ひきさいたのだ！'],
         ['　　おまえたちは　にどと','　　ふるさとに　かえれぬ！','　　その　なげきこそが　よい！'],
         ['　　ひとが　にくみあう　かぎり','　　その　にくしみから','　　わたしは　また　うまれる！'],
         ['　　あいするものに　あえず','　　くるしみ　いきるが　いい！','　　フハハハ……！」'],
@@ -1417,11 +1454,42 @@
         ['＊「まちなさい。','　　まだ　そなたに　つたえたい','　　ことが　あります。」']
       ]);
     }
+    function ownsTimeKeyAnywhere(){
+      const k=rift.timeKey;
+      return hasFieldItem(k)||s.items?.includes(k)||guild?.snapshot()?.roster.some(r=>r.items?.includes(k))||s.vault?.items?.includes(k)||s.vaultPending?.includes(k);
+    }
+    function timeKeyGift(after,fromTree=false){
+      if(!rift?.ready(s.quest)||ownsTimeKeyAnywhere()){if(ownsTimeKeyAnywhere())s.quest.riftTimeKeyGranted=true;after?.();return;}
+      const receipt=grantEventAward(rift.timeKey);
+      if(!receipt){say('time-key-full',after,[[fromTree?'＊「かぎは　ほこらに':'＊「もちものが　いっぱいじゃ。',fromTree?'　　あずけておきましょう。」':'　　また　うけとりにくるがよい。」']]);return;}
+      s.quest.riftTimeKeyGranted=true;
+      say('time-key-gift',after,[[fromTree?'＊「ときの　かなたに　ある':'＊「ときの　とびらは','　　とびらを　ひらくには','　　このかぎが　ひつようです。」'],receipt]);
+    }
     function riftInvitation(){
+      if(!ownsTimeKeyAnywhere()&&!s.quest.finisWish){timeKeyGift(riftInvitationChoice,true);return;}
+      riftInvitationChoice();
+    }
+    function riftInvitationChoice(){
       say('rift-invitation',yes=>{
         if(!yes)return;
         beginScreenCut('travelDoor',()=>{s.layer='lower';s.aboard=false;s.escapeAnchor=null;setScene(rift.first,[12,18],'up');});
       },[{lines:['＊「ときのさけめの　おくへ','　　すすみますか？」'],choice:true}]);
+    }
+    function playHopeVision(d,phase,after){
+      const vision=globalThis.DQ3HopeScenes?.scene(d?.n,phase);
+      // Never obstruct a legacy research save if a scene is unavailable.
+      if(!vision||!maps[vision.id]||comparisonOnly||debugSession||s.checkpoint){after?.();return;}
+      const resume={room:s.room,pos:[s.x,s.y],dir:s.dir,layer:s.layer,anchor:s.escapeAnchor,fieldArrival:s.fieldArrival,aboard:s.aboard};
+      const end=()=>beginScreenCut('map-in',()=>{
+        hopeVision=null;abyssEpilogueScene=null;
+        s.layer=resume.layer;s.aboard=resume.aboard;s.escapeAnchor=null;s.fieldArrival=null;
+        setScene(resume.room,resume.pos,resume.dir);
+        s.escapeAnchor=resume.anchor;s.fieldArrival=resume.fieldArrival;
+      },after);
+      beginScreenCut('map-in',()=>{
+        hopeVision=vision;abyssEpilogueScene='hope';s.aboard=false;s.escapeAnchor=null;s.fieldArrival=null;
+        setScene(vision.id,[8,8],'up');
+      },()=>say('hope-'+d.n+'-'+phase,end,vision.pages));
     }
     function claimRiftGear(series=null){
       const pages=[];
@@ -1459,11 +1527,17 @@
         ]:s.room===rift.castleFloor?[
           [[12,28],'rift-mu-gate',[['＊「ここは　ムーのしろ。','　　ていこくの　ちからをみよ！']]],
           [[8,7],'rift-mu-drill',[['＊「れんしゅう　れんしゅう！','　　つぎの　せんそうは　ちかい！']]],
-          [[21,22],'rift-mu-laborer',[['＊「かみにささげる　はずの','　　きんぞくが　ぶきばかりに','　　つかわれるとはなあ。']]]
+          [[21,22],'rift-mu-laborer',[['＊「かみにささげる　はずの','　　きんぞくが　ぶきばかりに','　　つかわれるとはなあ。'],
+            ['　　むかし　とびらを　しらべていた','　　ひとりの　けんきゅうしゃが'],
+            ['　　ときの　むこうに　べつの','　　せかいを　みたという。'],
+            ['　　やがて　かれは','　　なにものかに　いのちを','　　ねらわれるようになった。'],
+            ['　　あるよる　ひとりでに','　　ときのとびらが　ひらいた。'],
+            ['　　かれは　そのひかりに','　　のみこまれるように','　　すがたを　けした……。」']]]
         ]:stories;
         const person=extra.find(([p])=>here(p));if(person){residents?.face(person[1],s.dir);say(person[1],null,person[2]);return true;}
       }
       if(s.room===rift.shrine&&here(rift.keeper)){
+        if(!ownsTimeKeyAnywhere()&&!q.finisWish){timeKeyGift(()=>{if(hasFieldItem(rift.timeKey))riftTalk(x,y);});return true;}
         const service=()=>say('rift-rest',yes=>{
           if(!yes)return;
           applyFieldParty(fieldParty().map(a=>({...a,hp:a.maxHp,mp:a.maxMp,condition:null})));
@@ -1473,18 +1547,23 @@
         if(hasFieldItem(rift.ball)){say('rift-ball-hint',service,[['＊「その　まほうのたまを','　　かべのまえで　つかうのじゃ。」']]);return true;}
         say('rift-ball-gift',()=>{const receipt=grantEventAward(rift.ball);if(!receipt)say('rift-ball-full',null,[['もちものが　いっぱいじゃ。']]);else say('rift-ball-received',service,[receipt]);},[
           ['＊「わしは　この　ほこらを','　　まもっておる。'],
-          ['　　かべのむこうに　１０の','　　たびのとびらが　あるぞ。'],
-          ['　　それぞれの　ときに　すくう','　　やみを　はらうことが','　　ときの　みだれを　しずめよう。'],
+          ['　　われらは　とおくのちへ','　　ゆくために　たびのとびらを','　　しらべておった。'],
+          ['　　しかし　とおい　ときへも','　　みちが　ひらいて　しまった。'],
+          ['　　かべのむこうに　１０の','　　ときのとびらが　あるぞ。'],
+          ['　　その　とびらのむこうには','　　せかいを　すくうものたちが','　　おるのじゃ。'],
+          ['　　だが　ときのさけめから','　　やみのかげが　しのびより','　　かれらの　いのりを　さまたげる。'],
+          ['　　かげを　はらい','　　きぼうを　つたえるのじゃ。'],
           ['　　これを　つかうがよい。」']
         ]);return true;
       }
       const d=rift.get(s.room);
       if(d&&here(d.bossAt)){
+        if(!rift.gateOpen(q,d)){say('time-gate-sealed',null,[['ときの　とびらを　ひらかねば','このやみには　たどりつけない。']]);return true;}
         if(rift.won(q,d)){say('rift-boss-peace',null,[['このときの　やみは　きえた。','あとは　ときの　ながれを','もとに　もどすだけだ。']]);return true;}
-        say('rift-boss-challenge',yes=>{if(yes)beginScreenCut('battle',()=>startStoryBattle(d.fight));},[
-          [d.boss.name+'の　かげが','ときのひかりを　おおっている。'],
-          {lines:['ときのひかりを　とりもどすか？'],choice:true}
-        ]);return true;
+        playHopeVision(d,'before',()=>say('rift-boss-challenge',yes=>{if(yes)beginScreenCut('battle',()=>startStoryBattle(d.fight));},[
+          [d.boss.name+'の　かげが','きぼうの　ひかりを　さえぎる。'],
+          {lines:['かげを　たおしますか？'],choice:true}
+        ]));return true;
       }
       if(s.room===rift.last&&here(rift.finalActor)){
         if(q.finisWish){say('finis-peace',null,[['ときは　しずかに　ながれている。','フィニスの　すがたは　もう　ない。']]);return true;}
@@ -1521,9 +1600,11 @@
           if(!guild)setGuild();const ok=writeSave(guild.snapshot(),'ladatorm');
           if(ok)s.goal='ぼうけんのしょに　きろくした';else s.goal='おうさまに　きろくしてもらおう';
         }),[
-          ['フィニス「では　わたしは　さろう。','　　みらいは　おまえたちに','　　たくしたぞ。」'],
+          ['フィニス「にくしみを　うむのも','　　きぼうを　つなぐのも','　　ひとなのだな。'],
+          ['　　ならば　わたしは　もう','　　おまえたちの　あすを','　　うばいは　しまい。'],
+          ['　　みらいは　おまえたちに','　　たくしたぞ。」'],
           ['７つの　ひかりが　かがやいた。','まじりあった　せかいと　ときは','それぞれの　ながれへ　もどった。'],
-          ['やみは　いつか　もどるだろう。','だが　いのちあるかぎり','ものがたりは　おわらない。'],
+          ['やみは　いつか　もどるだろう。','だが　きぼうは　こころから','こころへと　うけつがれてゆく。'],
           ['　　　　　　　　　おわり']
         ]);
       },[
@@ -1546,13 +1627,13 @@
       beginScreenCut('map-in',()=>{abyssEpilogueScene='rosh';setScene('ancientFutureRosh',[8,8],'up');},()=>say('nizelpha-future-rosh',()=>nizelphaFutureIshi(resume),[
         ['はるか　のちの　よ……。','じゃしんは　ふたたび　あらわれた。'],
         ['いのちのたいじゅは','あらたな　ゆうしゃを　えらんだ。'],
-        ['その　なは　ローシュ。']
+        ['ゆうしゃの　つるぎが','しずかに　ひかった。']
       ]));
     }
     function nizelphaFutureIshi(resume){
       beginScreenCut('map-in',()=>{abyssEpilogueScene='ishi';setScene('ancientFutureIshi',[8,7],'up');},()=>say('nizelpha-future-ishi',()=>nizelphaReturn(resume),[
-        ['さらに　ながい　ときが　ながれた。','イシのむらに　ひとりの　あかごが','むかえられた。'],
-        ['その　てには　ゆうしゃの','しるしが　かがやいていた。'],
+        ['さらに　ながい　ときが　ながれた。','かわべで　ひとりの　ろうじんが','あかごを　みつけた。'],
+        ['あかごは　むらで　そだち','いつしか　たびにでる　ひがきた。'],
         ['いのちは　また　つぎの　よへ','うけつがれてゆく……。']
       ]));
     }
@@ -1574,7 +1655,8 @@
       say('abyss-secret-light',abyssReturnHome,[
         {lines:['ひかりのたまと　せいけんが','しずかに　かがやきだした。'],cue:'fc-spell-cast'},
         ['ルビス「せかいだけでなく','　　あなたの　からだまでも','　　ふたつに　わけられました。'],
-        ['　　けれど　どちらの　あなたも','　　おなじ　いのちなのです。'],
+        ['　　こころも　からだも','　　それぞれの　せかいで','　　ひとつの　いのちとなるのです。'],
+        ['　　たとえ　そこが　ゆめのような','　　せかいで　あったとしても……。','　　どちらも　あなたなのです。'],
         ['　　かたほうは　たたかいの','　　きおくを　うしないながらも','　　ふるさとへ　かえるでしょう。'],
         ['　　もうひとりの　あなたは','　　これからも　ロトとして','　　この　せかいを　まもるのです。']
       ]);
@@ -1837,7 +1919,15 @@
         s.quest.overworldNight=s.quest.fieldClock>=120;
       }
       if(id==='r156'&&x===0&&y===22&&dir==='left'){
-        const berth=s.quest.ghostReturn;if(berth){s.aboard=false;setScene('surface',berth.at,berth.dir);s.goal='ゆうれいせんを　おりた';emit();return;}
+        const berth=s.quest.ghostReturn;if(berth){
+          // The party boarded from its own ship. Restore that berth, not
+          // the ghost's tile, and never leave a walking party on the sea.
+          const own=s.quest.boat,at=own?.room==='surface'&&waterAt('surface',own.x,own.y)?[own.x,own.y]:berth.at;
+          if(waterAt('surface',...at)){
+            s.aboard=true;s.quest.boat={room:'surface',x:at[0],y:at[1],dir:berth.dir};
+            s.quest.ghostReturn=null;setScene('surface',at,berth.dir);s.goal='ゆうれいせんを　おりた';emit();return;
+          }
+        }
       }
       if(boatMove(prev))return;
       orgoWalkStep();
@@ -2048,7 +2138,7 @@
       if(!comparisonOnly&&!s.checkpoint&&wt?.guardianAt(s.room,wt.zenithGuardianSite.x,wt.zenithGuardianSite.y,s.quest)&&wt.guardianVisible(s.quest))
         fixed.push({id:wt.guardianKey,sprite:'zenith-guardian-field',x:wt.zenithGuardianSite.x,y:wt.zenithGuardianSite.y,dir:'down',solid:true});
       if(s.room==='castle'&&s.allstarCycle>1)fixed.push({id:'cycle-sage',sprite:'r141actor4',x:23,y:18,dir:'down',solid:true,phase:(frame>>4)&1});
-      if(s.room==='upstairs'&&ortegaFamilyStatus()==='home')fixed.push({id:'ortega-home',sprite:'r72actor6',x:2,y:4,dir:'down'});
+      if(s.room==='upstairs'&&ortegaFamilyStatus()==='home')fixed.push({id:'ortega-home',sprite:'r72actor4',x:2,y:4,dir:'down'});
       if(s.room==='upstairs'&&(s.quest.abyssSplitHero||abyssEpilogueScene==='home')){
         fixed.push({id:'abyss-upper-hero',sprite:gfx.heroTravel?'heroTravel':'hero',
           x:abyssEpilogueScene==='home'?4:5,y:abyssEpilogueScene==='home'?4:2,
@@ -2428,7 +2518,7 @@
       return book.state==='ready'&&loadBook(book);
     }
     function loadBook(book,fromTitle=false){
-      abyssEpilogueScene=null;splitHeroDir='down';staffForm=null;assaram=null;arenaVisit=null;innWallet=false;
+      abyssEpilogueScene=null;hopeVision=null;splitHeroDir='down';staffForm=null;assaram=null;arenaVisit=null;innWallet=false;
       const d=book.data;fieldGlow=null;s.heroCareer=cleanHeroCareer(d.heroCareer);s.sneakSteps=boundedSneak(d.sneakSteps);s.fieldRescue=globalThis.DQ3FieldRescue?.restore(d.fieldRescue)||[];
       expectedBookRaw=book.raw;++bookSession;
       if(d.rotoTitle===true)s.rotoTitle=true;
@@ -2448,10 +2538,12 @@
       const {gold,hp,mp,experience,items,crowTrace}=d.hero;
       const loadedQuest=quest?.restore(d.quest)||{};
       // Only reconcile a real adventure book, and defer disk writes to the next normal save.
-      const loadedMedals=(!comparisonOnly&&!debugSession)?medals?.recoverBossMedals(d.monsterMedals,loadedQuest):medals?.restore(d.monsterMedals);
+      const loadedMedals=(!comparisonOnly&&!debugSession)?medals?.recoverBossMedals(d.monsterMedals,loadedQuest,d.rotoTitle===true):medals?.restore(d.monsterMedals);
       Object.assign(s,{gold,revivalOrigin:validRevivalOrigin(d.revivalOrigin)?d.revivalOrigin:validRevivalOrigin(d.origin)?d.origin:'king',pachisiClaims:globalThis.DQ3Pachisi?.claims(d.pachisiClaims),monsterMedals:loadedMedals,casinoCoins:counters?.normalize(d.casinoCoins)??0,hp,mp,experience,items,heroGrowthStats:validGrowthStats(d.hero.growthStats,loadedQuest.growthUnlocked===true)?d.hero.growthStats.slice():undefined,heroSeedMods:globalThis.DQ3FieldStatItems?.restore(d.hero.seedMods),reserveBag:reserve?.restore(d.reserveBag)||[],vault:globalThis.DQ3FieldVault?.normalize(d.vault),vaultMerchantMigrated:d.vaultMerchantMigrated===true,vaultPending:cleanVaultPending(d.vaultPending),equipment:Array.isArray(d.hero.equipment)?d.hero.equipment.filter(i=>typeof i==='string'&&items.includes(i)).slice(0,8):initialEquipment.filter(i=>items.includes(i)),condition:d.hero.condition??null,equippedSlots:Array.isArray(d.hero.equippedSlots)?d.hero.equippedSlots.filter(i=>Number.isInteger(i)&&i>=0&&i<items.length):undefined,quest:loadedQuest,complete:true,
         aboard:false,checkpoint:false,escapeAnchor:null,visited:restoreReturnVisits(d.hero.visited,d.origin),flags:{audience:true,reward:true,wake:true,stairs:true,departed:true,escorted:true,travelClothes:true,crowTrace},
         goal:'開発版の記録から再開'});
+      if(!comparisonOnly&&!debugSession&&s.quest.orochiCaveWon&&!s.quest.orochiSwordClaimed&&hasOrochiSword())s.quest.orochiSwordClaimed=true;
+      if(!comparisonOnly)repairOwnedShips();
       if(s.quest.shipBattle)s.quest.shipBattle=null;
       s.quest.fieldDoors=[];
       const prehistoricSave=s.quest.thirdWorldUnlocked?ancient?.savedLocation(d.origin):null;
@@ -2727,6 +2819,11 @@
       if(guild?.snapshot()?.roster.some(row=>!active.has(row.id)&&row.items?.includes(worldTreeLeaf)))return true;
       return inReserve(worldTreeLeaf)||!!s.vault?.items?.includes(worldTreeLeaf)||!!s.vaultPending?.includes(worldTreeLeaf);
     }
+    function hasOrochiSword(){
+      const item='くさなぎのけん';
+      return s.items?.includes(item)||guild?.snapshot()?.roster.some(row=>row.items?.includes(item))||
+        inReserve(item)||!!s.vault?.items?.includes(item)||!!s.vaultPending?.includes(item);
+    }
     function worldTreeZenithSearch(){
       if(comparisonOnly||!s.complete||s.checkpoint||s.aboard||airborne())return false;
       const tree=globalThis.DQ3WorldTree,c=tree?.zenithChest(s);
@@ -2786,7 +2883,22 @@
       return bag;
     }
     const shortcutDoorAfter=new Set(['commitFieldDoor','nordDoor','bahDoor','checkpointDoor','blueDoor','blueTemple','openLowerPortDoor']);
+    function facingTimeDoor(){
+      if(!rift?.ready(s.quest)||comparisonOnly||s.checkpoint||s.aboard||!D[s.dir])return null;
+      const [dx,dy]=D[s.dir],d=rift.gateAt(s.room,s.x+dx,s.y+dy);
+      return d&&!rift.gateOpen(s.quest,d)?d:null;
+    }
+    function useTimeDoor(fromPanel=false){
+      const d=facingTimeDoor();if(!d)return false;
+      if(fromPanel)closeFieldPanel(false);
+      if(!hasFieldItem(rift.timeKey)){say('time-door-locked',null,[['ふしぎな　とびらは','ときのかぎを　もとめている。']]);return true;}
+      if(rift.openTimeDoor(s.quest,d)){
+        sound('door-open');say('time-door-open',null,[['ときのかぎで','とびらを　ひらいた！']]);return true;
+      }
+      return false;
+    }
     function tryDoorShortcut(){
+      if(useTimeDoor())return true;
       const keys=globalThis.DQ3FieldKeys;
       if(s.mode!=='walk'||!keys||!nativeData()||s.aboard||!D[s.dir])return false;
       const owned=fieldParty().flatMap(({id,items})=>items.map(item=>({owner:id,item,rank:keys.itemRank(item)})))
@@ -2855,6 +2967,7 @@
         partyRows:active.map(p=>({...p,slot:p.id==='hero'?-1:guild?.snapshot().roster.findIndex(a=>a.id===p.id)})),
         roomId:m?.id,roomType:m?.type,width:m?.w,height:m?.h,
         properties:m?.properties,outsideTile:m?.outside,rawTile:(x,y)=>nativeTile(x,y),
+        orochiSwordOwned:kind==='search'&&s.room==='r187'&&s.quest.orochiCaveWon&&hasOrochiSword(),
         x:s.x,y:s.y,dir:s.dir,items:bag,nordFacing:kind==='use'&&bagItem===quest.LETTER&&nordInFront(),reserveTradeNames,party:guild?.snapshot().party||['hero'],aboard:s.aboard,...extra,reserveAward:reserveDecision?.item};
       const bird=ramia?.action(s.quest.ramia,input);
       const merchant=globalThis.DQ3MerchantQuest,partyRows=input.partyRows;
@@ -2954,8 +3067,15 @@
       if(r.animation){sealCut={age:0,owner,item:bagItem};s.goal='ふういんを　とく';}
       const ids=(Array.isArray(r.message)?r.message:[r.message]).filter(i=>!(extra.spellDoor&&i===339));
       const packets=r.displayLines?r.displayLines.map(lines=>({lines,id:ids.includes(100)&&lines.some(line=>line.includes('たからばこを　あけた'))?100:null})):
-         ids.flatMap(id=>(campaign.data.messages[id]||[]).map((lines,i)=>({lines,id:i===0?id:null})));
-      const pages=packets.flatMap(({lines,id})=>Array.from({length:Math.ceil(lines.length/3)},(_,i)=>({lines:lines.slice(i*3,i*3+3),id:i===0?id:null}))).map(({lines,id},i,all)=>({
+         ids.flatMap(id=>(campaign.data.messages[id]||[]).map((lines,i)=>{
+           const merchantSubject=[1486,1488,1489,1490].includes(id)&&typeof r.substitute==='string';
+           const merchantName=r.merchantName||s.quest.merchant?.name||s.quest.merchantRecord?.name||'しょうにん';
+           const adjusted=lines.map(line=>{const text=merchantSubject?line.replaceAll('ああああ',r.substitute):line;
+             return id>=1484&&id<=1508?text.replaceAll('{ED}',merchantName).replaceAll('アりアハン','アリアハン').replaceAll('レべル','レベル'):text;});
+           return {lines:adjusted,id:i===0?id:null,exactName:merchantSubject};
+         }));
+      const pages=packets.flatMap(({lines,id,exactName})=>Array.from({length:Math.ceil(lines.length/3)},(_,i)=>({lines:lines.slice(i*3,i*3+3),id:i===0?id:null,exactName}))).map(({lines,id,exactName},i,all)=>({
+        ...(exactName?{exactName:true}:{}),
         ...(id===100?{cue:'chest-open'}:{}),
         lines:lines.map(line=>line.replaceAll('{F5}',guild?.snapshot().hero?.name||'ああああ').replaceAll('{F4}',r.substitute||r.got||quest.BALL).replaceAll('{F8}',Number.isInteger(r.goldDisplay)?fullWidth(r.goldDisplay):'{F8}')),choice:!!r.answer&&i===all.length-1,blink:(!r.answer||i<all.length-1)&&!r.animation,
         ...(r.animation?{wait:false,autoFrames:45}:{})
@@ -3100,6 +3220,11 @@
       if(!name)return false;
       const fromReserve=owner==='reserve';
       if(fromReserve&&(!addonBag||reserve.restore(s.reserveBag)[payload.slot]?.item!==name))return false;
+      if(name===rift?.timeKey){
+        if(!hasFieldItem(name))return false;
+        if(useTimeDoor(true))return true;
+        closeFieldPanel(false);fieldNotice(['しかし　なにも　おこらなかった。']);return true;
+      }
       if(name==='キメラのつばさ')return openChimeraWing(owner,payload.slot);
       if(name===rift?.ball&&rift.facingWall(s)){
         const rows=fieldParty(),actor=rows.find(a=>a.id===owner);
@@ -3250,11 +3375,12 @@
       }
       if(!fromReserve&&a&&globalThis.DQ3FieldInventory?.accessory(name)){
         const inv=globalThis.DQ3FieldInventory,slot=Number.isInteger(payload.slot)&&a.items[payload.slot]===name?payload.slot:a.items.indexOf(name);
-        const equipped=inv.equipAccessory(a,slot);
-        if(!equipped){fieldNotice([a.name+'は　それを','みにつけられない。']);return 'submenu';}
+        const worn=inv.canonicalBag(a).equippedSlots.includes(slot);
+        const equipped=worn?inv.removeAccessory(a,slot):inv.equipAccessory(a,slot);
+        if(!equipped){fieldNotice(worn?['のろいで　'+name+'が','からだから　はずれない！']:[a.name+'は　それを','みにつけられない。']);return 'submenu';}
         rows[rows.indexOf(a)]=equipped;
         if(!applyFieldParty(rows))return false;
-        closeFieldPanel(false);fieldNotice([a.name+'は　'+name+'を','みにつけた。']);return true;
+        closeFieldPanel(false);fieldNotice([a.name+'は　'+name+'を',worn?'はずした。':'みにつけた。']);return true;
       }
       if(!fromReserve&&name===quest?.BANGLE&&a){
         const slot=Number.isInteger(payload.slot)&&a.items[payload.slot]===name?payload.slot:a.items.indexOf(name);
@@ -3376,7 +3502,103 @@
       edinbear:[17,43],luzami:[208,243],liamland:[53,242],jipang:[158,147],sue:[215,76],shoal:[162,59],
       zoma:[67,55],rubiss:[100,12]
     });
-    const newEscapeEntrances=['r63','r61','r53','r55','r49','r50','r58'];
+    // Original return magic carries the ship to the destination's shore.
+    // Preserve known berths, and use the closest reachable coast on the
+    // decoded map for added return destinations with no measured berth.
+    const returnDocks=Object.freeze({
+      aliahan:revivalDocks.king,romaria:revivalDocks.romaria,isis:revivalDocks.isis,
+      dharma:revivalDocks.dama,edinbear:revivalDocks.edinbear,samanao:revivalDocks.samanao,
+      ladatorm:revivalDocks.ladatorm
+    });
+    function returnShipDock(d,region){
+      const marker=d.marker??(d.room===region?d.pos:null);
+      if(!Array.isArray(marker))return null; // sky/third-world settlements
+      const preferred=d.dock??islandDocks[d.id]??returnDocks[d.id];
+      const map=region==='surface'?ext?.surface:lowerWorld;if(!map)return null;
+      const valid=(x,y)=>x>=0&&y>=0&&x<map.w&&y<map.h;
+      const land=(x,y)=>valid(x,y)&&ext.canEnter(x,y,fieldTile(region,x,y));
+      const directions=[[0,1],[-1,0],[1,0],[0,-1]];
+      const idx=(x,y)=>y*map.w+x,coords=i=>[i%map.w,Math.floor(i/map.w)];
+      // Only water connected to the real main sea: lakes and blocked pools
+      // cannot trap a magically relocated ship.
+      const oceanAnchor=region==='surface'?[24,98]:[45,48],ocean=new Uint8Array(map.w*map.h);
+      if(!waterAt(region,...oceanAnchor))return null;
+      const sea=[idx(...oceanAnchor)];ocean[sea[0]]=1;
+      for(let i=0;i<sea.length;i++){
+        const [x,y]=coords(sea[i]);
+        for(const [dx,dy] of directions){
+          const a=x+dx,b=y+dy;if(!valid(a,b)||ocean[idx(a,b)]||!waterAt(region,a,b))continue;
+          ocean[idx(a,b)]=1;sea.push(idx(a,b));
+        }
+      }
+      const seaAt=(x,y)=>valid(x,y)&&!!ocean[idx(x,y)];
+      const adjacentLand=(x,y)=>directions.some(([dx,dy])=>land(x+dx,y+dy));
+      // The raised shallow-water shrine has an explicit boardable marker.
+      if(d.id==='shoal'&&Array.isArray(preferred)&&seaAt(...preferred))return preferred;
+      const preferredSea=Array.isArray(preferred)&&seaAt(...preferred)&&adjacentLand(...preferred);
+      // Find the nearest real shore by land steps from the destination.
+      // Prefer a measured berth if its bank is in the same land component.
+      const queue=[idx(...marker)],seen=new Uint8Array(map.w*map.h);seen[queue[0]]=1;
+      let closest=null;
+      for(let i=0;i<queue.length;i++){
+        const [x,y]=coords(queue[i]);if(!valid(x,y))continue;
+        for(const [dx,dy] of directions){
+          const a=x+dx,b=y+dy;if(!valid(a,b))continue;
+          if(seaAt(a,b)&&adjacentLand(a,b)){
+            if(preferredSea&&a===preferred[0]&&b===preferred[1])return preferred;
+            if(!closest)closest=[a,b];
+            if(!preferredSea)return closest;
+          }
+          const k=idx(a,b);if(land(a,b)&&!seen[k]){seen[k]=1;queue.push(k);}
+        }
+      }
+      if(closest)return closest;
+      // Isolated plateau (e.g. the Dragon Queen) cannot be left on foot.
+      // Keep the verified berth if one exists; otherwise choose the closest
+      // accessible ocean shore, never a trapped inland body of water.
+      if(preferredSea)return preferred;
+      let best=null,distance=Infinity;
+      for(const i of sea){
+        const [x,y]=coords(i);if(!adjacentLand(x,y))continue;
+        const d=Math.abs(x-marker[0])+Math.abs(y-marker[1]);
+        if(d<distance){best=[x,y];distance=d;}
+      }
+      return best;
+    }
+    // Arrival in Alefgard creates the port's ship but does not yet open
+    // its locked gate. Keep that stage intact until the legitimate gate
+    // event or an already-launched lower-world boat is recorded.
+    const hasLowerShip=q=>q?.lowerBoat?.room==='lower'||q?.lowerVisited===true&&q.portDoor===true;
+    function bringOwnedShip(d,region){
+      const upper=region==='surface'&&(s.quest.shipGranted||s.quest.f60b8&0x80);
+      if(!upper&&!(region==='lower'&&hasLowerShip(s.quest)))return false;
+      const dock=returnShipDock(d,region);if(!dock)return false;
+      if(upper){
+        s.quest.shipGranted=true;s.quest.f60b8=(s.quest.f60b8&~0xc0)|0x80;
+        s.quest.boat={room:region,x:dock[0],y:dock[1],dir:'down'};return true;
+      }
+      s.quest.lowerBoat={room:region,x:dock[0],y:dock[1],dir:'down'};return true;
+    }
+    // Correct invalid water coordinates in earned boats only. Valid ports
+    // and berths (including those in the opposite world) are left untouched.
+    function repairOwnedShips(){
+      const q=s.quest;
+      if(q.shipGranted&&(!q.boat||!waterAt(q.boat.room,q.boat.x,q.boat.y))){
+        const berth=returnShipDock({id:'portoga',marker:[26,98],dock:[24,98]},'surface');
+        if(berth){q.f60b8=(q.f60b8&~0xc0)|0x80;q.boat={room:'surface',x:berth[0],y:berth[1],dir:'down'};}
+      }
+      const invalidLower=!q.lowerBoat||!['lower','r145'].includes(q.lowerBoat.room)||!waterAt(q.lowerBoat.room,q.lowerBoat.x,q.lowerBoat.y);
+      if(invalidLower&&hasLowerShip(q)){
+        const berth=returnShipDock({id:'ladatorm',marker:[62,53]},'lower');
+        if(berth)q.lowerBoat={room:'lower',x:berth[0],y:berth[1],dir:'down'};
+      }else if(invalidLower&&q.lowerVisited){
+        // Legacy arrivals without saved berth still have their ship inside
+        // the locked port; restore it there, not outside the gate.
+        const port=globalThis.DQ3LowerRoute?.port;
+        if(port?.boat&&waterAt(port.room,...port.boat))q.lowerBoat={room:port.room,x:port.boat[0],y:port.boat[1],dir:'up'};
+      }
+    }
+    const newEscapeEntrances=['r63','r61','r53','r54','r55','r49','r50','r58'];
     const escapeEntrances=new Set(['r45','r62','r46','r60','r151','r152','r47','r48','r52','r59','r8','r57','r64',...newEscapeEntrances]);
     const townOpenSky=new Set(['town','castle','r1','r6','r7','r9','r10','r11','r12','r14','r15','r16','r17','r18','r19','r20','r21','r22','r23','r24','r25','r26','r35','r51','r80','r85','r150',
       ...(globalThis.DQ3MerchantQuest?.phases?.map(p=>p.room)||[])]);
@@ -3406,7 +3628,7 @@
     function spellContext(){
       const openSky=travelSky()&&!airborne()&&!s.quest.crownKing;
       const travel=wingContext();
-      const dungeon=globalThis.DQ3WorldTree?.isRoom(s.room)||abyss?.isRoom(s.room)||hidden?.isDungeon(s.room)||[...newEscapeEntrances,'r45','r62','r228','r229','r230','r231','r46','r163','r164','r165','r47','r48','r52','r59','r60','r151','r152','r159','r160','r161','r162','r178','r207','r208','r209','r210','r211','r212','r213','r214','r215','r216','r237','r8','r57','r167','r64','r239','r240','r241','r242','r200','r201','r202','r203'].includes(s.room);
+      const dungeon=globalThis.DQ3WorldTree?.isRoom(s.room)||abyss?.isRoom(s.room)||hidden?.isDungeon(s.room)||[...newEscapeEntrances,'r45','r62','r228','r229','r230','r231','r46','r163','r164','r165','r47','r48','r52','r59','r60','r151','r152','r159','r160','r161','r162','r178','r187','r188','r189','r190','r191','r168','r169','r170','r219','r220','r221','r222','r232','r233','r235','r236','r238','r207','r208','r209','r210','r211','r212','r213','r214','r215','r216','r237','r8','r57','r167','r64','r239','r240','r241','r242','r200','r201','r202','r203'].includes(s.room);
       const sealing=['r197','r195','r56'].includes(s.room);
       const escapeBlocked=sealing||['r204','r7','r146','r147','r83'].includes(s.room)||worldLayer(s.room)&&!s.aboard;
       return {room:s.room,x:s.x,y:s.y,surface:s.room==='surface',outdoors:openSky,
@@ -3418,14 +3640,9 @@
     function applyFieldWarp(d,type,withFlightSound=false){
       if(!d?.room||!Array.isArray(d.pos))return;
       if(type==='return'){
-        const region=d.region??(s.layer==='lower'?'lower':'surface'),dock=d.dock??islandDocks[d.id];
+        const region=d.region??(s.layer==='lower'?'lower':'surface');
         s.layer=region==='lower'?'lower':'upper';
-        if(Array.isArray(dock)&&waterAt(region,...dock)){
-          if(region==='surface'&&s.quest.shipGranted&&(s.quest.f60b8&192)===128&&(s.quest.boat?.room==='surface'||!s.quest.boat&&d.dock))
-            s.quest.boat={room:region,x:dock[0],y:dock[1],dir:'down'};
-          else if(region==='lower'&&s.quest.lowerBoat?.room==='lower')
-            s.quest.lowerBoat={room:region,x:dock[0],y:dock[1],dir:'down'};
-        }
+        bringOwnedShip(d,region);
         // The Dragon Queen's plateau has no land or sea route off it.
         // Bring an already hatched Ramia, never grant access before hatching.
         if(region==='surface'&&d.id==='dragon-queen'&&(s.quest.ramia?.f60b9&64)&&s.quest.ramia.hatch===-1)
@@ -5216,6 +5433,99 @@
     }
     // Original postgame story, not FC Rev0A dialogue. Only informed witnesses
     // know the cause; other residents speak of things they can observe.
+    // The time-observer is a descendant of the ancient Mu researchers.
+    // Ordinary day/night guidance stays intact; the inherited saying only
+    // gains its significance as the player uncovers the past.
+    function aliahanTimeSpeech(id){
+      const q=s.quest;
+      if(s.checkpoint)return null;
+      if(s.room==='r67'&&q.overworldNight&&id==='r67actor1'){
+        const original=globalThis.DQ3NativeNpcDialogue?.lines(774)||[];
+        if(q.finisWish)return [
+          ['＊「ごせんぞさまも　きっと','　　あんしんする　ことでしょう。'],
+          ['　　どうか　あしたが','　　よいひで　ありますように。']
+        ];
+        if(q.thirdWorldUnlocked||q.nizelphaEpilogue)return [
+          ['＊「とびらを　あけることより','　　とざすことが　むずかしい。'],
+          ['　　それを　しらせるために','　　このしょを　のこしたのだと','　　おもうのです。']
+        ];
+        if(q.abyssZomaBest||q.shinryuWins>0)return [
+          ['＊「しょには　とびらに　きえた','　　けんきゅうしゃのことも……。'],
+          ['　　どこへ　いったのかは','　　しるされて　いません。']
+        ];
+        if(s.rotoTitle)return [
+          ['＊「ふたつの　せかいに','　　おなじ　ひとが　いたと','　　かかれています。'],
+          ['　　ごせんぞさまは','　　なにを　みたのでしょう。']
+        ];
+        if(q.f60cb&128)return [
+          ...original,
+          ['　　ときは　もとに　もどらないと','　　おもっていましたが……。','　　このしょには　ちがうことが。']
+        ];
+        if(q.shipGranted||(q.f60b8&128))return [
+          ...original,
+          ['　　ばしょだけでなく　ときまでも','　　つなぐ　とびらが　あったと','　　いうのです。']
+        ];
+        if(q.f60b6&2)return [
+          ...original,
+          ['　　ごせんぞさまの　しょには','　　とびらの　むこうで','　　きのうを　みたと……。']
+        ];
+        return [
+          ...original,
+          ['　　ごせんぞさまは　ふしぎな','　　とびらを　しらべていたとか。','　　ちちから　きいたのです。']
+        ];
+      }
+      if(s.room!=='town'||aliahanNight())return null;
+      const original=globalThis.DQ3_NPC_DATA?.messages||{};
+      if(id==='town-13'){
+        if(q.finisWish)return [
+          ['＊「あさが　きて　よるが　くる。','　　そして　あたらしい　ひが','　　はじまる……。'],
+          ['　　あたりまえのことが','　　こんなに　うれしいとはね。']
+        ];
+        if(q.nizelphaEpilogue)return [
+          ['＊「ときを　むすぶことよりも','　　ときを　とざすことが','　　むずかしいと……。'],
+          ['　　ごせんぞさまは　それを','　　ずっと　くやんでいたとか。']
+        ];
+        if(q.thirdWorldUnlocked)return [
+          ['＊「ごせんぞさまは　ときを','　　しらべていた　そうです。'],
+          ['　　ときを　つなぐことよりも','　　ときが　ながれることを','　　だいじにせよと……。']
+        ];
+        if(q.abyssZomaBest)return [
+          ['＊「むかし　ごせんぞさまが','　　かきのこした　しょに','　　こう　あるのです。'],
+          ['　　ひとつの　いのちが','　　べつべつの　ときを','　　いきることも　ある……。']
+        ];
+        if(q.shinryuWins>0)return [
+          ['＊「ときの　ながれに　さからうと','　　おおきな　ちからが','　　ひつようなのだそうです。'],
+          ['　　ごせんぞさまの　しょに','　　そう　かいてあったのです。']
+        ];
+        if(s.rotoTitle)return [
+          ['＊「あなたが　たびだってから','　　ずいぶん　ときが','　　すぎましたね。'],
+          ['　　ごせんぞさまは　ときを','　　ただ　すぎゆくものとは','　　かんがえていなかったとか。']
+        ];
+        if(q.f60cb&128)return [
+          ...aliahanBaramosText[1646],
+          ['　　ですが　よるが　あけても','　　また　よるは　くるもの。','　　どうか　おきをつけて。']
+        ];
+        if(q.shipGranted||(q.f60b8&128))return [
+          ...original[1021],
+          ['　　ごせんぞさまは　ときには','　　ながれが　あるのだと','　　おしえていたそうです。']
+        ];
+        if(q.f60b6&2)return [
+          ...original[1021],
+          ['　　ふしぎですね。','　　きのうには　どうしても','　　もどれないのですもの。']
+        ];
+        return [
+          ...original[1021],
+          ['　　よるは　かならず　あけるもの。','　　ちちから　そう','　　おしわりました。']
+        ];
+      }
+      // The old witness to Aliahan's ancient wars knows only a tradition;
+      // he must not identify the vanished researcher or explain Zoma.
+      if(id==='town-8'&&!s.rotoTitle&&!(q.f60cb&128)&&(q.shipGranted||(q.f60b8&128)))return [
+        ...original[1020],
+        ['　　とびらを　ふうじたのも','　　また　とびらを　つくった','　　ものたち　だというぞ。']
+      ];
+      return null;
+    }
     function thirdJourneySpeech(id){
       const q=s.quest;
       if(!s.rotoTitle||s.checkpoint||!abyss?.unlocked(q))return null;
@@ -5370,6 +5680,7 @@
           ['ルビス「ラルスおうの　いのりを','　　うけ　わたしは　きづいたのです。'],
           ['　　ゾーマの　つめは','　　せかいを　ひきさいただけでなく'],
           ['　　ときの　ながれにも','　　ふかい　きずを　のこしました。'],
+          ['　　ふるい　ときのとびらに','　　のこされた　じゅつのあとに','　　よく　にているのです。'],
           ['　　その　きずに　やみが　あつまり','　　ときの　むこうへも','　　しみこんでゆくのです。'],
           ['　　その　きずの　むこうから','　　わたしより　はるかに　ふるい','　　いのちのこえが　きこえます。'],
           ['　　ふたつに　わけられた','　　あなたの　いのちだけが','　　その　きずを　こえられるのです。'],
@@ -5495,6 +5806,8 @@
         ||(counter||prisonBars?speakers.find(n=>(n.cellX??n.x)===x+dx&&(n.cellY??n.y)===y+dy&&(!prisonBars||n.slot===0||n.slot===2)):null);
       if(n?.id){
         const id=n.id.replace(/night$/,'');
+        const timeLines=aliahanTimeSpeech(id);
+        if(timeLines){residents?.face(n.id,s.dir);say('aliahan-time:'+id,null,timeLines);return;}
         const lines=thirdJourneySpeech(id);
         if(lines){residents?.face(n.id,s.dir);say('third-journey:'+id,null,lines);return;}
       }
@@ -5749,7 +6062,11 @@
           }
           if(rows){
             const ask=kind==='question';
-            say('npc:'+value,ask?yes=>{const answer=yes?subtype:otherwise;say('npc:'+answer,null,deferNative(answer));}:null,
+            // FC Rev0A: Isis's stationary familiar vanishes after warning
+            // the party, but returns on the next map entry; no battle or
+            // adventure-book flag. The native night slot remains motionless.
+            const familiar=s.room==='r85'&&n.id==='r85actor10night'&&value===1531;
+            say('npc:'+value,ask?yes=>{const answer=yes?subtype:otherwise;say('npc:'+answer,null,deferNative(answer));}:familiar?()=>{residents?.remove(n.id);}:null,
               rows.map((lines,i)=>({lines,choice:ask&&i===rows.length-1,blink:!ask||i!==rows.length-1})));
             return;
           }
@@ -6302,7 +6619,7 @@
         } else if(bg&&!luidaInside()&&!campaign?.rooms[s.room]&&roofView()?.zone&&nativeData()?.image)
           globalThis.DQ3Interiors?.paint(c,bg,roofView(),camx,camy,nativeTile);
         else if(bg&&campaign?.rooms[s.room])campaign.draw(c,bg,s.room,camx,camy,s.quest,s);
-        else if(bg&&roadShrine?.rooms[s.room])roadShrine.draw(c,bg,camx,camy,s.room,pachisiClaims());
+        else if(bg&&roadShrine?.rooms[s.room])roadShrine.draw(c,bg,camx,camy,s.room,pachisiClaims(),nativeColorNight());
         else if(bg&&worldLayer(s.room)){
           const grid=s.room==='lower'?lowerWorld:ext?.surface;
           grid?.draw(c,bg,camx,camy,(x,y)=>fieldTile(s.room,x,y));
@@ -6317,7 +6634,7 @@
           }
         }
         roadShrine?.drawEntrance?.(c,camx,camy,s);
-        if(bookshop?.id===s.room)bookshop.drawShelves(c,camx,camy);
+        if(bookshop?.id===s.room)bookshop.drawShelves(c,camx,camy,nativeColorNight());
         if(!campaign?.rooms[s.room]){
          const changes=[...(rift?.edits(s.room,s.quest)||[]),...(globalThis.DQ3FieldKeys?.edits(s.room,s.quest)||[]),...(globalThis.DQ3Treasure?.edits(s.room,s.quest)||[])];
          if(changes.length){
@@ -6353,6 +6670,9 @@
           }
         }
         const people=npcs().filter(n=>campaign?.actorOnDisplayPlane?.(s.room,n,s.quest,s)!==false).map(n=>({...n,key:n.sprite||n.id||n.type}));
+        // The future is glimpsed through original-size sprites, not a close-up of a hand.
+        if(abyssEpilogueScene==='ishi'&&s.page>=1)people.push({key:'allstar:allstar-11-0',x:7,y:7,dir:'down',phase:0});
+
         const rescue=fieldRescueActor();
         if(rescue)people.push({...rescue,key:'field-rescue-slime'});
         if(s.room==='r37'||s.room==='surface')for(const a of ramia?.actors(s.quest.ramia,s.room)||[])if(a.kind!=='priestess')people.push({...a,key:'ramia:'+a.kind});
@@ -6401,6 +6721,28 @@
             else if(n.key==='ghostShip')globalThis.DQ3Boat?.draw(c,'down',phase,x,y,['','#d8dcfa','#f6f6ff','#6a5293']);
             else sprite(n.key,n.dir||'down',n.sleeping?0:n.phase??phase,x,y);
           }
+        }
+        // Points of hope are tiny native-palette lights: the visions do not alter
+        // the battle actors, terrain collision, or the player's saved location.
+        if(hopeVision&&abyssEpilogueScene==='hope'&&hopeVision.phase==='after'&&Math.floor(frame/24)%2===0){
+          for(const [tx,ty] of hopeVision.light||[]){
+            const x=tx*16-camx+8,y=ty*16-camy-4;
+            if(x<10||x>250||y<4||y>232)continue;
+            c.fillStyle='#ffd17d';c.fillRect(x-2,y,5,1);c.fillRect(x,y-2,1,5);
+            c.fillStyle='#ffffff';c.fillRect(x,y,1,1);
+          }
+        }
+        // Infant's swaddling is only a tiny native-scale field prop, not a portrait.
+        if(abyssEpilogueScene==='ishi'&&s.page===0){
+          const bx=7*16-camx+4,by=7*16-camy+5;
+          c.fillStyle='#a86818';c.fillRect(bx-1,by+4,10,3);
+          c.fillStyle='#f6f6ff';c.fillRect(bx+1,by+1,6,5);
+          c.fillStyle='#ffd17d';c.fillRect(bx+2,by,3,3);
+        }
+        if((abyssEpilogueScene==='rosh'&&s.page>=2||abyssEpilogueScene==='ishi'&&s.page>=2)&&Math.floor(frame/24)%2===0){
+          const x=(abyssEpilogueScene==='rosh'?8:7)*16-camx+8,y=(abyssEpilogueScene==='rosh'?8:7)*16-camy-8;
+          c.fillStyle='#ffd17d';c.fillRect(x-2,y,5,1);c.fillRect(x,y-2,1,5);
+          c.fillStyle='#f6f6ff';c.fillRect(x,y,1,1);
         }
         c.fillStyle='#000';c.fillRect(0,0,8,240);
       }
@@ -6485,7 +6827,7 @@
       endingPlayer?.release();endingPlayer=null;
       innWallet=false;
       dlg=walk=sequence=townCut=battle=guild=registration=shop=stairsCut=restCut=sealCut=itemPanel=fieldPanel=chapterCut=rescuePose=rockMove=innCut=lateCut=olivia=boatTransit=null;mainReveal?.clear();panelReveal?.clear();
-      abyssEpilogueScene=null;splitHeroDir='down';clearInputs();encounterSampler?.reset();midSampler?.reset();sfcAreaSampler?.reset();frame=menu=elderAge=elderStep=0;elderX=112;elderY=80;elderTarget=null;elderDir='left';
+      abyssEpilogueScene=null;hopeVision=null;splitHeroDir='down';clearInputs();encounterSampler?.reset();midSampler?.reset();sfcAreaSampler?.reset();frame=menu=elderAge=elderStep=0;elderX=112;elderY=80;elderTarget=null;elderDir='left';
       s={revivalOrigin:'king',allstarCycle:globalThis.DQ3Allstars.cycle(allstarCycle),allstarUnlocked:globalThis.DQ3Allstars.mask(allstarUnlocked),allstarSecretUnlocked:globalThis.DQ3Allstars.secretMask(allstarSecretUnlocked),monsterMedals:medals?.restore(),goldenClawsResearch:opt.goldenClawsResearch===true,room:'upstairs',x:4,y:6,dir:'down',mode:'walk',event:null,page:-1,goal:'おかあさんの　はなしをきく',quest:quest?.restore()||{},complete:false,aboard:false,checkpoint:false,visited:['aliahan'],gold:0,casinoCoins:0,hp:15,mp:6,experience:0,items:initialEquipment.slice(),equipment:initialEquipment.slice(),reserveBag:[],vault:{gold:0,items:[]},vaultPending:[],vaultMerchantMigrated:false,condition:null,flags:{},referenceFrame:null};
       if(heroName!=='ああああ'||starters)setGuild({hero:{name:heroName},...(starters?{roster:starters}:{})});
       setScene(maps.upstairs?'upstairs':Object.keys(maps)[0],[4,6],'left');
