@@ -16,9 +16,9 @@ const fieldSprite=(c,x,y)=>{const scale=32/art.w;for(let j=0;j<25;j++)for(let i=
 const armIds=[keys.left,keys.right];
 const resistances={death:3,sacrifice:3,banish:3,sleep:3,paralysis:3,confuse:3,seal:3,blind:2,mpDrain:2,defenseDown:1,agilityDown:1,fire:2,ice:2,wind:1,blast:1,lightning:1,dark:3};
 const profile={
- left:{name:'ひだりうで',hp:22000,atk:800,def:520,agi:420,mp:999},
- body:{name,hp:65535,atk:950,def:680,agi:520,mp:999},
- right:{name:'みぎうで',hp:22000,atk:760,def:500,agi:460,mp:999}
+ left:{name:'ひだりうで',hp:10500,atk:930,def:520,agi:470,mp:999},
+ body:{name,hp:45000,atk:1130,def:740,agi:600,mp:999},
+ right:{name:'みぎうで',hp:9500,atk:890,def:500,agi:520,mp:999}
 };
 function spawn(key){
  if(key!==id)return null;
@@ -26,7 +26,7 @@ function spawn(key){
  const groups=parts.map(p=>{
   const g=keys[p],s=profile[p],a=art.parts[p],unit=g+':0';
   positions[unit]=[88+a.x,80+a.y];sprites[g]={w:a.w,h:a.h,baseY:80+a.y};
-  return {id:g,name:s.name,attack:s.atk,defense:s.def,agility:s.agi,experience:p==='body'?1800000:350000,gold:p==='body'?18000:0,members:[{id:unit,hp:s.hp,maxHp:s.hp,mp:s.mp,maxMp:s.mp,battleBoss:true,spells:p==='body'?['merazoma','mahyado','ionazun']:p==='right'?['ionazun','mahyado']:[],resistances:{...resistances}}]};
+  return {id:g,name:s.name,attack:s.atk,defense:s.def,agility:s.agi,experience:p==='body'?1800000:350000,gold:p==='body'?18000:0,members:[{id:unit,hp:s.hp,maxHp:s.hp,mp:s.mp,maxMp:s.mp,battleBoss:true,thirdWorldUnlocked:true,spells:p==='body'?['merazoma','mahyado','ionazun']:p==='right'?['ionazun','mahyado']:[],resistances:{...resistances}}]};
  });
  return {id,groups,positions,enemyArt:{art:sprites,drawEnemy:(c,k,x,y,u)=>{const p=partFor(k);if(!p)return false;plot(c,art.parts[p],x,y,palette(false));return true;}},canEscape:false};
 }
@@ -37,7 +37,8 @@ const left=[null,{type:'critical'},{type:'sweep'},null];
 const right=[{type:'spell',id:'ionazun'},{type:'spell',id:'mahyado'},breath('しゃくねつのほのお',380,540),null];
 const rules={enemyActionCount:u=>u.id.startsWith(keys.body)?2:1,enemyAction:({actor,rng})=>{
  const table=actor.id.startsWith(keys.left)?left:actor.id.startsWith(keys.right)?right:actor.hp<=profile.body.hp/2?late:body;
- return table[Math.min(table.length-1,Math.floor(rng()*table.length))];
+ const a=table[Math.min(table.length-1,Math.floor(rng()*table.length))];
+ return a?.type==='spell'&&a.id==='ionazun'?{...a,power:[360,490]}:a?.type==='spell'&&a.id==='mahyado'?{...a,power:[290,405]}:a;
 }};
 const ready=q=>q?.thirdWorldUnlocked===true&&q?.abyssSplitHero===true&&q?.abyssZomaBest>0&&(q?.ancientTrials&7)===7;
 const restore=q=>({nizelphaBest:ready(q)&&Number.isInteger(q?.nizelphaBest)&&q.nizelphaBest>0?Math.min(65535,q.nizelphaBest):0,nizelphaEpilogue:ready(q)&&q?.nizelphaBest>0&&q?.nizelphaEpilogue===true});

@@ -919,7 +919,7 @@
       const fullWorld=opt.worldEncounters===true&&worldLayer(spot.room);
       if(!forced&&!s.aboard&&(hidden?.sections?.some(room=>room.id===spot.room&&room.enemies?.length)||useSfc&&sfc?.scope(spot,{sfc:useSfc,precise})||fullWorld&&sfc?.worldScope(spot)||measuredDungeon||mid?.zone(spot)||nativeSampler?.zone(spot)||spot.room==='surface'&&globalThis.DQ3_ENCOUNTERS?.early(spot))&&happyShoeStep())return true;
       if(abyss?.isRoom(spot.room))return;
-      if(ancient?.isRoom(spot.room))encounter=ancient.roll(spot,opt.encounterRandom??opt.battleRandom??Math.random,forced);
+      if(ancient?.isRoom(spot.room)){const rng=opt.encounterRandom??opt.battleRandom??Math.random;encounter=ancient.roll(spot,rng,forced);encounter=globalThis.DQ3TimeGuard?.replace(encounter,spot,rng)??encounter;}
       else if(hidden?.isRoom(spot.room))encounter=hidden.roll(spot.room,opt.encounterRandom??opt.battleRandom??Math.random,forced);
       else if(!comparisonOnly&&!s.checkpoint&&globalThis.DQ3DebugMonsters&&
          (useSfc&&sfc?.scope(spot,{sfc:useSfc,precise})||fullWorld&&sfc?.worldScope(spot))){
@@ -1113,7 +1113,7 @@
          ['25x1','22x1+25x1','22x2+25x2'].includes(encounter.groups.map(x=>x.nativeId+'x'+x.members.length).join('+'))&&spells?
          globalThis.DQ3DungeonVampire?.create(spells):null;
       const observedHoimiSlime=!story&&!s.checkpoint&&!comparisonOnly&&[1,4].includes(formation.length)&&s.room==='lower'&&opt.nativeHoimiSlime===true?globalThis.DQ3OrdinaryHoimiSlime?.create(encounter,spells,formation.length):null;
-      const usesNativePhysical=encounter?.nativeDungeon===true||
+      const usesNativePhysical=ancient?.isRoom(s.room)&&expandedGrowth()||encounter?.nativeDungeon===true||
         !!mid&&encounter?.enemyArt===mid||!!nativeEncounterRules&&encounter?.enemyArt===nativeEncounterRules;
       let growthPlan=null;
       const planDrop=(party,drop)=>{
@@ -1172,7 +1172,7 @@
          }
          const medalPlan=medals&&!debugSession&&!comparisonOnly&&!s.checkpoint?
            medals.plan(s.monsterMedals,groups||encounter?.groups,story,opt.medalRandom??Math.random):null;
-         growthPlan={records,medalPlan,ledger:{gold:s.gold+reward.gold,perMember,gainGold:reward.gold,rows,growth,drop:planDrop(party,reward.drop??(!story&&expandedGrowth()&&ancient?.isRoom(s.room)&&!debugSession&&!comparisonOnly&&!s.checkpoint&&(opt.forgeDropRandom??Math.random)()<.30?{item:ancient.shard,monsterName:encounter.groups[0]?.name||'まもの',multiple:encounter.groups.length>1}:null)),medals:medalPlan?.earned||[]}};
+         growthPlan={records,medalPlan,ledger:{gold:Math.min(9999999,s.gold+reward.gold),perMember,gainGold:reward.gold,rows,growth,drop:planDrop(party,reward.drop??(!story&&expandedGrowth()&&ancient?.isRoom(s.room)&&!debugSession&&!comparisonOnly&&!s.checkpoint&&(opt.forgeDropRandom??Math.random)()<.30?{item:ancient.shard,monsterName:encounter.groups[0]?.name||'まもの',multiple:encounter.groups.length>1}:null)),medals:medalPlan?.earned||[]}};
          return growthPlan.ledger;
       }
       // Debug battles get a disposable wallet; ordinary battles spend only the carried gold.
@@ -1190,7 +1190,7 @@
         nativeCrowCadence:!story&&!comparisonOnly&&!s.checkpoint&&s.room==='surface'&&encounter.id==='crows-788'&&
           formation.length===1&&formation[0].id==='hero'&&formation[0].level===1,
         ...(!story||!comparisonOnly&&!s.checkpoint?{rewardLedger:rewardPlan}:{}),enemyArt:encounter?.enemyArt,dangerRed:()=>addonDanger,reducedMotion,
-        rules:ordinaryMage?globalThis.DQ3OrdinaryMage.wrap(rules):rules,
+        rules:globalThis.DQ3TimeGuard?.wrap(ordinaryMage?globalThis.DQ3OrdinaryMage.wrap(rules):rules)??(ordinaryMage?globalThis.DQ3OrdinaryMage.wrap(rules):rules),
         canEscape:!story&&!fieldAfter,allowBattleReturn:!story&&s.room==='surface'&&!s.aboard,onFinish:r=>{
           if(r.outcome==='victory'){
             rewardPlan(r.party,r.reward,battle?.state?.().groups);
@@ -1207,7 +1207,7 @@
           const gains=[];
           const heroPlan=growthPlan?.records.get('hero');
           const xp=r.outcome==='victory'?share(r.party,r.reward):0;
-          if(r.outcome==='victory'){s.gold+=r.reward.gold;if(hero?.hp>0)s.experience=levels.advance(heroExperienceJob(),s.experience,xp,expandedGrowth());}
+          if(r.outcome==='victory'){s.gold=Math.min(9999999,s.gold+r.reward.gold);if(hero?.hp>0)s.experience=levels.advance(heroExperienceJob(),s.experience,xp,expandedGrowth());}
           if(heroPlan){
             s.heroGrowthStats=heroPlan.current.slice();
             // Seed gains were already included in the pre-roll current stats.
@@ -1270,7 +1270,7 @@
                   setGuild(guild.snapshot());
                 }
                 const prizes=!debugSession&&!comparisonOnly&&!s.checkpoint?claimRiftGear(d.n):[];
-                say('rift-boss-win',null,[['ときのひかりが　もとに　もどった！','ひとつのせかいが　はなれはじめた。'],...(gained&&!debugSession&&!comparisonOnly&&!s.checkpoint?[['ときの　たびびと　３にんが','ルイーダの　めいぼに　くわわった！']]:[]),...prizes,rift.all(s.quest)?['１０のせかいが　もとにもどった。','さいはてへの　みちが　ひらく！']:['ほかのせかいも　すくわなくては。']]);
+                say('rift-boss-win',null,[['ときのひかりが　もどった！','ひとつのときの　やみが　きえた。'],...(gained&&!debugSession&&!comparisonOnly&&!s.checkpoint?[['ときの　たびびと　３にんが','ルイーダの　めいぼに　くわわった！']]:[]),...prizes,rift.all(s.quest)?['１０のときに　ひかりが　ともった。','さいはてへの　みちが　ひらく！']:['ほかのせかいも　すくわなくては。']]);
               }
             }
           }else if(story===nizelpha?.id){
@@ -1279,6 +1279,7 @@
             const result=trials.finish(s.quest,story,r.outcome);
             if(result)say('ancient-trial-victory',null,[
               {lines:[result.seal+'を','とりもどした！'],cue:'chest-open',blink:true},
+              ...claimTrialCrystals(),
               trials.ready(s.quest)?['３つの　ひかりが　ひとつになった。','いのちのほこらに　みちが　ひらく！']:['いのちの　ひかりが　せかいを','すこしだけ　てらした。']
             ]);
           }else if(story===abyss?.fightId){
@@ -1358,33 +1359,22 @@
     }
     function finishNizelphaVictory(turns){
       if(!nizelpha?.ready(s.quest)||!s.quest.nizelphaBest)return;
-      if(rift?.ready(s.quest)){riftInvitation(true);return;}
-      if(s.quest.nizelphaEpilogue)return;
-      say('nizelpha-victory',nizelphaTree,[
+      if(s.quest.nizelphaEpilogue){if(rift?.ready(s.quest)&&!s.quest.finisWish)riftInvitation();return;}
+      const resume={room:s.room,pos:[s.x,s.y],dir:s.dir,layer:s.layer,anchor:s.escapeAnchor,fieldArrival:s.fieldArrival};
+      say('nizelpha-victory',()=>nizelphaTree(resume),[
         [fullWidth(turns)+'ターンで　たおした！'],
         ['ニズゼルファ「……グググ……。','　　わたしの　ちからが','　　くずれてゆく……！'],
         ['　　だが　わたしは　きえぬ。','　　ときの　かなたに　なお','　　のこるものが　ある……！'],
         ['やみの　なかに　ときのさけめが','あらわれた。','ニズゼルファの　すがたが　きえた。'],
         {lines:['ゆうしゃが　おいかけようとすると','ふしぎな　こえが　ひびいた。'],cue:'travel-door'},
-        ['＊「まちなさい。','　　そなたの　たたかいは　おわった。']
+        ['＊「まちなさい。','　　まだ　そなたに　つたえたい','　　ことが　あります。」']
       ]);
     }
-    function riftInvitation(first=false){
-      const start=()=>say('rift-invitation',yes=>{
+    function riftInvitation(){
+      say('rift-invitation',yes=>{
         if(!yes)return;
         beginScreenCut('travelDoor',()=>{s.layer='lower';s.aboard=false;s.escapeAnchor=null;setScene(rift.first,[12,18],'up');});
       },[{lines:['＊「ときのさけめの　おくへ','　　すすみますか？」'],choice:true}]);
-      if(!first){start();return;}
-      say('nizelpha-victory',start,[
-        [fullWidth(s.quest.nizelphaBest)+'ターンで　たおした！'],
-        ['ニズゼルファ「……グググ……。','　　ときの　かなたへ……！」'],
-        ['ニズゼルファが　ときのさけめに','すがたを　けした！'],
-        ['いのちのたいじゅ「','　　いくつもの　せかいが','　　まじりあおうと　しています。'],
-        ['　　かつて　ムーとよばれた','　　おおきな　ていこくが　あった','　　ときの　ちへ　むかいなさい。'],
-        ['　　そこに　それぞれの　ときへ','　　つうじる　ほこらが　あります。'],
-        ['　　ラダトームの　ちには','　　やみを　よぶ　きずが　のこる。'],
-        ['　　そなたの　ちをひくものに','　　あの　ちを　まもるよう','　　つたえておくのです。']
-      ]);
     }
     function claimRiftGear(series=null){
       const pages=[];
@@ -1434,19 +1424,20 @@
         say('rift-ball-gift',()=>{const receipt=grantEventAward(rift.ball);if(!receipt)say('rift-ball-full',null,[['もちものが　いっぱいじゃ。']]);else say('rift-ball-received',service,[receipt]);},[
           ['＊「わしは　この　ほこらを','　　まもっておる。'],
           ['　　かべのむこうに　１０の','　　たびのとびらが　あるぞ。'],
+          ['　　それぞれの　ときに　すくう','　　やみを　はらうことが','　　ときの　みだれを　しずめよう。'],
           ['　　これを　つかうがよい。」']
         ]);return true;
       }
       const d=rift.get(s.room);
       if(d&&here(d.bossAt)){
-        if(rift.won(q,d)){say('rift-boss-peace',null,[['ときのかげは　しずかに','ひかりへと　かえった。']]);return true;}
+        if(rift.won(q,d)){say('rift-boss-peace',null,[['このときの　やみは　きえた。','あとは　ときの　ながれを','もとに　もどすだけだ。']]);return true;}
         say('rift-boss-challenge',yes=>{if(yes)beginScreenCut('battle',()=>startStoryBattle(d.fight));},[
           [d.boss.name+'の　かげが','ときのひかりを　おおっている。'],
-          {lines:['この　せかいを　とりもどすか？'],choice:true}
+          {lines:['ときのひかりを　とりもどすか？'],choice:true}
         ]);return true;
       }
       if(s.room===rift.last&&here(rift.finalActor)){
-        if(q.finisWish){say('finis-peace',null,[['ときは　しずかに　ながれている。']]);return true;}
+        if(q.finisWish){say('finis-peace',null,[['ときは　しずかに　ながれている。','フィニスの　すがたは　もう　ない。']]);return true;}
         if(q.finisBest){finishFinis();return true;}
         if(!rift.all(q))return true;
         say('finis-challenge',yes=>{
@@ -1463,7 +1454,8 @@
           }
         },[
           ['フィニス「おまえたちが','　　たたかってきた　ものは','　　このせかいに　つらなる'],
-          ['　　いくつもの　ときの　ぞうお。','　　このせかいが　あるかぎり','　　やみは　なんどでも　よみがえる。'],
+          ['　　いくつもの　ときの　ぞうお。','　　やみは　なんどでも','　　よみがえる。'],
+          ['　　われは　かみの　つかい。','　　もはや　せかいを　おわらせる','　　ほかに　みちは　ない。'],
           {lines:['　　おまえたちに　この　りんねを','　　たちきる　ことが　できるか？」'],choice:true}
         ]);return true;
       }
@@ -1479,9 +1471,9 @@
           if(!guild)setGuild();const ok=writeSave(guild.snapshot(),'ladatorm');
           if(ok)s.goal='ぼうけんのしょに　きろくした';else s.goal='おうさまに　きろくしてもらおう';
         }),[
-          ['フィニス「では　みらいは','　　おまえたちの　ものだ。」'],
-          ['まじりあった　せかいと　ときが','それぞれの　ながれへ　もどった。'],
-          ['いのちあるかぎり　みらいは','おまえたちの　ものだ。'],
+          ['フィニス「では　わたしは　さろう。','　　みらいは　おまえたちに','　　たくしたぞ。」'],
+          ['７つの　ひかりが　かがやいた。','まじりあった　せかいと　ときは','それぞれの　ながれへ　もどった。'],
+          ['やみは　いつか　もどるだろう。','だが　いのちあるかぎり','ものがたりは　おわらない。'],
           ['　　　　　　　　　おわり']
         ]);
       },[
@@ -1490,38 +1482,42 @@
         {lines:['せかいと　ときを　もとにもどす。','　　それが　おまえの　ねがいか？'],choice:true}
       ]);
     }
-    function nizelphaTree(){
-      beginScreenCut('travelDoor',()=>{s.layer='lower';s.aboard=false;s.escapeAnchor=null;s.fieldArrival=null;setScene('ancientTree',[7,6],'up');},()=>say('nizelpha-tree',nizelphaFutureRosh,[
-        ['いのちのたいじゅ「ゆうしゃよ。','　　このせかいの　いのちを','　　すくってくれたことに　かんしゃする。'],
-        ['　　だが　やみとの　たたかいは','　　まだ　おわってはおらぬ。'],
-        ['　　ラダトームの　あるちには','　　ゾーマの　つめあとが','　　ふかく　のこっています。'],
-        ['　　そのきずから　ときをこえ','　　やみは　なんどでも','　　しのびこむでしょう。'],
-        ['　　ゆえに　やみもまた','　　そのちを　めざすであろう。'],
-        ['　　そなたの　ちをひくものに','　　この　ねがいを','　　つたえてほしい。'],
-        ['　　アレフガルドの　ひとびとを','　　とこしえに　まもるのだ。'],
-        ['　　そなたの　せかいへ','　　おかえりなさい。']
+    function nizelphaTree(resume){
+      beginScreenCut('travelDoor',()=>{s.layer='lower';s.aboard=false;s.escapeAnchor=null;s.fieldArrival=null;setScene('ancientTree',[7,6],'up');},()=>say('nizelpha-tree',()=>nizelphaFutureRosh(resume),[
+        ['いのちのたいじゅ「ゆうしゃよ。','　　このちの　いのちを','　　すくってくれて　ありがとう。'],
+        ['　　じゃしんは　ときを　こえて','　　のがれてしまいました。'],
+        ['　　ラダトームの　だいちには','　　ゾーマの　つめあとが','　　ふかく　のこっています。'],
+        ['　　そのきずが　ときをこえて','　　やみを　ひきよせるのです。'],
+        ['　　そなたの　ちをひくものに','　　アレフガルドの　ひとびとを','　　まもるよう　つたえてください。'],
+        ['　　ときの　かなたに　いきる','　　ゆうしゃたちの　すがたを','　　いま　おみせしましょう。」']
       ]));
     }
-    function nizelphaFutureRosh(){
-      beginScreenCut('map-in',()=>{abyssEpilogueScene='rosh';setScene('ancientFutureRosh',[8,8],'up');},()=>say('nizelpha-future-rosh',nizelphaFutureIshi,[
-        ['ながい　ながい　ときが　ながれた。','あの　たたかいの　きおくは','ひとびとの　こころから　きえた。'],
-        ['だが　やみは　ふたたび　あらわれ','いのちのたいじゅは','あらたな　ゆうしゃを　えらんだ。'],
-        ['そのひとの　なは','ローシュと　いった。']
+    function nizelphaFutureRosh(resume){
+      beginScreenCut('map-in',()=>{abyssEpilogueScene='rosh';setScene('ancientFutureRosh',[8,8],'up');},()=>say('nizelpha-future-rosh',()=>nizelphaFutureIshi(resume),[
+        ['はるか　のちの　よ……。','じゃしんは　ふたたび　あらわれた。'],
+        ['いのちのたいじゅは','あらたな　ゆうしゃを　えらんだ。'],
+        ['その　なは　ローシュ。']
       ]));
     }
-    function nizelphaFutureIshi(){
-      beginScreenCut('map-in',()=>{abyssEpilogueScene='ishi';setScene('ancientFutureIshi',[8,7],'up');},()=>say('nizelpha-future-ishi',nizelphaReturn,[
-        ['さらに　ながい　ときが　ながれた。','ロトゼタシアの　イシのむらに','ひとりの　あかごが　むかえられた。'],
-        ['その　てには　ふしぎな','ひかりが　やどっていた。'],
-        ['そして　ものがたりは','ふたたび　はじまる……。']
+    function nizelphaFutureIshi(resume){
+      beginScreenCut('map-in',()=>{abyssEpilogueScene='ishi';setScene('ancientFutureIshi',[8,7],'up');},()=>say('nizelpha-future-ishi',()=>nizelphaReturn(resume),[
+        ['さらに　ながい　ときが　ながれた。','イシのむらに　ひとりの　あかごが','むかえられた。'],
+        ['その　てには　ゆうしゃの','しるしが　かがやいていた。'],
+        ['いのちは　また　つぎの　よへ','うけつがれてゆく……。']
       ]));
     }
-    function nizelphaReturn(){
-      beginScreenCut('map-in',()=>{abyssEpilogueScene=null;s.layer='lower';s.aboard=false;s.escapeAnchor=null;s.fieldArrival=null;setScene('r107',[10,5],'up');s.quest.nizelphaEpilogue=true;},()=>say('nizelpha-return',null,[
-        ['ゆうしゃは　ラダトームへ','もどってきた。'],
-        ['ロトの　ちに　あたらしい　ちかいが','きざまれた。'],
-        ['そして　その　ちかいは','はるかな　ときの　かなたへ','うけつがれてゆく……。']
-      ]));
+    function nizelphaReturn(resume){
+      const hasRift=!!rift?.ready(s.quest);
+      beginScreenCut('map-in',()=>{
+        abyssEpilogueScene=null;s.layer=hasRift?resume.layer:'lower';s.aboard=false;s.escapeAnchor=null;s.fieldArrival=null;
+        setScene(hasRift?resume.room:'r107',hasRift?resume.pos:[10,5],hasRift?resume.dir:'up');
+        if(hasRift){s.escapeAnchor=resume.anchor;s.fieldArrival=resume.fieldArrival;}
+        s.quest.nizelphaEpilogue=true;
+      },()=>say('nizelpha-return',hasRift?riftInvitation:null,hasRift?[
+        ['いのちのたいじゅ「じゃしんが','　　にげこんだ　さけめから','　　ときが　みだれています。'],
+        ['　　ほかの　せかいにも','　　やみが　しのびよるでしょう。'],
+        ['　　かつて　ムーと　よばれた','　　ていこくの　ほこらへ','　　おもむいてください。」']
+      ]:[['ゆうしゃは　ラダトームへ','もどってきた。'],['ロトの　ちかいは　はるかな','ときの　かなたへ　うけつがれる。']]));
     }
     function abyssSecretLight(){
       if(!s.rotoTitle||s.checkpoint||!s.quest.abyssZomaBest||s.quest.abyssSplitHero)return;
@@ -1560,7 +1556,7 @@
         ['＊「……ありがとうございます。','　　もう　どこへも　いかず','　　ここで　くらしたいです。」']
       ]));
       const reunion=()=>say('abyss-secret-reunion',audience,[
-        ['＊「……ああああ？','　　ほんとうに　あなたなのね。'],
+        ['＊「……ああ……。','　　ほんとうに　あなたなのね。'],
         ['＊「おかあさん……。','　　なんだか　ながい　ゆめを','　　みていた　きがします。」'],
         ['＊「おかえりなさい。','　　もう　こわいことは','　　なんにも　ないのよ。」'],
         ['＊「ただいま……。','　　これからは　みんなと','　　しずかに　くらします。」']
@@ -4794,11 +4790,23 @@
         say('dark-dream-epilogue',null,[['ゾーマの　やみは　きえさった。','なかまたちは　しずかに　みおくった。']]);
       },ice.duelPages);
     }
+    function claimTrialCrystals(){
+      const pages=[];
+      if(debugSession||comparisonOnly||s.checkpoint)return pages;
+      for(const d of trials?.defs||[]){
+        const id='ancient-trial-crystal:'+d.code;
+        if(!trials.done(s.quest,d)||pachisiClaims().includes(id))continue;
+        const receipt=grantEventAward(ancient.crystal,id);
+        if(receipt)pages.push(receipt);
+        else{pages.push(['もちものが　いっぱいだ。','ほうびは　かじやで　うけとれる。']);break;}
+      }
+      return pages;
+    }
     function ancientForge(){
       const a=ancient,shards=a.shard,crystal=a.crystal;
       const count=item=>fieldParty().map(globalThis.DQ3FieldInventory.canonicalBag).reduce((n,p)=>n+p.items.filter((v,i)=>v===item&&!p.equippedSlots.includes(i)).length,0)+((reserve?.restore(s.reserveBag)||[]).find(v=>v.item===item)?.count??0);
       const options=a.forgeRecipes.filter(r=>hasFieldItem(r.from));
-      const guide=[['＊「わしは　せいれいの　かじや。','　　ときを　わたる　ぶぐには','　　まだ　ねむるちからが　ある。'],['　　ほしのかけら　５こ。','　　ときのすいしょう　１こ。','　　そろえば　きたえてやろう。']];
+      const guide=[...claimTrialCrystals(),['＊「わしは　せいれいの　かじや。','　　ときを　わたる　ぶぐには','　　まだ　ねむるちからが　ある。'],['　　ほしのかけら　５こ。','　　ときのすいしょう　１こ。','　　そろえば　きたえてやろう。'],['　　さいだんの　まもりてを','　　たおすと　すいしょうが','　　てに　はいるぞ。']];
       function offer(i){
         const r=options[i];if(!r){say('ancient-forge-done',null,[['＊「いつでも　またおいで。」']]);return;}
         if(count(shards)<r.shards||count(crystal)<r.crystals){say('ancient-forge-materials',null,[['＊「まだ　そざいが　たりぬ。'],['ほしのかけら　'+fullWidth(count(shards))+'／５','ときのすいしょう　'+fullWidth(count(crystal))+'／１']]);return;}
@@ -4854,7 +4862,7 @@
           },[...service.lines,{lines:['ぼうけんを　きろくする？'],choice:true}]);return true;
         }
         if(service.kind==='item'||service.kind==='weapon'){
-          return openNativeShop({id:service.id,kind:service.kind,stock:service.items.map(([item,price])=>({item,price}))});
+          return openNativeShop({id:service.id,kind:service.kind,stock:globalThis.DQ3FieldInventory.ancientStock(service.id,service.items).map(([item,price])=>({item,price}))});
         }
         if(service.kind==='heal'){
           say('ancient-royal-rest',yes=>{if(yes){applyFieldParty(fieldParty().map(p=>({...p,hp:p.maxHp,mp:p.maxMp,condition:null})));fieldNotice(['いのちの　ちからが　みちた！','なかまたちは　かいふくした。'],null,'fc-spell-cast');}},
@@ -4907,7 +4915,8 @@
           ['＊「このちの　いのちは','　　おおきな　きから','　　めぶいたと　いわれる。'],
           ['　　じゃが　ひかりの　そばに','　　やみも　そだつのじゃ。'],
           ['　　たいじゅ　ゆき　ほのお。','　　それぞれの　おくに','　　ひかりが　ねむる。'],
-          ['　　みっつの　ひかりが','　　ひとつに　なるまで','　　みぎおくの　みちは　ひらかぬ。']
+          ['　　みっつの　ひかりが','　　ひとつに　なるまで','　　みぎおくの　みちは　ひらかぬ。'],
+          ['　　しれんを　ひとつ　おえるたび','　　ここで　やすみ　たびの　きろくも','　　わすれずに　しておくのだ。']
         ];
         say('ancient-oracle',restoreHiddenSpring,lines);return true;
       }
@@ -4922,8 +4931,8 @@
       }
       if(s.room===trials?.finalRoom&&here(trials.finalOracle)){
         if(s.quest.nizelphaBest){
-          if(rift?.ready(s.quest)&&!s.quest.finisWish)riftInvitation(false);
-          else if(!s.quest.nizelphaEpilogue)finishNizelphaVictory(s.quest.nizelphaBest);
+          if(!s.quest.nizelphaEpilogue)finishNizelphaVictory(s.quest.nizelphaBest);
+          else if(rift?.ready(s.quest)&&!s.quest.finisWish)riftInvitation();
           else say('ancient-final-oracle',null,[['＊「じゃしんは　ときの　かなたへ','　　すがたを　けした。'],['　　われらの　いのりが','　　そなたの　せかいにも','　　とどきますように。」']]);
           return true;
         }
@@ -5021,7 +5030,7 @@
             ['　　ルビスのとうへ　ゆき','　　ルビスさまに　おはなしを','　　きいてくれぬか。」']
           ]);return;
         }
-        const text=s.quest.nizelphaEpilogue?['＊「ロトよ。われらの　ちも','　　そなたの　ちかいを','　　まもってゆこう。」']:s.quest.ancientRubissNews?['＊「つめあとへ　むかうのじゃ。','　　そなたの　ぶじを　いのるぞ。」']:['＊「ルビスさまが　まっておる。','　　ルビスのとうへ　ゆくのじゃ。」'];
+        const text=s.quest.finisWish?['＊「ロトよ。われらの　ちを','　　これからも　まもってゆこう。」']:s.quest.nizelphaEpilogue?['＊「まだ　ときのさけめは','　　とじては　おらぬそうじゃ。','　　そなたの　ぶじを　いのるぞ。」']:s.quest.ancientRubissNews?['＊「つめあとへ　むかうのじゃ。','　　そなたの　ぶじを　いのるぞ。」']:['＊「ルビスさまが　まっておる。','　　ルビスのとうへ　ゆくのじゃ。」'];
         say('ancient-king-reminder',()=>kingLater('ladatorm'),[text]);return;
       }
       if(s.room==='r107'&&s.rotoTitle&&ancient?.ready(s.quest)&&x===11&&y===5){
@@ -5034,6 +5043,14 @@
       if(s.room==='r239'&&ancient?.released(s.quest)&&x===ancient.rubissSpot[0]&&y===ancient.rubissSpot[1]){
         if(!ancient.ready(s.quest)){say('rubiss-freed-talk',null,[['ルビス「このちに　ひかりが','　　もどったことを　ねがっています。」']]);return;}
         if(!s.quest.ancientKingNews){say('rubiss-await-king',null,[['ルビス「ラダトームの　おうが','　　あなたを　まっています。'],['　　まず　ラルスおうに','　　おあいなさい。」']]);return;}
+        if(s.quest.finisWish){say('rubiss-finis-peace',null,[
+          ['ルビス「おお　ゆうしゃよ。','　　ときは　ふたたび　それぞれの','　　ながれを　とりもどしました。'],
+          ['　　いつか　やみが　もどっても','　　そなたの　ちかいは','　　ひとびとを　てらすでしょう。」']
+        ]);return;}
+        if(s.quest.nizelphaEpilogue){say('rubiss-rift-reminder',null,[
+          ['ルビス「ときの　みだれを','　　おさめねば　なりません。'],
+          ['　　じゃしんが　のがれた　ちから','　　ムーの　ていこくへ　つづく','　　さけめへ　おむかいください。」']
+        ]);return;}
         if(s.quest.ancientRubissNews){say('rubiss-rift-reminder',null,[['ルビス「ラダトームのきた、','　　まおうのつめあとへ。'],['　　どうくつの　いちばんおくの','　　さけめを　しらべてください。」']]);return;}
         say('rubiss-rift-news',()=>{s.quest.ancientRubissNews=true;},[
           ['ルビス「ラルスおうの　いのりを','　　うけ　わたしは　きづいたのです。'],

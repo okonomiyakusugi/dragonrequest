@@ -10,6 +10,11 @@ const liquidShield=Object.freeze([2,60,255]);
 const table=()=>g.DQ3NativeGearData||equipmentTable;
 // Medal prizes that have no FC record. Original equipment retains its FC data.
 const medalGear=Object.freeze({
+ // Third-world bridge equipment: purchasable, not a replacement for unique
+ // realm trophies or upgraded Rubiss/Dream swords.
+ 'せいれいのつるぎ':[0,300,511],'せいれいのよろい':[1,240,511],
+ 'せいれいのたて':[2,190,511],'せいれいのかぶと':[3,130,511],
+
  'そうせいのよろい':[1,650,511],'むきゅうのたて':[2,550,511],'てんめいのかぶと':[3,450,511],'てんがいのつるぎ':[0,500,511],
  'ルビスのしんけん':[0,550,255],'ゆめみのしんけん':[0,500,255],'ほしのかけら':[4,0,511],
  'ゆうしゃのつるぎ':[0,500,511],'ひかりのたいけん':[0,600,511],'ぎんがのつるぎ':[0,450,511],
@@ -83,7 +88,8 @@ function iteminfo(item){
  if(Object.hasOwn(remakeGear,item))return remakeGear[item];
  return Object.hasOwn(source,item)?source[item]:Object.hasOwn(source,key)?source[key]:Object.hasOwn(medalGear,item)?medalGear[item]:null;
 }
-const neverDiscard=new Set(['ルビスのしんけん','ゆめみのしんけん','ときのすいしょう','ルビスのけん','ルビスのけん＋','ゆめみのけん','ゆめのしずく','とうぞくのカギ','まほうのカギ','さいごのカギ','とうぞくのかぎ','まほうのかぎ','さいごのかぎ','まほうのたま','おうのてがみ','くろこしょう','ドラゴンのさとり','はぐれのさとり','てんくうのさとり']);
+// One-cycle trophies cannot be discarded; intentional transfer/equip/bag use remain available.
+const neverDiscard=new Set(['ゆうしゃのつるぎ', 'ひかりのたいけん', 'ぎんがのつるぎ', 'オーロラのつえ', 'さいしゅうおうぎ', 'ハイパーノヴァ', 'ゴッドアックス', 'じごくのまそう', 'しんわのよろい', 'ウロボロスのたて', 'しんぱんのかぶと', 'ぎんがのうでわ', 'ゆうしゃのうでわ', 'そうせいのよろい', 'むきゅうのたて', 'てんめいのかぶと', 'てんがいのつるぎ', 'ムーのけん', 'ムーのしんけん', 'ムーのたて', 'しんムーのたて','ルビスのしんけん','ゆめみのしんけん','ときのすいしょう','ルビスのけん','ルビスのけん＋','ゆめみのけん','ゆめのしずく','とうぞくのカギ','まほうのカギ','さいごのカギ','とうぞくのかぎ','まほうのかぎ','さいごのかぎ','まほうのたま','おうのてがみ','くろこしょう','ドラゴンのさとり','はぐれのさとり','てんくうのさとり']);
 const gearJob=job=>{
  const native=g.DQ3JobMastery?.gear(job)||job;
  return native==='thief'||native==='monster-wrangler'?'merchant':native;
@@ -92,6 +98,10 @@ const useTargets=new Set(['やくそう','どくけしそう','せかいじゅ�
 const isBook=item=>!!g.DQ3GrowthBooks?.lookup(item);
 const bagTargets=item=>item==='まほうのせいすい'||useTargets.has(item)||!!g.DQ3FieldStatItems?.lookup(item)||isBook(item);
 const gearEffects=Object.freeze({
+ 'せいれいのたて':'じゅもん・いきを　２５％けいげん',
+ 'せいれいのよろい':'どく・ねむり・マヒに　つよい',
+ 'せいれいのしずく':'せんとうでＨＰ３０％　ＭＰ２０％',
+
  'そうせいのよろい':'まいターン　ＨＰかいふく','むきゅうのたて':'じゅもん・いき　５０％へる','てんがいのつるぎ':'しゅびはんぶん　むし・ダウン',
  'ルビスのしんけん':'てきの　よいこうかを　けす','ゆめみのしんけん':'ぜんたいこうげき・ＨＰかいふく','ほしのかけら':'せんとうで　メダパニ',
  'ゆうしゃのつるぎ':'いなずまの　ちから','ひかりのたいけん':'りょうてもち　たてふか','ぎんがのつるぎ':'しゅびりょくを　さげる','ゴッドアックス':'しゅびりょくを　さげる',
@@ -563,7 +573,18 @@ function drawShopPreview(preview,{box,text,sign}){
   else text(label,x,y);
  });
 }
-const api=Object.freeze({create,shopPreview,drawShopPreview,equipmentNames:()=>[...new Set([...Object.keys(table()),...Object.keys(medalGear),...Object.keys(remakeGear),'はぐメタのたて'])],equipAccessory,accessory,weaponScope:item=>medalWeaponScopes[item]??null,canonicalBag:clean,twoHanded,removeBagSlot:remove,isNeverDiscard:item=>neverDiscard.has(item),equipmentBonuses,iteminfo,strongestHeld,canEquip:(item,job,sex)=>sex===undefined?itemAllowed(item,iteminfo(item),job):wearable(item,iteminfo(item),{job,sex}),categories:Object.freeze(categories)});
+// Paid upgrades bridge the large stat jump following Shin-Zoma. Old
+// shops remain unchanged; the peaceful market shares the same honest prices.
+const ancientPrice=Object.freeze({'せいれいのつるぎ':55000,'せいれいのよろい':48000,'せいれいのたて':36000,'せいれいのかぶと':26000,'せいれいのしずく':6000});
+const ancientStock=(id,base=[])=>{
+ const rows=(items)=>items.map(item=>[item,ancientPrice[item]]);
+ if(id==='ancient-royal-arms'||id==='ancient-peace-weapon')
+    return [...rows(['せいれいのつるぎ','せいれいのよろい','せいれいのたて','せいれいのかぶと']),...base];
+ if(id==='ancient-village-shop'||id==='ancient-peace-item'||id==='ancient-desert-merchant')
+    return [...rows(['せいれいのしずく']),['いのちのいし',10000],...base];
+ return base;
+};
+const api=Object.freeze({ancientStock,ancientPrice,create,shopPreview,drawShopPreview,equipmentNames:()=>[...new Set([...Object.keys(table()),...Object.keys(medalGear),...Object.keys(remakeGear),'はぐメタのたて'])],equipAccessory,accessory,weaponScope:item=>medalWeaponScopes[item]??null,canonicalBag:clean,twoHanded,removeBagSlot:remove,isNeverDiscard:item=>neverDiscard.has(item),equipmentBonuses,iteminfo,strongestHeld,canEquip:(item,job,sex)=>sex===undefined?itemAllowed(item,iteminfo(item),job):wearable(item,iteminfo(item),{job,sex}),categories:Object.freeze(categories)});
 g.DQ3FieldInventory=api;
 if(typeof module!=='undefined')module.exports=api;
 })(globalThis);

@@ -92,7 +92,9 @@ function cast(input={}){
  if(effect==='heal'||effect==='healAllHP'||effect==='celestialHeal'){
   const living=(v?[v]:party).filter(m=>!dead(m));
   for(const a of living){
-   const raw=effect==='healAllHP'?a.maxHp:min+Math.floor(roll(rng)*(max-min+1));
+   const rolled=effect==='healAllHP'?a.maxHp:min+Math.floor(roll(rng)*(max-min+1));
+   const raw=effect!=='healAllHP'&&u.thirdWorldUnlocked===true?
+     Math.floor(rolled*(500+Math.max(0,Math.min(999,u.int??u.stats?.int??0)))/500):rolled;
    const amount=effect==='healAllHP'?raw:globalThis.DQ3JobMastery?.boosted(u,'healing',raw)??raw;
    a.hp=Math.max(a.hp,Math.min(a.maxHp,a.hp+amount));affected.push(a.id);
    if(effect==='celestialHeal'&&['poison','poisoned','paralyzed','sleep','asleep','confused','silenced','blind','blinded','venom','toxic'].includes(a.condition))a.condition='normal';
