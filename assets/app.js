@@ -371,7 +371,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)releasePad(
    title();
   }
   window.DQ3_PLAY=game;show(game.state());
-  const s=document.createElement('script');s.src='./assets/audio.js?v=1.0.295';s.async=true;
+  const s=document.createElement('script');s.src='./assets/audio.js?v=1.0.306';s.async=true;
   s.onload=()=>{
    audio=window.DQ3Audio;
    if(audio){

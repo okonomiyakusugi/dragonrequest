@@ -37,7 +37,7 @@ function action(q,e){
   // The battle UI displays the original zero-reward shattering text itself.
   return out(null,{refreshActors:true,resetActors:true});
  }
- if(e.kind==='talk'&&faceKing&&victory(flags))
+ if(e.kind==='talk'&&faceKing&&victory(flags)&&!flags.lateComplete&&!flags.abyssSplitHero)
   return heralded(flags)?out(1657):out(1655,{after:'baramosZoma'});
  if(e.kind==='baramosZoma'&&faceKing&&victory(flags)&&!heralded(flags))
   return out(1656,{after:'baramosZomaHeard'});
@@ -61,7 +61,7 @@ function transition(s){
 function modifyResidents(room,rows=[],q={},options={}){
  const r=roomName(room);
  if(r==='r88'&&victory(q))return rows.filter(v=>!(v.x===8&&v.y===3));
- if(!isThrone(r)||!victory(q))return rows;
+ if(!isThrone(r)||!victory(q)||q.lateComplete||q.abyssSplitHero)return rows;
  // Legacy king is drawn separately by the opening engine. Keep that actor if an
  // alternate host includes it in the resident list, and stage only the entourage.
  const keep=rows.filter(v=>v.x===9&&v.y===4);
