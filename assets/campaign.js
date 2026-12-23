@@ -272,6 +272,7 @@
   return null;
  }
  function allows(room,x,y,q,dir){
+  if(globalThis.DQ3RiftRealms?.lockedTimeDoor(room,x,y,q))return false;
   const worldTree=globalThis.DQ3WorldTree?.allows(room,x,y,q,dir);if(worldTree!==null&&worldTree!==undefined)return worldTree;
   if(pyramidDrop(room,x,y,dir,q))return true;
   const tower=globalThis.DQ3FirstKandata;
@@ -468,6 +469,7 @@
      ctx.drawImage(atlas,0,i*16,16,16,x*16-camx,y*16-camy,16,16);
      if(globalThis.DQ3ZomaAbyss?.unlocked(q)&&source?.rotoTitle&&!source?.checkpoint&&globalThis.DQ3ZomaAbyss.atGate({room:r,x,y}))globalThis.DQ3ZomaAbyss.drawHole(ctx,x*16-camx,y*16-camy);
      const rift=globalThis.DQ3RiftRealms;
+     rift?.drawTimeDoor(ctx,r,x,y,q,x*16-camx,y*16-camy);
      if(r===rift?.shrine&&rift.defs.some(d=>d.at[0]===x&&d.at[1]===y))globalThis.DQ3ThirdWorld?.drawLight(ctx,x*16-camx,y*16-camy);
      const a=globalThis.DQ3ThirdWorld;
      if(a?.canEnter(q)&&source?.rotoTitle&&!source?.checkpoint&&(a.atGate({room:r,x,y})||r===a.village&&x===a.returnAt[0]&&y===a.returnAt[1]))a.drawLight(ctx,x*16-camx,y*16-camy);

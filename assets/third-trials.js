@@ -66,8 +66,14 @@ function install(data){
  const rosh=cells(17,15,29);
  rect(rosh,0,0,16,1,25);rect(rosh,0,2,1,14,25);rect(rosh,15,2,16,14,25);rect(rosh,4,3,12,5,25);rect(rosh,6,6,10,11,30);
  vision('ancientFutureRosh','とおい　みらい',rosh,[{...actor('future-rosh',[8,8]),sprite:'heroTravel',dir:'up'},{...actor('future-senica',[9,9]),sprite:'r20actor5',dir:'up'}]);
- const ishi=cells(17,15,25);rect(ishi,3,2,13,12,11);rect(ishi,4,3,12,11,8);rect(ishi,7,11,9,12,30);ishi[5][7]=2;ishi[5][8]=3;ishi[7][10]=0;ishi[5][4]=12;
- vision('ancientFutureIshi','とおい　とおい　みらい',ishi,[{...actor('future-mother',[7,6]),sprite:'r20actor5',dir:'up'}]);
+ // A small riverside vision, using the original town grass, trees and water.
+ const ishi=cells(17,15,29);
+ for(let y=0;y<15;y++){
+   const bank=y<5?5:y<10?6:5;
+   for(let x=0;x<bank;x++)ishi[y][x]=28;
+ }
+ for(const [x,y] of [[12,2],[13,2],[14,3],[13,12],[14,12],[15,11],[10,1],[11,14]])ishi[y][x]=25;
+ vision('ancientFutureIshi','とおい　とおい　みらい',ishi,[{...actor('future-finder',[8,7]),sprite:'r20actor3',dir:'left'}]);
 }
 const go=(room,pos,dir)=>({room,pos,dir,layer:'lower',aboard:false,stair:true,frames:80});
 function transition(s){

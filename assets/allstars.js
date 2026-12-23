@@ -20,7 +20,7 @@ const catalog=Object.freeze(groups.flatMap(([series,rows],i)=>rows.map(([name,jo
 const secretCatalog=Object.freeze([
  ['ガライ','dancer','male','r141actor4'],
  ['サマルひめ','cleric','female','castleActor4'],
- ['オルテガ','warrior','male','r72actor6'],
+ ['オルテガ','warrior','male','r72actor4'],
  ['ロザリー','mage','female','r132actor4'],
  ['パパス','warrior','male','castleActor6'],
  ['ターニア','cleric','female','townActor4'],

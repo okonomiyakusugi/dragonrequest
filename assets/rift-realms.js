@@ -3,6 +3,10 @@
 (()=>{'use strict';
 const defs=[...(globalThis.DQ3RiftEarly||[]),...(globalThis.DQ3RiftMiddle||[]),...(globalThis.DQ3RiftLate||[])].sort((a,b)=>a.n-b.n).map((d,i)=>({...d,room:'riftRealm'+d.n,fight:'rift-boss-'+d.n,bit:1<<i,index:i,at:[4+(i%5)*4,4+Math.floor(i/5)*5]}));
 const first='riftFirst',second='riftSecond',continent='riftAliahan',capital='riftCapital',city='riftMuCity',castleFloor='riftMuCastleFloor',shrine='riftShrine',last='riftFinis',finalFight='rift-finis',ball='まほうのたま';
+const timeKey='ときのかぎ';
+ // A single lock per realm at existing narrow approaches. Side tiles of
+ // wide thresholds become matching native walls; the chamber remains accessible.
+const timeGates={1:{at:[16,9],walls:[[15,9],[17,9]]},2:{at:[11,8],walls:[[10,8],[12,8]]},4:{at:[18,9],walls:[[17,9],[19,9]]},5:{at:[21,3],walls:[]},6:{at:[21,5],walls:[]},7:{at:[12,9],walls:[[4,9],[20,9]]},8:{at:[12,6],walls:[]},9:{at:[10,9],walls:[]},10:{at:[18,10],walls:[]},11:{at:[11,6],walls:[[2,6],[3,6],[4,6],[5,6],[17,6],[18,6],[19,6],[20,6]]}};
 const full=(1<<defs.length)-1, all=q=>defs.length===10&&(q?.riftWins&full)===full;
 const ready=q=>globalThis.DQ3Nizelpha?.ready(q)&&Number.isInteger(q.nizelphaBest)&&q.nizelphaBest>0;
 const rewardDefs=Object.freeze([[1,'ゴッドアックス'],[2,'ウロボロスのたて'],[4,'しんわのよろい'],[5,'オーロラのつえ'],[6,'じごくのまそう'],[7,'さいしゅうおうぎ'],[8,'しんぱんのかぶと'],[9,'ぎんがのつるぎ'],[9,'ぎんがのうでわ'],[10,'ひかりのたいけん'],[10,'ハイパーノヴァ'],[11,'ゆうしゃのつるぎ'],[11,'ゆうしゃのうでわ'],...defs.map(d=>[d.n,'ときのすいしょう']),...['ラミアスのつるぎ','オルゴーのよろい','スフィーダのたて','セバスのかぶと'].map(item=>[6,item])].map(([n,item],i)=>({n,item,bit:1<<i})));
@@ -18,11 +22,25 @@ const restoreRewards=q=>{
  // Keep the existing V1 -> V2 relocation of bit 8 to bit 12.
  return q.riftRewardsV2===true?mask:mask&256?(mask&~256)|4096:mask;
 };
-const restore=q=>({riftRewardsV2:true,riftRewardsV3:true,riftRewards:restoreRewards(q),muChests:ready(q)&&Array.isArray(q?.muChests)?[0,1].map(i=>[1,2].includes(q.muChests[i])?q.muChests[i]:0):[0,0],riftWall:ready(q)&&q?.riftWall===true,riftWins:ready(q)&&Number.isInteger(q?.riftWins)?q.riftWins&full:0,finisBest:ready(q)&&all(q)&&Number.isInteger(q?.finisBest)&&q.finisBest>0?Math.min(65535,q.finisBest):0,finisWish:ready(q)&&all(q)&&q?.finisBest>0&&q?.finisWish===true});
+const timeDoorMask=q=>ready(q)?((Number.isInteger(q?.riftTimeDoors)&&q.riftTimeDoors>=0?q.riftTimeDoors:0)|(Number.isInteger(q?.riftWins)&&q.riftWins>=0?q.riftWins:0))&full:0;
+const restore=q=>({riftTimeDoors:timeDoorMask(q),riftTimeKeyGranted:ready(q)&&q?.riftTimeKeyGranted===true,riftRewardsV2:true,riftRewardsV3:true,riftRewards:restoreRewards(q),muChests:ready(q)&&Array.isArray(q?.muChests)?[0,1].map(i=>[1,2].includes(q.muChests[i])?q.muChests[i]:0):[0,0],riftWall:ready(q)&&q?.riftWall===true,riftWins:ready(q)&&Number.isInteger(q?.riftWins)?q.riftWins&full:0,finisBest:ready(q)&&all(q)&&Number.isInteger(q?.finisBest)&&q.finisBest>0?Math.min(65535,q.finisBest):0,finisWish:ready(q)&&all(q)&&q?.finisBest>0&&q?.finisWish===true});
 const won=(q,d)=>!!(restore(q).riftWins&d.bit);
 const pendingRewards=q=>rewardDefs.filter(r=>won(q,defs.find(d=>d.n===r.n))&&!(restore(q).riftRewards&r.bit));
 const claimReward=(q,r)=>{if(!pendingRewards(q).includes(r))return false;q.riftRewards=restore(q).riftRewards|r.bit;q.riftRewardsV2=true;q.riftRewardsV3=true;return true;};
 const at=(s,p)=>s.x===p[0]&&s.y===p[1], get=(r)=>defs.find(d=>r===d.room), findFight=id=>defs.find(d=>id===d.fight);
+const gateAt=(r,x,y)=>{const d=get(r),g=d&&timeGates[d.n];return g?.at[0]===x&&g.at[1]===y?d:null;};
+const gateOpen=(q,d)=>!!d&&!!(timeDoorMask(q)&d.bit);
+const openTimeDoor=(q,d)=>{if(!ready(q)||!d||gateOpen(q,d))return false;q.riftTimeDoors=timeDoorMask(q)|d.bit;return true;};
+const lockedTimeDoor=(r,x,y,q)=>{const d=gateAt(r,x,y);return !!d&&!gateOpen(q,d);};
+const gateArt=["1111111111111111", "1111111111111111", "2222222222222222", "2100000000000002", "2201010101010102", "2002020202020202", "2202020202020202", "2002020202020202", "2102020202020111", "2102020202020101", "2102020202020111", "2202020202020202", "2002020202020202", "2212121212121212", "2010101010101012", "2222222222222222"];
+function drawTimeDoor(c,r,x,y,q,px,py){
+ if(!lockedTimeDoor(r,x,y,q))return false;
+ const p=['#000000','#3d6aa4','#bef2ff'];
+ for(let j=0;j<16;j++)for(let i=0;i<16;i++){c.fillStyle=p[Number(gateArt[j][i])];c.fillRect(px+i,py+j,1,1);}
+ // A small gold clock-like lock marks this as distinct from ordinary keys.
+ c.fillStyle='#f7b400';c.fillRect(px+6,py+6,4,4);c.fillStyle='#000000';c.fillRect(px+7,py+7,1,2);
+ return true;
+}
 const isRoom=r=>[first,second,continent,city,castleFloor,capital,shrine,last].includes(r)||!!get(r);
 const find=(layout,ch)=>{for(let y=0;y<layout.length;y++){const x=layout[y].indexOf(ch);if(x>=0)return [x,y];}return null;};
 for(const d of defs){d.entry=find(d.layout,'S');d.bossAt=find(d.layout,'B');}
@@ -118,6 +136,7 @@ function install(data){
   // Missing side walls were represented by naked void next to walkable cells.
   // Complete those walls without adding/removing any traversal cells.
   for(let y=0;y<r.length;y++)for(let x=0;x<width;x++)if(d.layout[y][x]==='#'&&[[0,1],[0,-1],[1,0],[-1,0]].some(([dx,dy])=>open(x+dx,y+dy)))r[y][x]=w;
+  for(const [gx,gy] of timeGates[d.n].walls)r[gy][gx]=w;
   const [bx,by]=d.bossAt;
   // Paved, walkable central approach and a distinct boss dais, with no
   // extra barriers or new coordinates. Mask the upper throne chamber.
@@ -137,6 +156,7 @@ function install(data){
  for(let y=1;y<=9;y++)for(let x=1;x<24;x++)if(z[y][x]!==23)z[y][x]|=32;
  room(last,'ときのさいはて',z,[16,19,11,14],'./assets/rift-r239-atlas.png');
  data.actors[last]=[actor('finis','rift-field-finis',finalActor)];
+ globalThis.DQ3HopeScenes?.install(data);
 }
 const go=(room,pos,dir='up',cut='travelDoor')=>({room,pos,dir,layer:'lower',aboard:false,cut});
 const stair=(room,pos,dir='up')=>({room,pos,dir,layer:'lower',aboard:false,stair:true,frames:80});
@@ -262,5 +282,5 @@ const rules={enemyActionCount:u=>u.id.startsWith(finalFight)?3:u.id.startsWith('
  return a;
 }};
 function finish(q,id,outcome,turn){if(!ready(q)||outcome!=='victory')return false;const d=findFight(id);if(d){q.riftWins=restore(q).riftWins|d.bit;return true;}if(id===finalFight&&all(q)&&Number.isInteger(turn)&&turn>0){q.finisBest=Math.min(65535,turn);return true;}return false;}
-globalThis.DQ3RiftRealms=Object.freeze({defs,first,second,continent,city,castleFloor,capital,capitalKing,rewardDefs,pendingRewards,claimReward,timeChests,chestState,markChest,shrine,last,finalFight,ball,exitAt,upperStair,landStart,landShrine,shrineStart,keeper,wall,finalGate,finalStart,finalActor,all,ready,restore,won,isRoom,get,findFight,install,transition,blockedGate,edits,facingWall,drawLand,names,portrait,fieldSprite,spawn,roll,rules,finish,supportsSpells:true,supportsItems:true,create:q=>globalThis.DQ3_NORMAL_BATTLE.create({...q,allowSpectacle:false})});
+globalThis.DQ3RiftRealms=Object.freeze({defs,first,second,continent,city,castleFloor,capital,capitalKing,rewardDefs,pendingRewards,claimReward,timeChests,chestState,markChest,shrine,last,finalFight,ball,exitAt,upperStair,landStart,landShrine,shrineStart,keeper,wall,timeKey,timeGates,timeDoorMask,gateAt,gateOpen,openTimeDoor,lockedTimeDoor,drawTimeDoor,finalGate,finalStart,finalActor,all,ready,restore,won,isRoom,get,findFight,install,transition,blockedGate,edits,facingWall,drawLand,names,portrait,fieldSprite,spawn,roll,rules,finish,supportsSpells:true,supportsItems:true,create:q=>globalThis.DQ3_NORMAL_BATTLE.create({...q,allowSpectacle:false})});
 })();
