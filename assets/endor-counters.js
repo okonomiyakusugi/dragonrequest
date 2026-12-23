@@ -7,23 +7,23 @@
   {item:'ほしふるうでわ',price:4000},{item:'はぐメタのたて',price:50000}
  ].map(Object.freeze));
  const normalize=v=>Number.isSafeInteger(v)?Math.max(0,Math.min(MAX,v)):0;
- function quote(q){
+ function quote(q,useNativeOverflow=true){
   if(!Number.isSafeInteger(q)||q<1||q>MAX)return null;
   // Intentional JP FC chapter-five Easter egg. Keep all other arithmetic safe.
-  return q===838861?4:q*TOKEN_RATE;
+  return useNativeOverflow&&q===838861?4:q*TOKEN_RATE;
  }
  const wide=(v)=>String(v).replace(/[0-9]/g,c=>String.fromCharCode(0xff10+Number(c)));
- function create({kind,get,set,receive,leave,sound=()=>{}}){
+ function create({kind,get,set,receive,leave,useNativeOverflow=true,sound=()=>{}}){
   if(!['buy','exchange'].includes(kind))throw Error('Unknown Endor counter');
   let phase='pick',digits=[0,0,0,0,0,0],col=5,itemAt=0,yes=false,note='';
   const qty=()=>Number(digits.join(''));
   const current=()=>{const q=get();return {gold:q.gold,coins:normalize(q.coins)};};
-  const view=()=>({kind,phase,digits:digits.slice(),col,quantity:qty(),itemAt,yes,note,...current(),price:kind==='buy'?quote(qty()):prizes[itemAt].price});
+  const view=()=>({kind,phase,digits:digits.slice(),col,quantity:qty(),itemAt,yes,note,...current(),price:kind==='buy'?quote(qty(),useNativeOverflow):prizes[itemAt].price});
   const error=text=>{phase='notice';note=text;};
   function action(){
    const {gold,coins}=current();
    if(kind==='buy'){
-    const n=qty(),p=quote(n);
+    const n=qty(),p=quote(n,useNativeOverflow);
     if(p===null)return error('＊「なんまい　おもとめになりますか？');
     if(coins+n>MAX)return error('＊「もう　これいじょう　コインを　もてないようですね。');
     if(gold<p)return error('＊「おや？　ゴールドが　たりないようですね。');

@@ -410,7 +410,7 @@ function create(cfg={}){
    if(!active())return view();confirm();act=0;mode='action';
   } else if(mode==='action'){
    if(act===0){
-    if(party.length>1&&(useTargets.has(active())||isBook(active()))){confirm();recipient=0;mode='target';return view();}
+    if((party.length>1&&(useTargets.has(active())||isBook(active())))||['やくそう','どくけしそう'].includes(active())){confirm();recipient=0;mode='target';return view();}
     confirm(true);return use();
    }
    if(act===1){

@@ -7,10 +7,28 @@
  * details, bridges and encounters are original adaptations, not XI data. */
 (()=>{'use strict';
 const field='ancientField', village='ancientVillage', shrine='ancientSanctuary', castle='ancientCastle', castleHall='ancientCastleHall', spiritRoom='ancientRubissRoom';
-const castleStair=[13,4], castleExit=[13,22], hallExit=[10,15], castleKing=[10,4], spiritStair=[4,3], spiritExit=[8,13];
+const commons='ancientCastleCommons', chapel='ancientCastleChapel', garden='ancientCastleGarden', conclave='ancientCastleConclave';
+const castleWingRooms=[commons,chapel,garden,conclave];
+const castleStair=[21,4], castleArrival=[18,26], castleExit=[18,27];
+const hallExit=[10,19], castleKing=[10,5], spiritStair=[12,17], spiritExit=[8,13];
+const castleDoors=[
+ {at:[15,14],room:commons,arrive:[4,14],out:[4,15],back:[15,15]},
+ {at:[31,14],room:commons,arrive:[22,14],out:[22,15],back:[31,15]},
+ {at:[34,20],room:chapel,arrive:[8,14],out:[8,15],back:[34,21]},
+ {at:[14,7],room:garden,arrive:[7,13],out:[7,14],back:[14,8]},
+ {at:castleStair,room:castleHall,arrive:[10,18],out:hallExit,back:[21,5]},
+ {at:[29,7],room:conclave,arrive:[8,13],out:[8,14],back:[29,8]}
+];
+const commonsStair=[27,10], chapelStair=[13,5];
+const castleServices={
+ 'ancient-spirit-smith':[conclave,[5,7]],'ancient-royal-guard':[castle,[17,21]],
+ 'ancient-royal-arms':[commons,[8,4]],'ancient-royal-healer':[chapel,[8,8]],
+ 'ancient-royal-citizen':[castle,[37,22]],'ancient-royal-minister':[castleHall,[13,8]],
+ 'ancient-royal-attendant':[castleHall,[6,13]]
+};
 const gate={room:'r197',x:5,y:6},gateLanding=[7,6],rubissSpot=[15,18],rubissLanding=[15,19];
 const fissureRows={0:[9,10,11],1:[9,10,11],2:[8,9],3:[7,8,9],4:[6,7,8],5:[5,6,7],6:[4,5],7:[3,4],8:[3]};
-const spawn=[11,16], returnAt=[11,3], villageExit=[11,18], elder=[11,8], healer=[5,9], guide=[17,12], shrineExit=[7,13], oracle=[7,5];
+const spawn=[16,26], returnAt=[6,4], villageExit=[16,28], elder=[6,7], healer=[24,22], guide=[12,17], shrineExit=[7,13], oracle=[7,5];
 const W=146,H=114;
 const ready=q=>q?.abyssSplitHero===true&&Number.isInteger(q.abyssZomaBest)&&q.abyssZomaBest>0;
 const canEnter=q=>ready(q)&&(q?.ancientRubissNews===true||q?.thirdWorldUnlocked===true);
@@ -113,10 +131,13 @@ const villageMarker=place([338,480],17),shrineMarker=place([328,300],9);
 const landmarks=[
  {id:'ancientTree',name:'いのちのたいじゅ',ref:[312,251],tile:21,theme:'grove',track:'shrine',lines:[['＊「このきから　いのちが','　　うまれたのじゃ。'],['　　あたたかな　ひかりは','　　こころのやみを　てらす。']]},
  {id:'ancientWest',name:'もりのむら',ref:[193,467],tile:17,theme:'forest',track:'town',lines:[['＊「もりの　みずと　めぐみで','　　わしらは　くらしている。'],['　　きたの　だいちは','　　ゆきで　おおわれておるぞ。']]},
- {id:'ancientSnow',name:'ゆきのほこら',ref:[105,240],tile:9,theme:'snow',track:'shrine',lines:[['＊「この　しろいだいちも','　　やがて　ひとの　すむくにに','　　なるのだろうか。'],['　　ゆきの　なかには','　　つよい　まものが　ひそむぞ。']]},
+ {id:'ancientSnow',name:'ゆきのほこら',ref:[105,240],tile:9,theme:'snow',track:'shrine',lines:[['＊「よくぞ　ゆきのなかを','　　ここまで　きたな。'],['　　この　ゆきの　しずけさには','　　こおりの　ひかりが　やどる。']]},
  {id:'ancientDesert',name:'すなのオアシス',ref:[442,556],tile:17,theme:'desert',track:'town',lines:[['＊「みずが　わく　ところに','　　ひとは　あつまる。'],['　　ひがしには　もえるやま。','　　その　ほのおは　だいちの','　　ちからを　ひめているという。']]},
- {id:'ancientVolcano',name:'ほのおのほこら',ref:[551,485],tile:9,theme:'fire',track:'shrine',lines:[['＊「この　ひのやまの　ちからは','　　まだ　だれにも　あつかえぬ。'],['　　いつのひか　せかいを','　　すくう　つるぎを　ここで','　　きたえるものが　あらわれよう。']]}
-].map(a=>({...a,marker:place(a.ref,a.tile),actor:[7,5],spawn:[7,12],exit:[7,13]}));
+ {id:'ancientVolcano',name:'ほのおのほこら',ref:[551,485],tile:9,theme:'fire',track:'shrine',lines:[['＊「この　かまどの　ひは','　　ひのやまの　おくから　くる。'],['　　だが　そのおくで　ゆらめく','　　ほのおの　ひかりは　べつもの。','　　わしには　ちかづけぬのじゃ。']]}
+].map(a=>({...a,marker:place(a.ref,a.tile),...({
+   ancientWest:{actor:[14,5],spawn:[14,32],exit:[14,33]},
+   ancientDesert:{actor:[16,26],spawn:[16,30],exit:[16,31]}
+ }[a.id]||{actor:[7,5],spawn:[7,12],exit:[7,13]})}));
 // A new royal settlement is separate from the original three sacred tests.
 // Native castle pattern (Romaria/Samano/Baramos): 08 09 / 0c 0d.
 const royalMarker=place([443,239],12,components()[0].filter(([x,y])=>
@@ -144,14 +165,44 @@ spiritPalette('ancient-spirit-rose','r239actor4',[0,136,44],[215,10,104]);
 spiritPalette('ancient-spirit-gold','r239actor4',[0,136,44],[255,109,71]);
 const forgeRecipes=Object.freeze([['しんわのよろい','そうせいのよろい',600,650],['ウロボロスのたて','むきゅうのたて',500,550],['しんぱんのかぶと','てんめいのかぶと',400,450],['ぎんがのつるぎ','てんがいのつるぎ',450,500],['ルビスのけん＋','ルビスのしんけん',206,550],['ゆめみのけん','ゆめみのしんけん',220,500]].map(([from,to,before,after])=>({from,to,before,after,shards:5,crystals:1})));
 const shard='ほしのかけら',crystal='ときのすいしょう';
+// Peaceful original adaptation of the southern entrance and tiered
+// castle / subterranean southeast neighborhood of SFC VI 牢獄の町.
+// Shape reference: https://pidlio.com/dq/dq6sfc/map/zwt03.html
+// No cells, artwork, dialogue, prison rooms or event script are copied.
+const peaceCastle='ancientPeaceCastle',peaceMarket='ancientPeaceMarket';
+const peaceExit=[13,22],peaceDown=[13,9],peaceUp=[15,17],peaceKing=[13,4],peaceSpawn=[13,21];
+const peaceSlotAt=(room,x,y)=>room===peaceMarket&&y===5&&x>=11&&x<=15?{machine:x-11}:null;
 const services=[
+ {room:peaceCastle,id:'ancient-peace-king',at:peaceKing,sprite:'r20actor6',kind:'peaceRecord',lines:[['＊「このしろは　たたかいでなく','　　くらしを　まもるためのもの。'],['　　たびびとよ。いそぐことはない。','　　ここで　やすんでおゆき。']]},
+ {room:peaceCastle,id:'ancient-peace-guard',at:[17,14],sprite:'r132actor6',lines:[['＊「ここは　やすらぎのしろ。','　　ちかには　いちが　たちます。'],['　　よるでも　あかりが　ともり','　　たびびとを　むかえますよ。」']]},
+ {room:peaceCastle,id:'ancient-peace-gardener',at:[6,17],sprite:'r20actor5',lines:[['＊「なつには　みずべに','　　ちいさな　はなが　さくんだ。']]},
+ {room:peaceCastle,id:'ancient-peace-inn',at:[21,10],sprite:'r20actor6',kind:'peaceInn',price:80},
+ {room:peaceCastle,id:'ancient-peace-child',at:[10,18],sprite:'r20actor5',lines:[['＊「ねえ　みて！ ぼくの　ふね。','　　はっぱで　つくったんだ。'],['　　いけの　むこうまで','　　いくと　いいなあ。」']]},
+ {room:peaceCastle,id:'ancient-peace-farmer',at:[20,16],sprite:'r20actor4',lines:[['＊「きょうは　かぶが　よくとれた。','　　ひとりじゃ　たべきれないから'],['　　となりの　おなべにも','　　いれてもらったよ。」']]},
+ {room:peaceCastle,id:'ancient-peace-elder',at:[9,6],sprite:'r20actor3',lines:[['＊「ムーの　まちでは','　　つるぎを　きそうそうじゃ。'],['　　ここで　きそうのは','　　せいぜい　かぶの　おおきさよ。」']]},
+ {room:peaceMarket,id:'ancient-peace-potter',at:[10,12],sprite:'r20actor4',lines:[['＊「かけた　ちゃわんは','　　すてずに　もっておいで。'],['　　なおしたあとが　のこるのも','　　わたしは　すきなんだよ。」']]},
+ {room:peaceMarket,id:'ancient-peace-baker',at:[21,15],sprite:'r20actor3',lines:[['＊「ぱんを　やいたよ。','　　こんがり　やけた　はしっこが'],['　　わたしの　いちばんの','　　ごちそうさ。」']]},
+ {room:peaceMarket,id:'ancient-peace-weapon',at:[5,6],sprite:'r20actor6',kind:'weapon',items:[['らいじんのけん',65000],['ふぶきのつるぎ',15000],['みずのはごろも',12500],['みかがみのたて',8800]]},
+ {room:peaceMarket,id:'ancient-peace-item',at:[23,11],sprite:'r20actor6',kind:'item',items:[['やくそう',8],['どくけしそう',10],['まんげつそう',30],['キメラのつばさ',25],['まほうのせいすい',1200],['いのりのゆびわ',2500]]},
+ {room:peaceMarket,id:'ancient-peace-medal',at:[23,6],sprite:'ancient-spirit-gold',kind:'medalVendor',lines:[['＊「ちいさなメダルを　あつめている。','　　まもののメダルと　とりかえよう。']]},
+ {room:peaceMarket,id:'ancient-peace-coins',at:[5,11],sprite:'r20actor5',kind:'peaceCoins'},
+ {room:peaceMarket,id:'ancient-peace-slot-guide',at:[18,8],sprite:'r20actor5',lines:[['＊「スロットは　うえの　ならび。','　　だいのまえで　Ａを　おすんだ。'],['　　コインは　ひだりの　みせで','　　かっていきなよ。」']]},
+
  {room:castle,id:'ancient-spirit-smith',at:[8,11],sprite:'ancient-spirit-blue',kind:'forge'},
- {room:village,id:'ancient-village-shop',at:[17,5],sprite:'r20actor6',kind:'item',items:[['やくそう',8],['どくけしそう',10],['まんげつそう',30],['いのりのゆびわ',2500],['まほうのせいすい',1200]]},
- {room:village,id:'ancient-village-child',at:[8,13],sprite:'r20actor5',lines:[['＊「きょうは　たねを　まいたよ。','　　おおきな　きに　なるといいな。']]},
- {room:'ancientWest',id:'ancient-west-merchant',at:[5,5],sprite:'r20actor6',kind:'item',items:[['やくそう',8],['いのちのきのみ',200],['ちからのたね',240],['スタミナのたね',120]]},
- {room:'ancientWest',id:'ancient-west-villager',at:[12,8],sprite:'r20actor5',lines:[['＊「もりの　けものも　このところ','　　おそろしい　すがたに　なった。','　　なにが　おきているのかねえ。']]},
- {room:'ancientDesert',id:'ancient-desert-merchant',at:[5,5],sprite:'r20actor6',kind:'item',items:[['やくそう',8],['どくけしそう',10],['せいすい',20],['いのりのゆびわ',2500]]},
- {room:'ancientDesert',id:'ancient-desert-villager',at:[12,8],sprite:'r20actor5',lines:[['＊「たびのとびらが　あっても','　　うみは　こわいねえ。','　　いつか　ふねを　つくりたいよ。']]},
+ {room:village,id:'ancient-village-shop',at:[25,12],sprite:'r20actor6',kind:'item',items:[['やくそう',8],['どくけしそう',10],['まんげつそう',30],['いのりのゆびわ',2500],['まほうのせいすい',1200]]},
+ {room:village,id:'ancient-village-child',at:[20,17],sprite:'r20actor5',lines:[['＊「きょうは　たねを　まいたよ。','　　おおきな　きに　なるといいな。']]},
+ {room:'ancientWest',id:'ancient-west-merchant',at:[7,27],sprite:'r20actor6',kind:'item',items:[['やくそう',8],['いのちのきのみ',200],['ちからのたね',240],['スタミナのたね',120]]},
+ {room:'ancientWest',id:'ancient-west-villager',at:[12,24],sprite:'r20actor5',lines:[['＊「もりの　けものも　このところ','　　おそろしい　すがたに　なった。','　　なにが　おきているのかねえ。']]},
+ {room:'ancientDesert',id:'ancient-desert-merchant',at:[16,5],sprite:'r20actor6',kind:'item',items:[['やくそう',8],['どくけしそう',10],['せいすい',20],['いのりのゆびわ',2500]]},
+ {room:'ancientDesert',id:'ancient-desert-villager',at:[20,20],sprite:'r20actor5',lines:[['＊「たびのとびらが　あっても','　　うみは　こわいねえ。','　　いつか　ふねを　つくりたいよ。']]},
+ {room:village,id:'ancient-village-host',at:[23,23],sprite:'r20actor4',lines:[['＊「はじめての　たびなら','　　いりぐち　ちかくに','　　かえりみちを　おぼえておきな。'],['　　からだを　やすめるなら','　　この　いえの　おくが　いいよ。']]},
+ {room:village,id:'ancient-village-mason',at:[17,7],sprite:'r20actor3',lines:[['＊「いけの　いしを　つんだのは','　　わしの　おやじじゃった。'],['　　あれから　いくつ　むらが','　　うまれたか　しれぬなあ。']]},
+ {room:'ancientWest',id:'ancient-west-lightkeeper',at:[16,23],sprite:'r239actor4',lines:[['＊「あしもとの　いしを','　　ひとつずつ　わたるのよ。'],['　　みずの　むこうの　おじいさんが','　　たびの　ことを　おしえてくれる。']]},
+ {room:'ancientWest',id:'ancient-west-herbalist',at:[22,27],sprite:'r20actor4',lines:[['＊「みずべに　はえる　くさを','　　くすりに　するんだよ。'],['　　きたの　ゆきのほこらへ　いくなら','　　くすりを　わすれずにね。']]},
+ {room:'ancientWest',id:'ancient-west-inn',at:[21,28],sprite:'r20actor6',kind:'heal'},
+ {room:'ancientDesert',id:'ancient-desert-inn',at:[28,27],sprite:'r20actor6',kind:'heal'},
+ {room:'ancientDesert',id:'ancient-desert-waterkeeper',at:[27,8],sprite:'r20actor3',lines:[['＊「いどの　みずは','　　あとから　くる　もののために','　　ひとくちぶん　のこしておくれ。']]},
+ {room:'ancientDesert',id:'ancient-desert-wallkeeper',at:[27,26],sprite:'r20actor4',lines:[['＊「すなあらしの　あさには','　　いしがきが　すなに　うもれる。'],['　　うみを　わたれる　ふねが','　　いつか　できると　いいなあ。']]},
  {room:castle,id:'ancient-royal-guard',at:[13,6],sprite:'ancient-spirit-blue',lines:[['＊「ここは　せいれいのしろ。','　　われらは　せいれいの　いちぞく。'],['　　ルビスさまも　むかし','　　このしろに　おすまいだった。']]},
  {room:castle,id:'ancient-royal-arms',at:[5,10],sprite:'ancient-spirit-gold',kind:'weapon',items:[['らいじんのけん',65000],['ふぶきのつるぎ',15000],['はやぶさのけん',25000],['みずのはごろも',12500],['ドラゴンシールド',3500],['みかがみのたて',8800]]},
  {room:castle,id:'ancient-royal-healer',at:[21,10],sprite:'ancient-spirit-rose',kind:'heal'},
@@ -160,7 +211,13 @@ const services=[
  {room:castleHall,id:'ancient-royal-minister',at:[14,6],sprite:'r132actor6',lines:[['＊「みっつの　ひかりは　このちの','　　いのちを　まもってきた。'],['　　たいじゅ、こおり、ほのおの','　　さいだんを　たずねなされ。'],['　　ひかりが　そろったならば','　　いのちのほこらへ　むかうのじゃ。']]},
  {room:castleHall,id:'ancient-royal-attendant',at:[6,6],sprite:'ancient-spirit-rose',lines:[['＊「ひだりおくの　かいだんは','　　ルビスさまの　おへやに','　　つづいています。'],['　　おへやは　いまも','　　あのころの　ままですよ。']]},
  {room:spiritRoom,id:'ancient-rubiss-attendant',at:[10,5],sprite:'r239actor4',lines:[['＊「ルビスさまは　ときおり','　　この　まどから　とおい　そらを','　　ながめていらした。'],['　　あらそいに　つかれた　ものが','　　いきていける　だいちを','　　つくりたいと……。'],['　　ルビスさまの　ほかにも','　　あらたな　せかいを　もとめ','　　たびだった　せいれいが　いた。']]}
-];
+,
+ {room:castle,id:'ancient-terrace-guard',at:[19,21],sprite:'ancient-spirit-blue',lines:[['＊「あの　おおかいだんは','　　そらへとのびる　ゆめをみて','　　わたしたちが　つくりました。」']]},
+ {room:commons,id:'ancient-commons-keeper',at:[19,12],sprite:'ancient-spirit-rose',lines:[['＊「ここは　せいれいの　いこいのま。','　　ひがしの　かいだんを　のぼると','　　いのりのへやへ　つきますよ。」']]},
+ {room:chapel,id:'ancient-chapel-caretaker',at:[11,10],sprite:'ancient-spirit-blue',lines:[['＊「いのりの　こえは','　　いしの　かべを　とおりぬけ、','　　そらの　はてまで　とどきます。」']]},
+ {room:garden,id:'ancient-water-gardener',at:[7,4],sprite:'ancient-spirit-rose',lines:[['＊「このにわの　みずは','　　くもが　のこしていったもの。'],['　　ルビスさまは　このみずに','　　うつる　そらを　おすきでした。」']]},
+ {room:conclave,id:'ancient-conclave-scribe',at:[11,8],sprite:'ancient-spirit-violet',lines:[['＊「せいれいは　このへやで','　　それぞれの　たびを　かたる。'],['　　なかには　まだ　だれもしらぬ','　　せかいを　ゆめみるものもいる。」']]}
+].map(n=>{const spot=castleServices[n.id];return spot?{...n,room:spot[0],at:spot[1]}:n;});
 const linkPairs=[];
 // Modern mainland and southern crescent are separated by sea. Retain
 // geography and connect the historical adventure using ancient travel doors
@@ -183,86 +240,320 @@ const landing=marker=>neighbors(marker).find(p=>pass(grid[p[1]]?.[p[0]])&&!taken
 const villageLand=landing(villageMarker),shrineLand=landing(shrineMarker),royalLand=landing(royalMarker)||landing(royalEast);
 const links=linkPairs.flatMap(([a,b])=>[{marker:a,other:b,pos:landing(b)},{marker:b,other:a,pos:landing(a)}]);
 for(const p of landmarks)p.land=landing(p.marker);
-const rooms=[field,village,shrine,castle,castleHall,spiritRoom,...landmarks.map(a=>a.id)];
+// Placed after all existing portal/arrival positions are resolved so
+// that extending this map cannot move an existing destination.
+const peaceKeep=new Set([villageLand,shrineLand,royalLand,...landmarks.map(p=>p.land),...links.map(p=>p.pos)].filter(Boolean).map(p=>key(...p)));
+const peaceMarker=place([390,408],12,components()[0].filter(([x,y])=>
+ [[x,y],[x+1,y],[x,y-1],[x+1,y-1],[x,y+1]].every(([a,b])=>pass(grid[b]?.[a])&&!taken.has(key(a,b))&&!peaceKeep.has(key(a,b)))));
+const [px,py]=peaceMarker,peaceEast=[px+1,py],peaceLand=[px,py+1];
+for(const [x,y,t] of [[px+1,py,13],[px,py-1,8],[px+1,py-1,9]]){taken.add(key(x,y));grid[y][x]=t;}
+const rooms=[peaceCastle,peaceMarket,field,village,shrine,castle,castleHall,spiritRoom,...castleWingRooms,...landmarks.map(a=>a.id)];
 const isRoom=r=>rooms.includes(r)||globalThis.DQ3RiftRealms?.isRoom(r)===true||globalThis.DQ3ThirdTrials?.isRoom(r)===true,site=r=>landmarks.find(a=>a.id===r)||null;
-const safeMarkers=[...royalMarkers.map(at=>({at,radius:3})),{at:villageMarker,radius:4},{at:shrineMarker,radius:2},...landmarks.map(a=>({at:a.marker,radius:2})),...links.map(a=>({at:a.marker,radius:1}))];
+const safeMarkers=[{at:peaceMarker,radius:3},...royalMarkers.map(at=>({at,radius:3})),{at:villageMarker,radius:4},{at:shrineMarker,radius:2},...landmarks.map(a=>({at:a.marker,radius:2})),...links.map(a=>({at:a.marker,radius:1}))];
 const safe=s=>s.room!==field||safeMarkers.some(({at,radius})=>Math.abs(s.x-at[0])+Math.abs(s.y-at[1])<=radius);
 const fieldTile=(x,y)=>grid[y]?.[x]??0;
 const props=(walk)=>Array.from({length:32},(_,i)=>walk.includes(i)?0:128);
 const ids=rows=>rows.map(row=>row.map(i=>i.toString(16).padStart(2,'0')).join(''));
+// Hand-laid FC III precincts inspired by the shapes of other titles, not
+// copies of their maps/events. Keep the existing actors and warp coordinates.
+// FC IV 希望のほこら: https://pidlio.com/dq/dq4fc/map/s09.html
+// FC II ロンダルキアのほこら: https://pidlio.com/dq/dq2fc/map/35.html
+// FC II 炎のほこら: https://pidlio.com/dq/dq2fc/map/23.html
+// FC II 精霊のほこら: https://pidlio.com/dq/dq2fc/map/34.html
+const shrineStyles={
+ [shrine]:{
+  base:'r20',outside:'T',walk:'.p>',tiles:{T:25,g:29,'#':27,'.':8,p:30,C:16,A:17,'>':10},
+  // Twin pairs of columns and a broken garden path lead to the northern oracle.
+  rows:[
+   'TTTTTTTTTTTTTTT',
+   'TTggTTTTTTggTTT',
+   'Tg###########gT',
+   'Tg#.........#gT',
+   'Tg#....A....#gT',
+   'TT#.........#TT',
+   'TT#.C.....C.#TT',
+   'TT#.........#TT',
+   'TT#..pppg...#TT',
+   'TT#.Cp....C.#TT',
+   'TT#g.ppp..>.#TT',
+   'TT#g..ppp...#TT',
+   'TT###g.p.g###TT',
+   'TTTTTgpppgTTTTT',
+   'TTTTTTTTTTTTTTT',
+  ],
+ },
+ ancientSnow:{
+  base:'r85',outside:'S',walk:'.p>',tiles:{S:17,T:25,i:28,'#':27,'.':8,p:30,C:7,A:20,F:15,'>':10},
+  // The snowbound priest sits beyond three vessels; approach from the west,
+  // around the narrow court. The source's one-way portal is our trial stair.
+  rows:[
+   'SSSSSSSSSSSSSSS',
+   'SSTTTTTTTTTTTSS',
+   'STSSSSSSSSSSSTS',
+   'STSi#######SiTS',
+   'STS#...A...#STS',
+   'STp#.......#STS',
+   'STp#.......#STS',
+   'STp..C.C.C.#STS',
+   'STp#.......#STS',
+   'STp#...F...#STS',
+   'STp#......>.STS',
+   'STpppppp####STS',
+   'STSSSSSpSSSSSTS',
+   'STTTTTSpSTTTTTS',
+   'SSSSSSSSSSSSSSS',
+  ],
+ },
+ ancientVolcano:{
+  base:'r20',outside:'T',walk:'.p>',tiles:{T:25,g:29,'#':27,'.':8,p:30,F:15,R:24,'>':10},
+  // Three north bays of the DQII shrine become braziers, not dummy portals.
+  // The eastern breach and exterior path loop back without adding a warp.
+  rows:[
+   'TTTTTTTTTTTTTTT',
+   'TTTTTgTTgTTTTTT',
+   'T##.##.##.##ggT',
+   'T#.F..F..F.#ggT',
+   'T#.........#ggT',
+   'T#.........#ggT',
+   'T#.........#ggT',
+   'T#..RRRRR...ppT',
+   'T#..R.F.R..#ppT',
+   'T#..RRRRR..#ppT',
+   'T#........>#ppT',
+   'T#####.#####ppT',
+   'TTTgggppppppppT',
+   'TTTTggppggggggT',
+   'TTTTTTTTTTTTTTT',
+  ],
+ },
+ ancientTree:{
+  base:'r20',outside:'T',walk:'.p>',tiles:{T:25,g:29,'#':27,'.':8,p:30,'~':28,C:17,A:26,'>':10},
+  // Fragments of the original water-ringed sanctum and altar precinct
+  // become one tree garden; the real descending floor remains the trial.
+  rows:[
+   'TTTTTTTTTTTTTTT',
+   'TTTTTgggggTTTTT',
+   'TTgggggAgggggTT',
+   'TTg#########gTT',
+   'Tgg#.C...C.#ggT',
+   'Tg~#.......#~gT',
+   'Tg~#.C...C.#~gT',
+   'Tg~~...p...~~gT',
+   'Tg~~...p...~~gT',
+   'Tg~###.p.###~gT',
+   'Tg~~...p..>~~gT',
+   'Tgg~~~ppp~~~ggT',
+   'TTgggggpgggggTT',
+   'TTTTgggpgggTTTT',
+   'TTTTTTTTTTTTTTT',
+  ],
+ },
+};
+function nativeShrine(data,id,name){
+ const m=shrineStyles[id];if(!m)return null;
+ const atlas=data.rooms[m.base];
+ if(!atlas||m.rows.some(row=>row.length!==m.rows[0].length))throw Error('Invalid shrine '+id);
+ const cells=m.rows.map(row=>Array.from(row,ch=>{
+   if(!Object.hasOwn(m.tiles,ch))throw Error('Unknown shrine tile: '+ch);return m.tiles[ch];
+ }));
+ return {id,name,type:19,w:cells[0].length,h:cells.length,outer:false,pad:0,outside:m.tiles[m.outside],
+  image:atlas.image,properties:props(Array.from(m.walk,ch=>m.tiles[ch])),tileIDs:ids(cells)};
+}
 function install(data){
  data.rooms[field]={id:field,name:'むかしの　ロトゼタシア',type:19,w:W,h:H,outer:false,outside:0,properties:props([1,2,3,4,5,8,9,12,13,17,21,27,30,31]),image:'./assets/surface-atlas.png',tileIDs:ids(grid)};
- // An open settlement ringed by native forest chips, with an outdoor sacred
- // court, sleeping rugs, two stores of grain and vegetable plots.
- const local=Array.from({length:20},(_,y)=>Array.from({length:23},(_,x)=>y<1||x<1||x>21||y>18?25:29));
- const rect=(x1,y1,x2,y2,t)=>{for(let y=y1;y<=y2;y++)for(let x=x1;x<=x2;x++)local[y][x]=t;};
- rect(2,2,20,18,29);rect(3,1,19,1,25);rect(1,2,1,17,25);rect(21,2,21,17,25);rect(2,18,20,18,25);
- rect(10,2,12,17,30);rect(3,12,19,14,30);rect(9,2,13,8,8);
- rect(9,2,13,2,11);rect(9,3,9,6,11);rect(13,3,13,6,11);
- local[returnAt[1]][returnAt[0]]=10;
- rect(3,5,7,11,8);rect(3,5,7,5,11);rect(3,6,3,10,11);rect(7,6,7,10,11);local[7][4]=2;local[7][6]=2;
- rect(15,4,19,8,8);rect(15,4,19,4,11);rect(15,5,15,7,11);rect(19,5,19,7,11);local[6][16]=12;local[6][18]=12;
- rect(3,15,7,16,22);rect(15,15,19,16,22);local[villageExit[1]][villageExit[0]]=30;
+ // Reference plans transcribed as geometric landmarks; all chips are FC III
+ // native r20. The layouts are abridged, not source-image or ROM assets.
  const base=data.rooms.r20;
- data.rooms[village]={id:village,name:'はじまりのむら',type:19,w:23,h:20,outer:false,pad:0,outside:25,image:base.image,properties:props([8,10,26,29,30]),tileIDs:ids(local)};
- // Small, independent sacred precinct reachable across the world.
- const hall=Array.from({length:15},(_,y)=>Array.from({length:15},(_,x)=>x<1||x>13||y<1||y>13?25:29));
- for(let y=2;y<=11;y++)for(let x=3;x<=11;x++)hall[y][x]=y===2||x===3||x===11||y===11?11:8;
- hall[11][7]=8;hall[12][7]=30;hall[13][7]=30;hall[4][7]=17;
- data.rooms[shrine]={id:shrine,name:'いのちのほこら',type:19,w:15,h:15,outer:false,pad:0,outside:25,image:base.image,properties:props([8,10,29,30]),tileIDs:ids(hall)};
+ const villageRoom=(id,name,w,h,outside,sketch)=>{
+   const rows=Array.from({length:h},()=>Array(w).fill(outside));
+   const paint=(x1,y1,x2,y2,t)=>{for(let y=y1;y<=y2;y++)for(let x=x1;x<=x2;x++)rows[y][x]=t;};
+   const cell=(x,y,t)=>paint(x,y,x,y,t);
+   const house=(x1,y1,x2,y2,gate)=>{
+     paint(x1,y1,x2,y2,11);paint(x1+1,y1+1,x2-1,y2-1,8);
+     cell(gate,y2,8);
+   };
+   sketch(paint,cell,house);
+   data.rooms[id]={id,name,type:19,w,h,outer:false,pad:0,outside,image:base.image,properties:props([7,8,9,10,26,29,30]),tileIDs:ids(rows)};
+ };
+ // DQ IV (FC/NES) Izmit: T-junctions around a squared central pond,
+ // northwestern reception hall, divided northeast houses and a southeast inn.
+ villageRoom(village,'はじまりのむら',31,29,25,(paint,cell,house)=>{
+   paint(1,1,29,26,29);
+   paint(2,18,28,19,30);paint(11,8,12,26,30);paint(11,8,28,8,30);
+   paint(16,19,17,26,30);
+   house(2,2,10,10,6);paint(5,3,7,4,29);
+   // Walkable stairs represent the way back to the previous world.
+   cell(...returnAt,10);
+   cell(4,5,5);cell(8,5,5);paint(6,11,6,12,30);
+   house(2,12,9,17,6);cell(3,13,2);cell(8,13,2);
+   house(14,2,20,7,17);cell(15,3,2);cell(19,3,2);
+   house(22,2,28,7,25);cell(25,3,17);cell(24,4,5);cell(26,4,5);
+   paint(14,10,20,16,22);paint(15,11,19,15,28);cell(17,13,16);
+   house(22,10,28,16,25);cell(23,11,12);cell(27,11,12);cell(27,15,24);
+   house(3,21,10,25,7);cell(4,22,12);cell(9,22,2);
+   house(20,20,28,25,24);cell(21,22,19);cell(27,21,2);cell(27,23,2);
+   paint(27,26,29,26,28);paint(2,20,9,20,25);
+   paint(1,24,1,26,25);paint(29,9,29,17,25);
+   paint(14,26,18,26,30);paint(14,27,18,27,30);cell(...villageExit,30);
+ });
+ // DQ V (SFC) Faerie Village: still lake, stepping-stone causeway,
+ // island garden, northern hall and a shelter on the southern shore.
+ villageRoom('ancientWest','もりのむら',29,34,25,(paint,cell,house)=>{
+   paint(8,1,20,9,29);paint(6,9,22,11,29);
+   paint(3,12,25,24,28);paint(4,11,24,11,28);paint(5,10,23,10,28);
+   paint(5,25,23,30,29);paint(8,24,20,25,29);paint(10,23,18,24,29);
+   paint(11,16,17,19,29);paint(12,15,16,20,29);
+   paint(13,16,15,19,22);cell(14,17,25);
+   paint(14,9,14,16,7);paint(14,17,14,18,30);paint(14,19,14,24,7);
+   for(const [x,y] of [[8,13],[20,12],[7,18],[21,18],[9,21],[19,22]]){cell(x,y,26);cell(x+1,y,26);}
+   house(9,2,19,9,14);cell(14,3,17);cell(11,4,5);cell(17,4,5);
+   house(5,25,10,29,8);cell(6,26,12);cell(9,27,2);
+   house(20,25,24,29,22);cell(21,26,19);cell(23,26,2);
+   paint(13,25,15,32,30);cell(14,33,30);
+   cell(6,30,25);cell(24,30,25);
+ });
+ // DQ VI (SFC) Calcado: weathered stone boundary, staggered buildings,
+ // a broad sandy open area, southern chapel and crooked grove around a well.
+ villageRoom('ancientDesert','すなのオアシス',33,32,25,(paint,cell,house)=>{
+   // Limit exposed padding to non-traversable wall outside; the town floor is sand.
+   paint(0,0,32,0,25);paint(0,1,0,31,25);paint(32,1,32,31,25);paint(1,31,31,31,25);paint(1,1,31,30,30);
+   for(const [a,b,c,d] of [[1,3,7,3],[7,1,7,3],[7,1,9,1],[21,1,23,1],[28,1,31,1],
+     [1,5,1,8],[31,2,31,4],[31,10,31,14],[31,17,31,21],[1,19,1,21],[1,26,1,29],[2,30,4,30],[8,30,10,30],[29,30,31,30]])paint(a,b,c,d,24);
+   house(3,6,9,12,6);cell(4,7,12);cell(8,7,2);
+   house(7,11,12,16,10);cell(8,12,12);
+   house(13,3,20,10,16);cell(14,4,12);cell(19,4,12);cell(18,9,24);
+   house(26,6,30,11,28);cell(27,7,12);cell(29,7,12);
+   house(4,17,9,22,7);cell(5,18,2);
+   house(12,24,19,29,16);cell(16,25,17);cell(13,26,5);cell(18,26,5);
+   house(24,24,30,29,27);cell(25,25,19);cell(29,25,2);
+   paint(20,13,23,15,29);paint(18,16,26,20,29);paint(19,21,21,22,29);paint(23,21,26,22,29);
+   for(const [x,y] of [[21,13],[22,14],[19,17],[19,19],[25,18],[25,20],[24,22]])cell(x,y,25);
+   paint(21,16,24,18,28);cell(20,15,22);cell(24,19,22);cell(23,19,16);
+   cell(22,20,26);cell(24,20,26);cell(16,31,30);
+ });
+ data.rooms[shrine]=nativeShrine(data,shrine,'いのちのほこら');
  const actor=(id,sprite,at)=>({id,sprite,x:at[0],y:at[1],dir:'down',turn:true,wander:false,interval:128,zone:'chapter'});
  data.actors[village]=[actor('ancient-elder','r9actor4',elder),actor('ancient-healer','r20actor5',healer),actor('ancient-guide','r20actor6',guide)];
  data.actors[shrine]=[actor('ancient-oracle','r9actor4',oracle)];
  for(const place of landmarks){
+   const precinct=nativeShrine(data,place.id,place.name);
+   if(precinct){
+     data.rooms[place.id]=precinct;
+     data.actors[place.id]=[actor(place.id+'-keeper','r9actor4',place.actor)];
+     continue;
+   }
+   if(place.id==='ancientWest'||place.id==='ancientDesert'){
+     data.actors[place.id]=[actor(place.id+'-keeper','r9actor4',place.actor)];
+     continue;
+   }
    const rows=Array.from({length:15},(_,y)=>Array.from({length:15},(_,x)=>x<1||x>13||y<1||y>13?(place.theme==='desert'?30:25):29));
    const paint=(a,b,c,d,t)=>{for(let y=b;y<=d;y++)for(let x=a;x<=c;x++)rows[y][x]=t;};
    paint(3,2,11,11,8);paint(3,2,11,2,11);paint(3,3,3,10,11);paint(11,3,11,10,11);paint(3,11,11,11,11);
    rows[11][7]=8;rows[12][7]=30;rows[13][7]=30;
-   if(place.theme==='grove'){
-     paint(4,3,10,4,25);rows[4][7]=25;rows[6][5]=26;rows[6][9]=26;rows[8][5]=26;rows[8][9]=26;
-   }else if(place.theme==='desert'){
+   if(place.theme==='desert'){
      // Water and vegetable plots beside a desert camp, native town tiles.
      paint(1,2,2,12,30);paint(12,2,13,12,30);paint(4,7,5,9,28);paint(9,7,10,9,28);rows[4][5]=12;rows[4][9]=12;
-   }else if(place.theme==='snow'){
-     paint(4,4,5,4,2);paint(9,4,10,4,2);rows[9][4]=16;rows[9][10]=16;rows[4][7]=17;
-   }else if(place.theme==='fire'){
-     rows[4][5]=24;rows[4][9]=24;rows[8][4]=24;rows[8][10]=24;rows[4][7]=17;
    }else{
      paint(4,7,5,9,22);paint(9,7,10,9,22);rows[4][5]=12;rows[4][9]=12;
    }
    data.rooms[place.id]={id:place.id,name:place.name,type:19,w:15,h:15,outer:false,pad:0,outside:place.theme==='desert'?25:25,image:base.image,properties:props([8,10,26,29,30]),tileIDs:ids(rows)};
    data.actors[place.id]=[actor(place.id+'-keeper','r9actor4',place.actor)];
  }
- // Distinct exterior courtyard and enclosed throne room, native town atlas.
- const court=Array.from({length:24},()=>Array(27).fill(25));
- const paint=(rows,a,b,c,d,t)=>{for(let y=b;y<=d;y++)for(let x=a;x<=c;x++)rows[y][x]=t;};
- paint(court,2,2,24,22,29);
- paint(court,2,2,24,2,11);paint(court,2,3,2,21,11);paint(court,24,3,24,21,11);
- paint(court,2,22,24,22,11);paint(court,12,22,14,22,30);
- paint(court,11,5,15,21,30);
- paint(court,8,3,18,5,8);paint(court,8,3,18,3,11);court[4][8]=11;court[4][18]=11;court[4][13]=10;
- // Two side buildings, open south entrances and a garden in each corner.
- for(const [a,b] of [[3,10],[16,23]]){
-  paint(court,a,8,b,13,8);paint(court,a,8,b,8,11);paint(court,a,9,a,12,11);paint(court,b,9,b,12,11);
-  court[9][a+2]=12;court[9][b-2]=12;court[12][a+1]=19;
+
+ // FC IV Zenithia's two map sheets inform the terraces and doors.
+ // All blocks are FC III. This castle still stands on the ground and
+ // does not borrow IV's cloud fall or story triggers.
+ const make=(w,h,fill)=>Array.from({length:h},()=>Array(w).fill(fill));
+ const paint=(r,l,t,b,d,v)=>{for(let y=t;y<=d;y++)for(let x=l;x<=b;x++)r[y][x]=v;};
+ const framed=(r,l,t,b,d)=>{paint(r,l,t,b,d,11);paint(r,l+1,t+1,b-1,d-1,8);};
+ const at=(r,[x,y],v)=>{r[y][x]=v;};
+ const outside=(id,name,rows,walk)=>({id,name,type:19,w:rows[0].length,h:rows.length,outer:false,pad:0,outside:25,image:base.image,properties:props(walk),tileIDs:ids(rows)});
+ const inside=(id,rows,walk)=>({...outside(id,'せいれいのしろ',rows,walk),image:data.rooms.r107.image,outside:22});
+ const court=make(43,29,25);
+ paint(court,1,1,41,27,28);
+ paint(court,4,9,38,23,30);paint(court,7,4,35,20,30);
+ paint(court,10,2,32,9,11);paint(court,6,9,36,11,11);paint(court,3,12,38,13,11);
+ paint(court,3,18,7,21,11);paint(court,36,17,39,22,11);
+ paint(court,8,14,29,21,30);paint(court,30,14,38,20,30);
+ paint(court,9,14,12,19,11);paint(court,25,15,27,20,11);paint(court,32,19,38,20,11);
+ paint(court,8,22,28,24,11);paint(court,15,22,21,27,30);
+ for(const x of [10,14,23,27])paint(court,x,23,x+1,25,11);
+ for(const y of [23,25])for(const x of [17,18,19])court[y][x]=10;
+ paint(court,18,26,18,27,30);
+ // Two parallel ascents connect lower and upper terraces.
+ paint(court,20,8,22,19,30);paint(court,33,9,34,15,30);
+ for(const y of [11,13]){court[y][21]=10;court[y][33]=10;}
+ paint(court,13,7,30,8,30);paint(court,19,4,23,8,30);
+ paint(court,19,3,23,3,11);court[6][21]=10;
+ paint(court,35,21,38,23,29);court[23][38]=11;
+ paint(court,31,20,31,22,30);paint(court,28,21,35,21,30);
+ for(const y of [11,13,19,20,24,25])for(let x=3;x<40;x++)
+  if(court[y][x]===11&&court[y+1][x]!==11)court[y][x]=27;
+ for(const door of castleDoors){at(court,door.at,door.room===castleHall?20:13);at(court,door.back,30);}
+ data.rooms[castle]=outside(castle,'せいれいのしろ',court,[8,10,13,20,26,29,30]);
+ // A/B: lower west/east rooms sharing a long corridor.
+ const lower=make(30,17,22);
+ framed(lower,2,2,11,9);framed(lower,12,1,22,9);framed(lower,2,8,28,15);
+ paint(lower,3,8,10,9,8);paint(lower,13,8,21,9,8);paint(lower,10,12,16,14,3);
+ lower[4][4]=25;lower[5][8]=17;lower[4][18]=18;lower[6][18]=18;
+ lower[12][12]=16;lower[13][14]=16;
+ for(const d of castleDoors.filter(d=>d.room===commons))at(lower,d.out,9);
+ at(lower,commonsStair,10);
+ data.rooms[commons]=inside(commons,lower,[3,8,9,10,25]);
+ // C/D: prayer room with a courtyard, entered independently or by stair.
+ const pray=make(17,17,22);framed(pray,2,2,14,15);
+ paint(pray,7,3,9,5,3);pray[3][8]=0;
+ paint(pray,4,7,6,11,25);paint(pray,5,8,5,10,28);
+ pray[7][11]=17;pray[11][11]=17;at(pray,chapelStair,10);at(pray,[8,15],9);
+ data.rooms[chapel]=inside(chapel,pray,[3,8,9,10,25]);
+ // E: separate water garden.
+ const pool=make(15,16,22);framed(pool,1,2,13,14);
+ paint(pool,3,5,11,10,25);paint(pool,4,6,10,9,28);
+ for(const x of [2,12])for(const y of [5,10])pool[y][x]=5;
+ at(pool,[7,14],9);data.rooms[garden]=inside(garden,pool,[8,9,25]);
+ // G: the right-hand meeting hall, with two banks of seating.
+ const meeting=make(17,16,22);framed(meeting,1,2,15,14);
+ paint(meeting,6,3,10,4,3);meeting[3][8]=0;
+ for(const y of [6,9,12])for(const x of [3,4,6,10,12,13])meeting[y][x]=14;
+ at(meeting,[8,14],9);data.rooms[conclave]=inside(conclave,meeting,[3,8,9]);
+ // F/H: throne room, antechamber and private side chamber.
+ const royal=make(21,21,22);framed(royal,3,1,17,14);framed(royal,7,13,13,19);
+ paint(royal,8,12,12,14,8);paint(royal,6,3,14,11,7);paint(royal,7,4,13,10,3);
+ paint(royal,9,10,11,18,3);royal[3][10]=0;royal[6][5]=5;royal[6][15]=5;
+ royal[16][8]=17;royal[16][12]=17;at(royal,spiritStair,10);at(royal,hallExit,9);
+ data.rooms[castleHall]=inside(castleHall,royal,[3,7,8,9,10]);
+ const chamber=make(17,15,22);framed(chamber,2,2,14,13);
+ chamber[3][7]=13;chamber[3][8]=13;chamber[3][9]=13;chamber[5][4]=18;chamber[5][5]=19;
+ chamber[4][11]=14;chamber[7][5]=16;chamber[7][4]=5;chamber[7][12]=5;at(chamber,spiritExit,9);
+ data.rooms[spiritRoom]={...inside(spiritRoom,chamber,[8,9]),name:'ルビスのへや'};
+ // Southern gate, stepped entrance to raised northern royal room,
+ // and a second stair leading to a welcoming market rather than a prison.
+ const peacePaint=(rows,x1,y1,x2,y2,t)=>{for(let y=y1;y<=y2;y++)for(let x=x1;x<=x2;x++)rows[y][x]=t;};
+ const peaceRoom=(id,name,rows)=>({id,name,type:19,w:rows[0].length,h:rows.length,outer:false,pad:0,outside:25,image:data.rooms.r20.image,properties:props([8,9,10,26,29,30]),tileIDs:ids(rows)});
+ const peaceCourt=Array.from({length:24},()=>Array(27).fill(25));
+ peacePaint(peaceCourt,2,2,24,22,29);
+ peacePaint(peaceCourt,2,2,24,2,11);peacePaint(peaceCourt,2,3,2,21,11);peacePaint(peaceCourt,24,3,24,21,11);peacePaint(peaceCourt,2,22,24,22,11);
+ peacePaint(peaceCourt,12,11,14,22,30);
+ peacePaint(peaceCourt,7,3,19,8,8);peacePaint(peaceCourt,7,3,19,3,11);
+ peacePaint(peaceCourt,7,4,7,8,11);peacePaint(peaceCourt,19,4,19,8,11);peacePaint(peaceCourt,7,8,19,8,11);
+ peacePaint(peaceCourt,12,8,14,8,8);peaceCourt[9][13]=10;
+ peacePaint(peaceCourt,3,11,8,15,22);peacePaint(peaceCourt,3,12,5,14,28);peaceCourt[15][7]=26;
+ peacePaint(peaceCourt,18,8,23,13,8);peacePaint(peaceCourt,18,8,23,8,11);peacePaint(peaceCourt,18,9,18,12,11);peacePaint(peaceCourt,23,9,23,12,11);
+ peaceCourt[9][20]=19;peaceCourt[9][22]=19;peaceCourt[13][20]=11;peaceCourt[13][22]=11;
+ peacePaint(peaceCourt,19,17,22,19,22);
+ data.rooms[peaceCastle]=peaceRoom(peaceCastle,'やすらぎのしろ',peaceCourt);
+ const market=Array.from({length:19},()=>Array(31).fill(25));
+ peacePaint(market,2,2,28,17,11);peacePaint(market,3,3,27,16,8);
+ peacePaint(market,4,9,26,9,30);peacePaint(market,13,6,17,16,30);
+ for(const [a,b] of [[4,8],[20,26]]){
+   peacePaint(market,a,4,b,4,11);market[7][a]=11;market[7][b]=11;
+   peacePaint(market,a,13,b,13,11);market[13][a+1]=8;
+   market[5][a]=12;market[5][b]=12;
  }
- paint(court,4,16,8,19,22);paint(court,18,19,22,20,22);
- const room=(id,name,rows)=>({id,name,type:19,w:rows[0].length,h:rows.length,outer:false,pad:0,outside:25,image:base.image,properties:props([8,9,10,26,29,30]),tileIDs:ids(rows)});
- data.rooms[castle]=room(castle,'せいれいのしろ',court);
- const royal=Array.from({length:17},()=>Array(21).fill(22));
- paint(royal,2,1,18,15,11);paint(royal,3,2,17,14,8);
- paint(royal,8,3,12,5,3);paint(royal,9,6,11,13,3);royal[3][10]=0;
- for(const y of [4,8,12]){royal[y][5]=5;royal[y][15]=5;}
- royal[15][10]=9;royal[spiritStair[1]][spiritStair[0]]=10;
- data.rooms[castleHall]={...room(castleHall,'せいれいのしろ',royal),image:data.rooms.r107.image,outside:22,properties:props([3,8,9,10])};
- // Preserved private chamber, separated by a real stair transition.
- const chamber=Array.from({length:15},()=>Array(17).fill(22));
- paint(chamber,2,2,14,13,11);paint(chamber,3,3,13,12,8);
- chamber[3][7]=13;chamber[3][8]=13;chamber[3][9]=13;
- chamber[5][4]=18;chamber[5][5]=19;chamber[4][11]=14;chamber[7][5]=16;
- chamber[13][8]=9;
- // Use the simple native room atlas; black outside retains the hidden area.
- data.rooms[spiritRoom]={...room(spiritRoom,'ルビスのへや',chamber),image:data.rooms.r107.image,outside:22,properties:props([8,9])};
+ peacePaint(market,10,5,16,5,11);
+ for(let n=11;n<=15;n++)market[5][n]=11;
+ market[17][15]=10;market[15][4]=22;market[15][5]=22;market[15][24]=22;market[15][25]=22;
+ data.rooms[peaceMarket]=peaceRoom(peaceMarket,'やすらぎの　ちかいち',market);
  for(const service of services)(data.actors[service.room]??=[]).push(actor(service.id,service.sprite,service.at));
  globalThis.DQ3ThirdTrials?.install(data);
 }
@@ -285,12 +576,26 @@ function transition(s){
  if(!s.rotoTitle||s.checkpoint||!ready(s.quest))return null;
  const trial=globalThis.DQ3ThirdTrials?.transition(s);if(trial)return trial;
  const go=(room,pos,dir,more={})=>({room,pos,dir,layer:'lower',aboard:false,...more});
- if(s.room===castle&&same(s,castleStair))return go(castleHall,[10,14],'up',{stair:true,frames:80});
- if(s.room===castleHall&&same(s,spiritStair))return go(spiritRoom,[8,12],'up',{stair:true,frames:80});
- if(s.room===spiritRoom&&same(s,spiritExit))return go(castleHall,[4,4],'down',{stair:true,frames:80});
- if(s.room===castleHall&&same(s,hallExit))return go(castle,[13,5],'down',{stair:true,frames:80});
- if(s.room===castle&&s.y===castleExit[1]&&Math.abs(s.x-castleExit[0])<=1)return go(field,royalLand,'down',{mapEntry:true});
- if(s.room===field&&[royalMarker,royalEast].some(p=>same(s,p)))return go(castle,[13,21],'up',{mapEntry:true});
+ if(s.quest.thirdWorldUnlocked===true){
+   if(s.room===field&&[peaceMarker,peaceEast].some(p=>same(s,p)))return go(peaceCastle,peaceSpawn,'up',{mapEntry:true});
+   if(s.room===peaceCastle&&s.y===peaceExit[1]&&Math.abs(s.x-peaceExit[0])<=1)return go(field,peaceLand,'down',{mapEntry:true});
+   if(s.room===peaceCastle&&same(s,peaceDown))return go(peaceMarket,[15,16],'up',{stair:true,frames:80});
+   if(s.room===peaceMarket&&same(s,peaceUp))return go(peaceCastle,[13,10],'down',{stair:true,frames:80});
+ }
+ const stair=(room,pos,dir)=>go(room,pos,dir,{stair:true,frames:80});
+ if(s.room===castle){
+   const door=castleDoors.find(d=>same(s,d.at));
+   if(door)return stair(door.room,door.arrive,'up');
+   if(same(s,castleExit))return go(field,royalLand,'down',{mapEntry:true});
+ }else{
+   const door=castleDoors.find(d=>s.room===d.room&&same(s,d.out));
+   if(door)return stair(castle,door.back,'down');
+ }
+ if(s.room===commons&&same(s,commonsStair))return stair(chapel,[12,5],'left');
+ if(s.room===chapel&&same(s,chapelStair))return stair(commons,[26,10],'left');
+ if(s.room===castleHall&&same(s,spiritStair))return stair(spiritRoom,[8,12],'up');
+ if(s.room===spiritRoom&&same(s,spiritExit))return stair(castleHall,[11,17],'left');
+ if(s.room===field&&[royalMarker,royalEast].some(p=>same(s,p)))return go(castle,castleArrival,'up',{mapEntry:true});
  if(s.room===village&&same(s,returnAt))return go(gate.room,gateLanding,'down',{cut:'travelDoor'});
  if(s.room===village&&same(s,villageExit))return go(field,villageLand,'down',{mapEntry:true});
  if(s.room===field&&same(s,villageMarker))return go(village,spawn,'up',{mapEntry:true});
@@ -355,8 +660,8 @@ function empoweredLower(encounter,quest,room){
  });
  return {...encounter,groups,areaLevel:99,empoweredLower:true};
 }
-const saveOrigin=r=>r===castleHall||site(r)?'ancient@'+r:'ancient';
-const savedLocation=origin=>origin==='ancient@'+castleHall?{room:castleHall,pos:[10,5]}:origin==='ancient'?{room:village,pos:[elder[0],elder[1]+1]}:(typeof origin==='string'&&origin.startsWith('ancient@')&&site(origin.slice(8))?{room:origin.slice(8),pos:[7,6]}:null);
-const track=r=>r===globalThis.DQ3RiftRealms?.continent?'field':r===globalThis.DQ3RiftRealms?.city?'town':[globalThis.DQ3RiftRealms?.capital,globalThis.DQ3RiftRealms?.castleFloor].includes(r)?'castle':globalThis.DQ3RiftRealms?.isRoom(r)?'cave':globalThis.DQ3ThirdTrials?.isRoom(r)?'cave':r===field?'field':r===village?'town':r===shrine?'shrine':r===castle||r===castleHall||r===spiritRoom?'castle':site(r)?.track;
-globalThis.DQ3ThirdWorld=Object.freeze({forgeRecipes,shard,crystal,field,village,shrine,castle,castleHall,spiritRoom,spiritStair,spiritExit,royalMarkers,royalLand,castleStair,castleExit,hallExit,services,gate,gateLanding,rubissSpot,rubissLanding,isFissure,canEnter,released,spawn,returnAt,villageExit,villageMarker,shrineMarker,shrineExit,villageLand,shrineLand,elder,healer,guide,oracle,landmarks,links,site,track,savedLocation,saveOrigin,isRoom,atGate,ready,restore,transition,install,drawField,drawLight,fieldTile,roll,recipes,safe,empoweredLower});
+const saveOrigin=r=>r===peaceCastle||r===castleHall||site(r)?'ancient@'+r:'ancient';
+const savedLocation=origin=>origin==='ancient@'+peaceCastle?{room:peaceCastle,pos:[13,5]}:origin==='ancient@'+castleHall?{room:castleHall,pos:[castleKing[0],castleKing[1]+1]}:origin==='ancient'?{room:village,pos:[elder[0],elder[1]+1]}:(typeof origin==='string'&&origin.startsWith('ancient@')&&site(origin.slice(8))?{room:origin.slice(8),pos:[site(origin.slice(8)).actor[0],site(origin.slice(8)).actor[1]+1]}:null);
+const track=r=>r===peaceCastle?'castle':r===peaceMarket?'town':r===globalThis.DQ3RiftRealms?.continent?'field':r===globalThis.DQ3RiftRealms?.city?'town':[globalThis.DQ3RiftRealms?.capital,globalThis.DQ3RiftRealms?.castleFloor].includes(r)?'castle':globalThis.DQ3RiftRealms?.isRoom(r)?'cave':globalThis.DQ3ThirdTrials?.isRoom(r)?'cave':r===field?'field':r===village?'town':r===shrine?'shrine':r===castle||r===castleHall||r===spiritRoom||castleWingRooms.includes(r)?'castle':site(r)?.track;
+globalThis.DQ3ThirdWorld=Object.freeze({peaceCastle,peaceMarket,peaceMarker,peaceEast,peaceLand,peaceSpawn,peaceSlotAt,forgeRecipes,shard,crystal,field,village,shrine,castle,castleHall,spiritRoom,castleWingRooms,castleDoors,castleArrival,commonsStair,chapelStair,spiritStair,spiritExit,royalMarkers,royalLand,castleStair,castleExit,hallExit,services,gate,gateLanding,rubissSpot,rubissLanding,isFissure,canEnter,released,spawn,returnAt,villageExit,villageMarker,shrineMarker,shrineExit,villageLand,shrineLand,elder,healer,guide,oracle,landmarks,links,site,track,savedLocation,saveOrigin,isRoom,atGate,ready,restore,transition,install,drawField,drawLight,fieldTile,roll,recipes,safe,empoweredLower});
 })();

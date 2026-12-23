@@ -173,7 +173,7 @@
       // The oasis and Isis town use byte-identical daytime tiles, so the
       // established Isis night atlas aligns with every oasis tile as well.
       // Both aboveground halves of the Romaria checkpoint share one atlas.
-      if(ancient?.isRoom(id)&&id!==ancient.field&&s.quest.overworldNight===true&&url.endsWith('/r20-atlas.png'))return url.replace(/\.png$/,'-night.png');
+      if(ancient?.isRoom(id)&&id!==ancient.field&&s.quest.overworldNight===true&&(url.endsWith('/r20-atlas.png')||id==='ancientSnow'&&url.endsWith('/r85-atlas.png')))return url.replace(/\.png$/,'-night.png');
       if([rift?.city,rift?.castleFloor,rift?.capital].includes(id)&&s.quest.overworldNight===true&&/legacy-(town|castle|king)-atlas\.png$/.test(url))return url.replace(/\.png$/,'-night.png');
       if(gateOutdoor(id)&&nativeColorNight(id)&&/\/r4[34]-atlas\.png$/.test(url))
         return url.replace(/r4[34]-atlas\.png$/,'r43-atlas-night.png?v=1.0.189');
@@ -760,7 +760,7 @@
     }
     function advance(answer,manual=false){
       const p=dlg.pages[s.page];
-      if(p.warpAt?dlg.age<p.warpAt:!readyDialogue()||p.cueAt>dlg.age)return;
+      if(dlg.audioPending||(p.warpAt?dlg.age<p.warpAt:!readyDialogue()||p.cueAt>dlg.age))return;
       if(s.event==='king'&&s.page===7&&!s.flags.reward){
         s.gold+=50;s.items.push('たびびとのふく','こんぼう','こんぼう','ひのきのぼう');s.flags.reward=true;
       }
@@ -769,7 +769,7 @@
         s.referenceFrame=dlg.pages[s.page].frame??null;
         emit();return;
       }
-      if(s.event==='npc:1466'&&s.room==='town'&&aliahanNight())sound('dialogue-confirm');
+      if(manual&&(p.confirmClose||typeof dlg.after==='function'&&['npc:1708','npc:1709','npc:1718','npc:1725','npc:1726','npc:1699','npc:1734','npc:1738','kingSaved'].includes(s.event))||s.event==='npc:1466'&&s.room==='town'&&aliahanNight())sound('dialogue-confirm');
       const frozen=['motherWelcome','npc:1466'].includes(s.event)?{dlg,event:s.event,page:s.page,referenceFrame:s.referenceFrame}:null;
       const done=dlg.after;dlg=null;
       s.mode='walk';s.event=null;s.page=-1;s.referenceFrame=null;
@@ -1005,7 +1005,7 @@
       const payable=['r12','r20','r22','r25','r36'].includes(s.room)?fieldParty().filter(a=>a.hp>0&&a.condition!=='dead'):fieldParty();
       const cost=price*payable.length;
       const pages=id=>(raw[id]||[]).map(lines=>({lines:lines.map(line=>line.replaceAll('{F8}',fullWidth(cost))),blink:true}));
-      const greeting=aliahanNight()||regionalNight()?536:535;
+      const greeting=aliahanNight()||regionalNight()||(s.room===ancient?.peaceCastle&&s.quest.overworldNight)?536:535;
       const opening=greeting===536?aliahanNightText[536].map(lines=>({lines,blink:true})):pages(535);
       say('npc:'+greeting,()=>say('innOffer',yes=>{
         const close=()=>{innWallet=false;};
@@ -1022,7 +1022,7 @@
         if(opt.fastTransitions){pay();heal();morning();done();return;}
         innCut={age:0,pay,heal,morning,done,goodNight:()=>say('npc:539',null,[{lines:['＊「では　ごゆっくり　おやすみ','ください。'],blink:false}])};
         s.mode='innRest';s.goal='やどで　ひとやすみ';clearInputs();emit();
-      },pages(537).map((p,i,all)=>({...p,choice:i===all.length-1}))),opening);
+      },pages(537).map((p,i,all)=>({...p,...(i===0?{lines:[...(opening.at(-1)?.lines||[]),...p.lines].slice(-4),carry:true}:{}),choice:i===all.length-1}))),opening.map((p,i)=>({...p,confirmClose:i===opening.length-1})));
     }
     function returnFromDefeat(defeatMusic=false){
       if(s.checkpoint){if(debugSession){startDebugScenario(debugSession.id,debugSession.flags,debugSession.party,debugSession.recipe);return;}startResearchCheckpoint(s.checkpointId);return;}
@@ -2944,17 +2944,15 @@
       if(name==='やまびこのふえ'&&ownsFieldItem(name)){
         const area=[['r32',1],['r24 r139 r140',2],['r117 r118',4],['r23 r53 r187',8],['r15 r54 r188 r189',16],['r21 r133 r134',32]];
         const heard=area.some(([rooms,bit])=>rooms.split(' ').includes(s.room)&&!((s.quest.f60ce||0)&bit));
-        closeFieldPanel(false);sound('fc-spell-impact');
-        fieldNotice(heard?['ふえのねが　どこからともなく','こだました！']:['しかし　なんの　こたえも','かえってこなかった。']);return true;
+        const actor=fromReserve?fieldParty().find(m=>m.hp>0&&m.condition!=='paralyzed'):fieldParty().find(m=>m.id===owner);
+        closeFieldPanel(false);say('fieldNotice',heard?null:()=>fieldNotice(['しかし　なんの　こたえも','かえってこなかった。']),[{lines:[(actor?.name||'')+'は　やまびこのふえを','ふいた。'],cue:heard?'yamabiko-echo':'yamabiko-flute',cueAt:30,warpAt:heard?466:142,waitAudio:true,blink:false,wait:false}]);return true;
       }
       if(name==='みずでっぽう'&&ownsFieldItem(name)){
         closeFieldPanel(false);fieldNotice(['みずが　ぴゅっと　とびだした！']);return true;
       }
       if(name==='ぎんのたてごと'&&ownsFieldItem(name)){
         if(s.aboard||airborne()||s.checkpoint)return false;
-        closeFieldPanel(false);sound('fc-spell-impact');
-        if(!startNormalEncounter([s.x,s.y],true))fieldNotice(['しかし　まものは','あらわれなかった！']);
-        return true;
+        closeFieldPanel(false);say('fieldNotice',()=>{if(!startNormalEncounter([s.x,s.y],true))fieldNotice(['しかし　なにも　おこらなかった！']);},[{lines:['ぎんのたてごとを　ひいた！'],cue:'silver-harp',cueAt:32,warpAt:362,waitAudio:true,blink:false,wait:false}]);return true;
       }
       if(name===globalThis.DQ3SamanaoQuest?.BONE&&s.room==='surface'){
         const info=ghost?.bearing(s.quest,s.x,s.y);
@@ -3098,12 +3096,16 @@
         return true;
       }
       if(name==='やくそう'&&a&&target){
-        if(target.hp<=0||fromReserve&&target.hp>=target.maxHp){closeFieldPanel(false);fieldNotice(['しかし　こうかが　なかった。']);return true;}
-        if(!useFromBag())return false;
-        const heal=30+Math.floor((opt.battleRandom?.()??Math.random())*10);
-        target.hp=Math.min(target.maxHp,target.hp+heal);if(!applyUse())return false;
-        closeFieldPanel(false);fieldNotice([a.name+'は　やくそうを　つかった。',target.name+'の　きずが　かいふくした！']);
-        return true;
+        // Protect a full-HP target in both pockets and bag, as requested.
+        // Original FC consumed the herb even at maximum HP.
+        if(target.hp<=0||target.hp>=target.maxHp){closeFieldPanel(false);fieldNotice(['しかし　こうかが　なかった。']);return true;}
+        const used=[a.name+'は　やくそうを','つかった！'];closeFieldPanel(false);
+        say('fieldNotice',()=>{
+          if(!useFromBag())return;
+          const heal=30+Math.floor((opt.battleRandom?.()??Math.random())*10);
+          target.hp=Math.min(target.maxHp,target.hp+heal);if(!applyUse())return;
+          say('fieldNotice',null,[{lines:[...used,target.name+'の　きずが　かいふくした！'],carry:true,blink:true}]);
+        },[{lines:used,blink:true,confirmClose:true}]);return true;
       }
       if(name==='きえさりそう'&&a&&s.room==='r2'){
         if(!useFromBag())return false;
@@ -3299,6 +3301,7 @@
         if(!committed){
           fieldPanel=origin;fieldNotice(['しかし　なにも　おこらなかった。']);return;
         }
+        sound('dialogue-confirm');
         closeFieldPanel(false);
         fieldNotice([a.name+'は　キメラのつばさを','つかった！'],()=>applyFieldWarp(d,'return',true),null,0,69);
       },draw(canvas,h){
@@ -3709,7 +3712,7 @@
       const mastery=masteryLive();
       const api=dama.create({
         stepBack:opt.stepBack===true,
-        getParty:fieldParty,onChange:emit,onClose:()=>closeFieldPanel(false),hdJobs:(opt.hdJobs===true||mastery)&&!comparisonOnly&&!s.checkpoint,
+        getParty:fieldParty,onChange:emit,onSound:sound,onClose:()=>closeFieldPanel(false),hdJobs:(opt.hdJobs===true||mastery)&&!comparisonOnly&&!s.checkpoint,
         mastery,masteryWins:row=>row?.masteryWins,
         onCommit:({id,job})=>{
           const snap=guild.snapshot(),i=snap.roster.findIndex(r=>r.id===id);
@@ -4166,7 +4169,7 @@
       return false;
     }
     function romariaSlotAt(px,py){
-      return endor?.slotAt(s.room,px,py)||null;
+      return endor?.slotAt(s.room,px,py)||(s.quest.thirdWorldUnlocked?ancient?.peaceSlotAt?.(s.room,px,py):null)||null;
     }
     function openRomariaSlot(){
       const slot=globalThis.DQ3RomariaSlot;
@@ -4215,11 +4218,11 @@
       }
       return false;
     }
-    function tryEndorCounter(x,y){
-      const kind=endor?.counterAt?.(s.room,s.x,s.y,s.dir,x,y);
+    function tryEndorCounter(x,y,kindOverride){
+      const kind=kindOverride??endor?.counterAt?.(s.room,s.x,s.y,s.dir,x,y);
       if(!kind||!counters)return false;
       clearInputs();s.mode='fieldPanel';s.event='endor-'+kind;s.page=0;
-      const flow=counters.create({kind,get:()=>({gold:s.gold,coins:s.casinoCoins}),
+      const flow=counters.create({kind,useNativeOverflow:kindOverride!=='buy',get:()=>({gold:s.gold,coins:s.casinoCoins}),
         set:({gold,coins})=>{s.gold=gold;s.casinoCoins=counters.normalize(coins);},
         receive:receiveCasinoPrize,sound,
         leave:()=>{s.event=null;s.page=-1;clearInputs();closeFieldPanel();}
@@ -4809,6 +4812,21 @@
       }
       say('ancient-forge-intro',options.length?()=>offer(0):null,options.length?guide:[...guide,['　　ちからを　ひめた　ぶぐを','　　もっておいで。」']]);return true;
     }
+    function openPeaceMedalVendor(){
+      const vendor=globalThis.DQ3PeaceMedalVendor;
+      if(!vendor||!medals||comparisonOnly||s.checkpoint||debugSession)return false;
+      const count=()=>fieldParty().reduce((n,a)=>n+(a.items||[]).filter(item=>item===medals.smallName).length,0)+
+        (reserve?.restore(s.reserveBag)||[]).reduce((n,a)=>n+(a.item===medals.smallName?a.count:0),0);
+      const api=vendor.create({getData:()=>s.monsterMedals,getCount:count,onSound:sound,onClose:()=>closeFieldPanel(false),
+        onExchange:key=>{
+          const row=vendor.eligible(s.monsterMedals).find(r=>r.key===key);
+          if(!row||count()<row.price)return false;
+          const next=medals.apply(s.monsterMedals,{seen:{[row.key]:row.name},earned:[{key:row.key,name:row.name}]});
+          if(!Object.hasOwn(next.owned,key)||!itemExchange(medals.smallName,null,Array(row.price-1).fill(medals.smallName)))return false;
+          s.monsterMedals=next;return true;
+        }});
+      fieldPanel={kind:'medalVendor',api};s.mode='fieldPanel';clearInputs();emit();return true;
+    }
     function ancientTalk(x,y){
       const a=ancient;
       if(!a||!s.quest.thirdWorldUnlocked)return false;
@@ -4817,7 +4835,23 @@
       const service=a.services?.find(n=>n.room===s.room&&here(n.at));
       if(service){
         face(service.id);
+        if(service.kind==='medalVendor'){
+          say('ancient-peace-medal',yes=>{if(yes)openPeaceMedalVendor();},[
+            ['＊「ちいさなメダルと　まものの','　　メダルを　こうかんしてあげよう。','　　めずらしい　まものは　たかいぞ。'],
+            ['　　であったことのある　まものの','　　メダルだけ　こうかんできるぞ。'],
+            {lines:['　　こうかんしていくかね？'],choice:true}
+          ]);return true;
+        }
         if(service.kind==='forge')return ancientForge();
+        if(service.kind==='peaceInn'){inn(service.price);return true;}
+        if(service.kind==='peaceCoins')return tryEndorCounter(x,y,'buy');
+        if(service.kind==='peaceRecord'){
+          say(service.id,yes=>{
+            if(!yes)return;if(!guild)setGuild();
+            const ok=writeSave(guild.snapshot(),a.saveOrigin(s.room));
+            say(service.id+'-result',ok?savedContinue:null,ok?[['たびの　きおくを','　　この　しょに　きざんだぞ。']]:[['きろくが　できなかった。']]);
+          },[...service.lines,{lines:['ぼうけんを　きろくする？'],choice:true}]);return true;
+        }
         if(service.kind==='item'||service.kind==='weapon'){
           return openNativeShop({id:service.id,kind:service.kind,stock:service.items.map(([item,price])=>({item,price}))});
         }
@@ -4862,13 +4896,19 @@
         ]);return true;
       }
       if(s.room===a.shrine&&here(a.oracle)){
-        face('ancient-oracle');say('ancient-oracle',restoreHiddenSpring,[
-          ['＊「むかし　このちに','　　いのちのおおきな　きが','　　めぶいたと　いわれている。'],
-          ['　　いのちが　みちる　ところ','　　わざわいも　また　そだつ。'],
-          ['　　やがて　この　そらさえも','　　やみが　おおう　ときが','　　くるかもしれぬ……。'],
-          ['　　たいじゅと　ゆきのほこら、','　　そして　ほのおのほこらに','　　３つの　ひかりが　ねむる。'],
-          ['　　ひかりを　ひとつにすれば','　　このほこらの　とびらが','　　ひらかれるであろう。']
-        ]);return true;
+        face('ancient-oracle');
+        const lines=s.quest.nizelphaBest?[
+          ['＊「そなたらの　おかげで','　　いのちの　ひかりは','　　ふたたび　このちに　みちた。']
+        ]:trials?.ready(s.quest)?[
+          ['＊「ああ　みっつの　ひかりが','　　ひとつに　なったか。'],
+          ['　　みぎおくの　かいだんへ。','　　そなたらを　まっている','　　ものが　おるぞ。']
+        ]:[
+          ['＊「このちの　いのちは','　　おおきな　きから','　　めぶいたと　いわれる。'],
+          ['　　じゃが　ひかりの　そばに','　　やみも　そだつのじゃ。'],
+          ['　　たいじゅ　ゆき　ほのお。','　　それぞれの　おくに','　　ひかりが　ねむる。'],
+          ['　　みっつの　ひかりが','　　ひとつに　なるまで','　　みぎおくの　みちは　ひらかぬ。']
+        ];
+        say('ancient-oracle',restoreHiddenSpring,lines);return true;
       }
       const trial=trials?.find(s.room);
       if(trial&&s.room===trial.level2&&here(trial.guardian)){
@@ -5423,7 +5463,7 @@
       }
       if(btn==='a'&&toggleFlight())return;
       if(airborne())return;
-      if(btn==='a'){if(endor?.rooms[s.room]&&openRomariaSlot())return;if(!s.quest.crownKing&&tryDoorShortcut())return;menu=0;s.mode='menu';sound('confirm');emit();}
+      if(btn==='a'){if((endor?.rooms[s.room]||s.room===ancient?.peaceMarket)&&openRomariaSlot())return;if(!s.quest.crownKing&&tryDoorShortcut())return;menu=0;s.mode='menu';sound('confirm');emit();}
       else if(D[btn])requestStep(btn);
     }
     function startCredits(){
@@ -5594,7 +5634,7 @@
       }
       if(dlg) {
         dlg.age++;
-        const queuedCue=dlg.pages[s.page];if(queuedCue?.cueAt===dlg.age&&queuedCue.cue)sound(queuedCue.cue);
+        const queuedCue=dlg.pages[s.page];if(queuedCue?.cueAt===dlg.age&&queuedCue.cue){const pageDialog=dlg,pending=sound(queuedCue.cue);if(queuedCue.waitAudio&&pending?.then){pageDialog.audioPending=true;Promise.resolve(pending).then(()=>pageDialog.audioPending=false,()=>pageDialog.audioPending=false);}}
         if(!innWallet&&s.event==='innOffer'&&dlg.pages[s.page]?.choice&&(mainReveal?.remainingFrames?.()??(readyDialogue()?0:Infinity))<=4){innWallet=true;emit();}
         revealWithSpeech(mainReveal,s.event!=='story'&&introVisual().text&&((s.quest.f60b7||0)&32)===0,dlg.voiceCarry,dlg.pages[s.page]?.rows);
         if(s.event==='assaram:reveal'&&dlg.age===16){assaram.stage='shown';assaram.father={x:7,y:3,dir:'right'};s.x=8;s.y=3;s.dir='left';fieldPartyVisual?.reset?.(s,displayParty());emit();}
@@ -5822,6 +5862,7 @@
       }
     }
     function drawMenus(){
+      if(fieldPanel?.kind==='medalVendor'){fieldPanel.api.draw(c,fieldPaint());return;}
       if(['arena','romaria-slot','endor-poker','endor-counter','kazave-seeds','pachisi','shinryu-wishes','cycle-hints'].includes(fieldPanel?.kind)){fieldPanel.api.draw();return;}
       if(['settings','bookshop'].includes(fieldPanel?.kind)){fieldPanel.api.draw(fieldPaint());return;}
       if(s.mode!=='menu'&&!fieldPanel&&!s.event?.startsWith('isisPrayer:')&&!crownCommandNotice())return;
@@ -5907,6 +5948,17 @@
           const atlas=paletteBitmap(nativeData()?.image,true).usable?.image;
           if(atlas)for(const [x,y,raw] of changes)if(globalThis.DQ3Interiors?.shouldDraw(roofView(),x,y)!==false)c.drawImage(atlas,0,(raw&31)*16,16,16,x*16-camx,y*16-camy,16,16);
          }
+        }
+        if(s.room===ancient?.peaceMarket){
+          // The market is below ground. Do not show the town atlas forest
+          // filler outside the enclosing masonry, including view margins.
+          c.fillStyle='#000';
+          const left=Math.floor(camx/16),top=Math.floor(camy/16);
+          for(let y=top;y<=top+15;y++)for(let x=left;x<=left+16;x++){
+            if(x<2||x>28||y<2||y>17)c.fillRect(x*16-camx,y*16-camy,16,16);
+          }
+          const cabinet=globalThis.DQ3RomariaSlot?.cabinet;
+          if(cabinet)for(let x=11;x<=15;x++)cabinet(c,x*16-camx,5*16-camy);
         }
         if(endor?.stairAt(s.room)){
           const [ex,ey]=endor.stairAt(s.room);

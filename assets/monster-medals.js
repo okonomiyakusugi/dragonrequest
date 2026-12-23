@@ -2,7 +2,7 @@
 (function(g){
 'use strict';
 const bossNames=['カンダタ','やまたのおろち','ボストロール','バラモス','キングヒドラ','バラモスブロス','バラモスゾンビ','ゾーマ','しんりゅう','グランドラゴーン','ダークドレアム','しんゾーマ','ニズゼルファ'];
-const key=name=>typeof name==='string'?name.normalize('NFC').replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60)).replace(/[\s　・]/g,''):'';
+const key=name=>typeof name==='string'?name.normalize('NFKC').replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60)).replace(/[\s　・]/g,''):'';
 const bossKeys=new Set(bossNames.map(key));
 const prizes=Object.freeze([
  [2,'とげのむち'],[3,'かわのドレス'],[5,'ガーターベルト'],[8,'やいばのブーメラン'],[12,'シルバートレイ'],[15,'いのりのゆびわ'],
