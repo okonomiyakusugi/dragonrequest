@@ -82,7 +82,9 @@ function create(cfg={}){
  function signal(){cfg.onChange?.(view(),snapshot());return view();}
  function close(){state={...stateBase('closed'),window:null};return signal();}
  function say(id,after,name='',context=null){
-   state={...stateBase('dialogue',id,name),pages:fmt(id,name),page:0,after,context,window:WINDOWS.dialogue};return signal();
+   const pages=fmt(id,name);
+   if(id===607&&context==='allstar-secret-6')pages.push(['ターニア「おにいちゃん。','　　わたしも　みんなの','　　やくに　たてるといいな。']);
+   state={...stateBase('dialogue',id,name),pages,page:0,after,context,window:WINDOWS.dialogue};return signal();
  }
  function choices(mode,id,items,layout,onA,onB,context=null,name='',first=0){
    state={...stateBase(mode,id,name),choices:items,cursor:items.length?first:-1,onA,onB,context,window:mode==='leave'?{...WINDOWS[layout],h:16+16*items.length}:WINDOWS[layout]};return signal();

@@ -113,6 +113,7 @@
    if(room==='r239'&&x===15&&y===18&&globalThis.DQ3ThirdWorld?.released(q))return 0x13;
    if(globalThis.DQ3IceCave?.atShrine({room,x,y,rotoTitle:true,quest:q}))return 0x07;
    if(x<0||y<0||x>=m.w||y>=m.h)return m.outside;
+   const zenithTile=globalThis.DQ3WorldTree?.zenithTile(room,x,y,q);if(zenithTile!=null)return zenithTile;
    if(hidden?.isRoom(room)&&hidden.opened({room,x,y,quest:q})&&hidden.chest({room,x,y})&&
       [0x0f,0x12,0x1c].includes(getGrid(m)[y*m.w+x]&31))return 0x1f;
    const changed=[...(globalThis.DQ3RiftRealms?.edits(room,q)||[]),...(globalThis.DQ3FirstKandata?.edits(room,q)||[]),...(globalThis.DQ3Treasure?.edits(room,q)||[]),...(globalThis.DQ3GoldenClawRoute?.edits(room,q)||[]),...(globalThis.DQ3SamanaoQuest?.edits(room,q)||[]),...(globalThis.DQ3PurpleOrb?.edits(room,q)||[]),...(globalThis.DQ3GreenSilver?.edits(room,q)||[]),...(globalThis.DQ3Endgame?.edits?.(room,q)||[]),...(globalThis.DQ3LowerRoute?.edits(room,q)||[]),...(globalThis.DQ3Quest?.edits(room,q)||[]),...(globalThis.DQ3OrbQuest?.edits(room,q)||[]),...(globalThis.DQ3LastKey?.edits(room,q)||[]),...(globalThis.DQ3FieldKeys?.edits(room,q)||[])].find(p=>p[0]===x&&p[1]===y);

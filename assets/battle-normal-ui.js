@@ -227,7 +227,7 @@ function create(cfg={}){
  const dropCopy=drop=>[
   [drop.multiple?'まものたちは':drop.monsterName+'は','たからばこを　もっていた！'],
   [(p.find(a=>a.hp>0)?.name||p[0]?.name||'')+'は　たからばこを','あけた！'],
-  ['なんと　'+drop.item+'を','みつけた！', ...(drop.location==='bag'?['ふくろに　いれた。']:drop.location==='full'?['もちきれなかった。']:[])]
+  ['なんと　'+drop.item+'を','みつけた！', ...(drop.location==='bag'?['ふくろに　いれた。']:drop.location==='full'?['もちきれなかった。']:drop.location==='pending'?['あとで　うけとることにした。']:[])]
  ];
  const rewardCopy=(ledger)=>{const living=ledger.rows.filter(v=>v.alive);if(ledger.perMember>=100000)return [(living.length>1?'それぞれ':(living[0]?.name||ledger.rows[0]?.name||'')+'は')+'　'+japaneseDigits(ledger.perMember)+'ポイントの','けいけんちを　かくとく！',...(ledger.drop&&phase!=='result'?[]:[japaneseDigits(ledger.gainGold)+'ゴールドを　てにいれた！'])];return [living.length>1?'それぞれ':(living[0]?.name||ledger.rows[0]?.name||'')+'は',
   japaneseDigits(ledger.perMember)+'ポイントの　けいけんちをかくとく！',...(ledger.drop&&phase!=='result'?[]:[japaneseDigits(ledger.gainGold)+'ゴールドを　てにいれた！'])];};

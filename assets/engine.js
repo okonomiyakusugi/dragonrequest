@@ -521,7 +521,7 @@
       const career=!comparisonOnly&&!s.checkpoint?s.heroCareer:null;
       const calc=globalThis.DQ3FieldInventory?.equipmentBonuses,heroJob=debugActor('hero')?.job||career?.job||'hero';
       if(calc){
-        const e=calc(equipment,heroJob);status.agi=Math.min(growthLimit(1),status.agi+(e.agility??0));status.int=Math.min(growthLimit(3),status.int+(e.intelligence??0));status.vit=Math.min(growthLimit(2),status.vit+(e.vitality??0));status.luck=equipment.includes('ふこうのかぶと')?0:Math.min(growthLimit(4),status.luck+(e.luck??0));status.attack=Math.max(0,c[0]+e.attack+(s.checkpoint&&!s.checkpointKit?32:0));status.defense=Math.floor(status.agi/2)+e.defense+(s.checkpoint&&!s.checkpointKit?34:0);
+        const e=calc(equipment,heroJob,'hero');status.agi=Math.min(growthLimit(1),status.agi+(e.agility??0));status.int=Math.min(growthLimit(3),status.int+(e.intelligence??0));status.vit=Math.min(growthLimit(2),status.vit+(e.vitality??0));status.luck=equipment.includes('ふこうのかぶと')?0:Math.min(growthLimit(4),status.luck+(e.luck??0));status.attack=Math.max(0,c[0]+e.attack+(s.checkpoint&&!s.checkpointKit?32:0));status.defense=Math.floor(status.agi/2)+e.defense+(s.checkpoint&&!s.checkpointKit?34:0);
       }else{status.attack=c[0]+12+(s.checkpoint&&!s.checkpointKit?32:0);status.defense=11+Math.floor((c[1]-6)/2)+(s.checkpoint&&!s.checkpointKit?34:0);}
       if(s.checkpointId==='zoma'&&!debugActor('hero')){if(!s.checkpointKit){status.attack=258;status.defense=190;}status.agi=180;status.maxHp=Math.max(s.hp,720);status.maxMp=Math.max(s.mp,144);}
       if(expandedGrowth())for(const k of ['str','agi','vit','int','luck','hp','mp','maxHp','maxMp','attack','defense'])status[k]=capFieldStat(k,status[k]);
@@ -537,7 +537,7 @@
         const a=v.roster.find(x=>x.id===id), stats={...a.stats};
         if(Number.isFinite(stats.agi))stats.agi=bangleAgi(stats.agi,a);
         if(calc&&(!s.checkpoint||s.checkpointKit)){
-          const native=calc(a.equipment||[],a.job);stats.agi=Math.min(growthLimit(1),(stats.agi||0)+(native.agility??0));stats.int=Math.min(growthLimit(3),(stats.int||0)+(native.intelligence??0));stats.vit=Math.min(growthLimit(2),(stats.vit||0)+(native.vitality??0));stats.luck=(a.equipment||[]).includes('ふこうのかぶと')?0:Math.min(growthLimit(4),(stats.luck||0)+(native.luck??0));stats.attack=Math.max(0,(stats.str??stats.attack??0)+native.attack);
+          const native=calc(a.equipment||[],a.job,a.id);stats.agi=Math.min(growthLimit(1),(stats.agi||0)+(native.agility??0));stats.int=Math.min(growthLimit(3),(stats.int||0)+(native.intelligence??0));stats.vit=Math.min(growthLimit(2),(stats.vit||0)+(native.vitality??0));stats.luck=(a.equipment||[]).includes('ふこうのかぶと')?0:Math.min(growthLimit(4),(stats.luck||0)+(native.luck??0));stats.attack=Math.max(0,(stats.str??stats.attack??0)+native.attack);
           stats.defense=Math.floor((stats.agi||0)/2)+native.defense;
         }
         if(expandedGrowth())for(const k of ['str','agi','vit','int','luck','hp','mp','maxHp','maxMp','attack','defense'])if(Number.isFinite(stats[k]))stats[k]=capFieldStat(k,stats[k]);
@@ -1125,7 +1125,7 @@
       // legal physical-stat range. Preserve pre-cap equipment attack separately
       // so swapping a weapon while capped can recompute the real base.
       const perkStat=(a,key,n)=>{const v=jobMastery?.stat(a,key,n)??n;return key==='attack'||key==='defense'?Math.min(1999,Math.max(0,v)):v;};
-      const rawWeaponAttack=a=>{const raw=(a.str??a.stats?.str??0)+(globalThis.DQ3FieldInventory?.equipmentBonuses(a.equipment||[],a.job)?.attack??0);return Math.max(a.attack??a.stats?.attack??0,raw);};
+      const rawWeaponAttack=a=>{const raw=(a.str??a.stats?.str??0)+(globalThis.DQ3FieldInventory?.equipmentBonuses(a.equipment||[],a.job,a.id)?.attack??0);return Math.max(a.attack??a.stats?.attack??0,raw);};
       const formation=currentParty.map(a=>({id:a.id,name:a.name,hp:a.hp,maxHp:Math.max(a.hp,a.maxHp||1),mp:a.mp||0,
         side:'party',thirdWorldUnlocked:expandedGrowth(),job:a.job,sex:a.sex,level:a.level,spells:a.spells,protectedCount:s.fieldRescue?.length??0,masteryWins:a.masteryWins,retainedSkills:a.retainedSkills,debugSkills:debugActor(a.id)?.skills,items:a.items?.slice()||[],equippedSlots:(a.equippedSlots??globalThis.DQ3FieldInventory?.canonicalBag(a)?.equippedSlots)?.slice(),condition:a.condition??a.status??null,maxMp:a.maxMp,attack:perkStat(a,'attack',a.attack??a.stats?.attack??5),defense:perkStat(a,'defense',a.defense??a.stats?.defense??5),agility:perkStat(a,'agility',a.agi??a.stats?.agi??4),...(expandedGrowth()?{battleRawWeaponAttack:rawWeaponAttack(a),battleAttackPerk:jobMastery?.perk(a,'attack')??0}:{}),native07c:a.int??a.stats?.int??0,nativeLuck:perkStat(a,'luck',a.luck??a.stats?.luck??0),weaponScope:a.equipment?.map(name=>globalThis.DQ3FieldInventory?.weaponScope(name)).find(Boolean)}));
       if(!formation.some(p=>p.hp)){if(story)doQuest('battleFinish',{battleId:story,outcome:'defeated'});return false;}
@@ -1155,10 +1155,12 @@
       const usesNativePhysical=ancient?.isRoom(s.room)&&expandedGrowth()||encounter?.nativeDungeon===true||
         !!mid&&encounter?.enemyArt===mid||!!nativeEncounterRules&&encounter?.enemyArt===nativeEncounterRules;
       let growthPlan=null;
+      const tree=globalThis.DQ3WorldTree;
+      const guardianBattle=encounter?.id===tree?.guardianKey&&!story&&!comparisonOnly&&!debugSession&&!s.checkpoint;
       const planDrop=(party,drop)=>{
         if(!drop||drop.item===worldTreeLeaf&&hasWorldTreeLeaf(party))return null;
         const receiver=party.find(a=>a.items?.length<8);
-        const location=receiver?'pocket':addonBag&&reserve?.receive(s.reserveBag,drop.item,{allowImportant:drop.item==='ちいさなメダル'}).ok?'bag':'exchange';
+        const location=receiver?'pocket':addonBag&&reserve?.receive(s.reserveBag,drop.item,{allowImportant:drop.item==='ちいさなメダル'}).ok?'bag':guardianBattle?'pending':'exchange';
         return {...drop,location,receiver:receiver?.id??null};
       };
       function rewardPlan(party,reward,groups){
@@ -1211,7 +1213,7 @@
          }
          const medalPlan=medals&&!debugSession&&!comparisonOnly&&!s.checkpoint?
            medals.plan(s.monsterMedals,groups||encounter?.groups,story,opt.medalRandom??Math.random):null;
-         growthPlan={records,medalPlan,ledger:{gold:Math.min(9999999,s.gold+reward.gold),perMember,gainGold:reward.gold,rows,growth,drop:planDrop(party,reward.drop??(!story&&expandedGrowth()&&ancient?.isRoom(s.room)&&!debugSession&&!comparisonOnly&&!s.checkpoint&&(opt.forgeDropRandom??Math.random)()<.30?{item:ancient.shard,monsterName:encounter.groups[0]?.name||'まもの',multiple:encounter.groups.length>1}:null)),medals:medalPlan?.earned||[]}};
+         growthPlan={records,medalPlan,ledger:{gold:Math.min(9999999,s.gold+reward.gold),perMember,gainGold:reward.gold,rows,growth,drop:planDrop(party,(guardianBattle&&!tree.guardianWon(s.quest)?{item:tree.sword,monsterName:tree.guardianName,multiple:false}:null)??reward.drop??(!story&&expandedGrowth()&&ancient?.isRoom(s.room)&&!debugSession&&!comparisonOnly&&!s.checkpoint&&(opt.forgeDropRandom??Math.random)()<.30?{item:ancient.shard,monsterName:encounter.groups[0]?.name||'まもの',multiple:encounter.groups.length>1}:null)),medals:medalPlan?.earned||[]}};
          return growthPlan.ledger;
       }
       // Debug battles get a disposable wallet; ordinary battles spend only the carried gold.
@@ -1222,7 +1224,7 @@
         return true;
       }};
       const rules={...(usesNativePhysical?globalThis.DQ3_NATIVE_RULES?.create()||{}:{}),...(spells?{spells}:{}),...(useHerbs?{items:globalThis.DQ3BattleItems}:{}),...observedHunterFly?.rules,...observedNajimi?.rules,...observedForest,...observedAnt,...mage,
-        ...(observedHunterFly&&observedAnt?{enemyAction:q=>observedAnt.enemyAction(q)??observedHunterFly.rules.enemyAction(q)}:{}),...zomaMimic?.rules,...observedVampire,...observedHoimiSlime,...(story===abyss?.fightId?abyss.rules:{}),...(trials?.rulesFor(story)||{}),...(story===nizelpha?.id?nizelpha.rules:{}),...(story===rift?.finalFight||rift?.findFight(story)||encounter?.id?.startsWith('rift-encounter-')?rift.rules:{}),...((story===ice?.fightId||story===ice?.trialFightId||story===ice?.dreamFightId||encounter?.id?.startsWith('ice-'))?ice.rules:story===tower?.fightId||encounter?.id?.startsWith('tower-')?tower.rules:{}),...(story?opt.storyBattleRules:{})};
+        ...(observedHunterFly&&observedAnt?{enemyAction:q=>observedAnt.enemyAction(q)??observedHunterFly.rules.enemyAction(q)}:{}),...zomaMimic?.rules,...observedVampire,...observedHoimiSlime,...(story===abyss?.fightId?abyss.rules:{}),...(trials?.rulesFor(story)||{}),...(story===nizelpha?.id?nizelpha.rules:{}),...(story===rift?.finalFight||rift?.findFight(story)||encounter?.id?.startsWith('rift-encounter-')?rift.rules:{}),...((story===ice?.fightId||story===ice?.trialFightId||story===ice?.dreamFightId||encounter?.id?.startsWith('ice-'))?ice.rules:story===tower?.fightId||encounter?.id?.startsWith('tower-')?tower.rules:{}),...(story?opt.storyBattleRules:{}),...(guardianBattle?tree.guardianRules:{})};
       battle=controller.create({
         treasury,id:story,encounter,party:formation,cycleBoss:story&&!comparisonOnly&&!debugSession&&!s.checkpoint?globalThis.DQ3CycleBosses?.assess(story,formation,s.allstarCycle):null,onSound:sound,allowDebugSkills:!!debugSession,fighterSkills:!!debugSession||masteryLive()&&!zomaMimic,hdJobs:!!debugSession||opt.hdJobs===true&&!comparisonOnly&&!s.checkpoint&&!zomaMimic,skillsEnabled:opt.skillsEnabled===true&&!comparisonOnly&&!s.checkpoint&&!zomaMimic,nativeVictoryAudio:!story||!comparisonOnly,nativeAllFled:!story,nativeDrops:!story&&!debugSession&&!zomaMimic&&!comparisonOnly&&!s.checkpoint,dropRng:opt.dropRandom,smallMedalDrops:!story&&!debugSession&&!comparisonOnly&&!s.checkpoint,smallMedalRng:opt.smallMedalRandom,nativeDefeatAudio:!story&&!comparisonOnly&&!s.checkpoint,rng:opt.battleRandom,
         nativeEnemyAI:!story&&(!!debugSession||!comparisonOnly&&!s.checkpoint),nativeEnemyPrepare:!!story&&[abyss?.fightId,tower?.fightId,ice?.fightId,ice?.trialFightId,ice?.dreamFightId].includes(story),
@@ -1230,7 +1232,7 @@
           formation.length===1&&formation[0].id==='hero'&&formation[0].level===1,
         ...(!story||!comparisonOnly&&!s.checkpoint?{rewardLedger:rewardPlan}:{}),enemyArt:encounter?.enemyArt,dangerRed:()=>addonDanger,reducedMotion,
         rules:globalThis.DQ3TimeGuard?.wrap(ordinaryMage?globalThis.DQ3OrdinaryMage.wrap(rules):rules)??(ordinaryMage?globalThis.DQ3OrdinaryMage.wrap(rules):rules),
-        canEscape:!story&&!fieldAfter,allowBattleReturn:!story&&s.room==='surface'&&!s.aboard,onFinish:r=>{
+        canEscape:!story&&(!fieldAfter||guardianBattle),allowBattleReturn:!story&&s.room==='surface'&&!s.aboard,onFinish:r=>{
           if(r.outcome==='victory'){
             rewardPlan(r.party,r.reward,battle?.state?.().groups);
             if(growthPlan?.medalPlan)s.monsterMedals=medals.apply(s.monsterMedals,growthPlan.medalPlan);
@@ -1279,7 +1281,13 @@
           if(r.outcome==='victory'&&growthPlan?.ledger.drop){
             const drop=growthPlan.ledger.drop,rows=fieldParty();
             const receiver=rows.find(a=>a.id===drop.receiver&&a.items.length<8);
-            if(drop.location==='pocket'&&receiver){receiver.items.push(drop.item);applyFieldParty(rows);}
+            if(guardianBattle){
+              s.quest.zenithGuardianWon=true;
+              let committed=false;
+              if(drop.location==='pocket'&&receiver){receiver.items.push(drop.item);committed=applyFieldParty(rows);}
+              else if(drop.location==='bag'&&addonBag&&reserve){const saved=reserve.receive(s.reserveBag,drop.item);if(saved.ok){s.reserveBag=saved.bag;committed=true;}}
+              if(committed)s.quest.zenithTreeClaims=[...new Set([...tree.zenithClaims(s.quest),'sword'])];
+            }else if(drop.location==='pocket'&&receiver){receiver.items.push(drop.item);applyFieldParty(rows);}
             else if(drop.location==='bag'&&addonBag&&reserve){
               const saved=reserve.receive(s.reserveBag,drop.item,{allowImportant:drop.item==='ちいさなメダル'});if(saved.ok)s.reserveBag=saved.bag;
             }
@@ -1417,10 +1425,13 @@
     }
     function claimRiftGear(series=null){
       const pages=[];
+      let dreamRelics=false;
       for(const r of rift.pendingRewards(s.quest).filter(r=>series===null||r.n===series)){
         if(awardPachisi(r.item)!==true){pages.push(['もちものが　いっぱいだ。','ほうびは　ほこらで　うけとれる。']);break;}
         rift.claimReward(s.quest,r);pages.push({lines:[r.item+'を','てにいれた！'],cue:'chest-open',blink:true});
+        if(r.n===6&&['ラミアスのつるぎ','オルゴーのよろい','スフィーダのたて','セバスのかぶと'].includes(r.item))dreamRelics=true;
       }
+      if(dreamRelics)pages.push(['ふしぎな　こえが　きこえた……。'],['ゆめと　うつつを　つなぐ','でんせつの　そうび。','レックに　たくしてみよ。']);
       return pages;
     }
     function riftTalk(x,y){
@@ -1728,6 +1739,17 @@
       const raw=nativeTile(x,y),p=raw===null?null:nativeData()?.properties?.[raw&31];
       return p===5?2:p===6?15:0;
     }
+    function orgoWalkStep(){
+      if(s.aboard||airborne())return false;
+      const party=fieldParty(),medal=globalThis.DQ3MedalCombat;
+      const eligible=a=>a.hp>0&&medal?.has(a,'オルゴーのよろい');
+      if(!party.some(eligible)){delete s.quest.orgoWalkCounter;return false;}
+      const prior=Number.isInteger(s.quest.orgoWalkCounter)&&s.quest.orgoWalkCounter>=0&&s.quest.orgoWalkCounter<8?s.quest.orgoWalkCounter:0;
+      s.quest.orgoWalkCounter=(prior+1)%8;
+      if(s.quest.orgoWalkCounter)return false;
+      let changed=false;for(const a of party)if(eligible(a)&&a.hp<a.maxHp){a.hp++;changed=true;}
+      return changed?applyFieldParty(party):false;
+    }
     function lakeSpringStep(){
       // The crossing in B2 has five recovery tiles on display plane $E0.
       // Rev0A restores MP even for fallen members, but does not revive
@@ -1781,6 +1803,7 @@
           ['ひかりの　むこうから','ふしぎな　こえが　きこえた。'],
           ['＊「ようこそ。ここは　せかいが','　　まだ　わかかったころの','　　ロトゼタシア。'],
           ['　　わたしは　いのちのたいじゅ。','　　いのちの　ひかりが　やみに','　　うばわれつつあるのです。'],
+          ['　　ときの　きずから　あふれた','　　やみが　このちにも','　　しのびこんだのです。'],
           ['　　このちには　いままでにない','　　ちからが　みちています。'],
           ['　　たいじゅの　ちからが','　　そなたたちを　みちびくでしょう。']
         ]):null);
@@ -1817,6 +1840,7 @@
         const berth=s.quest.ghostReturn;if(berth){s.aboard=false;setScene('surface',berth.at,berth.dir);s.goal='ゆうれいせんを　おりた';emit();return;}
       }
       if(boatMove(prev))return;
+      orgoWalkStep();
       }
       if(fieldHazard())return;
       if(lakeSpringStep())return;
@@ -2012,11 +2036,19 @@
       if(s.room==='king')return [mk(s.event==='king'?'g_07622_kingA:24':'king',9,4),mk(s.event==='king'?'g_07622_kingA:12':'courtier',11,5)];
       return (room().npcs||[]).filter(n=>!n.flag||s.flags[n.flag]);
     }
+    function ortegaFamilyStatus(){
+      const snap=guild?.snapshot();
+      if(!snap?.roster.some(a=>a.id==='allstar-secret-3'))return s.quest.ortegaRevived?'home':null;
+      return snap.party.includes('allstar-secret-3')?'party':'reserve';
+    }
     function npcs(){
       const known=((chapterCut?.actor==='kandata'&&chapterCut.scene.room===s.room)?[]:residents?.view(residentVisible)||[]).map(n=>(n.id==='ancient-final-oracle'&&s.quest.nizelphaBest||rift?.findFight(n.id)&&rift.won(s.quest,rift.findFight(n.id))||n.id==='finis'&&s.quest.finisWish)?{...n,sprite:'r9actor4',key:'r9actor4'}:n);
       const fixed=[...legacyNpcs(),...assaramActors()];
+      const wt=globalThis.DQ3WorldTree;
+      if(!comparisonOnly&&!s.checkpoint&&wt?.guardianAt(s.room,wt.zenithGuardianSite.x,wt.zenithGuardianSite.y,s.quest)&&wt.guardianVisible(s.quest))
+        fixed.push({id:wt.guardianKey,sprite:'zenith-guardian-field',x:wt.zenithGuardianSite.x,y:wt.zenithGuardianSite.y,dir:'down',solid:true});
       if(s.room==='castle'&&s.allstarCycle>1)fixed.push({id:'cycle-sage',sprite:'r141actor4',x:23,y:18,dir:'down',solid:true,phase:(frame>>4)&1});
-      if(s.room==='upstairs'&&s.quest.ortegaRevived)fixed.push({id:'ortega-home',sprite:'r72actor6',x:2,y:4,dir:'down'});
+      if(s.room==='upstairs'&&ortegaFamilyStatus()==='home')fixed.push({id:'ortega-home',sprite:'r72actor6',x:2,y:4,dir:'down'});
       if(s.room==='upstairs'&&(s.quest.abyssSplitHero||abyssEpilogueScene==='home')){
         fixed.push({id:'abyss-upper-hero',sprite:gfx.heroTravel?'heroTravel':'hero',
           x:abyssEpilogueScene==='home'?4:5,y:abyssEpilogueScene==='home'?4:2,
@@ -2220,8 +2252,20 @@
     const books=()=>comparisonOnly?[]:bookStore.list().map(({slot,state,data})=>({slot,status:state,state,
       ...(state==='ready'?{name:data.party.hero?.name||'ああああ',rank:bookRank(data),nextCycle:quest?.restore(data.quest)?.finisWish===true}:{})}));
 
+    // Condition-neutral registration API for the hidden series companions.
+    // No call from an existing event: their discovery conditions remain undecided.
+    function unlockSecretGuest(series){
+      const all=globalThis.DQ3Allstars;
+      if(!all||debugSession||comparisonOnly||s.checkpoint)return false;
+      const next=all.unlockSecret(s.allstarSecretUnlocked,series);
+      if(next===all.secretMask(s.allstarSecretUnlocked))return false;
+      s.allstarSecretUnlocked=next;
+      if(!guild)setGuild();
+      setGuild(guild.snapshot());
+      return true;
+    }
     function setGuild(snapshot){
-      if(snapshot?.roster&&s.allstarUnlocked)snapshot={...snapshot,roster:globalThis.DQ3Allstars.merge(snapshot.roster,s.allstarUnlocked)};
+      if(snapshot?.roster&&(s.allstarUnlocked||s.allstarSecretUnlocked))snapshot={...snapshot,roster:globalThis.DQ3Allstars.merge(snapshot.roster,s.allstarUnlocked,s.allstarSecretUnlocked)};
       guild=globalThis.DQ3Party.create({
         stepBack:opt.stepBack===true,
         ...(snapshot||{}),
@@ -2252,7 +2296,7 @@
           if(target.state!=='ready'&&target.state!=='empty')return false;
           expectedBookRaw=target.raw??null;
         }
-        const data={version:1,origin,revivalOrigin:validRevivalOrigin(s.revivalOrigin)?s.revivalOrigin:'king',...(s.allstarCycle>1?{allstarCycle:globalThis.DQ3Allstars.cycle(s.allstarCycle)}:{}),...(s.allstarUnlocked?{allstarUnlocked:globalThis.DQ3Allstars.mask(s.allstarUnlocked)}:{}),...(Object.keys(s.growthBooks||{}).length?{growthBooks:s.growthBooks}:{}),pachisiClaims:globalThis.DQ3Pachisi?.claims(s.pachisiClaims),monsterMedals:medals?.restore(s.monsterMedals),casinoCoins:counters?.normalize(s.casinoCoins)??0,discoveredJobs:[...discoveredJobs],...(s.heroCareer?{heroCareer:s.heroCareer}:{}),...(Object.keys(masteryRecord).length?{masteryRecord}:{}),...(s.fieldRescue?.length?{fieldRescue:globalThis.DQ3FieldRescue.restore(s.fieldRescue)}:{}),...(s.sneakSteps>0?{sneakSteps:boundedSneak(s.sneakSteps)}:{}),...(s.rotoTitle?{rotoTitle:true}:{}),quest:s.quest,party:snapshot,reserveBag:reserve?.restore(s.reserveBag)||[],vault:globalThis.DQ3FieldVault?.normalize(s.vault),vaultMerchantMigrated:s.vaultMerchantMigrated===true,vaultPending:s.vaultPending?.slice(),hero:{
+        const data={version:1,origin,revivalOrigin:validRevivalOrigin(s.revivalOrigin)?s.revivalOrigin:'king',...(s.allstarCycle>1?{allstarCycle:globalThis.DQ3Allstars.cycle(s.allstarCycle)}:{}),...(s.allstarUnlocked?{allstarUnlocked:globalThis.DQ3Allstars.mask(s.allstarUnlocked)}:{}),...(s.allstarSecretUnlocked?{allstarSecretUnlocked:globalThis.DQ3Allstars.secretMask(s.allstarSecretUnlocked)}:{}),...(Object.keys(s.growthBooks||{}).length?{growthBooks:s.growthBooks}:{}),pachisiClaims:globalThis.DQ3Pachisi?.claims(s.pachisiClaims),monsterMedals:medals?.restore(s.monsterMedals),casinoCoins:counters?.normalize(s.casinoCoins)??0,discoveredJobs:[...discoveredJobs],...(s.heroCareer?{heroCareer:s.heroCareer}:{}),...(Object.keys(masteryRecord).length?{masteryRecord}:{}),...(s.fieldRescue?.length?{fieldRescue:globalThis.DQ3FieldRescue.restore(s.fieldRescue)}:{}),...(s.sneakSteps>0?{sneakSteps:boundedSneak(s.sneakSteps)}:{}),...(s.rotoTitle?{rotoTitle:true}:{}),quest:s.quest,party:snapshot,reserveBag:reserve?.restore(s.reserveBag)||[],vault:globalThis.DQ3FieldVault?.normalize(s.vault),vaultMerchantMigrated:s.vaultMerchantMigrated===true,vaultPending:s.vaultPending?.slice(),hero:{
           gold:s.gold,hp:s.hp,mp:s.mp,experience:s.experience,items:[...s.items],equipment:[...s.equipment],equippedSlots:s.equippedSlots,condition:s.condition,seedMods:globalThis.DQ3FieldStatItems?.restore(s.heroSeedMods),growthStats:validGrowthStats(s.heroGrowthStats)?s.heroGrowthStats.slice():undefined,visited:s.visited?.slice(),crowTrace:s.flags.crowTrace===true
         }};
         if(!bookStore.write(slot,data,expectedBookRaw))return false;
@@ -2369,7 +2413,7 @@
         if(src.state!=='ready'||quest?.restore(src.data.quest)?.finisWish!==true)return false;
         const all=globalThis.DQ3Allstars,unlocked=all.mask(src.data.allstarUnlocked)|all.mask(quest.restore(src.data.quest).riftWins);
         const name=src.data.party.hero?.name||'ああああ';
-        slot=target;expectedBookRaw=null;reset(name,all.freshCompanions(src.data.party.roster),unlocked,all.cycle(all.cycle(src.data.allstarCycle)+1));return true;
+        slot=target;expectedBookRaw=null;reset(name,all.freshCompanions(src.data.party.roster),unlocked,all.cycle(all.cycle(src.data.allstarCycle)+1),all.restoreSecret(src.data.allstarSecretUnlocked,src.data.party.roster));return true;
       }
       if(kind!=='new'||book.state!=='empty')return false;
       if(heroName!=null&&typeof heroName!=='string')return false;
@@ -2396,6 +2440,7 @@
       if(Array.isArray(d.discoveredJobs))noteJobs(d.discoveredJobs);
       s.allstarCycle=globalThis.DQ3Allstars.cycle(d.allstarCycle??(d.allstarUnlocked===1023&&globalThis.DQ3Allstars.mask(quest?.restore(d.quest)?.riftWins)!==1023?2:1));
       s.allstarUnlocked=globalThis.DQ3Allstars.mask(d.allstarUnlocked)|globalThis.DQ3Allstars.mask(quest?.restore(d.quest)?.riftWins);
+      s.allstarSecretUnlocked=globalThis.DQ3Allstars.restoreSecret(d.allstarSecretUnlocked,d.party.roster);
       setGuild(d.party);noteCareer(s.heroCareer);
       s.growthBooks=growthBooks?.restoreRecord(d.growthBooks,['hero',...guild.snapshot().roster.map(x=>x.id)]);
       masteryRecord=jobMastery?.restore(d.masteryRecord,['hero',...guild.snapshot().roster.map(x=>x.id)])??Object.create(null);
@@ -2427,8 +2472,26 @@
     function beginMotherRest(night){
       restCut={age:0,night,lead:night?62:0};s.mode='rest';s.goal='じたくで　ひとやすみ';clearInputs();emit();
     }
+    const ortegaBladePending=()=>s.rotoTitle&&!s.checkpoint&&ice&&s.quest.iceSwordTaken&&!s.quest.rubissBlessed&&hasFieldItem(ice.sword);
+    function motherRevival(night=false){
+      if(!s.quest.ortegaRevived)return false;
+      const status=ortegaFamilyStatus(),split=s.quest.abyssSplitHero===true;
+      const pages=[];
+      if(split)pages.push(['＊「あのこは　とても　おだやかに','　　くらしているわ。'],['　　おうさまが　よくして','　　くださるの。しんぱいないわ。'],['　　ふたりとも　わたしの','　　たいせつな　こどもですよ。']);
+      if(status==='home')pages.push(['＊「おとうさんが　かえってきて','　　くれたの。こんな　うれしい','　　ことは　ないわ。']);
+      else if(status==='party')pages.push(['＊「おとうさんを　よろしくね。','　　ふたりとも　ぶじで','　　かえってくるのよ。']);
+      else pages.push(['＊「おとうさんは　いま','　　ルイーダのみせに　いるの。','　　また　かおを　みせてね。']);
+      // Preserve the father's unique Rubiss blade event even if the hidden
+      // companion has already been registered, including later cycles.
+      const canBless=status==='party'&&ortegaBladePending()&&fieldParty().some(a=>a.id==='allstar-secret-3'&&a.hp>0);
+      if(canBless)pages.push(['　　そのけんを　おとうさんに','　　みせてごらんなさい。']);
+      else if(status==='reserve'&&ortegaBladePending())pages.push(['　　そのけんを　おとうさんにも','　　みせてあげてね。']);
+      else pages.push(['　　さあ　やすんでいきなさい。']);
+      say('ortega-family-mother:'+status,canBless?ortegaHome:()=>beginMotherRest(night),pages);return true;
+    }
     function motherVisit(){
       if(!s.flags.audience){say('reminder');return;}
+      if(motherRevival(false))return;
       if(s.quest.abyssSplitHero){
         say('abyss-split-mother',()=>beginMotherRest(false),[
           ['＊「おかえりなさい。','　　あのこは　とても　おだやかに','　　くらしているわ。'],
@@ -2663,6 +2726,24 @@
       if(!active.has('hero')&&s.items?.includes(worldTreeLeaf))return true;
       if(guild?.snapshot()?.roster.some(row=>!active.has(row.id)&&row.items?.includes(worldTreeLeaf)))return true;
       return inReserve(worldTreeLeaf)||!!s.vault?.items?.includes(worldTreeLeaf)||!!s.vaultPending?.includes(worldTreeLeaf);
+    }
+    function worldTreeZenithSearch(){
+      if(comparisonOnly||!s.complete||s.checkpoint||s.aboard||airborne())return false;
+      const tree=globalThis.DQ3WorldTree,c=tree?.zenithChest(s);
+      if(!c)return false;
+      const claims=()=>tree.zenithClaims(s.quest);
+      if(claims().includes(c.id)){say('zenith-tree-empty',null,[['たからばこは　からっぽだ。']]);return true;}
+      const mark=()=>{if(claims().includes(c.id))return false;s.quest.zenithTreeClaims=[...claims(),c.id];return true;};
+      const noRoom=()=>say('zenith-tree-full',null,[['これいじょう　どうぐを','もてない。']]);
+      const give=()=>{
+        if(claims().includes(c.id))return;
+        const rows=fieldParty(),who=rows.find(row=>row.items.length<8);
+        if(who){who.items.push(c.item);if(applyFieldParty(rows)&&mark()){say('zenith-tree-receipt',null,[eventItemReceipt(c.item,who.name),...c.lore]);return;}}
+        if(offerReceiveReserve(c.item,{onCommit:()=>{if(!mark())return false;say('zenith-tree-receipt',null,[eventItemReceipt(c.item,'reserve'),...c.lore]);return true;},onDecline:noRoom,announce:false}))return;
+        noRoom();
+      };
+      say('zenith-tree-found',give,[{lines:['たからばこを　あけた！','なかには　'+c.item+'！']}]);
+      return true;
     }
     function worldTreeLeafSearch(){
       if(!s.complete||s.checkpoint||s.aboard||airborne())return false;
@@ -4970,7 +5051,7 @@
             say('ancient-royal-record-result',ok?savedContinue:null,ok?[['たびの　きおくを','　　この　しょに　きざんだぞ。']]:[['きろくが　できなかった。']]);
           },[...lines,{lines:['ぼうけんを　きろくする？'],choice:true}]);return true;
         }
-        say(service.id,null,service.lines);return true;
+        say(service.id,null,thirdJourneySpeech(service.id)||service.lines);return true;
       }
       if(s.room===a.village&&here(a.elder)){
         face('ancient-elder');
@@ -4991,7 +5072,9 @@
       }
       if(s.room===a.village&&here(a.guide)){
         face('ancient-guide');say('ancient-guide',null,[
-          ['＊「きたには　いのちの','　　ほこらが　あるよ。'],
+          ['＊「みたことのない　たびびとだね。','　　ようこそ　このむらへ。」'],
+          [s.quest.nizelphaBest?'　　このごろ　そらが　あかるいね。':'　　このごろ　もりの　けものが','　　おそろしい　すがたに　なったよ。'],
+          ['　　きたには　いのちの','　　ほこらが　あるよ。'],
           ['　　にしには　もりと　ゆきぐに。','　　みなみの　うみの　むこうには','　　すなと　ひのやまが　あるよ。'],
           ['　　うみべの　ひかる　ほこらは','　　とおくのきしへ　つながる','　　いにしえの　たびのとびらだ。'],
           ['　　むらの　まわりで　うでを','　　ならしてゆくと　いいよ。'],
@@ -5106,8 +5189,90 @@
       }
       return null;
     }
+    function zenithGuardianTalk(x,y){
+      const tree=globalThis.DQ3WorldTree;
+      if(comparisonOnly||s.checkpoint||!tree?.guardianAt(s.room,x,y,s.quest)||!tree.guardianVisible(s.quest))return false;
+      const claimed=()=>tree.zenithClaims(s.quest).includes('sword');
+      const mark=()=>{if(claimed())return false;s.quest.zenithTreeClaims=[...tree.zenithClaims(s.quest),'sword'];return true;};
+      const wait=()=>say('zenith-guardian-pending',null,[['けんは　あずかっておこう。','また　ここへ　くるがよい。']]);
+      const take=()=>{
+        if(claimed())return;
+        const rows=fieldParty(),who=rows.find(r=>r.items.length<8);
+        if(who){who.items.push(tree.sword);if(applyFieldParty(rows)&&mark()){say('zenith-guardian-receipt',null,[eventItemReceipt(tree.sword,who.name)]);return;}}
+        if(offerReceiveReserve(tree.sword,{onCommit:mark,onDecline:wait}))return;
+        wait();
+      };
+      if(tree.guardianWon(s.quest)){say('zenith-guardian-resume',take,[['＊「やくそくの　けんを','　　うけとるが　よい。」']]);return true;}
+      say('zenith-guardian-trial',()=>{
+        const encounter=tree.guardianEncounter();if(!encounter)return;
+        beginScreenCut('battle',()=>startBattle(encounter,null,outcome=>{
+          if(outcome!=='victory')return;
+          s.quest.zenithGuardianWon=true;
+          if(!claimed())wait();
+          else say('zenith-guardian-win',null,[['＊「みごとだ。','　　けんは　そらの　ちに　こたえる。'],['　　いのちの　きの　かごが','　　そなたらに　あらんことを。」']]);
+        }));
+      },[['＊「てんくうのけんは','　　そらの　ちを　つぐものの　けん。'],['　　されど　その　ちからは','　　ただ　ちすじに　よるにあらず。'],['　　いのちを　まもる　こころを','　　わたしに　しめしてみよ。」']]);
+      return true;
+    }
+    // Original postgame story, not FC Rev0A dialogue. Only informed witnesses
+    // know the cause; other residents speak of things they can observe.
+    function thirdJourneySpeech(id){
+      const q=s.quest;
+      if(!s.rotoTitle||s.checkpoint||!abyss?.unlocked(q))return null;
+      const split=ancient?.ready(q),arrived=q.thirdWorldUnlocked,peace=q.finisWish,niz=q.nizelphaEpilogue;
+      const upper=!aliahanNight()&&split;
+      if(upper&&id==='king-6')return peace?[
+        ['＊「そなたが　もどられて','　　おうさまも　およろこびじゃ。']
+      ]:[
+        ['＊「ゆうしゃどのの　ことは','　　おうさまが　ひきうけられた。'],
+        ['　　どうか　こころおきなく','　　そなたの　みちを　ゆかれよ。」']
+      ];
+      if(upper&&id==='town-8')return [
+        ['＊「せんそうの　きおくが','　　うすれた　いまこそ','　　われらは　へいわを　たいせつに。'],
+        ['　　たとえ　ときが　すぎても','　　おなじあやまちを　おかさぬようにな。']
+      ];
+      if(upper&&id==='town-14')return [
+        ['＊「まちに　えがおが　もどって','　　ほんとうに　よかったですわ。']
+      ];
+      if(s.room==='r105'&&id==='r105actor4')return peace?[
+        ['＊「ルビスさまに　いのると','　　こころが　やすらぎますわ。']
+      ]:split?[
+        ['＊「ルビスさまが　ふたたび','　　このちを　てらしてくださると','　　しんじていますわ。']
+      ]:[
+        ['＊「ルビスさまの　おちからで','　　やみを　はらえたはずなのに。','　　まものが　また　あばれています。']
+      ];
+      if(s.room==='r105'&&id==='r105actor8')return peace?[
+        ['＊「うみは　すっかり','　　しずかに　なりましたな。']
+      ]:split?[
+        ['＊「きたの　がけの　ほうから','　　ときおり　ふしぎな　ひかりが','　　みえるのですよ。']
+      ]:[
+        ['＊「だいまおうの　しろから','　　また　なにやら　おそろしい','　　けはいが　するのです。']
+      ];
+      if(s.room==='r18'&&id==='r18actor7')return peace?[
+        ['＊「きょうも　あさひが　まぶしい。','　　ありがたい　ことじゃ。']
+      ]:split?[
+        ['＊「あさひを　あびるたび','　　いのちの　ありがたみが　わかる。','　　このちを　まもりたいものじゃ。']
+      ]:[
+        ['＊「あさが　きても　まものは','　　つよくなる　ばかりじゃ。','　　なぜなのじゃろう。']
+      ];
+      if(!arrived)return null;
+      if(id==='ancient-village-child')return niz?[
+        ['＊「たねから　めが　でたよ！','　　こんなに　げんきだよ。」']
+      ]:[
+        ['＊「きょうは　たねを　まいたよ。','　　でも　そらが　くらいと','　　たねが　さむくないかな。」']
+      ];
+      if(id==='ancient-west-villager'&&niz)return [
+        ['＊「もりの　けものが　すこし','　　おだやかに　なったようだ。','　　うれしいねえ。」']
+      ];
+      if(id==='ancient-royal-minister'&&niz)return [
+        ['＊「みっつの　ひかりは','　　このちを　まもっておる。'],
+        [peace?'　　ときも　おだやかに　なった。':'　　じゃしんは　ときのかなたへ。','　　どうか　きをつけてゆかれよ。」']
+      ];
+      return null;
+    }
     function talk(){
       const towards=D[s.dir];
+      if(towards&&zenithGuardianTalk(s.x+towards[0],s.y+towards[1]))return;
       if(s.room==='r9'&&towards&&s.x+towards[0]===11&&s.y+towards[1]===2)residents?.face(regionalNight()?'r9actor0night':'r9actor0',s.dir);
       const royalSleeping=regionalNight()&&(s.room==='r113'||s.room==='r74'&&!s.quest.crownKing);
       if(openBookshop()||elfDreamQueen()||!royalSleeping&&doQuest('talk'))return;
@@ -5138,6 +5303,13 @@
       if(elderReserves(x,y)){
        const d={up:'down',down:'up',left:'right',right:'left'}[s.dir];
        if(elderX%16===0)elderDir=d;
+       if(s.quest.ortegaRevived){
+         const status=ortegaFamilyStatus();
+         const pages=status==='home'?[['＊「よもや　もういちど','　　むすこに　あえるとは……。'],['　　おまえも　オルテガも','　　じまんの　かぞくじゃ。']]:
+           status==='party'?[['＊「オルテガを　たのんだぞ。','　　むりだけは　させるでないぞ。']]:
+           [['＊「オルテガは　また','　　たびじたくを　しておる。','　　むかしと　かわらぬのう。']];
+         say('ortega-family-elder:'+status,null,pages);return;
+       }
        if(!dialogue((s.quest.f60cb&128)?1649:1023))say('elder',null,[['おまえの　ちちオルテガは','りっぱな　ゆうしゃじゃった。']]);
        return;
       }
@@ -5157,16 +5329,17 @@
           },[
             ['ラルスおう「ゆうしゃロトよ。','　　ゆうべ　わしの　ゆめに','　　ルビスさまが　あらわれた。'],
             ['　　まおうのつめあとより','　　はるか　いにしえの　こえが','　　きこえるというのじゃ。'],
+            ['　　つめの　きずには　やみが','　　ひきよせられておるそうな。'],
             ['　　このくにの　ゆくすえを','　　ルビスさまも','　　ふかく　あんじておられる。'],
             ['　　ルビスのとうへ　ゆき','　　ルビスさまに　おはなしを','　　きいてくれぬか。」']
           ]);return;
         }
-        const text=s.quest.finisWish?['＊「ロトよ。われらの　ちを','　　これからも　まもってゆこう。」']:s.quest.nizelphaEpilogue?['＊「まだ　ときのさけめは','　　とじては　おらぬそうじゃ。','　　そなたの　ぶじを　いのるぞ。」']:s.quest.ancientRubissNews?['＊「つめあとへ　むかうのじゃ。','　　そなたの　ぶじを　いのるぞ。」']:['＊「ルビスさまが　まっておる。','　　ルビスのとうへ　ゆくのじゃ。」'];
+        const text=s.quest.finisWish?['＊「ロトよ。われらの　ちを','　　これからも　まもってゆこう。」']:s.quest.nizelphaEpilogue?['＊「まだ　ときのさけめは','　　とじては　おらぬそうじゃ。','　　そなたの　ぶじを　いのるぞ。」']:s.quest.thirdWorldUnlocked?['＊「いにしえのちへの　たびか。','　　どうか　ぶじに　もどってくれ。」']:s.quest.ancientRubissNews?expandedGrowth()?['＊「つめあとへ　むかうのじゃ。','　　そなたの　ぶじを　いのるぞ。」']:['＊「せかいじゅの　みちを　ゆけ。','　　その　ちからが　そなたを','　　みちびくであろう。」']:['＊「ルビスさまが　まっておる。','　　ルビスのとうへ　ゆくのじゃ。」'];
         say('ancient-king-reminder',()=>kingLater('ladatorm'),[text]);return;
       }
       if(s.room==='r107'&&s.rotoTitle&&ancient?.ready(s.quest)&&x===11&&y===5){
         residents?.face(regionalNight()?'r107actor0night':'r107actor0',s.dir);
-        say('ancient-minister',null,[
+        say('ancient-minister',null,s.quest.finisWish?[['＊「おうさまの　いのりが','　　みのったのでしょうな。」']]:s.quest.ancientKingNews?[['＊「ルビスさまは　おうさまの','　　いのりを　ききとどけられた。'],['　　ゆめを　とおして　そのことを','　　おつたえに　なったのでしょう。」']]:[
           ['＊「おうさまは　このくにが','　　ひかりを　とりもどしたあとも','　　まいばん　いのっておられます。'],
           ['　　ルビスさまは　きっと','　　おうさまの　ねがいを','　　きいてくださったのでしょう。」']
         ]);return;
@@ -5182,13 +5355,25 @@
           ['ルビス「ときの　みだれを','　　おさめねば　なりません。'],
           ['　　じゃしんが　のがれた　ちから','　　ムーの　ていこくへ　つづく','　　さけめへ　おむかいください。」']
         ]);return;}
-        if(s.quest.ancientRubissNews){say('rubiss-rift-reminder',null,[['ルビス「ラダトームのきた、','　　まおうのつめあとへ。'],['　　どうくつの　いちばんおくの','　　さけめを　しらべてください。」']]);return;}
+        if(s.quest.ancientRubissNews){say('rubiss-rift-reminder',null,s.quest.thirdWorldUnlocked?[
+          ['ルビス「いにしえの　ちには','　　わたしの　いちぞくも','　　くらしているはずです。'],
+          ['　　かのちの　いのちを','　　どうか　おすくいください。」']
+        ]:expandedGrowth()?[
+          ['ルビス「たいじゅの　ちからが','　　あなたに　やどりましたね。'],
+          ['　　ラダトームのきた、','　　まおうのつめあとへ。'],
+          ['　　どうくつの　いちばんおくの','　　さけめを　しらべてください。」']
+        ]:[
+          ['ルビス「まずは　うえの　せかいの','　　せかいじゅを　たずねなさい。'],
+          ['　　こずえの　ひかりを　しらべ','　　いのちの　ちからを','　　うけとるのです。」']
+        ]);return;}
         say('rubiss-rift-news',()=>{s.quest.ancientRubissNews=true;},[
           ['ルビス「ラルスおうの　いのりを','　　うけ　わたしは　きづいたのです。'],
           ['　　ゾーマの　つめは','　　せかいを　ひきさいただけでなく'],
           ['　　ときの　ながれにも','　　ふかい　きずを　のこしました。'],
+          ['　　その　きずに　やみが　あつまり','　　ときの　むこうへも','　　しみこんでゆくのです。'],
           ['　　その　きずの　むこうから','　　わたしより　はるかに　ふるい','　　いのちのこえが　きこえます。'],
           ['　　ふたつに　わけられた','　　あなたの　いのちだけが','　　その　きずを　こえられるのです。'],
+          ...(!expandedGrowth()?[['　　けれど　そのままでは','　　みずからの　いのちさえ','　　やみに　うばわれるでしょう。'],['　　うえのせかいの　せかいじゅへ。','　　こずえの　ひかりを　しらべ','　　いのちのちからを　うけなさい。']]:[]),
           ['　　ラダトームのきたにある','　　まおうのつめあとへ　ゆき','　　おくの　さけめを　しらべなさい。'],
           ['　　あなたたちの　ゆくさきに','　　ひかりが　ありますように。」']
         ]);return;
@@ -5228,7 +5413,7 @@
          {lines:['　　いどんで　くるか？'],choice:true}
         ]);return;
       }
-      if(s.room==='upstairs'&&s.quest.ortegaRevived&&x===2&&y===4){
+      if(s.room==='upstairs'&&ortegaFamilyStatus()==='home'&&x===2&&y===4){
         ortegaHome();return;
       }
       if(s.room==='zenithKeep'&&x===hidden?.riddleNpc?.x&&y===hidden?.riddleNpc?.y&&s.rotoTitle&&!s.checkpoint){
@@ -5299,11 +5484,20 @@
       const exact=s.room==='castle'?({'12,28':links.castle?.['11'],'17,28':links.castle?.['12']})[x+','+y]:
         s.room==='king'&&x===11&&y===5?links.king?.['6']:
         null;
+      if(exact&&!aliahanNight()&&s.room==='king'){
+        const lines=thirdJourneySpeech('king-6');
+        if(lines){residents?.face('king-6',s.dir);say('third-journey:king-6',null,lines);return;}
+      }
       if(exact&&!aliahanNight()&&dialogue(s.room==='castle'&&(s.quest.f60cb&128)&&!(s.quest.f60cb&16)?1650:exact))return;
       const speakers=npcs().filter(n=>n.talkable!==false);
       const n=speakers.find(n=>(n.cellX??n.x)===x&&(n.cellY??n.y)===y)
         ||speakers.find(n=>n.walk?.x===x&&n.walk?.y===y&&Math.abs(n.x-x)+Math.abs(n.y-y)<=0.55)
         ||(counter||prisonBars?speakers.find(n=>(n.cellX??n.x)===x+dx&&(n.cellY??n.y)===y+dy&&(!prisonBars||n.slot===0||n.slot===2)):null);
+      if(n?.id){
+        const id=n.id.replace(/night$/,'');
+        const lines=thirdJourneySpeech(id);
+        if(lines){residents?.face(n.id,s.dir);say('third-journey:'+id,null,lines);return;}
+      }
       // Celebration replaces only the residents whose native dialogue topic changes.
       // Do not force daytime greetings into the independently packed night roster.
       if(n&&s.quest.f60cb&128){
@@ -5400,6 +5594,7 @@
       if(n?.id==='town-night-watch'&&aliahanNight()){
         residents?.face(n.id,s.dir);
         bitmap(source('upstairs'));
+        if(motherRevival(true))return;
         say('npc:1466',()=>beginMotherRest(true),aliahanNightText[1466].map(lines=>({lines,blink:true})));
         return;
       }
@@ -5621,7 +5816,7 @@
           else if(menu===2)openFieldPanel('status');
           else if(menu===3)openFieldPanel('items');
           else if(menu===4)openFieldPanel('equip');
-          else if(menu===5){if(!comparisonOnly&&globalThis.DQ3WorldTree?.atGrowthPoint(s)&&typeof unlockGrowthAtWorldTree==='function'&&unlockGrowthAtWorldTree())return;if(!worldTreeLeafSearch()&&!hiddenSearch()&&!pachisiTreasure()&&!openRomariaSlot()&&!isisPrayerSearch()&&!doQuest('search')){
+          else if(menu===5){if(!comparisonOnly&&globalThis.DQ3WorldTree?.atGrowthPoint(s)&&typeof unlockGrowthAtWorldTree==='function'&&unlockGrowthAtWorldTree())return;if(!worldTreeZenithSearch()&&!worldTreeLeafSearch()&&!hiddenSearch()&&!pachisiTreasure()&&!openRomariaSlot()&&!isisPrayerSearch()&&!doQuest('search')){
            const script=campaign?.data.messages||{};
            const lines=[...(script[327]||[['ああああは　あしもとを　しらべた。']]),...(script[326]||[['しかし　なにも　みつからなかった！']])];
            say('emptySearch',null,lines);
@@ -6198,6 +6393,7 @@
             else if(n.key==='nizelpha-field')nizelpha?.fieldSprite(c,x,y);
             else if(n.key==='zoma-abyss-field')abyss?.fieldSprite(c,x,y);
             else if(n.key==='shinryu-field')tower?.fieldSprite(c,x,y);
+            else if(n.key==='zenith-guardian-field')globalThis.DQ3WorldTree?.drawGuardian(c,x,y,true);
             else if(n.key==='dark-dream-field')ice?.drawDream(c,x-7,y-9,30);
             else if(n.key==='grandragon-field')tower?.drawArt(c,globalThis.DQ3GbcMedalArt?.preview(ice.name),x-6,y-7,28);
             else if(n.key==='field-rescue-slime')globalThis.DQ3FieldRescue.draw(c,x,y);
@@ -6281,7 +6477,7 @@
       }
       clock=now;loop=requestAnimationFrame(update);
     }
-    function reset(heroName='ああああ',starters=null,allstarUnlocked=0,allstarCycle=1){
+    function reset(heroName='ああああ',starters=null,allstarUnlocked=0,allstarCycle=1,allstarSecretUnlocked=0){
       digs=0;shoutReuse=0;staffForm=null;
       assaram=null;arenaVisit=null;fieldGlow=null;debugSession=null;masteryRecord=Object.create(null);discoveredJobs=new Set();noteJobs(['hero']);travelerOffer=null;travelerVisit=0;
       ++bookSession;
@@ -6290,7 +6486,7 @@
       innWallet=false;
       dlg=walk=sequence=townCut=battle=guild=registration=shop=stairsCut=restCut=sealCut=itemPanel=fieldPanel=chapterCut=rescuePose=rockMove=innCut=lateCut=olivia=boatTransit=null;mainReveal?.clear();panelReveal?.clear();
       abyssEpilogueScene=null;splitHeroDir='down';clearInputs();encounterSampler?.reset();midSampler?.reset();sfcAreaSampler?.reset();frame=menu=elderAge=elderStep=0;elderX=112;elderY=80;elderTarget=null;elderDir='left';
-      s={revivalOrigin:'king',allstarCycle:globalThis.DQ3Allstars.cycle(allstarCycle),allstarUnlocked:globalThis.DQ3Allstars.mask(allstarUnlocked),monsterMedals:medals?.restore(),goldenClawsResearch:opt.goldenClawsResearch===true,room:'upstairs',x:4,y:6,dir:'down',mode:'walk',event:null,page:-1,goal:'おかあさんの　はなしをきく',quest:quest?.restore()||{},complete:false,aboard:false,checkpoint:false,visited:['aliahan'],gold:0,casinoCoins:0,hp:15,mp:6,experience:0,items:initialEquipment.slice(),equipment:initialEquipment.slice(),reserveBag:[],vault:{gold:0,items:[]},vaultPending:[],vaultMerchantMigrated:false,condition:null,flags:{},referenceFrame:null};
+      s={revivalOrigin:'king',allstarCycle:globalThis.DQ3Allstars.cycle(allstarCycle),allstarUnlocked:globalThis.DQ3Allstars.mask(allstarUnlocked),allstarSecretUnlocked:globalThis.DQ3Allstars.secretMask(allstarSecretUnlocked),monsterMedals:medals?.restore(),goldenClawsResearch:opt.goldenClawsResearch===true,room:'upstairs',x:4,y:6,dir:'down',mode:'walk',event:null,page:-1,goal:'おかあさんの　はなしをきく',quest:quest?.restore()||{},complete:false,aboard:false,checkpoint:false,visited:['aliahan'],gold:0,casinoCoins:0,hp:15,mp:6,experience:0,items:initialEquipment.slice(),equipment:initialEquipment.slice(),reserveBag:[],vault:{gold:0,items:[]},vaultPending:[],vaultMerchantMigrated:false,condition:null,flags:{},referenceFrame:null};
       if(heroName!=='ああああ'||starters)setGuild({hero:{name:heroName},...(starters?{roster:starters}:{})});
       setScene(maps.upstairs?'upstairs':Object.keys(maps)[0],[4,6],'left');
       if(!opt.skipIntro){

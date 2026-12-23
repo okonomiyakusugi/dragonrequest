@@ -14,7 +14,31 @@ const groups=Object.freeze([
  [11,[['イレブン','warrior','male'],['カミュ','thief','male'],['ベロニカ','mage','female']]]
 ]);
 const catalog=Object.freeze(groups.flatMap(([series,rows],i)=>rows.map(([name,job,sex],j)=>Object.freeze({id:'allstar-'+series+'-'+j,name,job,sex,series,bit:1<<i}))));
-const byId=new Map(catalog.map(x=>[x.id,x]));
+// Hidden companions use a separate bitset: the visible 30 and their 10 rewards
+// stay unchanged. Story conditions will call the engine's unlockSecretGuest
+// only when separately defined, not just because a realm boss was defeated.
+const secretCatalog=Object.freeze([
+ ['ガライ','dancer','male','r141actor4'],
+ ['サマルひめ','cleric','female','castleActor4'],
+ ['オルテガ','warrior','male','r72actor6'],
+ ['ロザリー','mage','female','r132actor4'],
+ ['パパス','warrior','male','castleActor6'],
+ ['ターニア','cleric','female','townActor4'],
+ ['マチルダ','warrior','female','kingActor5'],
+ ['ミーティア','cleric','female','kingActor8'],
+ ['セレシア','sage','female','r239actor4'],
+ ['エステラ','mage','female','r35actor4'],
+ ['セニカ','sage','female','castleActor7']
+].map(([name,job,sex,art],i)=>Object.freeze({id:'allstar-secret-'+(i+1),name,job,sex,series:i+1,bit:1<<i,art})));
+const bySecret=new Map(secretCatalog.map(x=>[x.id,x]));
+const byId=new Map([...catalog,...secretCatalog].map(x=>[x.id,x]));
+const secretMask=n=>Number.isInteger(n)?n&2047:0;
+const secretArt=id=>bySecret.get(id)?.art;
+const secretBit=series=>secretCatalog.find(x=>x.series===series)?.bit||0;
+// Recovery also preserves an existing guest on older/migrated records with
+// a missing separate mask. Ordinary records and public realm bits never grant one.
+const restoreSecret=(saved,roster)=>secretMask(saved)|((roster||[]).reduce((m,x)=>m|(bySecret.get(x.id)?.bit||0),0));
+const unlockSecret=(mask,series)=>secretMask(mask)|secretBit(series);
 const mask=n=>Number.isInteger(n)?n&1023:0;
 const isMember=id=>byId.has(id);
 const record=x=>{
@@ -22,13 +46,14 @@ const record=x=>{
  const equipment=['ぬののふく'],bonus=g.DQ3FieldInventory?.equipmentBonuses(equipment,x.job)||{attack:0,defense:4};
  return {id:x.id,name:x.name,job:x.job,sex:x.sex,level:1,stats:{str,agi,vit,int,luck,hp,mp,maxHp:hp,maxMp:mp,attack:str+bonus.attack,defense:(agi>>1)+bonus.defense,exp:0},equipment,items:equipment.slice(),equippedSlots:[0]};
 };
-const merge=(roster,unlocked)=>{
- const out=[...(roster||[])],seen=new Set(out.map(a=>a.id));
+const merge=(roster,unlocked,hidden=0)=>{
+ const out=[...(roster||[])].filter(x=>!bySecret.has(x.id)||(secretMask(hidden)&bySecret.get(x.id).bit)),seen=new Set(out.map(a=>a.id));
  for(const x of catalog)if((mask(unlocked)&x.bit)&&!seen.has(x.id)){out.push(record(x));seen.add(x.id);}
+ for(const x of secretCatalog)if((secretMask(hidden)&x.bit)&&!seen.has(x.id)){out.push(record(x));seen.add(x.id);}
  return out;
 };
 const freshCompanions=roster=>(roster||[]).filter(x=>!isMember(x.id)).map(x=>record(x));
 const cycle=n=>Number.isInteger(n)&&n>=1?Math.min(999,n):1;
 const ordinaryCount=roster=>(roster||[]).filter(x=>!isMember(x.id)).length;
-g.DQ3Allstars=Object.freeze({catalog,mask,isMember,merge,ordinaryCount,freshCompanions,cycle});
+g.DQ3Allstars=Object.freeze({catalog,secretCatalog,secretMask,secretArt,secretBit,restoreSecret,unlockSecret,mask,isMember,merge,ordinaryCount,freshCompanions,cycle});
 })(globalThis);

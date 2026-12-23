@@ -101,7 +101,7 @@ function normalize(input={}){
 }
 const echoToken=Symbol("linkSpellEcho");
 const itemToken=Symbol("equipmentSpell");
-const itemIds=new Set(['mahotone','rariho','behoimi','medapani','mera','bagi','hyadaruko','begiragon','rukanan','iora']);
+const itemIds=new Set(['mahotone','rariho','behoimi','medapani','mera','bagi','hyadaruko','begiragon','rukanan','iora','baikiruto']);
 function validate(input){
  const {caster,party,groups,spellId,targetId,groupId,round,linkEcho,itemSource}=normalize(input);
  const fail=(reason,spell)=>({ok:false,reason,spell});
