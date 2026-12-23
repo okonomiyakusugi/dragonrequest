@@ -66,7 +66,7 @@ function castParupunte({caster,party,groups,round,rng,emit,meta,parupunteSpecial
  const foes=allFoes.filter(u=>!(u.abyssGuard===true&&(u.abyssLight!==true||u.abyssSecondGuard===true)));
  for(const u of allFoes)if(!foes.includes(u))emit('abyss-block',{...meta,target:u.id});
  const allies=party.filter(a=>a.hp>0);
- const special=parupunteSpecial??(groups||[]).some(x=>specialGroups.has(x.id));
+ const special=parupunteSpecial??(groups||[]).some(x=>specialGroups.has(x.id)||x.members.some(u=>u.battleBoss===true));
  const outcome=parupunteSelector(Math.floor(rng()*256),special);
  const note=(kind,info={})=>emit('spell-special',{...meta,kind,...info});
  const heal=a=>{

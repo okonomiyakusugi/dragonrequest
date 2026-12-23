@@ -54,7 +54,10 @@ function physicalStats(a,turn){
  if(active(a,'beast',turn))atk=Math.max(atk,1.4);
  if(active(a,'satan',turn)){atk=Math.max(atk,1.5);def*=2;}
  if(active(a,'heroBoost',turn)){atk=Math.max(atk,1.25);def*=1.25;}
- const cap=a?.thirdWorldUnlocked===true?1999:65535;
+ // The native physical calculator accepts the combat-stat range 0..1999.
+ // NG+ gear may survive a reset of the growth-unlock flag, and stacking
+ // support boosts must never feed a larger number to damage/critical.
+ const cap=1999;
  return {attack:Math.min(cap,Math.floor(attack*atk)),defense:Math.min(cap,Math.floor(defense*def))};
 }
 function speed(a,turn){const v=a?.agility??0;return Math.min(a?.thirdWorldUnlocked===true?999:255,Math.floor(v*(active(a,'quick',turn)?1.5:active(a,'satan',turn)?1.4:active(a,'beast',turn)?1.25:active(a,'heroBoost',turn)?1.2:1)));}

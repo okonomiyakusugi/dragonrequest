@@ -298,7 +298,7 @@ const rewardWithLinks=(award,party)=>{
  return loot.length?{...x,loot}:x;
 };
 const metalLinkFoe=t=>[49,108].includes(t.monsterRecordId)||/^(メタルスライム|はぐれメタル)([A-ZＡ-Ｚ])?$/.test(t.name);
-const linkBuffKeys=['linkSupport','linkTurn','battleLambdaUntil','battleHolyPrayerUntil','battlePolka','battlePolkaDefense','battleHeroDance','battleMirror','battleMagicBoostUntil','battleCritical','battleTailwindUntil','battleBreathWard','battleMagicWardUntil','battleMagicWardStages','battleBeastFrom','battleBeastUntil','battleMpFocusStart','battleMpFocusEnd'];
+const linkBuffKeys=['linkSupport','linkTurn','battleLambdaUntil','battleHolyPrayerUntil','battlePolka','battlePolkaDefense','battleHeroDance','battleAttackScale','battleMirror','battleMagicBoostUntil','battleCritical','battleTailwindUntil','battleBreathWard','battleMagicWardUntil','battleMagicWardStages','battleBeastFrom','battleBeastUntil','battleMpFocusStart','battleMpFocusEnd'];
 function removeLinkBuffs(t){
  for(const k of linkBuffKeys)delete t[k];
  for(const [tag,k] of [['battleBaseAttack','attack'],['battleBaseDefense','defense'],['battleBaseAgility','agility']]){
@@ -593,7 +593,7 @@ function executeSkill(c,op,{party,foes,groups,allowSpectacle=false,groupWithTarg
       const atk=t.battleBaseAttack??t.attack,def=t.battleBaseDefense??t.defense;
       const atkGain=Math.min(t.thirdWorldUnlocked===true?1999:999,Math.floor(atk*1.5))-t.attack;
       const defGain=Math.min(t.thirdWorldUnlocked===true?1999:999,def*2)-t.defense;
-      if(atkGain>0){t.battleBaseAttack=atk;t.attack+=atkGain;t.battleHeroDance={until:turn+3,gain:atkGain};}
+      if(atkGain>0){t.battleBaseAttack=atk;t.attack+=atkGain;t.battleHeroDance={until:turn+3,gain:atkGain};if(t.thirdWorldUnlocked===true)t.battleAttackScale=150;}
       else if(t.battleHeroDance)t.battleHeroDance.until=Math.max(t.battleHeroDance.until,turn+3);
       if(defGain>0){t.battleBaseDefense=def;t.defense+=defGain;t.battlePolkaDefense={until:turn+3,gain:defGain};}
       else if(t.battlePolkaDefense)t.battlePolkaDefense.until=Math.max(t.battlePolkaDefense.until,turn+3);
@@ -609,6 +609,7 @@ function executeSkill(c,op,{party,foes,groups,allowSpectacle=false,groupWithTarg
       if(gain<=0)continue; // Keep stronger (or already identical) effects.
       t.battleBaseAttack=base;
       t.battleHeroDance={until:turn+3,gain};
+      if(t.thirdWorldUnlocked===true)t.battleAttackScale=150;
       t.attack=up;
       add('spell-buff',{actor:c.id,target:t.id,stat:'attack',amount:gain,delta:gain});
      }return;
@@ -1041,6 +1042,8 @@ function fighter(v,side,base,abilities,items){
      if(Array.isArray(v.retainedSkills))o.retainedSkills=v.retainedSkills.filter(k=>k==='cover'||Object.hasOwn(catalog,k));
      if(INT(v.level,1,v.thirdWorldUnlocked===true?255:99))o.level=v.level;
      if(v.thirdWorldUnlocked===true)o.thirdWorldUnlocked=true;
+     if(INT(v.battleRawWeaponAttack,0,65535))o.battleRawWeaponAttack=v.battleRawWeaponAttack;
+     if(INT(v.battleAttackPerk,0,100))o.battleAttackPerk=v.battleAttackPerk;
      if(INT(v.protectedCount,0,99))o.protectedCount=v.protectedCount;
      const career=Object.keys(v.masteryWins||{}).filter(k=>Object.hasOwn(g.DQ3JobMastery?.config||{},k)&&INT(v.masteryWins[k],0,Number.MAX_SAFE_INTEGER));
      if(career.length)o.masteryWins=Object.fromEntries(career.map(k=>[k,v.masteryWins[k]]));
@@ -1295,7 +1298,7 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>['ゆめみのけん','ゆめみ�
  }
  function rubissDispel(attacker,actor){
    let changed=false;for(const [key,stat] of [['battleBaseAttack','attack'],['battleBaseDefense','defense'],['battleBaseAgility','agility']])if(Number.isFinite(actor[key])&&actor[stat]>actor[key]){actor[stat]=actor[key];delete actor[key];changed=true;}
-   for(const k of ['battleMagicWardUntil','battleMagicWardStages','battleBreathWard','battleCelestialWardUntil','battleMirror','battleMagicBoostUntil','linkSupport','battlePolkaDefense','battleHeroDance'])if(Object.hasOwn(actor,k)){delete actor[k];changed=true;}
+   for(const k of ['battleMagicWardUntil','battleMagicWardStages','battleBreathWard','battleCelestialWardUntil','battleMirror','battleMagicBoostUntil','linkSupport','battlePolkaDefense','battleHeroDance','battleAttackScale'])if(Object.hasOwn(actor,k)){delete actor[k];changed=true;}
    if(changed)add('hd-skill-effect',{actor:attacker.id,target:actor.id,kind:'dispel',ok:true});
  }
  function landCritical(attacker,actor,guards){
@@ -1401,8 +1404,10 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>['ゆめみのけん','ゆめみ�
    hurtArmor(attacker,actor,amt);
    cursedRecoil(attacker,actor,dealt);
    if(attacker.side==='enemy'&&amt>0)linkCounter(actor,attacker,{intercepted:requested!==actor,damage:amt},turn,add,rules,rnd,spellRules?.special);
-   if(actor.hp>0&&poison&&amt>0&&!medal?.protects(actor,'poison',rnd)){
-     if(rules.afterPoisonHit)rules.afterPoisonHit({attacker,target:actor,rng:rnd,emit:add});
+   if(actor.hp>0&&poison&&amt>0){
+     // The observed adapter needs the equipment check here; the generic
+     // status path already performs it in applyEnemyStatus. Never roll twice.
+     if(rules.afterPoisonHit){if(!medal?.protects(actor,'poison',rnd))rules.afterPoisonHit({attacker,target:actor,rng:rnd,emit:add});}
      else if(nativeAI)applyEnemyStatus(attacker,actor,'poison',true);
    }
    if(actor.hp>0&&amt>0&&hitStatus)applyEnemyStatus(attacker,actor,hitStatus,true);

@@ -153,8 +153,9 @@ function prepare(encounter,base){
  // Ordinary hostile ID6 hit after damage; don't run on miss, KO, or existing poison.
  if(species===6)rules.afterPoisonHit=({attacker,target,rng,emit})=>{
    if(attacker.nativeId!==6||target.side!=='party'||target.hp<=0||!['normal','norm',null,undefined].includes(target.condition))return;
-   const luck=target.nativeLuck;
-   if(!Number.isInteger(luck)||luck<0||luck>255)return;
+   const rawLuck=target.nativeLuck;
+   if(!Number.isInteger(rawLuck)||rawLuck<0||rawLuck>(target.thirdWorldUnlocked===true?999:255))return;
+   const luck=Math.min(255,rawLuck);
    const threshold=( ((384-luck)>>1)*96 )>>7;
    if(byte(rng)>=threshold)return;
    target.condition='poison';
