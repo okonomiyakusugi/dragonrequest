@@ -56,16 +56,16 @@ function portrait(light=false){
  const src=globalThis.DQ3EndgameArt?.zoma;if(!src)return null;
  const raw=atob(src.packed);return {w:src.w,pal:palette(light).slice(),rows:Array.from({length:src.h},(_,y)=>Array.from({length:src.w},(_,x)=>{const k=y*src.w+x;return ((raw.charCodeAt(k>>1)>>(k&1?0:4))&15).toString(16);}).join(''))};
 }
-const hp=65535;
+const hp=20000;
 function spawn(key){
  if(key!==fightId)return null;
  const w=96,h=Math.floor(globalThis.DQ3EndgameArt.zoma.h*w/globalThis.DQ3EndgameArt.zoma.w),x=(256-w)>>1,y=142-h;
- return {id:fightId,groups:[{id:fightId,name,attack:680,defense:480,agility:255,experience:65000,gold:0,members:[{
+ return {id:fightId,groups:[{id:fightId,name,attack:500,defense:380,agility:255,experience:65000,gold:0,members:[{
   id:fightId+':0',abyssGuard:true,abyssLight:false,spells:['mahyado','ionazun','merazoma','zaraki'],hp,maxHp:hp,mp:999,maxMp:999,regeneration:3,resistances:{death:3,sacrifice:3,banish:3,sleep:3,seal:3,defenseDown:2,blind:3,confuse:3,mpDrain:3,agilityDown:2,paralysis:3,fire:2,ice:2,blast:1,wind:1,lightning:1}}]}],
   positions:{[fightId+':0']:[x,y]},enemyArt:{art:{[fightId]:{w,h,baseY:y}},drawEnemy:(c,k,x,y,unit,cycle)=>k===fightId&&draw(c,x,y,w,unit?.abyssLight===true,cycle,unit?.abyssSecondGuard===true,unit?.abyssFinal===true)},canEscape:false};
 }
-const breath={type:'breath',name:'かがやくいき',power:[190,240]};
-const lava={type:'breath',name:'しゃくねつのほのお',power:[180,220]};
+const breath={type:'breath',name:'かがやくいき',power:[160,200]};
+const lava={type:'breath',name:'しゃくねつのほのお',power:[150,190]};
 const phase1=[null,breath,{type:'spell',id:'mahyado'},{type:'dispel'},{type:'spell',id:'ionazun'},null];
 const phase2=[breath,lava,{type:'dispel'},{type:'critical'},{type:'spell',id:'merazoma'},{type:'spell',id:'zaraki'}];
 // The final form has shed the holy robes: a physical undead attack table.

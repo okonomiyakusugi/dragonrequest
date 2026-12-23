@@ -640,6 +640,9 @@ function transition(s){
 // Local encounter composition is hand-authored, with varied frontline / support
 // pairings rather than repeating the same three enemies on every step.
 const recipes={
+ // The first village is a permanent low-risk training region, not level scaling.
+ frontier:[[72,72],[84,84],[86,76],[76,76],[88,72],[84,76],[85,86],[72,84,72]],
+ frontierNight:[[71,71],[74,74],[97,97],[89,97],[71,74],[74,89],[97,71],[71,74,71]],
  plains:[[72,72,72],[84,84,84],[86,76],[76,76],[88,72],[116,84],[85,86],[110,120]],
  forest:[[70,70,70],[79,79,79,79],[83,83,83],[76,76],[70,79],[83,120],[88,86],[116,79]],
  desert:[[78,78,78],[90,91],[103,103],[90,90],[77,95],[78,85],[103,78],[92,95]],
@@ -649,6 +652,7 @@ const recipes={
  high:[[92,92,92],[102,102,102],[120,120,120],[121,121,121],[102,117],[118,119],[123,121],[127,128]]
 };
 const zones={
+ frontier:{strength:1,hp:260,xp:220000,level:100,entry:true},frontierNight:{strength:1.15,hp:310,xp:250000,level:105,entry:true},
  plains:{strength:1,hp:500,xp:250000,level:112},forest:{strength:1.10,hp:550,xp:275000,level:122},
  night:{strength:1.18,hp:650,xp:300000,level:132},desert:{strength:1.28,hp:750,xp:320000,level:145},
  high:{strength:1.40,hp:850,xp:365000,level:158},snow:{strength:1.50,hp:950,xp:405000,level:170},
@@ -658,7 +662,9 @@ function roll(spot,rng=Math.random,forced=false){
  if(globalThis.DQ3RiftRealms?.isRoom(spot.room))return globalThis.DQ3RiftRealms.roll(spot,rng,forced);
  if(globalThis.DQ3ThirdTrials?.isRoom(spot.room))return globalThis.DQ3ThirdTrials.roll(spot,rng,forced);
  if(spot.room!==field||!pass(fieldTile(spot.x,spot.y))||safe(spot))return null;
- const tile=fieldTile(spot.x,spot.y),region=terrain[spot.y]?.[spot.x]||'plains',zone=spot.night&&region!=='snow'&&region!=='volcano'?'night':region;
+ const tile=fieldTile(spot.x,spot.y),region=terrain[spot.y]?.[spot.x]||'plains';
+ const nearVillage=Math.abs(spot.x-villageMarker[0])+Math.abs(spot.y-villageMarker[1])<=15&&['plains','forest'].includes(region);
+ const zone=nearVillage?(spot.night?'frontierNight':'frontier'):spot.night&&region!=='snow'&&region!=='volcano'?'night':region;
  const rate=tile===3||tile===4?1/12:1/19;if(!forced&&rng()>=rate)return null;
  const pool=recipes[zone],profile=zones[zone],choice=Math.floor(rng()*pool.length);
  let source=null;
@@ -672,10 +678,10 @@ function roll(spot,rng=Math.random,forced=false){
  return {...source,id:'ancient-'+zone,zone:'ancient-'+zone,areaLevel:profile.level,ancient:true,nativeDungeon:false,
   evidence:'オリジナル追加世界：FC種別AIを保持、地形/昼夜別の混成と成長に見合う能力報酬',
   groups:source.groups.map(g=>{
-   const metal=[49,108].includes(g.nativeId),hp=u=>metal?u.maxHp:Math.round(profile.hp+u.maxHp*2.8*strength);
+   const metal=[49,108].includes(g.nativeId),hp=u=>metal?u.maxHp:Math.round(profile.hp+u.maxHp*(profile.entry?1.5:2.8)*strength);
    return {...g,experience:metal?Math.round(550000*strength):Math.floor(profile.xp/count),gold:metal?500:Math.round((g.gold*6+900)*strength),
-     attack:metal?g.attack:Math.round((220+g.attack)*strength),defense:metal?g.defense:Math.round((110+g.defense*.65)*strength),
-     agility:Math.min(999,Math.round((g.agility+90)*strength)),
+     attack:metal?g.attack:Math.round((profile.entry?140+g.attack*.75:220+g.attack)*strength),defense:metal?g.defense:Math.round((profile.entry?80+g.defense*.5:110+g.defense*.65)*strength),
+     agility:metal?g.agility:Math.min(999,Math.round((g.agility+(profile.entry?35:90))*strength)),
      members:g.members.map(u=>({...u,hp:hp(u),maxHp:hp(u),thirdWorldUnlocked:true}))};
   })};
 }

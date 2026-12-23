@@ -580,7 +580,9 @@ const ancientStock=(id,base=[])=>{
  const rows=(items)=>items.map(item=>[item,ancientPrice[item]]);
  if(id==='ancient-royal-arms'||id==='ancient-peace-weapon')
     return [...rows(['せいれいのつるぎ','せいれいのよろい','せいれいのたて','せいれいのかぶと']),...base];
- if(id==='ancient-village-shop'||id==='ancient-peace-item'||id==='ancient-desert-merchant')
+ if(id==='ancient-village-shop')
+    return [...rows(['せいれいのしずく','せいれいのたて','せいれいのよろい','せいれいのかぶと']),['いのちのいし',10000],...base];
+ if(id==='ancient-peace-item'||id==='ancient-desert-merchant')
     return [...rows(['せいれいのしずく']),['いのちのいし',10000],...base];
  return base;
 };

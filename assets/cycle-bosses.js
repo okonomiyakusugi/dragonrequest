@@ -33,29 +33,30 @@ const profile=id=>{
 function assess(id,party,cycle){
  if(!(cycle>=2))return null;
  const p=profile(id);if(!p)return null;
- const live=(party||[]).filter(x=>x.hp>0);
+ const live=(party||[]).filter(x=>x.hp>0&&x.condition!=='dead');
  const matched=p.effect==='three'?new Set(live.flatMap(a=>g.DQ3Allstars.catalog.filter(b=>b.id===a.id).map(b=>b.series))).size>=3:live.some(x=>p.ids.includes(x.id));
  return {id,matched,effect:p.effect};
 }
 const scale=(n,f,cap=65535,add=0)=>Number.isFinite(n)?Math.max(0,Math.min(cap,Math.round(n*f+add))):n;
-function adjustUnit(u,p){
+function adjustUnit(u,p,expanded=u?.thirdWorldUnlocked===true){
  if(!p)return u;
- const b={...u},good=p.matched;
+ const b={...u},good=p.matched,statCap=expanded?1999:999;
  // Strong without the affinity, still defeatable without a mandatory character.
  for(const [k,f,cap,add] of [['hp',good?1.08:1.65,65535,0],['maxHp',good?1.08:1.65,65535,0],
- ['attack',good?.94:1.22,999,0],['defense',good?.74:1.55,999,good?0:8],['agility',good?.96:1.10,999,0],
+ ['attack',good?.94:1.22,statCap,0],['defense',good?.74:1.55,statCap,good?0:8],['agility',good?.96:1.10,999,0],
  ['regen',good?.35:1.20,65535,0]])if(Number.isFinite(b[k]))b[k]=scale(b[k],f,cap,add);
  return b;
 }
 function encounter(e,p){
  if(!p||!e)return e;
  return {...e,groups:e.groups.map(gr=>{
-   const group=adjustUnit(gr,p);
+   const expanded=gr.thirdWorldUnlocked===true||gr.members.some(m=>m.thirdWorldUnlocked===true);
+   const group=adjustUnit(expanded?{...gr,thirdWorldUnlocked:true}:gr,p,expanded);
    return {...group,members:gr.members.map(m=>{
      // Several FC boss models read member stats directly; preserve both sources.
-     const v={...m};
+     const v=expanded?{...m,thirdWorldUnlocked:true}:{...m};
      for(const k of ['attack','defense','agility','regen'])if(v[k]===undefined&&gr[k]!==undefined)v[k]=gr[k];
-     return adjustUnit(v,p);
+     return adjustUnit(v,p,expanded||v.thirdWorldUnlocked===true);
    })};
  })};
 }

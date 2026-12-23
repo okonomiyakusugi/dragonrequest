@@ -994,9 +994,9 @@
     const fullWidth=n=>String(n).replace(/[0-9]/g,k=>'０１２３４５６７８９'[Number(k)]);
     const knownInns={
       town:[13,34,'left',2],r9:[8,18,'up',2],r1:[23,37,'up',3],
-      r10:[35,13,'up',10],r14:[17,5,'down',12],r237:[5,5,'up',2],r80:[11,34,'left',10],r6:[3,9,'left',20],r7:[9,20,'right',1],
+      r10:[35,13,'up',10],r14:[17,5,'down',12],r237:[5,6,'up',2],r80:[11,34,'left',10],r6:[3,9,'left',20],r7:[9,20,'right',1],
       r16:[10,6,'up',25],r17:[34,21,'left',20],r18:[17,15,'right',25],r26:[21,7,'down',31],
-      r11:[13,19,'up',5],r12:[24,23,'right',7],r20:[22,27,'up',4],r92:[8,11,'up',2],r36:[5,8,'up',15],r22:[5,27,'left',12],r25:[6,19,'up',5]
+      r11:[13,20,'up',5],r12:[24,23,'right',7],r20:[22,27,'up',4],r92:[8,11,'up',2],r36:[5,8,'up',15],r22:[5,27,'left',12],r25:[6,19,'up',5]
     };
     function inn(price){
       innWallet=false;
@@ -4900,6 +4900,8 @@
           ['＊「きたには　いのちの','　　ほこらが　あるよ。'],
           ['　　にしには　もりと　ゆきぐに。','　　みなみの　うみの　むこうには','　　すなと　ひのやまが　あるよ。'],
           ['　　うみべの　ひかる　ほこらは','　　とおくのきしへ　つながる','　　いにしえの　たびのとびらだ。'],
+          ['　　むらの　まわりで　うでを','　　ならしてゆくと　いいよ。'],
+          ['　　どうぐやに　せいれいの','　　まもりの　そうびも　あるよ。'],
           ['　　くらくなると　なおさら','　　きをつけて　ゆくんだよ。'],
           ['　　むらの　きたの　ひかりから','　　もとの　せかいに　かえれるよ。']
         ]);return true;
@@ -5145,7 +5147,7 @@
       if(shopSpec&&(s.room!=='r11'||(s.quest.f60b7&4))&&!aliahanNight()&&!(regionalShopClosures.has(s.room)&&regionalNight())&&openNativeShop(shopSpec))return;
       if(s.room==='r15'&&s.x===14&&s.y===43&&s.dir==='up'){lancelShop();return;}
       const bed=knownInns[s.room];
-      if(bed&&(s.room!=='r11'||(s.quest.f60b7&4))&&s.x===bed[0]&&(s.y===bed[1]||s.room==='r9'&&s.y===17)&&s.dir===bed[2]){inn(bed[3]);return;}
+      if(bed&&(s.room!=='r11'||(s.quest.f60b7&4))&&(s.x===bed[0]&&(s.y===bed[1]||s.room==='r9'&&s.y===17)&&s.dir===bed[2]||s.room==='r237'&&x===5&&y===4&&walkable(s.x,s.y))){inn(bed[3]);return;}
       if(s.room==='registration'&&s.x===2&&s.y===5&&s.dir==='up'){openRegistration();return;}
       if(s.room==='town'&&!aliahanNight()&&s.complete&&s.x===20&&s.y===37&&s.dir==='up'){openShop();return;}
       if(luidaInside()&&s.x===2&&s.y===11&&s.dir==='up'&&s.complete){openGuild();return;}

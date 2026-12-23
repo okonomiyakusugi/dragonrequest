@@ -97,7 +97,7 @@ const spawn=id=>{
  if(id===dreamFightId)return spawnDream();
  if(id!==fightId&&id!==trialFightId)return null;
  const hard=id===trialFightId;
- const out=globalThis.DQ3HiddenTower?.encounter(name,hard?[35000,510,425,210,255,0,0]:[10000,420,360,150,255,0,0],1,id,true);
+ const out=globalThis.DQ3HiddenTower?.encounter(name,hard?[16000,450,385,210,255,0,0]:[10000,420,360,150,255,0,0],1,id,true);
  if(hard&&out)out.groups[0].members[0].resistances.sleep=2;
  return out;
 };
@@ -107,10 +107,10 @@ const drawDream=(c,x,y,max=Infinity)=>{
 };
 function spawnDream(){
  const art=globalThis.DQ3ArenaExArt?.['dark-dream'];if(!art)return null;
- const w=art.w*art.scale,h=art.h*art.scale,id=dreamFightId,unit=id+':0',maxHp=50000;
+ const w=art.w*art.scale,h=art.h*art.scale,id=dreamFightId,unit=id+':0',maxHp=22000;
  const position=[Math.floor((256-w)/2),142-h];
  return {id,groups:[{id,name:dreamName,members:[{id:unit,hp:maxHp,maxHp,mp:999,maxMp:999,
-   resistances:{death:3,expel:3,sleep:2,seal:3,blind:2,confuse:3,drain:2,slow:2,paralysis:3}}],attack:560,defense:460,agility:230,experience:0,gold:0}],
+   resistances:{death:3,expel:3,sleep:2,seal:3,blind:2,confuse:3,drain:2,slow:2,paralysis:3}}],attack:500,defense:410,agility:230,experience:0,gold:0}],
    positions:{[unit]:position},enemyArt:{art:{[id]:{w,h,baseY:position[1]}},drawEnemy:(c,key,x,y)=>key===id&&drawDream(c,x,y)}};
 }
 const duelPages=[

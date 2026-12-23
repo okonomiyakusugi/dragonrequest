@@ -38,7 +38,7 @@ function encounter(spot,rng=Math.random){
 // probability of encountering anything, and towns/safe/boss approaches retain
 // the original no-encounter result.
 function replace(existing,spot,rng=Math.random){
- if(!existing?.groups?.length||!scope(spot)||existing.groups.some(g=>[49,108].includes(g.nativeId)||g.members.some(m=>m.battleBoss)))return existing;
+ if(!existing?.groups?.length||!scope(spot)||['frontier','frontierNight'].includes(existing.zone?.replace(/^ancient-/,''))||existing.groups.some(g=>[49,108].includes(g.nativeId)||g.members.some(m=>m.battleBoss)))return existing;
  if(rng()>=(spot.room==='ancientField'?1/8:1/6))return existing;
  return encounter(spot,rng);
 }
