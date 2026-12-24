@@ -1115,7 +1115,7 @@ function fighter(v,side,base,abilities,items){
 }
 const pick=(arr,rng)=>arr.length?arr[Math.floor(rng()*arr.length)]:null;
 const memoryBuffEffects=new Set(['defenseUp','agilityUp','attackUp','breathWard','magicWard','celestialGuard','mirror','reflect','magicReflect','spellReflect','doubleSpell','magicBoost']);
-const memoryBuffSkills=new Set(['charge','magicBoost','mpFocus','beast','timeWall','zenithProtect','heroDance','holyPrayer','lambdaPrayer','greatGuard','tailwind','deflect','standIn']);
+const memoryBuffSkills=new Set(['charge','warrior-focus','fighter-evade','magicBoost','mpFocus','beast','timeWall','zenithProtect','heroDance','fairyPolka','holyPrayer','lambdaPrayer','greatGuard','tailwind','deflect','standIn']);
 const memoryHealSkills=new Set(['heal','sacrifice','timeRewind','gospelLink','gospelSword','holyPrayer','lambdaPrayer','cleanse','mpFocus']);
 const recoveryLinks=new Set(['goddess-breath','archangel','saint-proof','fairy-polka','holy-dragon']);
 const isRecovery=e=>/heal|revive|cure|sacrifice|drainmp|recover/i.test(e||'');

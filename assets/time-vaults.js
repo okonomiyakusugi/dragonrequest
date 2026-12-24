@@ -148,6 +148,16 @@ function evacuationRows(room,q,rows){
 
 const guardianId=d=>'memory-guardian-'+d.id;
 const memoryWon=(q,d)=>!!d&&memoryAccess(q,d)&&(Array.isArray(q?.redMemoryWins)&&q.redMemoryWins.includes(d.id)||memoryStage(q,d)===3);
+// Once an incident has been witnessed, its final echo acknowledges that
+// the memory was carried onward. In particular, the Atlantis king must not
+// demand another evacuation after the refugees have disappeared.
+const memoryAfter=Object.freeze({
+ mu:[['＊「この　あやまちを','　くりかえさぬよう……。','　たみの　おもいを　たくす。」']],
+ atlantis:[['＊「いきのびた　ものたちが','　また　あらそうことのないように。'],['　この　きおくを　たくす。」']],
+ samanao:[['＊「たいせつなのは　ぶきでなく','　たみの　こえを　きくことじゃ。'],['　どうか　わすれぬでくれ。」']],
+ dharma:[['＊「この　いしに　まなんだことと','　ひとびとの　おもいを　のこした。'],['　みらいへ　たくすのじゃ。」']],
+ relay:[['けんきゅうしゃの　おもいが','こころの　なかに　のこっている。'],['ひとびとの　いのちを','まもろうとした　あのひの　おもい。']]
+});
 const memoryHints={
  mu:['ちからを　たかめる　じゅもんも','わざも　やつには　さえぎられる。'],
  atlantis:['けんでは　やつに　きりこめぬ。','はどうで　かがみを　けしたら','じゅもんで　たたかうのだ。'],
@@ -179,7 +189,7 @@ function memoryTalk(r,x,y,q){
  if(i===2&&!memoryWon(q,d))return {memory:d.id,step:i,id:'memory-guarded',advance:false,pages:[['きおくが　やみに　とざされている。'],memoryHints[d.id]]};
  const stage=memoryStage(q,d),a=d.actors[i];
  return {memory:d.id,step:i,id:'red-memory-'+d.id+'-'+i+'-'+stage,advance:stage===i&&memoryAccess(q,d),
-   pages:stage<i?[['＊「まだ　あなたに　つたえたい','　ことが　あるものが　いる。」']]:stage>i&&i!==2?[['＊「ありがとう。　どうか','　わたしの　おもいを　とどけて。」']]:stage===i&&i===1?[...a.pages,memoryHints[d.id]]:stage===i&&i===2?[...a.pages,['かつての　ものたちの　おもいが','こころに　きざまれた。']]:a.pages};
+   pages:stage<i?[['＊「まだ　あなたに　つたえたい','　ことが　あるものが　いる。」']]:stage>i?(i===2?memoryAfter[d.id]:[['＊「ありがとう。　どうか','　わたしの　おもいを　とどけて。」']]):stage===i&&i===1?[...a.pages,memoryHints[d.id]]:stage===i&&i===2?[...a.pages,['かつての　ものたちの　おもいが','こころに　きざまれた。']]:a.pages};
 }
 function advanceMemory(q,id,i){
  const d=memories.find(v=>v.id===id);

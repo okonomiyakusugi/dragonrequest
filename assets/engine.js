@@ -537,6 +537,12 @@
         const row=(actorRows.r114||[]).find(a=>a.slot===1);
         if(row)base=base.filter(a=>a.slot!==1).concat({...row,x:6,y:15,dir:'down',turn:false,wander:false});
       }
+      // Apply the departed member's persistent identity after all phase/position
+      // edits, leaving unrelated townsfolk (including other shopkeepers) alone.
+      base=base.map(n=>{
+        const sprite=globalThis.DQ3MerchantQuest?.residentSprite(s.quest,s.room,n);
+        return sprite?{...n,sprite}:n;
+      });
       const rows=base.filter(v=>!layout.hideSlots?.includes(v.slot)&&!layout.hide?.some(p=>p[0]===v.x&&p[1]===v.y))
         .map(v=>{
          const pos=s.room==='r15'&&v.slot===0&&(s.quest.f60ba&1)?[15,3]:layout.placeSlots?.[v.slot];
