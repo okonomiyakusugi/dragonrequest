@@ -1846,6 +1846,12 @@
       }
       const lookout=rift.watchGuards?.find(g=>g.room===s.room&&here(g.at));
       if(lookout){say(lookout.id,null,lookout.pages);return true;}
+      const voice=rift.localVoice?.(s.room,x,y,q);
+      if(voice){residents?.face(voice.id,s.dir);say(voice.id,null,voice.pages);return true;}
+      if(s.room==='muSite-atlantis'){
+        if(here([19,9])){say('atlantis-ground-sage',null,[['＊「そらへ　うかぶ　わざを','　もうすぐ　てにいれられる。'],['　けれど　いつまでも　そらに','　うかんで　いられるのか……。']]);return true;}
+        if(here([9,18])){say('atlantis-ground-citizen',null,[['＊「おうさまは　ムーに','　まけたくないと　おっしゃる。'],['　でも　わたしは　うみのそばで','　しずかに　くらしたいのよ。」']]);return true;}
+      }
       const local=rift.muSite(s.room);
       if(local){
         const d=local.mid;
@@ -1895,7 +1901,7 @@
                 if(rift.onAtlantis(...(q.muRamiaPark||[])))q.muRamiaPark=rift.atlantisRamiaPark.slice();
                 q.muRamiaFlying=false;q.muRamiaDir=null;
                 beginScreenCut('atlantisRise',()=>{
-                  s.layer='lower';s.escapeAnchor=null;setScene(rift.atlantisSky,rift.atlantisSkyStart,'up');
+                  s.layer='lower';s.escapeAnchor=null;setScene(rift.atlantisSky,[rift.atlantisWitness[0],rift.atlantisWitness[1]+1],'up');
                 },()=>say('atlantis-rise-complete',null,[
                   ['アトランチスは　そらへ','　　うかびあがった！'],
                   ['これからは　ルーラで','　　このしろへ　こられる。'],
@@ -2620,6 +2626,8 @@
       if(s.room==='king'&&abyssEpilogueScene==='king')
         fixed.push({id:'abyss-upper-hero',sprite:gfx.heroTravel?'heroTravel':'hero',x:9,y:5,dir:'up',solid:false});
 
+      const hiddenGuest=!comparisonOnly&&!s.checkpoint&&s.rotoTitle&&globalThis.DQ3Allstars?.secretMeet(s.room,s.quest,s.allstarSecretUnlocked);
+      if(hiddenGuest)fixed.push({id:hiddenGuest.guest.id,sprite:fieldPartyVisual?.spriteFor?.({...hiddenGuest.guest,hp:1})||globalThis.DQ3PartyField?.spriteFor({...hiddenGuest.guest,hp:1})||hiddenGuest.guest.art,x:hiddenGuest.at[0],y:hiddenGuest.at[1],dir:'down',solid:true,phase:(frame>>4)&1});
       const replaced=globalThis.DQ3_NPC_DATA?.replaces?.[s.room]||[];
       const departing=s.room==='r178'&&chapterCut?.actor==='baharata-kandar';
       return [...fixed.filter(n=>!replaced.includes(n.sprite)),...known.filter(n=>!departing||![4,7,8].includes(n.slot))]
@@ -2829,8 +2837,7 @@
     const books=()=>comparisonOnly?[]:bookStore.list().map(({slot,state,data})=>({slot,status:state,state,
       ...(state==='ready'?{name:data.party.hero?.name||'ああああ',rank:bookRank(data),nextCycle:quest?.restore(data.quest)?.finisWish===true}:{})}));
 
-    // Condition-neutral registration API for the hidden series companions.
-    // No call from an existing event: their discovery conditions remain undecided.
+    // Registration is separate from the story encounter and survives saves.
     function unlockSecretGuest(series){
       const all=globalThis.DQ3Allstars;
       if(!all||debugSession||comparisonOnly||s.checkpoint)return false;
@@ -2840,6 +2847,13 @@
       if(!guild)setGuild();
       setGuild(guild.snapshot());
       return true;
+    }
+    function recruitSecretGuest(series){
+      const guest=globalThis.DQ3Allstars.secretCatalog.find(a=>a.series===series);
+      if(!guest||!unlockSecretGuest(series))return;
+      const snap=guild.snapshot(),joined=snap.party.length<4;
+      if(joined){snap.party.push(guest.id);setGuild(snap);fieldPartyVisual?.reorder?.(s,displayParty());}
+      say('secret-guest-joined',null,joined?[[guest.name+'が','なかまに　くわわった！']]:[[guest.name+'は','ルイーダの　さかばで','まっていると　いった。']]);
     }
     function setGuild(snapshot){
       if(snapshot?.roster&&(s.allstarUnlocked||s.allstarSecretUnlocked))snapshot={...snapshot,roster:globalThis.DQ3Allstars.merge(snapshot.roster,s.allstarUnlocked,s.allstarSecretUnlocked)};
@@ -5662,6 +5676,13 @@
         else say('historical-archive',null,archive.pages);
         return true;
       }
+      const heirloom=vault?.secondaryAt(s);
+      if(heirloom&&!comparisonOnly&&!s.checkpoint&&vault.opened(s.quest,heirloom)){
+        if(vault.secondaryClaimed(s.quest,heirloom)){say('time-vault-empty',null,[['たからばこは　からっぽだ。']]);return true;}
+        const receipt=grantEventAward(heirloom.secondary);
+        if(!receipt){say('time-vault-full',null,[['もちものが　いっぱいだ。']]);return true;}
+        vault.claimSecondary(s.quest,heirloom);say('time-vault-heirloom',null,[['このちに　つたわる','たからばこを　あけた！'],receipt]);return true;
+      }
       if(v&&!comparisonOnly&&!s.checkpoint){
         if(!vault.opened(s.quest,v))return false;
         if(vault.claimed(s.quest,v)){say('time-vault-empty',null,[['たからばこは　からっぽだ。']]);return true;}
@@ -5824,6 +5845,10 @@
     function ortegaHome(){
       const ordinary=()=>say('ortega-home',null,[['＊「おお　よく　かえったな。','　　さあ　かおを　みせてくれ。'],['　　りっぱに　なったな。']]);
       if(!s.rotoTitle||s.checkpoint||!ice||!s.quest.iceSwordTaken)return ordinary();
+      if(s.quest.rubissBlessed&&s.quest.abyssZomaBest>0&&s.quest.ortegaRevived&&!comparisonOnly&&!(s.allstarSecretUnlocked&4)){
+        say('ortega-secret-recruit',yes=>{if(yes)recruitSecretGuest(3);},[
+          ['オルテガ「おまえが　まもった','　せかいは　まだ　ひろいのだな。'],['　こんどは　ちちと　こで','　ともに　ひとびとを　まもろう。'],{lines:['　わしも　たびに　でて','　よいか？'],choice:true}]);return;
+      }
       if(s.quest.rubissBlessed)return say('ortega-rubiss-done',null,[['＊「そのけんは　おまえのものだ。','　　おまえの　おもうように','　　みんなを　まもってやれ。」']]);
       if(!hasFieldItem(ice.sword))return ordinary();
       say('ortega-rubiss-show',yes=>{
@@ -6311,6 +6336,14 @@
         return false;
       };
       const [dx,dy]=D[s.dir],x=s.x+dx,y=s.y+dy;
+      const hiddenGuest=!comparisonOnly&&!s.checkpoint&&s.rotoTitle&&globalThis.DQ3Allstars?.secretMeet(s.room,s.quest,s.allstarSecretUnlocked);
+      if(hiddenGuest&&x===hiddenGuest.at[0]&&y===hiddenGuest.at[1]){
+        if(!globalThis.DQ3Allstars.secretWitness(hiddenGuest,fieldParty())){
+          say('secret-guest-hint',null,[['＊「わたしの　こころには','　　まだ　とどかぬ　おもいがある。'],['　　'+hiddenGuest.witnessName+'に　もういちど','　　あいたいものだ……。']]);return;
+        }
+        say('secret-guest-recruit',yes=>{if(yes)recruitSecretGuest(hiddenGuest.series);},[...hiddenGuest.pages,
+          {lines:['　　いっしょに　たびを','　　しても　よいだろうか？'],choice:true}]);return;
+      }
       if(s.room==='r107'&&x===7&&y===22&&!comparisonOnly&&!s.checkpoint){
         const name=globalThis.DQ3WorldMap.names.lower;
         if(s.quest.mapLowerClaimed||ownsFieldItem(name)){say('fairy-map-priest-repeat',null,[['＊「やみの　なかでも','　　ちずが　みちを　しめします。」']]);return;}
