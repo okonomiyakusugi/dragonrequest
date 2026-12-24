@@ -23,13 +23,23 @@ const reject=(row,mode={})=>row?.job==='chronomancer'?588:!row?579:mode.enabled!
 const extra=['monster-wrangler','thief'];
 const basic=['warrior','fighter','mage','cleric','dancer','thief','monster-wrangler','merchant','jester'];
 const advanced=['battle-master','sage','armamentalist','paladin','ranger','superstar'];
+// The ancient sacred stone eases the entry threshold to an advanced
+// vocation by one star. It never writes mastery wins or grants perks.
+// Special licenses and the vocational hero retain their modern rules.
+const eligible=(api,job,wins,ancient=false)=>{
+ if(api.eligible(job,wins))return true;
+ if(!ancient||!advanced.includes(job))return false;
+ if(job==='sage'&&api.info('jester',wins?.jester)?.rank>=7)return true;
+ const req=api.config[job]?.requirements;
+ return !!req?.length&&req.every(id=>api.info(id,wins?.[id])?.rank>=7);
+};
 const jobLabel=job=>JOBS[job]||g.DQ3JobMastery?.config?.[job]?.label||'';
 const choices=(row,hdJobs=false,mastery={})=>{
  if(reject(row,mastery))return [];
  const api=g.DQ3JobMastery;
  if(mastery.enabled!==true||!api)return [...ordinary,...(hdJobs?extra:[]),...(row.job==='jester'||row.items?.includes(BOOK)?['sage']:[])];
  const wins=mastery.wins??row.masteryWins??{},licenses=api.cleanLicenses(row.vocationLicenses);
- return [...basic,...advanced.filter(job=>api.eligible(job,wins)||job==='sage'&&row.items?.includes(BOOK)),
+ return [...basic,...advanced.filter(job=>eligible(api,job,wins,mastery.ancient)||job==='sage'&&row.items?.includes(BOOK)),
   ...(row.id==='hero'?['hero']:api.eligible('vocation-hero',wins)?['vocation-hero']:[]),
   ...Object.keys(api.hiddenItems).filter(k=>licenses.includes(k)||(row.items?.includes(api.hiddenItems[k])&&(k!=='zenithian'||api.eligible(k,wins))))];
 };
@@ -50,7 +60,7 @@ function promote(row,next,known=[],hdJobs=false,mastery={}){
  if(!choices(row,hdJobs,mastery).includes(next))return {ok:false,messageId:587};
  if(mastery.enabled===true){
   const api=g.DQ3JobMastery,inv=g.DQ3FieldInventory,licenses=api.cleanLicenses(row.vocationLicenses);
-  const item=next==='sage'&&!api.eligible(next,mastery.wins??row.masteryWins??{})?BOOK:Object.hasOwn(api.hiddenItems,next)&&!licenses.includes(next)?api.hiddenItems[next]:null;
+  const item=next==='sage'&&!eligible(api,next,mastery.wins??row.masteryWins??{},mastery.ancient)?BOOK:Object.hasOwn(api.hiddenItems,next)&&!licenses.includes(next)?api.hiddenItems[next]:null;
   const hand=inv.canonicalBag(row);
   if(item){
    const idx=hand.items.indexOf(item);if(idx<0)return {ok:false,messageId:587};
@@ -76,7 +86,7 @@ function promote(row,next,known=[],hdJobs=false,mastery={}){
 function create(cfg){
  let mode='closed',cursor=0,page=0,id=null,target=null,next=null,pages=[],after;
  const row=()=>cfg.getParty().find(a=>a.id===target);
- const mastery=()=>({enabled:cfg.mastery===true,wins:cfg.masteryWins?.(row())});
+ const mastery=()=>({enabled:cfg.mastery===true,wins:cfg.masteryWins?.(row()),ancient:cfg.ancient===true});
  const opts=()=>mode==='member'?cfg.getParty().map(a=>[a.id,a.name]):mode==='job'?choices(row(),cfg.hdJobs===true,mastery()).map(a=>[a,jobLabel(a)]):['welcome','confirm','reset'].includes(mode)?[['yes','はい'],['no','いいえ']]:[];
  const view=()=>({mode,cursor,page,messageId:id,lines:pages[page]||[],choices:(mode==='welcome'&&page<pages.length-1?[]:opts()).map(([id,label])=>({id,label})),target,next});
  function set(m,t,fn){
