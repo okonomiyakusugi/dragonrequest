@@ -244,7 +244,7 @@ function use(input={}){
        if(raw>cap)actor[memo]={visible:actor[key],raw};else delete actor[memo];
      };
      actor.equippedSlots=fresh;
-     if(actor.thirdWorldUnlocked===true&&Number.isFinite(actor.battleRawWeaponAttack)){
+     if(Number.isFinite(actor.battleRawWeaponAttack)){
        // The initial field attack was already capped. Recompute from the
        // uncapped intrinsic/equipment total and permanent mastery bonus.
        actor.battleRawWeaponAttack=Math.max(0,actor.battleRawWeaponAttack+delta);

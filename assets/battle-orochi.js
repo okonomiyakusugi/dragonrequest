@@ -119,9 +119,9 @@ function createModel({party,groups,rng=Math.random,rules={},onFinish,fighterSkil
        if(!actor.hp||!foes.hp||!living().length||special?.immune(actor,turn)||special&&!special.canAct(actor,[...heroes,foes],turn))continue;
        if(by.get(actor.id)?.type==='linkWait')continue;
        if(spellRules?.losesTurn?.(actor,{rng:roll,emit:add}))continue;
-       if(actor!==foes&&medal?.has(actor,'はんにゃのめん'))actor.battleConfused=true;
+       if(actor!==foes&&medal?.has(actor,'はんにゃのめん')){actor.battleConfused=true;delete actor.battleConfusionTurns;}
        const scrambled=spellRules?.confusedTarget?.(actor,actor===foes?[foes]:heroes,actor===foes?heroes:[foes],roll);
-       if(scrambled!==undefined){if(scrambled)hit(actor,scrambled,guards);continue;}
+       if(scrambled!==undefined){if(scrambled)hit(actor,scrambled,guards);spellRules?.finishConfusedAction?.(actor,add);continue;}
        if(actor===foes){foeAction(guards,0);foeAction(guards,1);}
        else {
         const chosen=by.get(actor.id);

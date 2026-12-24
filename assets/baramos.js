@@ -175,8 +175,8 @@ function createModel({party,groups,rng=Math.random,rules={},fighterSkills=false,
     if(ward?.reflected)add('spell-special',{actor:foe.id,target:b.id,kind:'reflected'});
     if(ward?.blocked){add('spell-special',{actor:foe.id,target:ward.target?.id,kind:'iron-hit'});return;}
     b=ward?.target||b;
-    const lands=!(g.DQ3BattleResistance?.resists(b,'confuse',roll)??false)&&!medal?.protects(b,'confuse',roll)&&(rules.confusion?.(foe,b,roll())??(roll()<0.32));
-    if(lands){b.confusion=2;b.condition='confused';add('status',{actor:foe.id,target:b.id,condition:'confused'});}
+    const lands=!(g.DQ3BattleResistance?.resists(b,'confuse',roll)??false)&&!medal?.protects(b,'confuse',roll)&&(rules.confusion?rules.confusion(foe,b,roll()):!g.DQ3BattleSpells?.enemyPartyStatusResists(b,'medapani',roll));
+    if(lands){b.battleConfused=true;b.battleConfusionTurns=3;add('status',{actor:foe.id,target:b.id,condition:'confused'});}
     else add('status',{actor:foe.id,target:b.id,condition:'resisted'});
     return;
    }
@@ -226,15 +226,15 @@ function createModel({party,groups,rng=Math.random,rules={},fighterSkills=false,
    attempts++;add('escape-attempt',{actor:flee.id,attempts});add('escape-blocked',{actor:flee.id,allowed:false});
    foeTurn(new Set());
   }else{
-   const order=[...current,foe].map((a,i)=>[a,rules.initiative?.(a,roll())??((g.DQ3_NATIVE_RULES?.nativeInitiative(Math.min(a.thirdWorldUnlocked===true?999:255,Math.max(0,a.agility|0)),Math.floor(roll()*256))??(a.agility+randint(0,7)))),i,(special?.prioritizes(by.get(a.id))||0)+(fighterSkills&&by.get(a.id)?.type==='skill'?(skills?.skillPriority?.(by.get(a.id).skill)||0):0)]).sort((a,b)=>b[3]-a[3]||b[1]-a[1]||a[2]-b[2]);
+   const order=[...current,foe].map((a,i)=>[a,rules.initiative?.(a,roll())??((g.DQ3_NATIVE_RULES?.nativeInitiative(Math.min(999,Math.max(0,a.agility|0)),Math.floor(roll()*256))??(a.agility+randint(0,7)))),i,(special?.prioritizes(by.get(a.id))||0)+(fighterSkills&&by.get(a.id)?.type==='skill'?(skills?.skillPriority?.(by.get(a.id).skill)||0):0)]).sort((a,b)=>b[3]-a[3]||b[1]-a[1]||a[2]-b[2]);
    for(const [a] of order){
     if(!a.hp||!foe.hp||!living().length||special?.immune(a,turn)||special&&!special.canAct(a,[...heroes,foe],turn))continue;
     if(by.get(a.id)?.type==='linkWait')continue;
     if(a===foe){if(!flinch.delete(a.id)&&a.condition!=='paralyzed')foeTurn(guards);continue;}
     if(spellRules?.losesTurn?.(a,{rng:roll,emit:add}))continue;
-    if(a!==foe&&medal?.has(a,'はんにゃのめん'))a.battleConfused=true;
+    if(a!==foe&&medal?.has(a,'はんにゃのめん')){a.battleConfused=true;delete a.battleConfusionTurns;}
     const muddled=spellRules?.confusedTarget?.(a,a===foe?[foe]:heroes,a===foe?heroes:[foe],roll);
-    if(muddled!==undefined){if(muddled)hit(a,muddled,guards);continue;}
+    if(muddled!==undefined){if(muddled)hit(a,muddled,guards);spellRules?.finishConfusedAction?.(a,add);continue;}
     if(a.confusion>0){
      const choices=living().filter(b=>b.id!==a.id);
      if(choices.length){add('status',{actor:a.id,target:a.id,condition:'confused'});hit(a,pick(choices),guards);}

@@ -38,29 +38,12 @@ function withBaharata(base){
   return {ok:true,spell:sp};
  }
  function cast(q){
-  const sp=additional.find(s=>s.id===q.spellId);
-  if(!sp){
-   const elementFor={rukani:'defenseDown',rukanan:'defenseDown',mera:'fire',gira:'fire'}[q.spellId];
-   if(elementFor)return base.cast({...q,nativeSupport:true,nativeResistance:(target,element,rng)=>
-     /^(?:underling|kandar):/.test(target.id)&&element===elementFor?!susceptible(1,byte(rng)):undefined});
-   if(['sukara','sukuruto','piorimu'].includes(q.spellId))return base.cast({...q,nativeSupport:true});
-   return base.cast(q);
-  }
-  const got=validate(q),a=q.caster,emit=q.emit||(()=>{});
-  if(!got.ok){emit('spell-fail',{actor:a.id,spell:sp.id,reason:got.reason});return {...got,spent:0};}
-  a.mp-=sp.mp;
-  emit('spell-cast',{actor:a.id,spell:sp.id,name:sp.name,cost:sp.mp,remainingMp:a.mp});
-  for(const target of q.groups.find(g=>g.id===q.groupId).members.filter(m=>m.hp>0)){
-   const existing=sp.effect==='blind'?target.blinded===true:Number.isInteger(target.battleSleep);
-   if(!existing&&target.id.startsWith('underling:')&&susceptible(1,byte(q.rng))){
-    if(sp.effect==='blind')target.blinded=true;
-    else target.battleSleep=3;
-    emit('spell-status',{actor:a.id,spell:sp.id,target:target.id,condition:sp.effect});
-   }else emit('spell-fail',{actor:a.id,spell:sp.id,target:target.id,reason:'resisted'});
-  }
-  return {ok:true,spell:sp,spent:sp.mp};
+  const elementFor={rukani:'defenseDown',rukanan:'defenseDown',mera:'fire',gira:'fire',manusa:'blind',rariho:'sleep'}[q.spellId];
+  if(!elementFor)return base.cast(q);
+  return base.cast({...q,nativeResistance:(target,element,rng)=>
+    /^(?:underling|kandar):/.test(target.id)&&element===elementFor?!susceptible(1,byte(rng)):q.nativeResistance?.(target,element,rng)});
  }
- return Object.freeze({...base,list,validate,cast});
+ return Object.freeze({...base,cast});
 }
 const api=Object.freeze({sleepCheck,sleepThresholds,susceptible,blindedMiss,recovery,withBaharata});
 g.DQ3StatusTactics=api;

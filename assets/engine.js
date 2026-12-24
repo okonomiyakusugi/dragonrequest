@@ -164,12 +164,12 @@
     const gateOutdoor=id=>id==='r43'||id==='r44';
     // Color selection is separate from NPC schedules. These rooms retain
     // the town's field clock even when the original actor table is shared.
-    const additionalNightRooms=new Set('upstairs registration r2 r4 r6 r15 r21 r24 r27 r29 r32 r33 r35 r37 r38 r39 r44 r66 r67 r69 r72 r75 r76 r77 r78 r84 r83 r97 r98 r99 r100 r109 r110 r111 r112 r114 r115 r116 r117 r125 r126 r133 r134 r138 r139 r141 r144 r146 r147 r148 r151 r155'.split(' '));
+    const additionalNightRooms=new Set('timeVaultIsis upstairs registration r2 r4 r6 r15 r21 r24 r27 r29 r32 r33 r35 r37 r38 r39 r44 r66 r67 r69 r72 r75 r76 r77 r78 r84 r83 r97 r98 r99 r100 r109 r110 r111 r112 r114 r115 r116 r117 r125 r126 r133 r134 r138 r139 r141 r144 r146 r147 r148 r151 r155'.split(' '));
     // These added underground shops and reception rooms share the upper-world
     // town clock, but are not members of the native NPC schedule table.
     // True caves, the always-dark lower world and time-echo stages are excluded.
     const serviceNightRooms=new Set(['isisBookshop','medalWell','endorCasino','roadShrine','pachisi2','pachisi3','pachisiJipangWell','pachisi5']);
-    const nativeColorNight=(id=s.room)=>aliahanNight(id)||regionalNight(id)||((additionalNightRooms.has(id)||serviceNightRooms.has(id))&&s.quest.overworldNight===true)||((id==='r150'||id==='r86'||id==='r51'||gateOutdoor(id))&&s.quest.overworldNight===true)||
+    const nativeColorNight=(id=s.room)=>aliahanNight(id)||regionalNight(id)||((additionalNightRooms.has(id)||serviceNightRooms.has(id)||globalThis.DQ3TimeVaults?.nightRoom(id))&&s.quest.overworldNight===true)||((id==='r150'||id==='r86'||id==='r51'||gateOutdoor(id))&&s.quest.overworldNight===true)||
       (id==='surface'&&['night','midnight','predawn'].includes(surfacePhase()));
     const nightBackgroundNames=new Set(['town-image','town-interiorImage','luida-town','castle-image','king-image','legacy-town-atlas','legacy-castle-atlas','legacy-king-atlas','r86-atlas','r51-atlas']);
     for(const id of [...regionalNightRooms,...additionalNightRooms])nightBackgroundNames.add(id+'-atlas');
@@ -631,7 +631,8 @@
       const adjusted=globalThis.DQ3GreenSilver?.worldTile(x,y,raw,s.quest)??raw;
       return room==='surface'?(roadShrine?.fieldTile(x,y,adjusted)??adjusted):adjusted;
     };
-    const airborne=()=>s.room==='surface'&&s.quest.ramia?.aboard===true;
+    const ancientFlight=()=>s.room===rift?.continent&&s.quest.muRamiaFlying===true;
+    const airborne=()=>s.room==='surface'&&s.quest.ramia?.aboard===true||ancientFlight();
     const state=()=>({...s,addons: {bag:addonBag,dangerRed:addonDanger},lastLevelUps:(s.lastLevelUps||[]).map(a=>({...a})),reserveBag:reserve?.restore(s.reserveBag)||[],airborne:airborne(),oliviaPush:!!olivia,roomName:room().name,level:heroLevel(),quest:{...s.quest,boat:s.quest.boat?{...s.quest.boat}:null},flags:{...s.flags},items:[...s.items],menu:s.mode==='menu'||fieldPanel?{cursor:menu,party:fieldParty(),panel:fieldPanel?.api?.view?.()||null,commands:MENU.slice()}:null,
       presentationTransition:screenCut?.kind||null,innGold:innWallet?s.gold:null,innMusic:(!!innCut&&innCut.age>=77&&innCut.age<229)||!!restCut&&restCut.age>=restCut.lead&&restCut.age-restCut.lead<(restCut.night?174:171),mapMusic:screenCut?.music&&screenCut.age>=screenCut.music[0]?screenCut.music[1]:screenCut?.defeatMusic?'defeat':null,battleTransitionMusic:screenCut?.kind==='battle'&&screenCut.age>=transitionFx.battleMusicAt(reducedMotion),battleMusicCue:battle?priorBattleCue:null,encounter:battle?.state()||null, residents:npcs().map(n=>({id:n.id||n.sprite,x:n.x,y:n.y,cellX:n.cellX??n.x,cellY:n.cellY??n.y,dir:n.dir})), shop:shop?.state()||null, registration:registration?.view()||null, party:assaram?.split?['hero']:guild?.snapshot().party||['hero']});
     let questionPanel=null;
@@ -1156,7 +1157,7 @@
       const perkStat=(a,key,n)=>{const v=jobMastery?.stat(a,key,n)??n;return key==='attack'||key==='defense'?Math.min(1999,Math.max(0,v)):v;};
       const rawWeaponAttack=a=>{const raw=(a.str??a.stats?.str??0)+(globalThis.DQ3FieldInventory?.equipmentBonuses(a.equipment||[],a.job,a.id)?.attack??0);return Math.max(a.attack??a.stats?.attack??0,raw);};
       const formation=currentParty.map(a=>({id:a.id,name:a.name,hp:a.hp,maxHp:Math.max(a.hp,a.maxHp||1),mp:a.mp||0,
-        side:'party',thirdWorldUnlocked:expandedGrowth(),job:a.job,sex:a.sex,level:a.level,spells:a.spells,protectedCount:s.fieldRescue?.length??0,masteryWins:a.masteryWins,retainedSkills:a.retainedSkills,debugSkills:debugActor(a.id)?.skills,items:a.items?.slice()||[],equippedSlots:(a.equippedSlots??globalThis.DQ3FieldInventory?.canonicalBag(a)?.equippedSlots)?.slice(),condition:a.condition??a.status??null,maxMp:a.maxMp,attack:perkStat(a,'attack',a.attack??a.stats?.attack??5),defense:perkStat(a,'defense',a.defense??a.stats?.defense??5),agility:perkStat(a,'agility',a.agi??a.stats?.agi??4),...(expandedGrowth()?{battleRawWeaponAttack:rawWeaponAttack(a),battleAttackPerk:jobMastery?.perk(a,'attack')??0}:{}),native07c:a.int??a.stats?.int??0,nativeLuck:perkStat(a,'luck',a.luck??a.stats?.luck??0),weaponScope:a.equipment?.map(name=>globalThis.DQ3FieldInventory?.weaponScope(name)).find(Boolean)}));
+        side:'party',thirdWorldUnlocked:expandedGrowth(),job:a.job,sex:a.sex,level:a.level,spells:a.spells,protectedCount:s.fieldRescue?.length??0,masteryWins:a.masteryWins,retainedSkills:a.retainedSkills,debugSkills:debugActor(a.id)?.skills,items:a.items?.slice()||[],equippedSlots:(a.equippedSlots??globalThis.DQ3FieldInventory?.canonicalBag(a)?.equippedSlots)?.slice(),condition:a.condition??a.status??null,maxMp:a.maxMp,attack:perkStat(a,'attack',a.attack??a.stats?.attack??5),defense:perkStat(a,'defense',a.defense??a.stats?.defense??5),agility:perkStat(a,'agility',a.agi??a.stats?.agi??4),battleRawWeaponAttack:rawWeaponAttack(a),battleAttackPerk:jobMastery?.perk(a,'attack')??0,native07c:a.int??a.stats?.int??0,nativeLuck:perkStat(a,'luck',a.luck??a.stats?.luck??0),weaponScope:a.equipment?.map(name=>globalThis.DQ3FieldInventory?.weaponScope(name)).find(Boolean)}));
       if(!formation.some(p=>p.hp)){if(story)doQuest('battleFinish',{battleId:story,outcome:'defeated'});return false;}
       const controller=story?storyControllers().find(a=>a?.spawn?.(story)):globalThis.DQ3_NORMAL_BATTLE;
       const canCast=!story||controller?.supportsSpells===true;
@@ -1253,7 +1254,7 @@
         return true;
       }};
       const rules={...(usesNativePhysical?globalThis.DQ3_NATIVE_RULES?.create()||{}:{}),...(spells?{spells}:{}),...(useHerbs?{items:globalThis.DQ3BattleItems}:{}),...observedHunterFly?.rules,...observedNajimi?.rules,...observedForest,...observedAnt,...mage,
-        ...(observedHunterFly&&observedAnt?{enemyAction:q=>observedAnt.enemyAction(q)??observedHunterFly.rules.enemyAction(q)}:{}),...zomaMimic?.rules,...observedVampire,...observedHoimiSlime,...(story===abyss?.fightId?abyss.rules:{}),...(trials?.rulesFor(story)||{}),...(story===nizelpha?.id?nizelpha.rules:{}),...(story===rift?.finalFight||rift?.findFight(story)||encounter?.id?.startsWith('rift-encounter-')?rift.rules:{}),...((story===ice?.fightId||story===ice?.trialFightId||story===ice?.dreamFightId||encounter?.id?.startsWith('ice-'))?ice.rules:story===tower?.fightId||encounter?.id?.startsWith('tower-')?tower.rules:{}),...(story?opt.storyBattleRules:{}),...(guardianBattle?tree.guardianRules:{})};
+        ...(observedHunterFly&&observedAnt?{enemyAction:q=>observedAnt.enemyAction(q)??observedHunterFly.rules.enemyAction(q)}:{}),...zomaMimic?.rules,...observedVampire,...observedHoimiSlime,...(story===abyss?.fightId?abyss.rules:{}),...(trials?.rulesFor(story)||{}),...(story===nizelpha?.id?nizelpha.rules:{}),...(story===rift?.finalFight||rift?.findFight(story)||rift?.muFind(story)||encounter?.id?.startsWith('rift-encounter-')?rift.rules:{}),...((story===ice?.fightId||story===ice?.trialFightId||story===ice?.dreamFightId||encounter?.id?.startsWith('ice-'))?ice.rules:story===tower?.fightId||encounter?.id?.startsWith('tower-')?tower.rules:{}),...(story?opt.storyBattleRules:{}),...(guardianBattle?tree.guardianRules:{})};
       battle=controller.create({
         treasury,id:story,encounter,party:formation,cycleBoss:story&&!comparisonOnly&&!debugSession&&!s.checkpoint?globalThis.DQ3CycleBosses?.assess(story,formation,s.allstarCycle):null,onSound:sound,allowDebugSkills:!!debugSession,fighterSkills:!!debugSession||masteryLive()&&!zomaMimic,hdJobs:!!debugSession||opt.hdJobs===true&&!comparisonOnly&&!s.checkpoint&&!zomaMimic,skillsEnabled:opt.skillsEnabled===true&&!comparisonOnly&&!s.checkpoint&&!zomaMimic,nativeVictoryAudio:!story||!comparisonOnly,nativeAllFled:!story,nativeDrops:!story&&!debugSession&&!zomaMimic&&!comparisonOnly&&!s.checkpoint,dropRng:opt.dropRandom,smallMedalDrops:!story&&!debugSession&&!comparisonOnly&&!s.checkpoint,smallMedalRng:opt.smallMedalRandom,nativeDefeatAudio:!story&&!comparisonOnly&&!s.checkpoint,rng:opt.battleRandom,
         nativeEnemyAI:!story&&(!!debugSession||!comparisonOnly&&!s.checkpoint),nativeEnemyPrepare:!!story&&[abyss?.fightId,tower?.fightId,ice?.fightId,ice?.trialFightId,ice?.dreamFightId].includes(story),
@@ -1334,7 +1335,15 @@
           fieldPartyVisual?.reorder?.(s,displayParty());
           s.lastLevelUps=gains;s.mode='walk';
           s.goal=gains.length?gains.map(a=>a.name+'は　レベル'+fullWidth(a.level)+'に　なった！').join('　'):r.outcome==='victory'?'せんとうに　かった':'たびを　つづける';
-          if(story===rift?.finalFight||rift?.findFight(story)){
+          if(rift?.muFind(story)){
+            const d=rift.muFind(story);
+            if(rift.muVictory(s.quest,d.series,r.outcome)){
+              say('mu-midboss-win',null,[
+                ['やみの　かげが　きえた！','ときのほこらに　ひかりが','ひとつ　ともった。'],
+                d.series===11?['＊「わしは　もう　せかいを','　　あらそう　ことは　せぬ。」']:['このちの　ひとびとから','はなしを　きいてみよう。']
+              ]);
+            }
+          }else if(story===rift?.finalFight||rift?.findFight(story)){
             if(rift.finish(s.quest,story,r.outcome,r.turn)){
               if(story===rift.finalFight)finishFinis();
               else {
@@ -1435,7 +1444,7 @@
         ['　　わがつめが　さくのは','　　だいちばかりでは　ない。'],
         ['　　ひとの　こころと　からだを','　　べつべつの　せかいへ','　　おいやることさえ　できる！'],
         ['　　おまえの　いのちもまた','　　ふたつに　ひきさいたのだ！'],
-        ['　　おまえたちは　にどと','　　ふるさとに　かえれぬ！','　　その　なげきこそが　よい！'],
+        ['　　おまえは　もはや　ひとつの','　　からだには　もどれぬ！','　　その　なげきこそが　よい！'],
         ['　　ひとが　にくみあう　かぎり','　　その　にくしみから','　　わたしは　また　うまれる！'],
         ['　　あいするものに　あえず','　　くるしみ　いきるが　いい！','　　フハハハ……！」'],
         ['しんゾーマの　すがたが　きえた。','だが　ゆうしゃの　からだから','ひとすじの　ひかりが　こぼれた。']
@@ -1448,7 +1457,7 @@
       say('nizelpha-victory',()=>nizelphaTree(resume),[
         [fullWidth(turns)+'ターンで　たおした！'],
         ['ニズゼルファ「……グググ……。','　　わたしの　ちからが','　　くずれてゆく……！'],
-        ['　　だが　わたしは　きえぬ。','　　ときの　かなたに　なお','　　のこるものが　ある……！'],
+        ['　　だが　わたしは　きえぬ。','　　いつか　ときの　かなたで','　　また　よみがえろう……！'],
         ['やみの　なかに　ときのさけめが','あらわれた。','ニズゼルファの　すがたが　きえた。'],
         {lines:['ゆうしゃが　おいかけようとすると','ふしぎな　こえが　ひびいた。'],cue:'travel-door'},
         ['＊「まちなさい。','　　まだ　そなたに　つたえたい','　　ことが　あります。」']
@@ -1505,8 +1514,80 @@
     function riftTalk(x,y){
       const here=p=>p&&x===p[0]&&y===p[1],q=s.quest;
       if(!rift.ready(q))return false;
+      const mu=rift.muState(q),seriesCount=rift.defs.filter(d=>rift.muVisible(q,d)).length;
+      const pages=lines=>Array.from({length:Math.ceil(lines.length/3)},(_,i)=>lines.slice(i*3,i*3+3));
+      const challengeMid=d=>say('mu-midboss-challenge',yes=>{if(yes&&rift.muCanFight(q,d.series))beginScreenCut('battle',()=>startStoryBattle('mu-midboss-'+d.series));},[[d.boss+'の　かげが','ゆうしゃたちを　にらんでいる。'],{lines:['たたかいますか？'],choice:true}]);
       if(s.room===rift.capital&&here(rift.capitalKing)){
-        say('ancient-aliahan-king',null,[['＊「わしは　ムーの　こうてい。','　　このよに　われらに　さからう','　　くになど　もはや　ない！'],['　　かみの　きんぞくを　もって','　　つくった　ぶきは　むてき。','　　せかいは　わしの　ものじゃ！'],['　　きたの　ほこらにも','　　まだ　しらぬ　ちからが','　　ねむっている　というぞ。']]);return true;
+        if(!mu.muPeaceCommission){
+          say('mu-peace-commission',yes=>{if(yes){q.muPeaceCommission=true;say('mu-peace-first',null,[...pages(rift.muHint(q)),['ときのほこらに　おもむき','ラーミアを　よぶがよい。']]);}},[
+            ['＊「そなたは　わがくにの','　　ものでは　ないようじゃな。'],
+            ['　　さいしょうは　たのくにが','　　われらを　おそれていると','　　いうばかり……。'],
+            ['　　わしは　もう　あらそいを','　　つづけたくは　ないのじゃ。'],
+            {lines:['　　そなたの　めで　せかいを','　　みてきて　くれぬか？」'],choice:true}
+          ]);return true;
+        }
+        const m=rift.muReport(q),fresh=m.muPeaceDelivered&~mu.muPeaceDelivered;
+        say('mu-peace-report',null,[
+          ...(fresh?[['＊「そうか……。','　　そのような　くるしみを','　　たみに　あたえていたとは。']]:[]),
+          ...pages(rift.muHint(q)),
+          ...(m.muPeaceReported&&!(m.muMidbossWins&rift.muBit(11))?[['　　わしの　みぎにいる','　　さいしょうと　はなしてくれ。']]:[])
+        ]);return true;
+      }
+      if(s.room===rift.capital&&here([11,5])){
+        if(rift.muCanFight(q,11)){say('mu-chancellor-unmasked',()=>challengeMid(rift.muPlan.find(d=>d.series===11)),[
+          ['＊「へいわなど　いらぬ！','　　ときのとびらを　てにすれば','　　せかいは　わがものだ！」'],
+          ['さいしょうの　かげが','ふしぎな　すがたに　かわった！']
+        ]);return true;}
+        say('mu-chancellor',null,mu.muMidbossWins&rift.muBit(11)?[['＊「わたしは　なんという','　　あやまちを……。」']]:[['＊「かがくと　ぶきこそ　ムーの','　　ほこり。　ほかのくにごときに','　　あたまを　さげることはない。」']]);return true;
+      }
+      if(s.room===rift.arrival&&here(rift.arrivalSpeaker)){
+        if(!mu.muPeaceCommission){say('mu-arrival-guide',null,[['＊「ここは　ムーのち。','　　きたの　おうきゅうに','　　おもむくがよい。」']]);return true;}
+        if(!mu.muRamiaCalled){say('mu-ramia-call',yes=>{if(yes){q.muRamiaCalled=true;q.muRamiaPark=rift.ramiaPark.slice();say('mu-ramia-arrive',null,[['ゆうしゃたちは　いのった。','ラーミアが　ときをこえて','ほこらのそとに　まいおりた！']]);}},[{lines:['＊「ラーミアを　よぶか？」'],choice:true}]);return true;}
+        say('mu-ramia-reminder',yes=>{if(yes){q.muRamiaPark=rift.ramiaPark.slice();say('mu-ramia-arrive',null,[['ラーミアが　ほこらのそとに','まいおりた！']]);}},[['＊「ラーミアは　このときにも','　　かけつけて　くれたのじゃ。'],{lines:['　　もういちど　よぶか？」'],choice:true}]);return true;
+      }
+      const local=rift.muSite(s.room);
+      if(local){
+        const d=local.mid;
+        if(d&&here(local.bossAt)){
+          if(rift.muVisible(q,rift.defs.find(t=>t.n===d.series))){say('mu-shadow-cleared',null,[['やみの　かげは　もういない。']]);return true;}
+          if(!rift.muCanFight(q,d.series)){say('mu-shadow-before-commission',null,[['つよい　やみが　たちこめる。','まず　ムーの　おうと　はなそう。']]);return true;}
+          challengeMid(d);return true;
+        }
+        if(here(local.speaker)){
+          const n=d?.series,won=n&&!!(mu.muMidbossWins&rift.muBit(n));
+          const before={
+            1:['＊「よろいだけの　きしが','　　こうざんを　あらすのじゃ。'],
+            2:['＊「きたの　りくのはしで','　　まつりの　ぞうが　うばわれた。'],
+            4:['＊「おうが　ふしぎな　うでわに','　　こころを　うばわれた。'],
+            5:['＊「とびらを　とざす　すべを','　　あしきものに　わたせぬ。'],
+            6:['＊「むらびとが　ゆめのなかから','　　もどってこないのじゃ。'],
+            7:['＊「きょうも　きのうと','　　おなじひが　はじまった……。'],
+            8:['＊「ムーに　まけぬ　ちからを','　　もとめた　けっかが　これか。'],
+            9:['＊「ひとびとの　いのりを','　　やみが　うばってゆく！'],
+            10:['＊「おうの　すがたを　うつす','　　かがみに　やみが　さした。']
+          },after={
+            1:['＊「きしは　かつて　たからを','　　まもると　ちかったそうじゃ。','　　あらそいは　もう　ごめんだ。'],
+            2:['＊「まつりの　ぞうは　もとは','　　とびらを　ひらくためのもの。','　　へいきでは　なかったのじゃ。'],
+            4:['＊「おうごんの　うでわは','　　とびらの　ちからを　たかめる。','　　たみに　へいわを　とりもどそう。'],
+            5:['＊「とびらを　とざす　すべは','　　わが　ちすじに　ふうじよう。','　　あしきものに　わたさぬために。'],
+            6:['＊「ゆめの　わたしも','　　うつつの　わたしも　わたし。','　　もう　だれも　わけては　ならぬ。'],
+            7:['＊「ときのすなは　まつりの','　　どうぐを　くだいた　ものじゃ。','　　ときは　もう　みだしたくない。'],
+            8:['＊「ムーの　やくそくは　まだ','　　しんじられぬ。','　　われらは　じぶんのちを　まもる。'],
+            9:['＊「われらの　いのりを','　　ムーの　おうにも　つたえてくれ。','　　しはいより　へいわが　ほしい。'],
+            10:['＊「ラーのかがみは　まことを','　　うつす。　ムーの　おうにも','　　まことを　みて　ほしい。']
+          };
+          if(won){say('mu-witness-after',()=>{rift.muWitness(q,n);},[after[n],['　　この　はなしを　ムーの','　　おうに　つたえてくれ。']]);return true;}
+          const line=local.id==='samanao'?['＊「ムーに　うばわれた　ちを','　　わすれることなど　できぬ。」']:local.id==='elea'?['＊「われらは　あらそいを','　　のぞんでは　おらぬ。」']:['＊「あらそいの　ない　ひが','　　いつか　くると　いいのだが。」'];
+          say('mu-witness-before',null,[before[n]||line]);return true;
+        }
+      }
+      if(s.room===rift.shrine&&[[4,6],[12,7],[20,6]].some(here)){
+        const i=[[4,6],[12,7],[20,6]].findIndex(here),d=rift.defs.find(d=>d.n===mu.muLastDoor);
+        say('mu-research-report',null,[
+          i===0?['＊「たびのとびらを　しらべ','　　ときのとびらが　ひらいた。']:i===1?['＊「とびらを　とざす　すべも','　　しらべねば　なるまい。']:['＊「やみは　ときの　さけめから','　　しのびこんで　くるのだ。'],
+          seriesCount?['　　'+fullWidth(seriesCount)+'つの　とびらに','　　ひかりが　ともっておる。']:['　　まだ　とびらに','　　ひかりは　ないようじゃ。'],
+          ...(d?[['　　あたらしい　とびらには','　　ふしぎな　ひかりが　ある。']]:[])
+        ]);return true;
       }
       if(s.room===rift.castleFloor){
         const i=rift.timeChests.findIndex(d=>here(d.guard));if(i>=0)return timeChest(i,true);
@@ -1543,13 +1624,14 @@
           applyFieldParty(fieldParty().map(a=>({...a,hp:a.maxHp,mp:a.maxMp,condition:null})));
           say('rift-record',save=>{if(save){if(!guild)setGuild();const ok=writeSave(guild.snapshot(),'riftShrine');say('rift-save-result',ok?savedContinue:null,[[ok?'たびの　きろくを　つけた。':'きろくが　できなかった。']]);}},[{lines:['＊「きろくも　していくか？」'],choice:true}]);
         },[{lines:['＊「ここで　やすんでゆくか？」'],choice:true}]);
-        if(q.riftWall){const prizes=!debugSession&&!comparisonOnly&&!s.checkpoint?claimRiftGear():[];if(prizes.length)say('rift-gear-reward',service,prizes);else service();return true;}
+        if(q.riftWall){const prizes=!debugSession&&!comparisonOnly&&!s.checkpoint?claimRiftGear():[];if(prizes.length)say('rift-gear-reward',service,prizes);else say('mu-shrine-status',service,[[seriesCount?'＊「'+fullWidth(seriesCount)+'つの　とびらが　ひらいた。':'＊「まだ　とびらは　ひらかぬ。','　　かくちの　やみを　はらうのじゃ。']]);return true;}
         if(hasFieldItem(rift.ball)){say('rift-ball-hint',service,[['＊「その　まほうのたまを','　　かべのまえで　つかうのじゃ。」']]);return true;}
         say('rift-ball-gift',()=>{const receipt=grantEventAward(rift.ball);if(!receipt)say('rift-ball-full',null,[['もちものが　いっぱいじゃ。']]);else say('rift-ball-received',service,[receipt]);},[
           ['＊「わしは　この　ほこらを','　　まもっておる。'],
           ['　　われらは　とおくのちへ','　　ゆくために　たびのとびらを','　　しらべておった。'],
           ['　　しかし　とおい　ときへも','　　みちが　ひらいて　しまった。'],
-          ['　　かべのむこうに　１０の','　　ときのとびらが　あるぞ。'],
+          ['　　かべのむこうには　１０の','　　とびらが　あらわれるはず。'],
+          ['　　かくちの　やみを　はらえば','　　ひとつずつ　ひらくのじゃ。'],
           ['　　その　とびらのむこうには','　　せかいを　すくうものたちが','　　おるのじゃ。'],
           ['　　だが　ときのさけめから','　　やみのかげが　しのびより','　　かれらの　いのりを　さまたげる。'],
           ['　　かげを　はらい','　　きぼうを　つたえるのじゃ。'],
@@ -1584,7 +1666,10 @@
         },[
           ['フィニス「おまえたちが','　　たたかってきた　ものは','　　このせかいに　つらなる'],
           ['　　いくつもの　ときの　ぞうお。','　　やみは　なんどでも','　　よみがえる。'],
-          ['　　われは　かみの　つかい。','　　もはや　せかいを　おわらせる','　　ほかに　みちは　ない。'],
+          ['　　おまえたちは　きぼうを','　　ときの　かなたへ　つないだ。'],
+          ['　　だが　ひらかれた　とびらは','　　せかいと　せかいの　さかいを','　　こわしつつ　ある。'],
+          ['　　われは　かみの　つかい。','　　このままでは　すべての　ときが','　　やがて　ひとつに　くずれよう。'],
+          ['　　ゆえに　われは　ここで','　　せかいを　おわらせる。'],
           {lines:['　　おまえたちに　この　りんねを','　　たちきる　ことが　できるか？」'],choice:true}
         ]);return true;
       }
@@ -1617,9 +1702,11 @@
       beginScreenCut('travelDoor',()=>{s.layer='lower';s.aboard=false;s.escapeAnchor=null;s.fieldArrival=null;setScene('ancientTree',[7,6],'up');},()=>say('nizelpha-tree',()=>nizelphaFutureRosh(resume),[
         ['いのちのたいじゅ「ゆうしゃよ。','　　このちの　いのちを','　　すくってくれて　ありがとう。'],
         ['　　じゃしんは　ときを　こえて','　　のがれてしまいました。'],
+        ['　　いまは　おっては　なりません。','　　そのときには　また　べつの','　　ゆうしゃが　たちあがるでしょう。'],
         ['　　ラダトームの　だいちには','　　ゾーマの　つめあとが','　　ふかく　のこっています。'],
         ['　　そのきずが　ときをこえて','　　やみを　ひきよせるのです。'],
-        ['　　そなたの　ちをひくものに','　　アレフガルドの　ひとびとを','　　まもるよう　つたえてください。'],
+        ['　　そなたの　ちをひくものに','　　ラダトームを　まもるよう','　　つたえてください。'],
+        ['　　そのちを　まもることが','　　アレフガルドの　ひとびとの','　　あすを　まもることなのです。'],
         ['　　ときの　かなたに　いきる','　　ゆうしゃたちの　すがたを','　　いま　おみせしましょう。」']
       ]));
     }
@@ -1656,9 +1743,10 @@
         {lines:['ひかりのたまと　せいけんが','しずかに　かがやきだした。'],cue:'fc-spell-cast'},
         ['ルビス「せかいだけでなく','　　あなたの　からだまでも','　　ふたつに　わけられました。'],
         ['　　こころも　からだも','　　それぞれの　せかいで','　　ひとつの　いのちとなるのです。'],
-        ['　　たとえ　そこが　ゆめのような','　　せかいで　あったとしても……。','　　どちらも　あなたなのです。'],
+        ['　　ゆめと　うつつに　わかれようと','　　どちらかが　にせものに','　　なるのでは　ありません。'],
         ['　　かたほうは　たたかいの','　　きおくを　うしないながらも','　　ふるさとへ　かえるでしょう。'],
-        ['　　もうひとりの　あなたは','　　これからも　ロトとして','　　この　せかいを　まもるのです。']
+        ['　　もうひとりの　あなたは','　　たたかいの　きおくと　ともに','　　この　せかいに　のこるのです。'],
+        ['　　その　こころは　いつか','　　ときをこえ　ほかの　いのちに','　　きぼうを　つたえるでしょう。']
       ]);
     }
     function abyssReturnHome(){
@@ -1675,6 +1763,7 @@
       const finish=()=>beginScreenCut('map-in',()=>{
         abyssEpilogueScene=null;s.layer=saved.layer;s.quest.overworldNight=saved.night;s.quest.fieldClock=saved.clock;
         s.quest.abyssHomecoming=true;s.quest.abyssSplitHero=true;
+        Object.assign(s.quest,globalThis.DQ3Endgame?.restore(s.quest)||{});
         setScene(saved.room,saved.pos,saved.dir);s.escapeAnchor=saved.anchor;s.fieldArrival=saved.fieldArrival;
       },()=>say('abyss-secret-legend',null,[
         ['アリアハンの　ゆうしゃは','かぞくと　しずかに　くらした。'],
@@ -2132,7 +2221,7 @@
       return snap.party.includes('allstar-secret-3')?'party':'reserve';
     }
     function npcs(){
-      const known=((chapterCut?.actor==='kandata'&&chapterCut.scene.room===s.room)?[]:residents?.view(residentVisible)||[]).map(n=>(n.id==='ancient-final-oracle'&&s.quest.nizelphaBest||rift?.findFight(n.id)&&rift.won(s.quest,rift.findFight(n.id))||n.id==='finis'&&s.quest.finisWish)?{...n,sprite:'r9actor4',key:'r9actor4'}:n);
+      const known=((chapterCut?.actor==='kandata'&&chapterCut.scene.room===s.room)?[]:residents?.view(residentVisible)||[]).map(n=>(n.id==='ancient-final-oracle'&&s.quest.nizelphaBest||rift?.findFight(n.id)&&rift.won(s.quest,rift.findFight(n.id))||rift?.muFind(n.id)&&(rift.muState(s.quest).muMidbossWins&rift.muBit(rift.muFind(n.id).series))||n.id==='finis'&&s.quest.finisWish)?{...n,sprite:'r9actor4',key:'r9actor4'}:n);
       const fixed=[...legacyNpcs(),...assaramActors()];
       const wt=globalThis.DQ3WorldTree;
       if(!comparisonOnly&&!s.checkpoint&&wt?.guardianAt(s.room,wt.zenithGuardianSite.x,wt.zenithGuardianSite.y,s.quest)&&wt.guardianVisible(s.quest))
@@ -2158,7 +2247,7 @@
     }
     function nativeTile(x,y,code=s.room,q=s.quest){
       if(campaign?.rooms[code])return campaign.tile(code,x,y,q);
-      const changed=[...(rift?.edits(code,q)||[]),...(globalThis.DQ3FieldKeys?.edits(code,q)||[]),...(globalThis.DQ3Treasure?.edits(code,q)||[])].find(v=>v[0]===x&&v[1]===y);
+      const changed=[...(globalThis.DQ3TimeVaults?.edits(code,q)||[]),...(rift?.edits(code,q)||[]),...(globalThis.DQ3FieldKeys?.edits(code,q)||[]),...(globalThis.DQ3Treasure?.edits(code,q)||[])].find(v=>v[0]===x&&v[1]===y);
       if(changed)return changed[2];
       const v=maps[code]?.tileIDs?.[y]?.slice(x*2,(x+1)*2);
       return v?.length===2?parseInt(v,16):nativeData(code)?.outside??null;
@@ -2884,15 +2973,18 @@
     }
     const shortcutDoorAfter=new Set(['commitFieldDoor','nordDoor','bahDoor','checkpointDoor','blueDoor','blueTemple','openLowerPortDoor']);
     function facingTimeDoor(){
-      if(!rift?.ready(s.quest)||comparisonOnly||s.checkpoint||s.aboard||!D[s.dir])return null;
-      const [dx,dy]=D[s.dir],d=rift.gateAt(s.room,s.x+dx,s.y+dy);
-      return d&&!rift.gateOpen(s.quest,d)?d:null;
+      if(comparisonOnly||s.checkpoint||s.aboard||!D[s.dir])return null;
+      const [dx,dy]=D[s.dir],timeVault=globalThis.DQ3TimeVaults,v=timeVault?.gateAt(s.room,s.x+dx,s.y+dy);
+      if(v&&!timeVault.opened(s.quest,v))return {vault:true,d:v};
+      if(!rift?.ready(s.quest))return null;
+      const d=rift.gateAt(s.room,s.x+dx,s.y+dy);
+      return d&&!rift.gateOpen(s.quest,d)?{vault:false,d}:null;
     }
     function useTimeDoor(fromPanel=false){
       const d=facingTimeDoor();if(!d)return false;
       if(fromPanel)closeFieldPanel(false);
-      if(!hasFieldItem(rift.timeKey)){say('time-door-locked',null,[['ふしぎな　とびらは','ときのかぎを　もとめている。']]);return true;}
-      if(rift.openTimeDoor(s.quest,d)){
+      if(!rift?.ready(s.quest)||!hasFieldItem(rift.timeKey)){say('time-door-locked',null,[['ふしぎな　とびらは','ときのかぎを　もとめている。']]);return true;}
+      if(d.vault?globalThis.DQ3TimeVaults?.open(s.quest,d.d):rift.openTimeDoor(s.quest,d.d)){
         sound('door-open');say('time-door-open',null,[['ときのかぎで','とびらを　ひらいた！']]);return true;
       }
       return false;
@@ -3630,7 +3722,7 @@
       const travel=wingContext();
       const dungeon=globalThis.DQ3WorldTree?.isRoom(s.room)||abyss?.isRoom(s.room)||hidden?.isDungeon(s.room)||[...newEscapeEntrances,'r45','r62','r228','r229','r230','r231','r46','r163','r164','r165','r47','r48','r52','r59','r60','r151','r152','r159','r160','r161','r162','r178','r187','r188','r189','r190','r191','r168','r169','r170','r219','r220','r221','r222','r232','r233','r235','r236','r238','r207','r208','r209','r210','r211','r212','r213','r214','r215','r216','r237','r8','r57','r167','r64','r239','r240','r241','r242','r200','r201','r202','r203'].includes(s.room);
       const sealing=['r197','r195','r56'].includes(s.room);
-      const escapeBlocked=sealing||['r204','r7','r146','r147','r83'].includes(s.room)||worldLayer(s.room)&&!s.aboard;
+      const escapeBlocked=sealing||globalThis.DQ3TimeVaults?.isRoom(s.room)||['r204','r7','r146','r147','r83'].includes(s.room)||worldLayer(s.room)&&!s.aboard;
       return {room:s.room,x:s.x,y:s.y,surface:s.room==='surface',outdoors:openSky,
         aboard:s.aboard,...travel,freeRura:remakeFieldTravel(),
         escapeDestination:dungeon&&!escapeBlocked?s.escapeAnchor:null,blockedReturnSpends:dungeon||escapeBlocked&&!worldLayer(s.room),
@@ -5000,6 +5092,14 @@
       collect();return true;
     }
     function hiddenSearch(){
+      const vault=globalThis.DQ3TimeVaults,v=vault?.chestAt(s);
+      if(v&&!comparisonOnly&&!s.checkpoint){
+        if(!vault.opened(s.quest,v))return false;
+        if(vault.claimed(s.quest,v)){say('time-vault-empty',null,[['たからばこは　からっぽだ。']]);return true;}
+        const receipt=grantEventAward(v.reward);
+        if(!receipt){say('time-vault-full',null,[['もちものが　いっぱいだ。']]);return true;}
+        vault.claim(s.quest,v);say('time-vault-chest',null,[[ 'ながい　ときを　こえた','たからばこを　あけた！' ],receipt]);return true;
+      }
       const delta=D[s.dir];
       if(rift?.ready(s.quest)&&[rift.castleFloor,'castle'].includes(s.room)){
         const i=rift.timeChests.findIndex(d=>d.at[0]===s.x&&d.at[1]===s.y||delta&&d.at[0]===s.x+delta[0]&&d.at[1]===s.y+delta[1]);
@@ -5007,7 +5107,7 @@
       }
       if(s.room===rift?.shrine&&delta&&s.quest.riftWall){
         const d=rift.defs.find(d=>d.at[0]===s.x+delta[0]&&d.at[1]===s.y+delta[1]);
-        if(d){say('rift-door-hint',null,[['ときのとびらの　むこうに',d.title+'が　みえる。']]);return true;}
+        if(d&&rift.muVisible(s.quest,d)){say('rift-door-hint',null,[['ときのとびらの　むこうに',d.title+'が　みえる。']]);return true;}
       }
       if(ancient?.canEnter(s.quest)&&s.room===ancient.gate.room&&
         (ancient.isFissure(s.room,s.x,s.y)||delta&&ancient.isFissure(s.room,s.x+delta[0],s.y+delta[1]))&&enterAncientRift())return true;
@@ -6109,7 +6209,7 @@
         }else if(!p.choice&&!p.blockInput&&!openingAuto(s.event,s.page)&&(btn==='a'||btn==='b'))advance(undefined,true);
         return;
       }
-      if(airborne()&&D[btn]){s.quest.ramia={...s.quest.ramia,dir:btn};return;}
+      if(airborne()&&D[btn]){if(ancientFlight())s.quest.muRamiaDir=btn;else s.quest.ramia={...s.quest.ramia,dir:btn};return;}
       if(airborne()&&btn==='a'&&walk){walk.land=true;return;}
       if(s.mode==='ending'){if(btn==='a')endingPlayer?.start();return;}
       if(assaram?.locked)return;
@@ -6177,6 +6277,17 @@
       lateCut={key,age:0,frames:record[0],done:record[1]};s.mode='sequence';inputs.length=0;emit();return true;
     }
     function toggleFlight(){
+      if(s.room===rift?.continent&&s.quest.muRamiaCalled){
+        if(ancientFlight()){
+          if(!rift.plain(nativeTile(s.x,s.y))){say('mu-ramia-cannot-land',null,[['ここでは　おりられない！']]);return true;}
+          s.quest.muRamiaFlying=false;s.quest.muRamiaDir=null;s.quest.muRamiaPark=[s.x,s.y];
+        }else{
+          const p=s.quest.muRamiaPark;
+          if(!p||Math.abs(s.x-p[0])+Math.abs(s.y-p[1])>1)return false;
+          s.quest.muRamiaFlying=true;s.quest.muRamiaDir=null;
+        }
+        fieldPartyVisual?.reset?.(s,displayParty());emit();return true;
+      }
       const raw=ext?.surface.get(s.x,s.y);
       const r=ramia?.action(s.quest.ramia,{kind:'a',room:s.room,x:s.x,y:s.y,vehicle:s.aboard?1:0,water:raw===0,canLand:ext?.canEnter});
       if(!r)return false;
@@ -6187,7 +6298,7 @@
       emit();return true;
     }
     function startFlightStep(){
-      const dir=s.quest.ramia.dir;
+      const dir=ancientFlight()?s.quest.muRamiaDir:s.quest.ramia.dir;
       if(!D[dir])return;
       const [dx,dy]=D[dir];
       s.dir=dir;walk={x:(s.x+dx+256)%256,y:(s.y+dy+256)%256,dx,dy,n:0,flight:true};
@@ -6675,6 +6786,7 @@
 
         const rescue=fieldRescueActor();
         if(rescue)people.push({...rescue,key:'field-rescue-slime'});
+        if(s.room===rift?.continent&&s.quest.muRamiaCalled&&!ancientFlight()&&s.quest.muRamiaPark)people.push({key:'ramia:flight',x:s.quest.muRamiaPark[0],y:s.quest.muRamiaPark[1],dir:'down'});
         if(s.room==='r37'||s.room==='surface')for(const a of ramia?.actors(s.quest.ramia,s.room)||[])if(a.kind!=='priestess')people.push({...a,key:'ramia:'+a.kind});
         const haunted=s.room==='surface'?ghost?.at(s.quest):null;
         if(haunted)people.push({key:'ghostShip',x:haunted[0],y:haunted[1],dir:'down'});

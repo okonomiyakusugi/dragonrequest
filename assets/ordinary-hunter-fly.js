@@ -57,7 +57,7 @@
     if(w?.reflected)emit('spell-special',{...meta,target:u.id,kind:'reflected',reflectedTo:w.target?.id});
     const target=w?.target||u;
     if(w?.blocked){emit('spell-special',{...meta,target:target.id,kind:'iron-hit'});continue;}
-    const amount=10+((8*byte(rng))>>8);
+    const raw=10+((8*byte(rng))>>8),amount=base.observedSpellDamage?.(target,raw,round??1,'fire',ctx.guardedTargets)??raw;
     const printed=String(amount).replace(/[0-9]/g,n=>'０１２３４５６７８９'[Number(n)]);
     target.hp=Math.max(0,target.hp-amount);affected.push(target.id);
     emit('spell-damage',{...meta,target:target.id,damage:amount,amount,remainingHp:target.hp,lines:[target.name+'は　'+printed+'のダメージをうけた！！']});

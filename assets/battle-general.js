@@ -332,7 +332,7 @@ const beastActive=(actor,turn)=>(actor.battleBeastFrom??Infinity)<=turn&&(actor.
 const beastActionCount=(actor,cmd,turn)=>cmd.secondSpell?1:(beastActive(actor,turn)||g.DQ3_LINK_SUPPORT?.active(actor,'beast',turn))&&['attack','spell','skill'].includes(cmd.type)&&cmd.skill!=='beast-mode'&&!isLink(cmd)&&!(cmd.type==='spell'&&g.DQ3_LINK_SUPPORT?.extraSpell(actor,turn))?2:1;
 const initiativeActor=(actor,turn)=>{
  if(!beastActive(actor,turn)&&!actor.linkSupport)return actor;
- return {...actor,agility:Math.max(beastActive(actor,turn)?Math.min(actor.thirdWorldUnlocked===true?999:255,Math.floor((actor.agility||0)*1.5)):0,g.DQ3_LINK_SUPPORT?.speed(actor,turn)??actor.agility)};
+ return {...actor,agility:Math.max(beastActive(actor,turn)?Math.min(999,Math.floor((actor.agility||0)*1.5)):0,g.DQ3_LINK_SUPPORT?.speed(actor,turn)??actor.agility)};
 };
 const linkCombatStats=(a,round)=>a.linkSupport?{...a,...g.DQ3_LINK_SUPPORT?.physicalStats(a,round)}:a;
 function linkKnockout(a,turn,add){
@@ -576,7 +576,7 @@ function executeSkill(c,op,{party,foes,groups,allowSpectacle=false,groupWithTarg
      for(const t of living(party)){
       if(special?.immune(t,turn)||(t.battleLinkDampen??0)>=turn)continue;
       const base=t.battleBaseDefense??t.defense;
-      const gain=Math.min(t.thirdWorldUnlocked===true?1999:999,base*2)-t.defense;
+      const gain=Math.min(1999,base*2)-t.defense;
       if(gain>0){t.battleBaseDefense=base;t.defense+=gain;t.battlePolkaDefense={until:turn+3,gain};}
       else if(t.battlePolkaDefense)t.battlePolkaDefense.until=Math.max(t.battlePolkaDefense.until,turn+3);
       t.battleHolyPrayerUntil=Math.max(turn+3,t.battleHolyPrayerUntil??0);
@@ -591,9 +591,9 @@ function executeSkill(c,op,{party,foes,groups,allowSpectacle=false,groupWithTarg
       if(special?.immune(t,turn)||(t.battleLinkDampen??0)>=turn)continue;
       // Do not multiply current buffs or downgrade a stronger effect.
       const atk=t.battleBaseAttack??t.attack,def=t.battleBaseDefense??t.defense;
-      const atkGain=Math.min(t.thirdWorldUnlocked===true?1999:999,Math.floor(atk*1.5))-t.attack;
-      const defGain=Math.min(t.thirdWorldUnlocked===true?1999:999,def*2)-t.defense;
-      if(atkGain>0){t.battleBaseAttack=atk;t.attack+=atkGain;t.battleHeroDance={until:turn+3,gain:atkGain};if(t.thirdWorldUnlocked===true)t.battleAttackScale=150;}
+      const atkGain=Math.min(1999,Math.floor(atk*1.5))-t.attack;
+      const defGain=Math.min(1999,def*2)-t.defense;
+      if(atkGain>0){t.battleBaseAttack=atk;t.attack+=atkGain;t.battleHeroDance={until:turn+3,gain:atkGain};t.battleAttackScale=150;}
       else if(t.battleHeroDance)t.battleHeroDance.until=Math.max(t.battleHeroDance.until,turn+3);
       if(defGain>0){t.battleBaseDefense=def;t.defense+=defGain;t.battlePolkaDefense={until:turn+3,gain:defGain};}
       else if(t.battlePolkaDefense)t.battlePolkaDefense.until=Math.max(t.battlePolkaDefense.until,turn+3);
@@ -605,11 +605,11 @@ function executeSkill(c,op,{party,foes,groups,allowSpectacle=false,groupWithTarg
     if(h.mode==='heroDance'){
      for(const t of living(party)){
       if(special?.immune(t,turn)||(t.battleLinkDampen??0)>=turn)continue;
-      const base=t.battleBaseAttack??t.attack,up=Math.min(t.thirdWorldUnlocked===true?1999:999,Math.floor(base*1.5)),gain=up-t.attack;
+      const base=t.battleBaseAttack??t.attack,up=Math.min(1999,Math.floor(base*1.5)),gain=up-t.attack;
       if(gain<=0)continue; // Keep stronger (or already identical) effects.
       t.battleBaseAttack=base;
       t.battleHeroDance={until:turn+3,gain};
-      if(t.thirdWorldUnlocked===true)t.battleAttackScale=150;
+      t.battleAttackScale=150;
       t.attack=up;
       add('spell-buff',{actor:c.id,target:t.id,stat:'attack',amount:gain,delta:gain});
      }return;
@@ -686,7 +686,7 @@ function executeSkill(c,op,{party,foes,groups,allowSpectacle=false,groupWithTarg
       if(gain>0){recipient.hp+=gain;add('hd-heal',{actor:c.id,target:recipient.id,amount:gain,remainingHp:recipient.hp});}
       const old=recipient.condition;let dirty=false;
       if(['poison','paralyzed','sleep','asleep','confused','silenced','blind'].includes(old)){recipient.condition='normal';dirty=true;}
-      for(const k of ['battleSleep','battleConfused','battleSeal','spellSilenced','blinded','battleSpellFrailtyUntil','battleSpellFrailtyStages'])if(Object.hasOwn(recipient,k)){delete recipient[k];dirty=true;}
+      for(const k of ['battleSleep','battleConfused','battleConfusionTurns','battleSeal','spellSilenced','blinded','battleSpellFrailtyUntil','battleSpellFrailtyStages'])if(Object.hasOwn(recipient,k)){delete recipient[k];dirty=true;}
       if(dirty)add('spell-status',{actor:c.id,target:recipient.id,condition:'normal',status:'cured',previous:old});
      }return;
     }
@@ -819,7 +819,7 @@ function executeSkill(c,op,{party,foes,groups,allowSpectacle=false,groupWithTarg
       const affected=/^(paralyzed|sleep|asleep|confused)$/.test(t.condition||'')||Number.isInteger(t.battleSleep)||t.battleConfused===true;
       if(affected){
         if(/^(paralyzed|sleep|asleep|confused)$/.test(t.condition||''))delete t.condition;
-        delete t.battleSleep;delete t.battleConfused;
+        delete t.battleSleep;delete t.battleConfused;delete t.battleConfusionTurns;
       }
       announce(t,'expanded-cleanse',affected);return;
     }
@@ -1047,8 +1047,8 @@ function fighter(v,side,base,abilities,items){
      if(INT(v.protectedCount,0,99))o.protectedCount=v.protectedCount;
      const career=Object.keys(v.masteryWins||{}).filter(k=>Object.hasOwn(g.DQ3JobMastery?.config||{},k)&&INT(v.masteryWins[k],0,Number.MAX_SAFE_INTEGER));
      if(career.length)o.masteryWins=Object.fromEntries(career.map(k=>[k,v.masteryWins[k]]));
-     if(INT(v.native07c,0,v.thirdWorldUnlocked===true?999:255))o.native07c=v.native07c;
-     if(INT(v.nativeLuck,0,v.thirdWorldUnlocked===true?999:255))o.nativeLuck=v.nativeLuck;
+     if(INT(v.native07c,0,999))o.native07c=v.native07c;
+     if(INT(v.nativeLuck,0,999))o.nativeLuck=v.nativeLuck;
    }
    if(Array.isArray(v.spells))o.spells=v.spells.slice();
    if(INT(v.maxMp))o.maxMp=v.maxMp;
@@ -1123,7 +1123,7 @@ function createBattle(cfg={}){
              a.hp=threshold;a.abyssSecondGuard=true;
              // The reactive shroud cancels disabling conditions; base stats
              // and current HP remain as they were, except the threshold cap.
-             for(const k of ['condition','fled','battleSleep','battleConfused','battleSmile','battleSurprisedAt','battleIronUntil','battleSeal','spellSilenced','battleDarkness','battleBlackFogUntil','blinded','battleLinkPoison','battleNoReward','battleNoExp','battleNoGold'])delete a[k];
+             for(const k of ['condition','fled','battleSleep','battleConfused','battleConfusionTurns','battleSmile','battleSurprisedAt','battleIronUntil','battleSeal','spellSilenced','battleDarkness','battleBlackFogUntil','blinded','battleLinkPoison','battleNoReward','battleNoExp','battleNoGold'])delete a[k];
              flinch.delete(a.id);hdSand.delete(a.id);
              return true;
            }
@@ -1444,6 +1444,7 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>['ゆめみのけん','ゆめみ�
    if(target===undefined)return false;
    add('effect',{actor:actor.id,lines:[actor.name+'は　こんらんしている！']});
    if(target)combat(actor,target,guards);
+   spellRules?.finishConfusedAction?.(actor,add);
    return true;
  }
  function applyEnemyStatus(actor,target,status,onHit=false){
@@ -1679,7 +1680,7 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>['ゆめみのけん','ゆめみ�
        if(by.get(c.id)?.type==='linkWait')continue;
        if(c.side==='enemy'&&(flinch.delete(c.id)||c.battleSmile)){delete c.battleSmile;add('hd-flinch',{actor:c.id});continue;}
        if(special?.immune(c,turn)||sleepUsesTurn(c))continue;
-       if(c.side==='party'&&medal?.has(c,'はんにゃのめん'))c.battleConfused=true;
+       if(c.side==='party'&&medal?.has(c,'はんにゃのめん')){c.battleConfused=true;delete c.battleConfusionTurns;}
        if(confusion(c,guards))continue;
        if(c.side==='enemy'){repeatEnemy(c,guards);continue;}
        if(special?.dragon(c,turn)&&special.dragonBreath(c,living(foes),turn,{rng:rnd,emit:add,hit:(target,raw)=>{

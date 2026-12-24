@@ -175,9 +175,9 @@ function createModel(cfg){
        if(!a.hp||!enemy.hp||!living().length||special?.immune(a,turn)||special&&!special.canAct(a,[...party,enemy],turn))continue;
        if(moves.get(a.id)?.type==='linkWait')continue;
        if(spellRules?.losesTurn?.(a,{rng,emit:add}))continue;
-       if(a!==enemy&&medal?.has(a,'はんにゃのめん'))a.battleConfused=true;
+       if(a!==enemy&&medal?.has(a,'はんにゃのめん')){a.battleConfused=true;delete a.battleConfusionTurns;}
        const scrambled=spellRules?.confusedTarget?.(a,a===enemy?[enemy]:party,a===enemy?party:[enemy],rng);
-       if(scrambled!==undefined){if(scrambled)attack(a,scrambled,guard);continue;}
+       if(scrambled!==undefined){if(scrambled)attack(a,scrambled,guard);spellRules?.finishConfusedAction?.(a,add);continue;}
        if(a===enemy){takeTurn(guard);continue;}
        const v=moves.get(a.id);
        if(medal?.curseStops(a,v.type,rng,add))continue;
