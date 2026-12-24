@@ -22,7 +22,7 @@ const rows=[
  ['dragon','ドラゴン',[10,20,20,35,45,60,90],'warrior',[],null,'dragon','ド'],
  ['liquid-metal','はぐれメタル',[10,10,10,20,50,100,100],'fighter',[],null,'liquid-metal','は'],
  ['zenithian','てんくうびと',[15,20,30,35,45,55,70],'hero',[],'hero','zenithian','て'],
- ['chronomancer','じくうし',[15,20,25,30,35,40,50],'sage',[],'sage','sage','じ']
+ ['chronomancer','じくうし',[15,20,25,30,35,40,50],'sage',[],'sage','chronomancer','じ']
 ];
 const config=Object.freeze(Object.fromEntries(rows.map(([job,label,step,base,requirements=[],spellBase,sprite,symbol])=>{
  let n=0;const thresholds=Object.freeze([0,...step.map(x=>Math.round((n+=x)*2/3))]);
