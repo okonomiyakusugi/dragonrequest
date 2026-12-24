@@ -2,7 +2,8 @@
 (function(g){
 'use strict';
 const labels=['つよさをみる','じょうたい','ならびかた'];
-const JOBS={hero:'ゆうしゃ',warrior:'せんし',fighter:'ぶとうか',mage:'まほうつかい',cleric:'そうりょ',merchant:'しょうにん',jester:'あそびにん',sage:'けんじゃ','monster-wrangler':'まものつかい',thief:'とうぞく',...g.DQ3JobMastery?.advancedLabels};
+const JOBS={hero:'ゆうしゃ',warrior:'せんし',fighter:'ぶとうか',mage:'まほうつかい',cleric:'そうりょ',merchant:'しょうにん',jester:'あそびにん',sage:'けんじゃ','monster-wrangler':'まものつかい',thief:'とうぞく'};
+const jobLabel=id=>g.DQ3JobMastery?.config?.[id]?.label||JOBS[id]||'？';
 const symbols={hero:'ゆ',warrior:'せ',fighter:'ぶ',mage:'ま',cleric:'そ',merchant:'し',jester:'あ',sage:'け','monster-wrangler':'ま',thief:'と'};
 const known=['str','agi','vit','int','luck','hp','mp','maxHp','maxMp','attack','defense','exp'];
 const fmt=(v,n)=>typeof v==='number'&&Number.isFinite(v)?String(Math.max(0,Math.trunc(v))).replace(/[0-9]/g,c=>'０１２３４５６７８９'[c]).padStart(n,'　'):'－'.padStart(n,'　');
@@ -151,7 +152,7 @@ function create(cfg={}){
  }
  const masteryEnabled=typeof cfg.getMasteryRows==='function'&&cfg.masteryEnabled!==false;
  const mastery=(p=get())=>masteryEnabled&&p[member]?(cfg.getMasteryRows(p[member].id)||[]).filter(x=>x&&typeof x.job==='string').map(x=>({
-   job:x.job,label:x.label||JOBS[x.job]||x.job,unknown:x.unknown===true,rank:Math.max(0,Math.min(8,Math.trunc(Number(x.rank)||0))),
+   job:x.job,label:x.label||jobLabel(x.job),unknown:x.unknown===true,rank:Math.max(0,Math.min(8,Math.trunc(Number(x.rank)||0))),
    wins:Math.max(0,Math.trunc(Number(x.wins)||0)),nextWins:Number.isFinite(x.nextWins)?Math.max(0,Math.trunc(x.nextWins)):null
  })): [];
  const commands=()=>[...labels,...(cfg.onBagSort?[g.DQ3ReserveBag?.sortLabel||'ふくろせいり']:[]),...(cfg.onAutoHeal?['まんたん']:[]),...(cfg.onMonsterBook?['ずかん']:[])];
@@ -347,7 +348,7 @@ function create(cfg={}){
    const s=a.stats,wide=a.thirdWorldUnlocked===true||a.level>99||s.maxHp>999&&s.maxHp<=9999;
    if(a.personality){w(32,16,128,32);t('せいかく：'+a.personality,40,32);}
    w(...box.gold);t('G',168,32);t(fmt(api.gold?.()??cfg.getGold?.(),5),176,32);
-   w(...box.detail,a.name);t(JOBS[a.job]||a.job||'？',56,64);
+   w(...box.detail,a.name);const job=jobLabel(a.job);t(job,job.length>6?48:56,64);
    t('せいべつ：'+(a.sex==='female'?'おんな':'おとこ'),40,80);
    t('レベル：'+fmt(a.level,wide?3:2),48,96);t('HP：'+fmt(s.hp,wide?4:3),48,112);t('MP：'+fmt(s.mp,3),48,128);
    w(...box.numbers);

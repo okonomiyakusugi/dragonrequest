@@ -75,7 +75,7 @@ const pharaoBooks=[
 const shelves=[{room:'timeVault_edinbear',x:1,y:2,book:[
  [['「おうけの　つたえ」','われらの　そせんは','かつて　そらに　すんでいた。'],
  ['しまを　うしなった　ものたちは','このちへ　ながれついたという。'],
- ['あるものは　ちじょうの　たみと','てを　とりあった。　あるものは','みずからを　とくべつと　おもった。']]
+ ['あるものは　ちじょうの　たみと','てを　とりあった。　あるものは','みずからを　とくべつと　おもった。'],['このしろの　にしの　しまに','ふるき　とびらを　かくしたと','つたえられている。']]
 ].flat()}];
 for(const [d,books] of [[isis,upperBooks],[rad,lowerBooks]])for(let i=0;i<books.length;i++){
  const x=5+(i%3)*3,y=2+Math.floor(i/3)*3;
@@ -96,10 +96,21 @@ const memories=Object.freeze([
   {at:[12,6],sprite:'r51actor5',pages:[['＊「わしは　へいわを　のぞんだ。','　だが　たみを　まもれなんだ。」'],['　さいしょうに　つたえてくれ。','　もう　たたかわずとも　よいと。」']]},
   {at:[8,3],sprite:'r9actor4',pages:[['＊「われらの　くにを　まもると','　おもって　いたのだ……。」'],['　だが　なぜ　たみは　おびえ','　なぜ　おうは　かなしむのだ。」'],['　もう　この　いくさを','　つぎの　よへ　ついでは　ならぬ。」'],['さいしょうは　おうの　まえで','ぶきを　おいた。','だが　いくさは　とまらなかった。']]}
  ]},
- {id:'atlantis',source:'timeVault_edinbear',name:'そらのしまのきおく',title:'アトランチスの　おわり',actors:[
-  {at:[4,10],sprite:'kingActor6',pages:[['＊「そらが　くらい……！','　こどもたちを　にがさなくては。'],['　あの　とびらへ　つれていくと','　みんなに　つたえて！」']]},
-  {at:[12,6],sprite:'r9actor4',pages:[['＊「とびらは　まだ　つかえる。','　だが　しまは　もう　もたぬ。'],['　おうの　ところへ　いってくれ。','　せめて　たみだけでも……。」']]},
-  {at:[8,3],sprite:'kingActor4',pages:[['＊「わが　ちからが　あれば','　ちじょうを　したがえられると','　そう　おもっていた……。」'],['　もはや　しまを　すくえぬか。','　いきのびる　ものたちよ'],['　わが　あやまちを','　くりかえすでない。」'],['やみが　しまを　つつんだ。','けれど　こころの　ひかりは','とびらの　むこうへ　とどいた。']]}
+ {id:'atlantis',source:'surface',name:'そらのしまのきおく',title:'アトランチスの　おわり',actors:[
+  {at:[9,18],sprite:'kingActor6',pages:[
+   ['＊「そらが　くらい……！','　こどもたちを　にがさなくては。'],
+   ['　おうきゅうの　おくにいる','　けんきゅうしゃに','　たみの　にげみちを　きいて！」']]},
+  {at:[19,9],sprite:'r9actor4',pages:[
+   ['＊「あかい　とびらの　むこうから','　おそろしい　ちからが','　ながれこんできたのじゃ。'],
+   ['　だれが　とびらを　ひらいたのか','　わしにも　わからぬ。'],
+   ['　まだ　ひとつの　とびらだけは','　つかえる。　たみを','　ちじょうへ　にがすのじゃ。'],
+   ['　だが　おうのまへの　みちに','　おそろしい　きしが　おる。','　おうに　つたえてくれ！」']]},
+  {at:[14,7],sprite:'kingActor4',pages:[
+   ['＊「わが　ちからが　あれば','　ちじょうを　したがえられると','　そう　おもっていた……。'],
+   ['　たみを　まもると　いいながら','　たくさんの　くにを','　くるしめてしまった。'],
+   ['　いまさら　ゆるしを　こうても','　うしなわれた　いのちは','　もどりは　せぬ。'],
+   ['　いきのびる　ものたちよ。','　わたしの　あやまちを','　くりかえすで　ないぞ。'],
+   ['　とびらが　とじるまえに','　たみを　ちじょうへ！']]},
  ]},
  {id:'samanao',source:'timeVault_samanaoCastle',name:'おうのきおく',title:'サマンオサの　きおく',actors:[
   {at:[4,10],sprite:'r51actor8',pages:[['＊「いくさで　いえも　かぞくも','　うしなった。　もう　だれも','　おなじ　おもいを　するな。」']]},
@@ -116,10 +127,22 @@ const memories=Object.freeze([
   {at:[12,6],sprite:'r23actor4',pages:[['＊「そらから　ひかりが　おちた！','　だいちが　さけてゆく……。」'],['　けんきゅうしゃを　さがしてくれ。','　まだ　むこうに　いるはずだ。」']]},
   {at:[8,3],sprite:'ancient-researcher',pages:[['＊「ひとりでも　おおく','　ひとびとを　すくわなければ。'],['　わたしは　さいごまで','　この　とびらを　まもる！」'],['ひとびとは　けんきゅうしゃを','とびらの　おくへ　おしこんだ。'],['やがて　ひかりは　きえた。','かれの　そのごを　しるものは','ここには　いなかった。']]}
  ]}
-].map(d=>({...d,room:'redMemory_'+d.id,portal:d.id==='relay'?[8,4]:[4,3],back:d.id==='relay'?[8,5]:[4,4],entry:[8,12],exit:[8,13]})));
+].map(d=>({...d,room:'redMemory_'+d.id,portal:d.id==='atlantis'?[13,43]:d.id==='relay'?[8,4]:[4,3],back:d.id==='atlantis'?[13,44]:d.id==='relay'?[8,5]:[4,4],entry:d.id==='atlantis'?[14,27]:[8,12],exit:d.id==='atlantis'?[14,28]:[8,13],guardian:d.id==='atlantis'?[14,13]:[8,5]})));
 const memoryRoom=r=>memories.find(d=>d.room===r);
+const evacuees=Object.freeze([
+ {id:'atlantis-child',sprite:'r1actor9',before:[10,24],after:[12,26],pages:[['＊「おかあさんは　どこ？','　そらが　くらいよ……。」']],safe:[['＊「あかい　とびらを　ぬけたら','　みんなと　また　あえるよね？」']]},
+ {id:'atlantis-elder',sprite:'r9actor4',before:[17,24],after:[16,26],pages:[['＊「わしは　たたかいが','　いつか　おわると','　しんじていたのじゃが……。」']],safe:[['＊「みな　もう　すぐ　じゃ。','　ちじょうへの　とびらを','　くぐるぞ！」']]}
+]);
+function evacuationRows(room,q,rows){
+ const d=memoryRoom(room);if(d?.id!=='atlantis')return rows;
+ const stage=memoryStage(q,d);
+ return rows.filter(a=>stage<3||!evacuees.some(e=>e.id===a.id)).map(a=>{
+  const e=evacuees.find(v=>v.id===a.id);if(!e)return a;
+  const [x,y]=stage>=2?e.after:e.before;return {...a,x,y};
+ });
+}
+
 const guardianId=d=>'memory-guardian-'+d.id;
-const guardianAt=[8,5];
 const memoryWon=(q,d)=>!!d&&memoryAccess(q,d)&&(Array.isArray(q?.redMemoryWins)&&q.redMemoryWins.includes(d.id)||memoryStage(q,d)===3);
 const memoryHints={
  mu:['ちからを　たかめる　じゅもんも','わざも　やつには　さえぎられる。'],
@@ -128,22 +151,26 @@ const memoryHints={
  dharma:['けんを　ふるうことしか　できぬ。','じゅもんも　わざも　どうぐさえ','わすれてしまうのじゃ。'],
  relay:['いやしの　じゅもんも　わざも','きかぬ。　だが　どうぐなら','いのちを　つなげるはずだ。']
 };
-const guardianTalk=(r,x,y,q)=>{const d=memoryRoom(r);return d&&same(guardianAt,x,y)&&!memoryWon(q,d)&&memoryAccess(q,d)?{
+const guardianTalk=(r,x,y,q)=>{const d=memoryRoom(r);return d&&same(d.guardian,x,y)&&!memoryWon(q,d)&&memoryAccess(q,d)?{
  id:guardianId(d),ready:memoryStage(q,d)===2,hint:memoryHints[d.id],name:globalThis.DQ3RiftRealms?.memoryFind(guardianId(d))?.name}:null;};
 const finishGuardian=(q,id,outcome)=>{const d=memories.find(v=>guardianId(v)===id);if(!memoryAccess(q,d)||memoryStage(q,d)!==2||outcome!=='victory')return false;q.redMemoryWins=[...new Set([...(Array.isArray(q.redMemoryWins)?q.redMemoryWins:[]),d.id])];return true;};
 const memoryStage=(q,d)=>ready(q)&&q?.riftTimeKeyGranted===true?Math.min(3,Math.max(0,Number.isInteger(q?.redMemoryProgress?.[d.id])?q.redMemoryProgress[d.id]:0)):0;
-const memoryAccess=(q,d)=>!!d&&keySeen(q)&&(d.id==='relay'||opened(q,defs.find(v=>v.room===d.source)));
+const memoryAccess=(q,d)=>!!d&&keySeen(q)&&(['relay','atlantis'].includes(d.id)||opened(q,defs.find(v=>v.room===d.source)));
 function memoryPortal(r,q){const d=memories.find(d=>d.source===r);return memoryAccess(q,d)?d.portal:memoryRoom(r)?.exit||null;}
 function memoryTransition(s){
  if(s.checkpoint)return null;
  const inside=memoryRoom(s.room);
  if(inside&&same(inside.exit,s.x,s.y))return {room:inside.source,pos:inside.back.slice(),dir:'down',layer:inside.id==='relay'?'lower':'upper',cut:'heartDoor',mapEntry:true};
  const d=memories.find(d=>d.source===s.room&&same(d.portal,s.x,s.y));
- if(!memoryAccess(s.quest,d))return null;
+ if(!memoryAccess(s.quest,d)||d.id==='atlantis'&&(s.aboard||s.airborne||s.quest?.ramia?.aboard))return null;
  return {room:d.room,pos:d.entry.slice(),dir:'up',layer:d.id==='relay'?'lower':'upper',cut:'heartDoor',mapEntry:true};
 }
 function memoryTalk(r,x,y,q){
  const d=memoryRoom(r),i=d?.actors.findIndex(a=>same(a.at,x,y));
+ if(d?.id==='atlantis'){
+  const stage=memoryStage(q,d),e=stage<3&&evacuees.find(a=>same(stage>=2?a.after:a.before,x,y));
+  if(e)return {memory:d.id,id:e.id+'-'+stage,advance:false,pages:stage>=2?e.safe:e.pages};
+ }
  if(!d||i<0)return null;
  if(i===2&&!memoryWon(q,d))return {memory:d.id,step:i,id:'memory-guarded',advance:false,pages:[['きおくが　やみに　とざされている。'],memoryHints[d.id]]};
  const stage=memoryStage(q,d),a=d.actors[i];
@@ -165,6 +192,16 @@ function paintStone(c,px,py){
 }
 function installMemories(data){
  for(const d of memories){
+  const palace=d.id==='atlantis'&&data.rooms[globalThis.DQ3RiftRealms?.atlantisSky];
+  if(palace){
+   // The lost palace is the same place, a different moment. Preserve its
+   // entire architecture, use the night palette for the darkness.
+   data.rooms[d.room]={...palace,id:d.room,name:d.title,outer:false,pad:0,image:'./assets/r113-atlas-night.png',properties:palace.properties.slice(),tileIDs:palace.tileIDs.slice()};
+   data.actors[d.room]=d.actors.map((a,i)=>({id:'red-memory-'+d.id+'-'+i,sprite:a.sprite,x:a.at[0],y:a.at[1],dir:'down',turn:false,wander:false,interval:128,zone:'chapter'}));
+   data.actors[d.room].push({id:guardianId(d),sprite:'rift-field-memory-'+d.id,x:d.guardian[0],y:d.guardian[1],dir:'down',turn:false,wander:false,interval:128,zone:'chapter'});
+   for(const e of evacuees)data.actors[d.room].push({id:e.id,sprite:e.sprite,x:e.before[0],y:e.before[1],dir:'down',turn:true,wander:false,zone:'chapter'});
+   continue;
+  }
   const rows=Array.from({length:15},()=>Array(17).fill(23));
   for(let y=1;y<=13;y++)for(let x=1;x<=15;x++)rows[y][x]=x===1||x===15||y===1||y===13?11:8;
   // Different supporting walls direct the player through the memory.
@@ -293,5 +330,5 @@ function install(data){
  installMemories(data);
  const edin=defs.find(d=>d.id==='edinbear'),g2=decode(data.rooms[edin.room]);g2[2][1]=0x2b;data.rooms[edin.room].tileIDs=encode(g2);
 }
-globalThis.DQ3TimeVaults=Object.freeze({defs,memories,stoneAt,paintStone,memoryRoom,memoryWon,guardianTalk,finishGuardian,memoryPortal,memoryTransition,memoryTalk,advanceMemory,memoryStage,restore,ready,opened,claimed,open,claim,gateAt,locked,isRoom,nightRoom,chestAt,transition,drawDoor,edits,install,keySeen,visibleGate,archiveSearch,revealArchive,shelves});
+globalThis.DQ3TimeVaults=Object.freeze({defs,memories,evacuationRows,stoneAt,paintStone,memoryRoom,memoryWon,guardianTalk,finishGuardian,memoryPortal,memoryTransition,memoryTalk,advanceMemory,memoryStage,restore,ready,opened,claimed,open,claim,gateAt,locked,isRoom,nightRoom,chestAt,transition,drawDoor,edits,install,keySeen,visibleGate,archiveSearch,revealArchive,shelves});
 })();

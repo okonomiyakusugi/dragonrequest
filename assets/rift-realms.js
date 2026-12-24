@@ -32,7 +32,7 @@ const muState=q=>{
  const oldFinal=wins===full,evidence=oldFinal?muNeeded:bits(q?.muPeaceEvidence)&wins&muNeeded;
  const commission=ready(q)&&(q.muPeaceCommission===true||wins!==0);
  const reported=oldFinal||commission&&evidence===muNeeded&&q.muPeaceReported===true;
- return {muTimeBraceletReceived:muTimeReady(q)&&q?.muTimeBraceletReceived===true,muSueGateOpened:ready(q)&&q?.muTimeBraceletReceived===true&&q?.muSueGateOpened===true,muRuraVisited:ready(q)?[...new Set((Array.isArray(q?.muRuraVisited)?q.muRuraVisited:[]).filter(id=>muDestinations.some(d=>d.id===id)))]:[],muAtlantisRaised:!!(ready(q)&&(q?.muAtlantisRaised===true||q?.muAtlantisLifted===true)&&(evidence&muBit(8))),muMidbossWins:wins,muYamatoDewUsed:!!(wins&muBit(6))&&(q?.muYamatoDewUsed===true||q?.muYamatoWarriorRejoined===true),muYamatoWarriorRejoined:!!(wins&muBit(6))&&q?.muYamatoWarriorRejoined===true,muLastDoor:(muBit(q?.muLastDoor)&wins)?q.muLastDoor:null,muPeaceCommission:commission,muPeaceEvidence:evidence,muPeaceDelivered:reported?muNeeded:bits(q?.muPeaceDelivered)&evidence,muPeaceReported:reported,muRamiaCalled:commission&&q?.muRamiaCalled===true,muRamiaPark:commission&&(q?.muAtlantisRaised===true||q?.muAtlantisLifted===true)&&(evidence&muBit(8))&&Array.isArray(q?.muRamiaPark)&&onAtlantis(...q.muRamiaPark)?atlantisRamiaPark.slice():commission&&Array.isArray(q?.muRamiaPark)&&q.muRamiaPark.length===2&&q.muRamiaPark.every(v=>Number.isInteger(v)&&v>=0&&v<256)?q.muRamiaPark.slice():null};
+ return {muTimeBraceletReceived:muTimeReady(q)&&q?.muTimeBraceletReceived===true,muSueGateOpened:ready(q)&&q?.muTimeBraceletReceived===true&&q?.muSueGateOpened===true,muRuraVisited:ready(q)?[...new Set((Array.isArray(q?.muRuraVisited)?q.muRuraVisited:[]).filter(id=>muDestinations.some(d=>d.id===id)))]:[],muWatchShadowWon:ready(q)&&(q?.muWatchShadowWon===true||q?.muWatchDreamSent===true),muWatchDreamSent:ready(q)&&q?.muWatchDreamSent===true,muAtlantisRaised:!!(ready(q)&&(q?.muAtlantisRaised===true||q?.muAtlantisLifted===true)&&(evidence&muBit(8))),muMidbossWins:wins,muYamatoDewUsed:!!(wins&muBit(6))&&(q?.muYamatoDewUsed===true||q?.muYamatoWarriorRejoined===true),muYamatoWarriorRejoined:!!(wins&muBit(6))&&q?.muYamatoWarriorRejoined===true,muLastDoor:(muBit(q?.muLastDoor)&wins)?q.muLastDoor:null,muPeaceCommission:commission,muPeaceEvidence:evidence,muPeaceDelivered:reported?muNeeded:bits(q?.muPeaceDelivered)&evidence,muPeaceReported:reported,muRamiaCalled:commission&&q?.muRamiaCalled===true,muRamiaPark:commission&&(q?.muAtlantisRaised===true||q?.muAtlantisLifted===true)&&(evidence&muBit(8))&&Array.isArray(q?.muRamiaPark)&&onAtlantis(...q.muRamiaPark)?atlantisRamiaPark.slice():commission&&Array.isArray(q?.muRamiaPark)&&q.muRamiaPark.length===2&&q.muRamiaPark.every(v=>Number.isInteger(v)&&v>=0&&v<256)?q.muRamiaPark.slice():null};
 };
 const muVisible=(q,d)=>!!(muState(q).muMidbossWins&d.bit);
 const muCanFight=(q,n)=>{const m=muState(q);return m.muPeaceCommission&&!(m.muMidbossWins&muBit(n))&&(n!==11||m.muPeaceReported);};
@@ -42,6 +42,10 @@ const muReport=q=>{const m=muState(q);q.muPeaceDelivered=m.muPeaceEvidence;if(m.
 const muHint=q=>{const m=muState(q);if(m.muPeaceReported&&(m.muMidbossWins&muBit(11)))return ['そなたの　おかげで　さいしょうを','とめることが　できた。','じゃが　そらのくには　まだ','いくさを　やめようとは　せぬ。'];if(m.muPeaceReported)return ['さいしょうを　よぶのじゃ。','これいじょう　あらそいは　ゆるさぬ。'];const witness=muOrder.find(n=>(m.muMidbossWins&muBit(n))&&!(m.muPeaceEvidence&muBit(n)));if(witness)return ['すくわれた　ひとびとから','まことの　おもいを　きいてくれ。',...muHints[witness].slice(0,1)];return muHints[muOrder.find(n=>!(m.muPeaceEvidence&muBit(n)))]||['すべての　はなしを','わしに　きかせてくれ。'];};
 const muWorld=globalThis.DQ3World.open(globalThis.DQ3AncientMuWorldData,{ice:true});
 const landSites=globalThis.DQ3AncientMuWorldData.sites.map(t=>({...t,entrances:t.entrances.map(p=>p.slice())}));
+// The ancient arrival shrine became the modern Izinai cavern: the ancient
+// sacred portal was later concealed behind the wall broken by the magic ball.
+const arrivalOld=[172,224],arrivalAt=[190,209],arrivalApproach=[190,210];
+Object.assign(landSites.find(t=>t.id==='mu-arrival'),{anchor:arrivalAt,cells:[arrivalAt],entrances:[arrivalAt]});
 const walkLand=t=>[1,2,3,4,5,8,9,10,11,12,13,15,17,21,27,30,31].includes(t);
 const plain=t=>[1,2,3,4,5,27].includes(t);
 function nearestPlain(x,y){for(let r=0;r<18;r++)for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++)if(Math.abs(dx)+Math.abs(dy)===r&&plain(muWorld.get(x+dx,y+dy))&&!landSites.some(s=>s.cells.some(p=>p[0]===x+dx&&p[1]===y+dy)))return [x+dx,y+dy];throw Error('no ancient site');}
@@ -57,9 +61,24 @@ const relayFloor=r=>Object.keys(relayRooms).find(k=>relayRooms[k]===r);
 const relayBoundary=(r,x,y)=>r===relayRooms.r3&&y===60&&[9,10].includes(x);
 landSites.push({id:'necro-relay',name:'とびらの　けんきゅうじょ',anchor:relayAt,cells:[[51,170],[52,170],[51,171],[52,171]],entrances:[[51,171],[52,171]],type:'castle',added:true});
 
+// Active watchtower on the same coastal hill as the later Najimi Tower.
+const watchAt=[165,218];
+const watchRooms=Object.freeze({r60:'muSite-watchtower',r214:'muWatch2',r215:'muWatch3',r216:'muWatch4',r237:'muWatchBarracks',r159:'muWatchTunnel',r69:'muWatchCastleBasement'});
+const watchDream='muWatchDreamVision',watchStone=[11,8],watchBoss='memory-guardian-watch';
+const watchFloor=r=>Object.keys(watchRooms).find(k=>watchRooms[k]===r);
+const watchBoundary=(r,x,y)=>r===watchRooms.r60&&y===40&&[14,15].includes(x);
+const watchGuards=Object.freeze([
+ {room:watchRooms.r60,id:'mu-watch-captain',at:[18,34],sprite:'r1actor4',pages:[['＊「ここは　ムーのみはりのとう。','　うみの　むこうから　くるふねを','　みはっているのだ。'],['　けいほうが　なれば　みやこに','　しらせを　おくるのだ。']]},
+ {room:watchRooms.r214,id:'mu-watch-sentry',at:[24,14],sprite:'r1actor4',pages:[['＊「うみは　ひろい。','　なのに　われらは　たたかうために','　その　うみを　わたるのか……。」']]},
+ {room:watchRooms.r216,id:'mu-watch-chief',at:[9,7],sprite:'r1actor4',pages:[['＊「そらと　うみを　みはるのが','　われらの　つとめだ。'],['　だが　ここは　たみを','　にがすための　ばしょでもある。'],['　みやこと　このとうの　ちかは','　とおいむかしから','　みちで　つながっているのだ。」']]},
+ {room:watchRooms.r237,id:'mu-watch-rest',at:[5,4],sprite:'r237actor4',pages:[['＊「みはりの　へいは','　ここで　からだを　やすめる。'],['　いくさに　いくためではなく','　たみを　まもるために　ね。」']]}
+]);
+landSites.push({id:'watchtower',name:'みはりのとう',anchor:watchAt,cells:[[165,217],[165,218]],entrances:[watchAt],type:'tower',added:true});
 const siteNames={'mu-mine':'オリハルこうざん','mu-port':'トリトンの　みなと','atlantis':'アトランチス','eluna':'エルナの　さと','vestor':'ヴェストの　みなと','pharao':'ファラオの　くに','seld':'セルドの　とりで','arya':'アーリアの　いち','yamato':'ヤマトの　さと','orin':'オリンの　みなと','samanao':'いにしえの　サマンオサ','inti':'インティの　しんでん','elea':'エレアの　くに','bering-shrine':'きたの　ほこら','aegean-palace':'うみの　おうこく'};
 const muSites=landSites.filter(t=>!['mu-capital','mu-time','mu-arrival'].includes(t.id)).map(t=>({...t,room:'muSite-'+t.id,title:siteNames[t.id]||t.name,mid:muPlan.find(d=>d.site===t.id),returnAt:nearestPlain(t.entrances[0][0],t.entrances[0][1]+1),entry:[8,12],exit:[8,13],speaker:[5,8],bossAt:[8,3]}));
 const relaySite=muSites.find(t=>t.id==='necro-relay');
+const watchSite=muSites.find(t=>t.id==='watchtower');
+Object.assign(watchSite,{entry:[15,39],exit:[15,40],speaker:[18,34]});
 Object.assign(relaySite,{entry:[9,59],exit:[9,60],speaker:[9,54]});
 const muSite=r=>muSites.find(t=>t.room===r);
 const yamatoResearch='muYamatoResearch',yamatoCave1='muYamatoCave1',yamatoCave2='muYamatoCave2';
@@ -121,14 +140,14 @@ const onAtlantis=(x,y)=>islandMask.has(x+','+y);
 const atlantisLand=(q,x,y)=>atlantisRaised(q)&&onAtlantis(x,y)?0:muWorld.get(x,y);
 
 const muFind=id=>muPlan.find(d=>'mu-midboss-'+d.series===id);
-const arrival='muArrival',arrivalMarker=[172,224],arrivalExit=[8,13],arrivalSpeaker=[8,4],arrivalStart=[172,223];
-const ramiaPark=[171,223];
+const arrival='muArrival',arrivalMarker=arrivalAt,arrivalExit=[8,13],arrivalSpeaker=[8,4],arrivalStart=arrivalApproach;
+const ramiaPark=[189,209];
 const bracelet='ときのうでわ',sueGate=[27,13],sueLanding=[27,14],arrivalSueGate=[3,12];
 const muDestinations=[
  {id:'mu-arrival',name:'ときのほこら',room:arrival,pos:[8,12],park:ramiaPark},
  {id:'mu-capital',name:'ムーていこく',room:city,pos:[24,42],park:[172,220]},
  {id:'mu-time',name:'ときのさいし',room:shrine,pos:[12,18],park:[167,191]},
- ...muSites.filter(t=>['castle','town','shrine'].includes(t.type)).map(t=>({id:t.id,name:t.title,room:t.room,pos:t.entry,park:t.returnAt}))
+ ...muSites.filter(t=>['castle','town','shrine','tower'].includes(t.type)).map(t=>({id:t.id,name:t.title,room:t.room,pos:t.entry,park:t.returnAt}))
 ].map(d=>({...d,id:'ancient-'+d.id,region:'ancient',dir:'up'}));
 function muRegister(q,r){
  if(!ready(q))return false;
@@ -178,7 +197,7 @@ function paintTimeDoor(c,px,py){
 function drawTimeDoor(c,r,x,y,q,px,py){
  return q?.riftTimeKeyGranted===true&&lockedTimeDoor(r,x,y,q)&&paintTimeDoor(c,px,py);
 }
-const isRoom=r=>[first,second,continent,city,castleFloor,capital,shrine,last,atlantisSky].includes(r)||!!get(r)||r===arrival||!!muSite(r)||yamatoRooms.includes(r)||!!relayFloor(r);
+const isRoom=r=>[first,second,continent,city,castleFloor,capital,shrine,last,atlantisSky].includes(r)||!!get(r)||r===arrival||!!muSite(r)||yamatoRooms.includes(r)||!!relayFloor(r)||!!watchFloor(r)||r===watchDream;
 const find=(layout,ch)=>{for(let y=0;y<layout.length;y++){const x=layout[y].indexOf(ch);if(x>=0)return [x,y];}return null;};
 for(const d of defs){d.entry=find(d.layout,'S');d.bossAt=find(d.layout,'B');}
 const exitAt=[12,19],upperStair=[12,2],landStart=arrivalStart,landExit=arrivalMarker,landShrine=[167,190],landShrineReturn=[167,191],capitalExit=[9,21],capitalStart=[9,20],capitalReturn=[172,220],capitalKing=[9,4],shrineExit=[12,19],shrineStart=[12,18],wall=[12,13],keeper=[10,16],finalGate=[12,1],finalStart=[12,16],finalExit=[12,17],finalActor=[12,5],finalEntrance=[12,2];
@@ -210,7 +229,9 @@ function install(data){
  // sites reinterpreted for the empire's legendary age.
  const land=grid(256,256,0);
  for(let y=0;y<256;y++)for(let x=0;x<256;x++)land[y][x]=muWorld.get(x,y);
- for(const t of landSites.filter(t=>t.added&&t.id!=='necro-relay'))land[t.anchor[1]][t.anchor[0]]=21;
+ for(const t of landSites.filter(t=>t.added&&!['necro-relay','watchtower'].includes(t.id)))land[t.anchor[1]][t.anchor[0]]=21;
+ land[217][165]=18;land[218][165]=14;
+ land[arrivalOld[1]][arrivalOld[0]]=4;land[arrivalAt[1]][arrivalAt[0]]=21;
  for(const [i,[x,y]] of relaySite.cells.entries())land[y][x]=[8,9,12,13][i];
  // Maintain access to the shrine and palace even across impassable mountain chips.
  land[arrivalStart[1]][arrivalStart[0]]=2;land[ramiaPark[1]][ramiaPark[0]]=2;
@@ -218,7 +239,7 @@ function install(data){
  // A short landing path makes the shrine reachable from the nearby mountain.
  const relay=muSites.find(t=>t.id==='necro-relay');
  if(relay){let [x,y]=relay.returnAt;while(x!==relay.anchor[0]){x+=Math.sign(relay.anchor[0]-x);land[y][x]=2;}while(y!==relay.anchor[1]){y+=Math.sign(relay.anchor[1]-y);if(y!==relay.anchor[1])land[y][x]=2;}for(const [i,[a,b]] of relay.cells.entries())land[b][a]=[8,9,12,13][i];}
- room(continent,'いにしえの　せかい',land,[1,2,3,4,5,8,9,10,11,12,13,15,17,21,27,30,31],'./assets/surface-atlas.png',0);
+ room(continent,'いにしえの　せかい',land,[1,2,3,4,5,8,9,10,11,12,13,14,15,17,21,27,30,31],'./assets/surface-atlas.png',0);
  // Local sanctuaries: independent rooms, a witness and a shadow. No modern flags.
  function localHall(id,title,t){
    const g=grid(17,15,23);rect(g,2,1,14,13,11);rect(g,3,2,13,12,8);g[13][8]=9;if(!t)g[2][8]=9;
@@ -229,7 +250,30 @@ function install(data){
    data.actors[id]=t?[actor('mu-witness-'+t.id,'r9actor4',t.speaker),...(t.mid&&t.id!=='yamato'?[actor('mu-midboss-'+t.mid.series,'rift-field-mid-'+t.mid.series,t.bossAt)]:[])]:[actor('mu-arrival-elder','r9actor4',arrivalSpeaker)];
  }
  localHall(arrival,'ときの　ほこら',null);
- for(const t of muSites)if(t.id!=='necro-relay')localHall(t.room,t.title,t);
+ for(const t of muSites)if(!['necro-relay','watchtower'].includes(t.id))localHall(t.room,t.title,t);
+ // Original tower floor plans, separated from the modern key quest.
+ // The native subterranean corridor still links the occupied tower and palace.
+ const watchNames={r60:'みはりのとう　１かい',r214:'みはりのとう　２かい',r215:'みはりのとう　３かい',r216:'みはりのとう　４かい',r237:'みはりのとう　つめしょ',r159:'みはりのとう　ちかつうろ',r69:'ムーのしろ　ちかじょう'};
+ for(const [native,id] of Object.entries(watchRooms)){
+  const src=data.rooms[native],rows=src.tileIDs.map(row=>row.match(/../g).map(v=>parseInt(v,16)));
+  if(native==='r159'){rows[8][43]=rows[9][43];rows[47][3]=rows[46][3];} // unused exits have no stair
+  // Replace original one-use treasure (and unused locked door) with normal
+  // floor from the same display plane; the ancient tower is inhabited.
+  for(let y=0;y<src.h;y++)for(let x=0;x<src.w;x++){const v=rows[y][x],pr=src.properties[v&31]&15;
+    if(pr===3||[11,12,13].includes(pr)){let next=null;
+      for(const [dx,dy] of [[0,1],[0,-1],[1,0],[-1,0]]){const t=rows[y+dy]?.[x+dx];if(Number.isInteger(t)&&(t&224)===(v&224)&&src.properties[t&31]===0){next=t;break;}}
+      if(next!=null)rows[y][x]=next;
+    }
+  }
+  data.rooms[id]={...src,id,name:watchNames[native],properties:src.properties.slice(),tileIDs:ids(rows)};
+  data.actors[id]=watchGuards.filter(g=>g.room===id).map(g=>actor(g.id,g.sprite,g.at));
+ }
+ // A non-interactive echo of the later tower; never fire its modern key quest.
+ const future=data.rooms.r216;
+ data.rooms[watchDream]={...future,id:watchDream,name:'とおい　ひの　ゆめ',properties:future.properties.slice(),tileIDs:future.tileIDs.slice()};
+ data.actors[watchDream]=[actor('watch-dream-elder','r216actor4',[9,7]),actor('watch-dream-traveler','hero',[9,9])];
+
+
  // Clone the four native floors rather than editing the modern castle.
  // Their exact stair positions are shared with the original route table.
  for(const [key,id] of Object.entries(relayRooms)){
@@ -400,6 +444,15 @@ function transition(s){
    if(at(s,[33,8]))return go(yamatoTown,[8,4],'down','map-in');
  }
  if(relayBoundary(s.room,s.x,s.y))return go(continent,relaySite.returnAt,'down','map-out');
+ if(watchBoundary(s.room,s.x,s.y))return go(continent,watchSite.returnAt,'down','map-out');
+ const watch=watchFloor(s.room);
+ if(watch){
+   const m=globalThis.DQ3_CHAPTER_DATA.rooms[s.room],raw=m?.tileIDs[s.y]?.slice(s.x*2,s.x*2+2);
+   if(['r214','r215','r216'].includes(watch)&&raw&&[7,8].includes(m.properties[parseInt(raw,16)&31]&15))return go(continent,watchSite.returnAt,'down','map-out');
+   const p=globalThis.DQ3_CHAPTER_DATA.portals[watch]?.find(v=>watchRooms[v.to]&&at(s,v.at));
+   if(p)return stair(watchRooms[p.to],p.pos.slice(),s.dir||'up');
+   if(watch==='r69'&&at(s,[10,7]))return stair(castleFloor,[26,22],'left');
+ }
  const floor=relayFloor(s.room);
  if(floor){
    const r=globalThis.DQ3Baramos?.layout.routes[floor.slice(1)]?.find(v=>at(s,v.at));
@@ -412,6 +465,7 @@ function transition(s){
   if(([24,25].includes(s.x)&&s.y===43)||(s.x===0&&[29,30].includes(s.y)))return go(continent,capitalReturn,'down','map-out');
  }
  if(s.room===castleFloor){
+  if(at(s,[26,22]))return stair(watchRooms.r69,[10,7],'left');
   if(s.x===15&&s.y===9)return stair(capital,capitalStart,'up');
   if(s.y===29&&s.x>=13&&s.x<=16)return go(city,[15,10],'down','map-out');
  }
@@ -464,6 +518,12 @@ function paintAtlantisRise(c,atlas,age,reduced=false){
  else {c.fillStyle='#3a8d29';for(const [x,y] of islandCells)c.fillRect(ox+(x-241)*scale,oy+(y-109)*scale,scale,scale);}
  for(let x=-24;x<300;x+=84){skyCloud(c,x,Math.round(190-46*t));if(t>.45)skyCloud(c,x+28,Math.round(130+18*t));}
 }
+// A remembered catastrophe, not a change to the present-day world map.
+function paintAtlantisFall(c,atlas,age,reduced=false){
+ const t=reduced?1:Math.max(0,Math.min(1,age/riseFrames));
+ paintAtlantisRise(c,atlas,Math.round(riseFrames*(1-t)),false);
+ c.save();c.globalAlpha=Math.min(.98,.26+t*.76);c.fillStyle='#000018';c.fillRect(0,0,256,240);c.restore();
+}
 const facingWall=s=>s.room===shrine&&s.x===wall[0]&&s.y===wall[1]+1&&s.dir==='up'&&!s.quest.riftWall;
 const drawLand=(c,atlas,x0,y0,q,room,tiles)=>{const dirs=[[0,-1],[1,0],[0,1],[-1,0]];for(let y=Math.floor(y0/16);y<=Math.floor(y0/16)+15;y++)for(let x=Math.floor(x0/16);x<=Math.floor(x0/16)+16;x++){let t=tiles(room,x,y,q)||0;if(!t){let mask=0;dirs.forEach(([a,b],i)=>{if(tiles(room,x+a,y+b,q))mask|=1<<i;});if(mask)t=31+mask;}const row=((y%256)+256)%256;if(t===1&&(row<100||row>=230))t=24;c.drawImage(atlas,(t%8)*16,(t>>3)*16,16,16,x*16-x0,y*16-y0,16,16);}};
 const finisArt={"w":92,"h":80,"pal":["#000000","#000000","#653900","#ae6600","#f7b500","#ffda9a","#fcfcfc","#7c7c7c","#bcbcbc","#3d6aa4","#d84048","#ff9966"],"rows":["00000000000000000000000000000000000000111111111111111000000000000000000000000000000000000000","00000000000000000000000000000000000111444444444444444111100000000000000000000000000000000000","00000000000000000000000000000000011444444444444444444444411000000000000000000000000000000000","00000000000000000000000000000001144444111111111111111444444110000000000000000000000000000000","00000000000000000000000000000014441100000000000000000000114441000000000000000000000000000000","00000000000000000000000000000014441100000000000000000000114441000000000000000000000000000000","00110000000000000000000000000001444410000000000000000011444410000000000000000000000000001100","00251000000000000000000000000000144441111111111111111144444100000000000000000000000000015100","00255110000000000000000000000000000221444441111114444422200000000000000000000000000001255100","00255551000000000000000000000000000000111115555551111000000000000000000000000000000015555100","00015555110000000000000000000000000000016665555555551000000000000000000000000000001155551000","00015555551100000000000000000000000000145555555555543100000000000000000000000000115555551000","11002555555510000000000000000000000001444333333333334410000000000000000000000001555555510011","11101555555551110000000000000000000001233331111123333310000000000000000000001115555555520111","15511555555555251000000000000000000000133332444313331100000000000000000000015255555555511551","15555222555555255100000000000000000000011112444311111000000000000000000000055255555522255551","1255555522555523551000000000000000000000011111111100000000000000000000000115b255552255555521","01555555552255525557b10000000000000000000144444441000000000000000000001555552555225555555510","00155555555555522555551100000000000000111333333333111000000000000001115555522555555555555100","00011555555552222255555511000000000001244444444444444100000000000015555555222225555555511000","00001225555552444423b55555100000000014444433333334444411000000000155555332444425555552210000","00111122225555244444425555100000000144433344444443334444100000000155552444444255552222111100","001555555222b5224444442255510000011442344442222234443344410000001555224444432255222555555100","00175555555522552244444355510000034444442226666622244434441000001555344444225522555555557100","00001555555552255555224335510000144344222666616666222443444100001553342255555225555555510000","00000115555555225552444335510001443442666666616666666244344400001553344255552255555551100000","00000111125555222222444435551001443447661666616666166624344400015553444222222255551111000000","00001555522222255552244433551114434426666666666666666684434410115533444255555222225555110000","00002555555555222555222423555114344266666666666666111662443411155533422555552255555555510000","00002885555555552222244443555514342761111116666666111612443415555334443222225555555558510000","0000001111555222435555222435514424266611116666666111166624344155b342223555222255551110000000","00000000012225554425555244222144442666611116666611266666244341222444255552255522221000000000","00000000155555111442222244433144426666615511666116666666624341234444222222255555557100000000","00000001555551666144255222444144426666616661141186666666624341444422255355555555555100000000","00000001115556444614225555224144426116666661414166666611624341442255555222555555551000000000","00000000001146644451432224442144426666666661444166666666624341224422222555bb2111110000000000","00000000000146444461443244442144428666666666111666666666824341324444225555555100000000000000","00000000000144444461422534424144442666666666666666666666244341342442552255555510000000000000","00000000000164444461255522244144442666666666666666666666244341244222555b25551100000000000000","00000000000086444615555324442144344261666666666666666162443341234442355511110000000000000000","00000000000016666655554244423144344286666666666666666682443341324444255510000000000000000000","00000000000014444411772443333144434426666666666666666674434341333344421120000000000000000000","00000000000011111120001442331144434442661666616666166224434341233244410000110000000000000000","00000000000001444100000113316144443444266666616666662444344341613311100000661000000000000000","00000000000000144100000001166144434344422666616666224442424341661100000000661000000000000000","00000000000000144111000001666144433443444227977722444434334341666100000166660001100000000000","00000000000000111166100001116144443344344442444424443343344341611100000866610006610000000000","00000000000016666166110001b1614443344443333444444333444433434161bb00011666611116610000000000","0000000000001666616161111bbb11444344334444431223444444344343411bbb11161666166611610000000000","000000000000166662816161bbbb11444343234444428661444443434343411bbbb1661666662126100000000000","000000000000096666166161bbb11144444444344447666614443444444341111bb1666666116616100000000000","000000000000026611166661b21221444442344344411111144244334443412211b1616661661611000000000000","00000000000001666611266101522144442423434411111111434434344341222511611661661610000000000000","00000000000001666118210001522144334443434411111111434434433341222500111866661100000000000000","00000000000000116611000015522144434433334411111111433434434341222510000111110000000000000000","00000000000000011110000125222144443443344411111111443344344341222251000000000000000000000000","00000000000000001410000155222144444333444411111111444333444341222251000000000000000000000000","00000000000000001410001552222144444444444411111111444444444341222255100000000000000000000000","00000000000000001410025522222144443333344411111111443333344341222255510000000000000000000000","0000000000000000014115552222214443344443341aa2aa11434444334341222225557100000000000000000000","0000000000000000014155522222214433441144341aaaaa11424114443341222222555510000000000000000000","0000000000000000014155222222214444411114424aaaaa14241111444341222222555551000000000000000000","000000000000000011111522222221443341bb144341aaa114341bb1444341222222255555100000000000000000","000000000000000151441322222221444441bb244341aaa144341bb1442341222222225555510000000000000000","000000000000001551111122222221444441bb244444111444441bb1444441222222222555550000000000000000","000000000000015554444122222222111111bb211114444441111bb1111112222222222555551000000000000000","000000000000015551441222222222222221bb222221111122221bb1222222222222222255557000000000000000","000000000000155555222222222222222221bb222222222222221bb1222222222222222255552000000000000000","000000000000155555111111222222222211bb211222222222111bb1122222222221111155557000000000000000","000000000000155551000000111222221171bb277122222221771bb1712222221110000015551000000000000000","00000000000001555100000000001110017711977112222201777118710011100000000015551000000000000000","00000000000000155100000000000000011777711000000000117777110000000000000015510000000000000000","00000000000000015100000000000000144111111000000000111111441100000000000015000000000000000000","00000000000000001100000000000011444444444100000001444444444110000000000011000000000000000000","00000000000000000000000000000144333334444100000001444433333441000000000000000000000000000000","00000000000000000000000000001444664443442100000001244344666444100000000000000000000000000000","00000000000000000000000000001444444443277100000001792344444444100000000000000000000000000000","00000000000000000000000000001774444422711000000000117224444477100000000000000000000000000000","00000000000000000000000000000197777771100000000000001277777771000000000000000000000000000000","00000000000000000000000000000011111111000000000000000111111110000000000000000000000000000000"]};
@@ -480,7 +540,8 @@ const memorySpecs=[
  ['atlantis','おごりのきし',12500,780,500,610,{fire:0,ice:0,lightning:0},['#00286d','#3cbcfc','#fcfcfc'],[{type:'spell',id:'mahocanta'},{type:'fusion',spells:['mahyadedos','meragaia']},{type:'fusion',spells:['begiragon','ionazun']},{type:'spell',id:'ionazun'}]],
  ['samanao','かいこんのきし',15500,900,670,530,{lightning:0,dark:3},['#390058','#9470ac','#bcbcbc'],[{type:'spell',id:'medapani'},{type:'status-attack',status:'sleep'},null]],
  ['dharma','ぼうきゃくのあくま',12000,740,380,400,{fire:0,defenseDown:0},['#084a08','#00a800','#bcbcbc'],[null,{type:'sweep'},{type:'critical'}]],
- ['relay','ぜつぼうのきし',19000,1020,700,660,{fire:0,ice:3,dark:3},['#400000','#d82800','#fc9838'],[{type:'breath',name:'しゃくねつ',power:[480,650]},{type:'breath',name:'かがやくいき',power:[650,850]},{type:'dispel'},null]]
+ ['relay','ぜつぼうのきし',19000,1020,700,660,{fire:0,ice:3,dark:3},['#400000','#d82800','#fc9838'],[{type:'breath',name:'しゃくねつ',power:[480,650]},{type:'breath',name:'かがやくいき',power:[650,850]},{type:'dispel'},null]],
+ ['watch','はじまりのかげ',14500,880,600,580,{dark:3,lightning:0,fire:1,ice:1},['#28233d','#544b73','#9890b7'],[{type:'time-stop'},{type:'dispel'},{type:'spell',id:'rariho'},{type:'critical'},null]]
 ];
 const memoryArt=memorySpecs.map(([id,name,hp,attack,defense,agility,grades,colors,attacks])=>{
  const orig=id==='dharma'?defs[1].foes[1].art:defs[0].foes[0].art;
@@ -539,7 +600,7 @@ function encounter(id,entries,boss=false,index=0){
 }
 const spawn=id=>memoryFind(id)?encounter(id,[memoryFind(id)],true,0):muFind(id)?encounter(id,[midArt.find(m=>m.key===id)],true,muPlan.findIndex(m=>'mu-midboss-'+m.series===id)):id===finalFight?encounter(id,[{...finis,key:id}],true,10):findFight(id)?encounter(id,[{...findFight(id).boss,key:id}],true,findFight(id).index):null;
 function roll(s,rng=Math.random,forced=false){
- if(!isRoom(s.room)||([city,castleFloor,capital,shrine,last,arrival,atlantisSky].includes(s.room)||!!muSite(s.room)||yamatoRooms.includes(s.room)||!!relayFloor(s.room))||!ready(s.quest)||!forced&&rng()>=1/15)return null;
+ if(!isRoom(s.room)||([city,castleFloor,capital,shrine,last,arrival,atlantisSky].includes(s.room)||!!muSite(s.room)||yamatoRooms.includes(s.room)||!!relayFloor(s.room)||!!watchFloor(s.room)||s.room===watchDream)||!ready(s.quest)||!forced&&rng()>=1/15)return null;
  // Through the time corridors the worlds mingle; on ancient Mu the early eras
  // predominate. Named realms themselves never borrow another realm's foes.
  const local=get(s.room),pool=s.room===continent?defs.slice(0,5):s.room===first?defs.slice(0,6):defs;
@@ -567,5 +628,5 @@ const rules={enemyActionCount:(u,rng)=>u.id.startsWith('memory-guardian-')?(rng(
  return a;
 }};
 function finish(q,id,outcome,turn){if(!ready(q)||outcome!=='victory')return false;const d=findFight(id);if(d){q.riftWins=restore(q).riftWins|d.bit;return true;}if(id===finalFight&&all(q)&&Number.isInteger(turn)&&turn>0){q.finisBest=Math.min(65535,turn);return true;}return false;}
-globalThis.DQ3RiftRealms=Object.freeze({muTimeReady,bracelet,sueGate,sueLanding,arrivalSueGate,muRegister,muBraceletEquipped,muDestinations,muEraRoom,muTravelList,atlantisRaised,atlantisRaise,atlantisRura,atlantisSky,atlantisSkyStart,atlantisSkyExit,atlantisWitness,atlantisRamiaPark,islandCells,onAtlantis,atlantisLand,drawAtlantisSky,paintAtlantisRise,riseFrames,yamatoResearch,yamatoCave1,yamatoCave2,yamatoTown,yamatoBoss,yamatoPortalAt,yamatoWon,yamatoHearts,yamatoDew,yamatoWarrior,yamatoDewUsed,yamatoWarriorRejoined,installYamatoSprite,yamatoStonePixels,paintYamatoStone,relayRooms,relayFloor,relayBoundary,muPlan,muState,muBit,muVisible,muCanFight,muVictory,muWitness,muReport,muHint,muFind,muSites,muSite,arrival,arrivalSpeaker,arrivalStart,ramiaPark,landSites,plain,defs,first,second,continent,city,castleFloor,capital,capitalKing,rewardDefs,pendingRewards,claimReward,timeChests,chestState,markChest,shrine,last,finalFight,ball,exitAt,upperStair,landStart,landShrine,shrineStart,keeper,wall,timeKey,timeGates,timeDoorMask,gateAt,gateOpen,openTimeDoor,lockedTimeDoor,drawTimeDoor,paintTimeDoor,finalGate,finalStart,finalActor,all,ready,restore,won,isRoom,get,findFight,install,transition,blockedGate,edits,facingWall,drawLand,names,portrait,fieldSprite,memoryFind,memoryArt,spawn,roll,rules,finish,supportsSpells:true,supportsItems:true,create:q=>globalThis.DQ3_NORMAL_BATTLE.create({...q,allowSpectacle:false})});
+globalThis.DQ3RiftRealms=Object.freeze({muTimeReady,bracelet,sueGate,sueLanding,arrivalSueGate,muRegister,muBraceletEquipped,muDestinations,muEraRoom,muTravelList,atlantisRaised,atlantisRaise,atlantisRura,atlantisSky,atlantisSkyStart,atlantisSkyExit,atlantisWitness,atlantisRamiaPark,islandCells,onAtlantis,atlantisLand,drawAtlantisSky,paintAtlantisRise,paintAtlantisFall,riseFrames,yamatoResearch,yamatoCave1,yamatoCave2,yamatoTown,yamatoBoss,yamatoPortalAt,yamatoWon,yamatoHearts,yamatoDew,yamatoWarrior,yamatoDewUsed,yamatoWarriorRejoined,installYamatoSprite,yamatoStonePixels,paintYamatoStone,relayRooms,relayFloor,relayBoundary,watchRooms,watchFloor,watchBoundary,watchGuards,watchDream,watchStone,watchBoss,muPlan,muState,muBit,muVisible,muCanFight,muVictory,muWitness,muReport,muHint,muFind,muSites,muSite,arrival,arrivalSpeaker,arrivalStart,ramiaPark,landSites,plain,defs,first,second,continent,city,castleFloor,capital,capitalKing,rewardDefs,pendingRewards,claimReward,timeChests,chestState,markChest,shrine,last,finalFight,ball,exitAt,upperStair,landStart,landShrine,shrineStart,keeper,wall,timeKey,timeGates,timeDoorMask,gateAt,gateOpen,openTimeDoor,lockedTimeDoor,drawTimeDoor,paintTimeDoor,finalGate,finalStart,finalActor,all,ready,restore,won,isRoom,get,findFight,install,transition,blockedGate,edits,facingWall,drawLand,names,portrait,fieldSprite,memoryFind,memoryArt,spawn,roll,rules,finish,supportsSpells:true,supportsItems:true,create:q=>globalThis.DQ3_NORMAL_BATTLE.create({...q,allowSpectacle:false})});
 })();

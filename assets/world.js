@@ -76,7 +76,7 @@
     const seen=new Set(base[key]);const cx=Math.floor(x/block),cy=Math.floor(y/block);
     const prev=seen.size;
     for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
-      let a=cx+dx,b=cy+dy;if(key==='surface'){a=mask(a,width);b=mask(b,height);}
+      let a=cx+dx,b=cy+dy;if(globalThis.DQ3World.period(key)){a=mask(a,width);b=mask(b,height);}
       if(a>=0&&a<width&&b>=0&&b<height)seen.add(b*width+a);
     }
     if(seen.size!==prev){base[key]=[...seen];q.mapSurvey=base;}
@@ -84,7 +84,23 @@
   const color=(t,y,key)=>t===0?'#000088':t===1?(key==='surface'&&(y<100||y>=230)?'#fcfcfc':'#e4a058'):[2,3].includes(t)?'#00a800':t===4?'#087800':t===5?'#4c7c00':t===6?'#8c6c44':t===7?'#742070':[8,9,10,11,12,13,14,18].includes(t)?'#f8b800':t===15?'#e40058':t===27?'#0848b0':'#688858';
   const mapCache=new Map(), colors=new Map();
   const rgb=c=>{if(!colors.has(c))colors.set(c,[parseInt(c.slice(1,3),16),parseInt(c.slice(3,5),16),parseInt(c.slice(5,7),16),255]);return colors.get(c);};
-  function drawMap(ctx,h,key,q,x,y,frame=0){
+  function nearestLandmark(rows,pos){
+    if(!rows.length)return -1;
+    let best=0,distance=Infinity;
+    rows.forEach((d,i)=>{const n=(d.marker[0]-pos[0])**2+(d.marker[1]-pos[1])**2;if(n<distance){distance=n;best=i;}});
+    return best;
+  }
+  function moveLandmark(rows,index,dir){
+    const v={left:[-1,0],right:[1,0],up:[0,-1],down:[0,1]}[dir],a=rows[index];if(!v||!a)return index;
+    let best=index,score=Infinity;
+    for(let i=0;i<rows.length;i++){if(i===index)continue;const b=rows[i];
+      const dx=b.marker[0]-a.marker[0],dy=b.marker[1]-a.marker[1],forward=dx*v[0]+dy*v[1],cross=Math.abs(dx*v[1]-dy*v[0]);
+      if(forward<=0)continue;const n=Math.hypot(dx,dy)*(1+cross/forward);
+      if(n<score){best=i;score=n;}
+    }
+    return best;
+  }
+  function drawMap(ctx,h,key,q,x,y,frame=0,selection=null){
     const m=globalThis.DQ3World[key];if(!m)return false;
     const scale=Math.min(192/m.w,176/m.h),w=Math.round(m.w*scale),ht=Math.round(m.h*scale),ox=Math.floor((256-w)/2),oy=32+Math.floor((176-ht)/2);
     const ref=q?.mapSurvey?.[key];let cached=mapCache.get(key);
@@ -110,10 +126,17 @@
     const px=ox+Math.min(w-1,Math.floor(mask(x,m.w)*w/m.w)),py=oy+Math.min(ht-1,Math.floor(mask(y,m.h)*ht/m.h));
     ctx.fillStyle='#fcfcfc';ctx.fillRect(px-2,py,5,1);ctx.fillRect(px,py-2,1,5);
     ctx.fillStyle='#d82800';ctx.fillRect(px,py,1,1);
-    h.text('いま　いる　ばしょ',64,216);
+    if(selection?.marker){
+      const sx=ox+Math.min(w-1,Math.floor(mask(selection.marker[0],m.w)*w/m.w)),sy=oy+Math.min(ht-1,Math.floor(mask(selection.marker[1],m.h)*ht/m.h));
+      // A distinct eight-pixel corner cursor; current-location cross stays red.
+      ctx.fillStyle='#f8b800';for(const dx of [-5,3])for(const dy of [-5,3]){
+        ctx.fillRect(sx+dx,sy+dy,3,1);ctx.fillRect(sx+dx,sy+dy,1,3);
+      }
+      const label=selection.name;h.text(label,Math.max(16,128-4*Array.from(label).length),216);
+    }else h.text('いま　いる　ばしょ',64,216);
     return true;
   }
   const chest=(r,x,y)=>r==='r160'&&x===11&&y===19;
   const tile=(r,x,y,q)=>chest(r,x,y)?q?.mapUpperClaimed?31:18:null;
-  globalThis.DQ3WorldMap=Object.freeze({names,region,surveyRestore,survey,draw:drawMap,chest,tile});
+  globalThis.DQ3WorldMap=Object.freeze({names,region,surveyRestore,survey,draw:drawMap,nearestLandmark,moveLandmark,chest,tile});
 })();

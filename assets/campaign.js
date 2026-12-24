@@ -312,7 +312,7 @@
   // The northern corridor is the priest's solo-trial exit, never a town shortcut.
   if(room==='r15'&&x===-1&&y===3&&!(q?.f60ba&1))return false;
   if(globalThis.DQ3TimeVaults?.locked(room,x,y,q)||globalThis.DQ3RiftRealms?.lockedTimeDoor(room,x,y,q))return false;
-  if(globalThis.DQ3RiftRealms?.relayBoundary(room,x,y))return true;
+  if(globalThis.DQ3RiftRealms?.relayBoundary(room,x,y)||globalThis.DQ3RiftRealms?.watchBoundary(room,x,y))return true;
   const worldTree=globalThis.DQ3WorldTree?.allows(room,x,y,q,dir);if(worldTree!==null&&worldTree!==undefined)return worldTree;
   if(pyramidDrop(room,x,y,dir,q))return true;
   const tower=globalThis.DQ3FirstKandata;
@@ -480,7 +480,7 @@
  // The Ghost Ship hold uses its ceiling (tile 32) when viewed from
  // the exterior plane, but a blank cell (tile 33) from other planes.
  const roofedDisplayPlanes=new Set(['r157']);
- const usesPlayerDisplayPlane=r=>mixedDisplayPlanes.has(r)||towerDisplayPlanes.has(r)||roofedDisplayPlanes.has(r);
+ const usesPlayerDisplayPlane=r=>mixedDisplayPlanes.has(globalThis.DQ3RiftRealms?.watchFloor(r)||r)||globalThis.DQ3RiftRealms?.watchFloor(r)==='r159'||towerDisplayPlanes.has(globalThis.DQ3RiftRealms?.watchFloor(r)||r)||roofedDisplayPlanes.has(r);
  function actorOnDisplayPlane(r,actor,q,source){
    if(hidden?.isRoom(r))return hidden.at(r,actor.cellX??Math.round(actor.x),actor.cellY??Math.round(actor.y));
    if(!usesPlayerDisplayPlane(r)||!Number.isInteger(source?.x)||!Number.isInteger(source?.y))return true;
@@ -495,7 +495,7 @@
    const inter=globalThis.DQ3Interiors,view=inter?.view(m,r,source?.x,source?.y);
    // Rev0A draws only the player's current display plane in this cave network.
    // The full high-three-bit class includes the facing walls, not just the walkable floor.
-   const towerPlane=towerDisplayPlanes.has(r),roofedPlane=roofedDisplayPlanes.has(r);
+   const towerPlane=towerDisplayPlanes.has(globalThis.DQ3RiftRealms?.watchFloor(r)||r),roofedPlane=roofedDisplayPlanes.has(r);
    const plane=(['r45','r159'].includes(r)||usesPlayerDisplayPlane(r))&&Number.isInteger(source?.x)&&Number.isInteger(source?.y)
      ?tile(r,source.x,source.y,q)&0xE0:null;
    for(let y=top;y<=top+15;y++)for(let x=left;x<=left+16;x++){
@@ -505,7 +505,7 @@
      if(hiddenVoid&&!hidden.isSky(r))continue;
      const raw=hiddenVoid?0x16:tile(r,x,y,q);
      if((globalThis.DQ3TimeVaults?.isRoom(r)||r.startsWith("ice")||r===books?.id||r===globalThis.DQ3ThirdWorld?.castleHall||r===globalThis.DQ3ThirdWorld?.spiritRoom||globalThis.DQ3ThirdWorld?.castleWingRooms?.includes(r))&&raw===0x16)continue;
-     if((r===globalThis.DQ3ThirdTrials?.finalRoom||(globalThis.DQ3RiftRealms?.isRoom(r)&&!globalThis.DQ3RiftRealms?.relayFloor(r))||globalThis.DQ3TimeVaults?.memoryRoom(r))&&raw===0x17)continue;
+     if((r===globalThis.DQ3ThirdTrials?.finalRoom||(globalThis.DQ3RiftRealms?.isRoom(r)&&!globalThis.DQ3RiftRealms?.relayFloor(r)&&!globalThis.DQ3RiftRealms?.watchFloor(r))||globalThis.DQ3TimeVaults?.memoryRoom(r))&&raw===0x17)continue;
      const foreignPlane=plane!==null&&(raw&0xE0)!==plane;
      if(foreignPlane&&!towerPlane&&(!roofedPlane||plane!==0))continue;
      const i=foreignPlane&&(!towerPlane||(m.properties[raw&31]&15)!==7)?32:
