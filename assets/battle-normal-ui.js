@@ -28,6 +28,7 @@ const spellHints=Object.freeze({
  moshas:'なかまにへんしん',doragoramu:'りゅうにへんしん',parupunte:'なにかがおこる',madante:'まりょくをはなつ'
 });
 const skillHints=Object.freeze({
+ 'time-wall':'１ターンぜんいんをまもる','time-bind':'てきのうごきをとめる','time-rewind':'ターンはじめのＨＰにもどす','time-door-seal':'３ターンなかまよびをふうじる',
  'zenith-slash':'ぜんたいをきりつける','zenith-wave':'てきのほじょをうちけす','zenith-protect':'１ターンぜんいんをまもる','zenith-wrath':'ぜんたい しゅびむし',
  ...(g.DQ3_WAR_RESEARCH?.extraLinkHints??{}),
  cover:'なかまをかばう',lick:'てきをひるませる',song:'ぜんいんかいふく',groom:'なかまをかいふく',
@@ -439,7 +440,7 @@ function create(cfg={}){
      else if(event.type==='hd-heal'){hp[event.target]=event.remainingHp;emit({frames:47,lines:[targetName+'の　ＨＰが',' '+japaneseDigits(event.amount)+'かいふく！']});}
      else if(event.type==='hd-hurt'){hp[event.target]=event.remainingHp;const partyImpact=before.party.some(q=>q.id===event.target)&&event.damage>0;emit({frames:47,attackCue:event.damage>0?(partyImpact?'party-impact':'enemy-impact'):null,partyImpact,flash:event.damage>0?event.target:null,lines:event.damage===0?missCopy:[targetName+'に　'+japaneseDigits(event.damage)+'のダメージ！']});}
      else if(event.type==='hd-skill-effect'){
-       const effects={sand:'は　まぼろしに　つつまれた！',flinch:'は　ひるんだ！',biglick:'は　ひるんで　しゅびカがさがった！',blade:'の　こうげきカが　さがった！',sleep:'は　ねむってしまった！',paralysis:'は　まひした！',paraHit:'は　まひした！','fighter-evade':'は　すばやく　みをかわす！','warrior-focus':'は　きあいを　ためた！','expanded-cleanse':'は　しょうきに　もどった！','expanded-confuse':'は　こんらんした！','magic-focus':'の　まりょくが　たかまった！',dispel:'の　ほじょこうかが　きえた！','deflect':'は　うけながす　かまえをとった！','beast-mode':'は　やせいのちからを　ときはなった！','stand-in':'は　なかまのまえに　たちはだかった！','tailwind':'の　まわりに　かぜが　ふきはじめた！','great-guard':'は　かたく　みをまもった！','mp-focus':'は　せいしんを　とういつした！','black-fog':'の　くろいきりが　ひろがった！','magic-frailty':'は　じゅもんに　よわくなった！'};
+       const effects={'time-wall':'は　ときのかべに　まもられた！','time-bind':'の　ときが　とまった！','time-door-seal':'の　とびらが　ふうじられた！',sand:'は　まぼろしに　つつまれた！',flinch:'は　ひるんだ！',biglick:'は　ひるんで　しゅびカがさがった！',blade:'の　こうげきカが　さがった！',sleep:'は　ねむってしまった！',paralysis:'は　まひした！',paraHit:'は　まひした！','fighter-evade':'は　すばやく　みをかわす！','warrior-focus':'は　きあいを　ためた！','expanded-cleanse':'は　しょうきに　もどった！','expanded-confuse':'は　こんらんした！','magic-focus':'の　まりょくが　たかまった！',dispel:'の　ほじょこうかが　きえた！','deflect':'は　うけながす　かまえをとった！','beast-mode':'は　やせいのちからを　ときはなった！','stand-in':'は　なかまのまえに　たちはだかった！','tailwind':'の　まわりに　かぜが　ふきはじめた！','great-guard':'は　かたく　みをまもった！','mp-focus':'は　せいしんを　とういつした！','black-fog':'の　くろいきりが　ひろがった！','magic-frailty':'は　じゅもんに　よわくなった！'};
        const lines=event.ok&&event.kind==='biglick'?[targetName+'は　ひるんだ！','しゅびりょくが　さがった！']:
         event.ok&&event.kind==='flinch'?[targetName+'は','ひるんだ！']:
         [targetName+(event.ok?effects[event.kind]||'に　きいた！':event.kind==='miss'?'には　あたらなかった！':'には　きかなかった。')];

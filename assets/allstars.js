@@ -28,11 +28,12 @@ const secretCatalog=Object.freeze([
  ['ミーティア','cleric','female','kingActor8'],
  ['セレシア','sage','female','r239actor4'],
  ['エステラ','mage','female','r35actor4'],
- ['セニカ','sage','female','castleActor7']
+ ['セニカ','sage','female','castleActor7'],
+ ['けんきゅうしゃ','chronomancer','male','ancient-researcher']
 ].map(([name,job,sex,art],i)=>Object.freeze({id:'allstar-secret-'+(i+1),name,job,sex,series:i+1,bit:1<<i,art})));
 const bySecret=new Map(secretCatalog.map(x=>[x.id,x]));
 const byId=new Map([...catalog,...secretCatalog].map(x=>[x.id,x]));
-const secretMask=n=>Number.isInteger(n)?n&2047:0;
+const secretMask=n=>Number.isInteger(n)?n&4095:0;
 const secretArt=id=>bySecret.get(id)?.art;
 const secretBit=series=>secretCatalog.find(x=>x.series===series)?.bit||0;
 // Recovery also preserves an existing guest on older/migrated records with
@@ -41,10 +42,12 @@ const restoreSecret=(saved,roster)=>secretMask(saved)|((roster||[]).reduce((m,x)
 const unlockSecret=(mask,series)=>secretMask(mask)|secretBit(series);
 const mask=n=>Number.isInteger(n)?n&1023:0;
 const isMember=id=>byId.has(id);
-const record=x=>{
- const [str,agi,vit,int,luck,hp,mp]=g.DQ3Levels.sample(x.job,1);
+const record=(x,level=1)=>{
+ // Array.map may supply an array index. All other guests begin at level one.
+ const researcher=x.id==='allstar-secret-12'&&level===99;level=researcher?99:1;
+ const [str,agi,vit,int,luck,hp,mp]=g.DQ3Levels.sample(x.job,level);
  const equipment=['ぬののふく'],bonus=g.DQ3FieldInventory?.equipmentBonuses(equipment,x.job)||{attack:0,defense:4};
- return {id:x.id,name:x.name,job:x.job,sex:x.sex,level:1,stats:{str,agi,vit,int,luck,hp,mp,maxHp:hp,maxMp:mp,attack:str+bonus.attack,defense:(agi>>1)+bonus.defense,exp:0},equipment,items:equipment.slice(),equippedSlots:[0]};
+ return {id:x.id,name:x.name,job:x.job,sex:x.sex,level,stats:{str,agi,vit,int,luck,hp,mp,maxHp:hp,maxMp:mp,attack:str+bonus.attack,defense:(agi>>1)+bonus.defense,exp:researcher?9999999:0},...(researcher?{retainedSkills:['time-wall','time-bind','time-rewind','time-door-seal']}:{}),equipment,items:equipment.slice(),equippedSlots:[0]};
 };
 const merge=(roster,unlocked,hidden=0)=>{
  const out=[...(roster||[])].filter(x=>!bySecret.has(x.id)||(secretMask(hidden)&bySecret.get(x.id).bit)),seen=new Set(out.map(a=>a.id));
@@ -53,7 +56,8 @@ const merge=(roster,unlocked,hidden=0)=>{
  return out;
 };
 const freshCompanions=roster=>(roster||[]).filter(x=>!isMember(x.id)).map(x=>record(x));
+const researcherRecord=()=>record(bySecret.get('allstar-secret-12'),99);
 const cycle=n=>Number.isInteger(n)&&n>=1?Math.min(999,n):1;
 const ordinaryCount=roster=>(roster||[]).filter(x=>!isMember(x.id)).length;
-g.DQ3Allstars=Object.freeze({catalog,secretCatalog,secretMask,secretArt,secretBit,restoreSecret,unlockSecret,mask,isMember,merge,ordinaryCount,freshCompanions,cycle});
+g.DQ3Allstars=Object.freeze({catalog,secretCatalog,secretMask,secretArt,secretBit,restoreSecret,unlockSecret,mask,isMember,merge,ordinaryCount,freshCompanions,researcherRecord,cycle});
 })(globalThis);
