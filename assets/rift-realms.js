@@ -691,6 +691,11 @@ const memoryArt=memorySpecs.map(([id,name,hp,attack,defense,agility,grades,color
 });
 const memoryFind=id=>memoryArt.find(x=>x.key===id);
 allArt.push(...memoryArt);
+// FC III native battle palette (sampled from original arena/endgame snapshots).
+// Recolor only the extended enemy art, preserving every transparent index and pixel position.
+const fc3EnemyRecolor=Object.freeze({"#000018":"#000000","#0058f8":"#6b47ff","#006840":"#084a08","#00a0e4":"#3cabff","#00a800":"#00ab00","#00a8b8":"#18e2e5","#0850a4":"#00286d","#104860":"#00286d","#202020":"#000000","#212908":"#000000","#28233d":"#00286d","#301858":"#690074","#306888":"#0072a4","#309890":"#2eb878","#390058":"#690074","#395218":"#084a08","#397ec0":"#0072a4","#3a8d29":"#00882c","#3cbcfc":"#3cabff","#3d00b1":"#0000b4","#3d6aa4":"#0072a4","#400000":"#401800","#40b0a8":"#18e2e5","#493300":"#401800","#522900":"#401800","#522910":"#401800","#524210":"#5b6a00","#544b73":"#525252","#545454":"#525252","#582868":"#690074","#587818":"#5b6a00","#5b1e06":"#5f0000","#603088":"#9f00d7","#636363":"#525252","#653900":"#401800","#6b6b6b":"#525252","#6b8c29":"#5b6a00","#6c0700":"#5f0000","#703080":"#9f00d7","#7b1029":"#5f0000","#7b6329":"#b15400","#7c7c7c":"#525252","#803890":"#c55bff","#881400":"#5f0000","#8bcf38":"#75e300","#944210":"#b15400","#9470ac":"#ffc3ff","#9890b7":"#8179ff","#a068c0":"#c55bff","#a5bd52":"#75e300","#a87800":"#b15400","#a8a8a8":"#e7d5c4","#ac7c00":"#b15400","#ae6600":"#b15400","#b00000":"#bc1900","#b53120":"#bc1900","#b8d8ff":"#bef2ff","#b8f818":"#75e300","#bcbcbc":"#e7d5c4","#c84c0c":"#b15400","#c8b000":"#f7b400","#d6d6d6":"#e7d5c4","#d800cc":"#f248ff","#d82800":"#bc1900","#d84048":"#ff6d47","#d87010":"#b15400","#d8d8d8":"#e7d5c4","#d8f878":"#b8f8b8","#de6b84":"#d70a68","#de8c29":"#f7b400","#e45c10":"#ff6d47","#e8c0f8":"#ffc3ff","#f7b500":"#f7b400","#f87858":"#ff6d47","#f878f8":"#f248ff","#f8b800":"#f7b400","#f8d878":"#f8ed88","#fc9838":"#ff6d47","#fcfcfc":"#ffffff","#ff9966":"#ff6d47","#ff9b3b":"#f7b400"});
+for(const a of new Set(allArt.map(m=>m.art))){a.pal=a.pal.map(c=>fc3EnemyRecolor[c]??c);}
+
 const artOf=k=>allArt.find(m=>m.key===k)?.art;
 const names=allArt.filter(m=>!m.key.startsWith('mu-midboss-')).map(m=>m.name);
 const portrait=n=>allArt.find(m=>m.name===n)?.art;
