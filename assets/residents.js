@@ -30,8 +30,21 @@
    });
    const block=(x,y,visible)=>residents.some(n=>n.solid!==false&&visible(n)&&occupies(n,x,y));
    function face(id,from){const n=residents.find(a=>a.id===id);if(n&&!n.sleeping&&!n.walk&&opposite[from]&&n.turnOnTalk!==false)n.dir=opposite[from];}
+   // A water-pistol reaction can clear a traversable adjacent square,
+   // but never moves a fixed guard, sleeper, story actor, or shop counter.
+   function nudge(id,away,hero,visible=()=>true,blocked=()=>false){
+     const n=residents.find(a=>a.id===id);
+     if(!n||n.sleeping||n.walk||(!n.wander&&(!n.turn||n.wander===false)))return false;
+     for(const dir of [away,...['left','right','up','down'].filter(d=>d!==away)]){
+       const d=directions[dir];if(!d)continue;
+       const x=n.x+d[0],y=n.y+d[1],b=n.bounds;
+       if(x===hero.x&&y===hero.y||b&&(x<b[0]||x>b[2]||y<b[1]||y>b[3])||!canEnter(x,y,n)||blocked(x,y)||residents.some(k=>k!==n&&visible(k)&&k.solid!==false&&occupies(k,x,y)))continue;
+       n.x=x;n.y=y;n.dir=dir;n.age=0;return true;
+     }
+     return false;
+   }
    function remove(id){const i=residents.findIndex(a=>a.id===id);if(i<0)return false;residents.splice(i,1);return true;}
-   return {tick,view,block,face,remove};
+   return {tick,view,block,face,remove,nudge};
  }
  globalThis.DQ3Residents={create};
 })();

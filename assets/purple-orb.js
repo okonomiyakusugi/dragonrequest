@@ -3,7 +3,7 @@
 const PURPLE='パープルオーブ',SWORD='くさなぎのけん';
 const B1='orochi-cave', B2='orochi-jipang';
 const locations=Object.freeze({jipang:{room:'r23',world:[157,147],pos:[38,57],flags:3},cave:{room:'r53',world:[158,146],pos:[33,8],flags:7},
- stair:{room:'r53',pos:[21,33],to:'r187',landing:[7,21]},orochiActor:[34,12],trigger:[33,12],portal:[35,12],injuredLanding:[21,8],himiko:[18,6],attendant:[18,7],orbChest:[17,7]});
+ stair:{room:'r53',pos:[21,33],to:'r187',landing:[7,21]},orochiActor:[34,12],trigger:[33,12],portal:[35,12],injuredLanding:[21,8],himiko:[18,6],attendant:[18,7],orbChest:[18,6],swordChest:[34,12]});
 const messageIds=Object.freeze([11,100,101,327,408,1293,1581,1806,1807,1808]);
 const byte=x=>(x||0)&255;
 function restore(q){
@@ -29,20 +29,18 @@ function action(q,e){
    const spare=items.length<8?e.owner||'hero':(Array.isArray(e.partyRows)?e.partyRows.map(p=>p.id):Object.keys(e.partyBags||{})).find(id=>id!==e.owner&&Array.isArray(e.partyBags?.[id])&&e.partyBags[id].length<8);
    if(e.reserveAward===SWORD){
      flags.orochiSwordClaimed=true;
-     return ret(100,{reserveAwarded:SWORD,got:SWORD,substitute:SWORD,terrain:true});
+     return ret([327,100],{reserveAwarded:SWORD,got:SWORD,substitute:SWORD,terrain:true});
    }
    if(!spare)return ret(null,{rewardNotCarried:SWORD,overflowItem:SWORD,full:true,terrain:true});
    flags.orochiSwordClaimed=true;
    if(spare===(e.owner||'hero'))items.push(SWORD);
-   else return ret([100,101],{substitute:SWORD,got:SWORD,bagUpdates:{[spare]:[...e.partyBags[spare],SWORD]},terrain:true});
-   return ret([100,101],{substitute:SWORD,got:SWORD,terrain:true});
+   else return ret([327,100,101],{substitute:SWORD,got:SWORD,bagUpdates:{[spare]:[...e.partyBags[spare],SWORD]},terrain:true});
+   return ret([327,100,101],{substitute:SWORD,got:SWORD,terrain:true});
  }
- // Legacy loss or declined full-bag award: voluntary one-time recovery.
- if(e.kind==='search'&&e.room==='r187'&&e.y===12&&[33,34].includes(e.x)&&flags.orochiCaveWon&&!flags.orochiSwordClaimed){
+ // The escaping boss leaves a physical, one-time sword chest at its cell.
+ if(e.kind==='search'&&at('r187',...locations.swordChest)&&flags.orochiCaveWon&&!flags.orochiSwordClaimed){
    if(e.orochiSwordOwned&&e.reserveAward!==SWORD){flags.orochiSwordClaimed=true;return ret(null,{displayLines:[['しかし　なにも　みつからなかった。']]});}
-   const recovery=awardSword();
-   if(recovery.got){recovery.message=null;recovery.displayLines=[['{F5}は　{F4}を','みつけた！']];}
-   return recovery;
+   return awardSword();
  }
 
  function fight(id){
@@ -62,7 +60,7 @@ function action(q,e){
    flags.orochiBattlePrior=false;
    if(e.battleId===B1){
       flags.f60b7=(flags.f60b7&~32)|128;flags.orochiCaveWon=true;
-      return awardSword();
+      return ret(null,{cut:'orochi-escape',terrain:true});
    }
    flags.orochiDawnPending=true;return ret(11,{after:'orochiDawn'});
  }
@@ -85,18 +83,18 @@ function action(q,e){
    flags.f60b7=(flags.f60b7&~32)|128;flags.f60b9|=128;flags.orochiRevealed=true;flags.orochiDawnPending=false;
    return ret(null,{terrain:true,daybreak:true});
  }
- if(e.kind==='search'&&at('r23',17,7)&&flags.orochiRevealed&&!flags.orochiOrbTaken){
+ if(e.kind==='search'&&at('r23',...locations.orbChest)&&flags.orochiRevealed&&!flags.orochiOrbTaken){
    return items.length>=8?ret(null,{full:true}):ret([327,100,101],{substitute:PURPLE,after:'awardPurpleOrb'});
  }
- if(e.kind==='awardPurpleOrb'&&at('r23',17,7)&&flags.orochiRevealed&&!flags.orochiOrbTaken&&items.length<8){
+ if(e.kind==='awardPurpleOrb'&&at('r23',...locations.orbChest)&&flags.orochiRevealed&&!flags.orochiOrbTaken&&items.length<8){
    flags.f60cd|=8;flags.f60ce|=8;flags.orochiOrbTaken=true;items.push(PURPLE);
    return ret(null,{got:PURPLE,terrain:true});
  }
  return null;
 }
 function edits(room,q){const f=restore(q);
- if(room==='r187'&&f.orochiCaveWon)return [[35,12,0xac]];
- if(room==='r23'&&f.orochiRevealed)return [[17,7,f.orochiOrbTaken?0x1f:0x0f]];
+ if(room==='r187'&&f.orochiCaveWon)return [[35,12,0xac],[...locations.swordChest,f.orochiSwordClaimed?0xbf:0xaf]];
+ if(room==='r23'&&f.orochiRevealed)return [[...locations.orbChest,f.orochiOrbTaken?0x1f:0x0f]];
  return [];
 }
 function placement(room,q){const f=restore(q);

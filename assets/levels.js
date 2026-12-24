@@ -151,23 +151,22 @@ g.DQ3Rev0AGrowth=Object.freeze({roll,curve,trainingMeans,jobs:Object.freeze(jobs
  // not a transferred mage's existing pool, determines the wisdom floor.
  const mpGrowthJobs=new Set(['hero','mage','cleric','sage','monster-wrangler','thief']);
  const growsMP=job=>mpGrowthJobs.has(globalThis.DQ3JobMastery?.base(job)||job);
+ const mpFloor=(job,wisdom,mp,expanded=false)=>growsMP(job)?Math.min(statLimit(6,expanded),Math.max(0,mp,2*Math.max(0,wisdom))):Math.max(0,mp);
  function growthAmounts(job,current,gains,{expanded=false,enforceVitals=true}={}){
-  const total=(i,basis)=>Math.max(current[i],Math.min(statLimit(i,expanded),basis+Math.max(0,gains[i])));
-  const next=current.map((v,i)=>total(i,v));
+  // Apply the random roll once, then compare against an absolute minimum.
+  // Adding the roll again on top of a newly calculated floor double-counted
+  // some HP/MP increases. Never take away existing seed or transferred stats.
+  const cap=(i,n)=>Math.max(current[i],Math.min(statLimit(i,expanded),Math.trunc(n)));
+  const next=current.map((v,i)=>cap(i,v+Math.max(0,Number(gains[i])||0)));
   if(enforceVitals){
-   next[5]=total(5,Math.max(current[5],2*next[2]));
+   next[5]=cap(5,Math.max(next[5],2*next[2]));
    if(growsMP(job)){
-    // A spellcasting career should never stagnate for consecutive levels
-    // because the FC random roll (or a post-transfer high wisdom) yields 0.
-    // Keep the native/retrained rolls and the existing wisdom floor; only
-    // replace the zero result, and never exceed the current era's cap.
-    next[6]=Math.max(total(6,Math.max(current[6],2*next[3])),
-      Math.min(statLimit(6,expanded),current[6]+Math.max(1,Math.floor((next[3]-current[3])/2))));
-   }
+    next[6]=cap(6,Math.max(next[6],mpFloor(job,next[3],current[6],expanded),current[6]+1));
+   }else next[6]=current[6];
   }
   return next.map((v,i)=>v-current[i]);
  }
- const api=Object.freeze({levelFor,sample,gain,roll,variableGain,localMeans,next,maxExp,expandedMaxExp,limitFor,xpLimit,statLimit,newThreshold,advance,growsMP,growthAmounts});
+ const api=Object.freeze({levelFor,sample,gain,roll,variableGain,localMeans,next,maxExp,expandedMaxExp,limitFor,xpLimit,statLimit,newThreshold,advance,growsMP,mpFloor,growthAmounts});
  globalThis.DQ3Levels=api;
  if(typeof module!=='undefined')module.exports=api;
 })();

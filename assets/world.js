@@ -57,4 +57,56 @@
     return {anchor,cells,entrances};
   }
   globalThis.DQ3World={open,surface,lower,iconFootprint};
+  const names={surface:'ふしぎなちず',lower:'ようせいのちず'},block=8;
+  const surveyRestore=q=>Object.fromEntries(Object.keys(names).map(k=>{
+    const m=globalThis.DQ3World[k],n=m?Math.ceil(m.w/block)*Math.ceil(m.h/block):0;
+    return [k,[...new Set((Array.isArray(q?.[k])?q[k]:[]).filter(v=>Number.isInteger(v)&&v>=0&&v<n))]];
+  }));
+  const region=item=>Object.keys(names).find(k=>names[k]===item);
+  function survey(q,key,x,y){
+    const m=globalThis.DQ3World[key];if(!m||!Number.isInteger(x)||!Number.isInteger(y))return;
+    const width=Math.ceil(m.w/block),height=Math.ceil(m.h/block),base=surveyRestore(q.mapSurvey);
+    const seen=new Set(base[key]);const cx=Math.floor(x/block),cy=Math.floor(y/block);
+    const prev=seen.size;
+    for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+      let a=cx+dx,b=cy+dy;if(key==='surface'){a=mask(a,width);b=mask(b,height);}
+      if(a>=0&&a<width&&b>=0&&b<height)seen.add(b*width+a);
+    }
+    if(seen.size!==prev){base[key]=[...seen];q.mapSurvey=base;}
+  }
+  const color=(t,y,key)=>t===0?'#000088':t===1?(key==='surface'&&(y<100||y>=230)?'#fcfcfc':'#e4a058'):[2,3].includes(t)?'#00a800':t===4?'#087800':t===5?'#4c7c00':t===6?'#8c6c44':t===7?'#742070':[8,9,10,11,12,13,14,18].includes(t)?'#f8b800':t===15?'#e40058':t===27?'#0848b0':'#688858';
+  const mapCache=new Map(), colors=new Map();
+  const rgb=c=>{if(!colors.has(c))colors.set(c,[parseInt(c.slice(1,3),16),parseInt(c.slice(3,5),16),parseInt(c.slice(5,7),16),255]);return colors.get(c);};
+  function drawMap(ctx,h,key,q,x,y,frame=0){
+    const m=globalThis.DQ3World[key];if(!m)return false;
+    const scale=Math.min(192/m.w,176/m.h),w=Math.round(m.w*scale),ht=Math.round(m.h*scale),ox=Math.floor((256-w)/2),oy=32+Math.floor((176-ht)/2);
+    const ref=q?.mapSurvey?.[key];let cached=mapCache.get(key);
+    if(!cached||cached.ref!==ref){
+      const visible=new Set(surveyRestore(q.mapSurvey)[key]),bw=Math.ceil(m.w/block),img=ctx.createImageData(w,ht);
+      const pixel=(px,py,c)=>{if(px>=0&&py>=0&&px<w&&py<ht)img.data.set(rgb(c),(py*w+px)*4);};
+      for(let py=0;py<ht;py++)for(let px=0;px<w;px++){
+        const wx=Math.min(m.w-1,Math.floor(px*m.w/w)),wy=Math.min(m.h-1,Math.floor(py*m.h/ht));
+        pixel(px,py,visible.has(Math.floor(wy/block)*bw+Math.floor(wx/block))?color(m.get(wx,wy),wy,key):'#4c4c4c');
+      }
+      // Make town/castle and cave symbols legible even when downsampled.
+      for(let wy=0;wy<m.h;wy++)for(let wx=0;wx<m.w;wx++){
+        if(!visible.has(Math.floor(wy/block)*bw+Math.floor(wx/block)))continue;
+        const t=m.get(wx,wy);if(![8,10,15,18].includes(t))continue;
+        const c=t===15?'#fc78d8':'#f8b800',a=Math.floor(wx*w/m.w),b=Math.floor(wy*ht/m.h);
+        for(let dy=0;dy<2;dy++)for(let dx=0;dx<2;dx++)pixel(a+dx,b+dy,c);
+      }
+      cached={ref,img};mapCache.set(key,cached);
+    }
+    // Only one cached bitmap and the current-location cursor per frame.
+    ctx.fillStyle='#000';ctx.fillRect(0,0,256,240);h.windowBox(8,8,240,224,names[key]);
+    ctx.putImageData(cached.img,ox,oy);
+    const px=ox+Math.min(w-1,Math.floor(mask(x,m.w)*w/m.w)),py=oy+Math.min(ht-1,Math.floor(mask(y,m.h)*ht/m.h));
+    ctx.fillStyle='#fcfcfc';ctx.fillRect(px-2,py,5,1);ctx.fillRect(px,py-2,1,5);
+    ctx.fillStyle='#d82800';ctx.fillRect(px,py,1,1);
+    h.text('いま　いる　ばしょ',64,216);
+    return true;
+  }
+  const chest=(r,x,y)=>r==='r160'&&x===11&&y===19;
+  const tile=(r,x,y,q)=>chest(r,x,y)?q?.mapUpperClaimed?31:18:null;
+  globalThis.DQ3WorldMap=Object.freeze({names,region,surveyRestore,survey,draw:drawMap,chest,tile});
 })();
