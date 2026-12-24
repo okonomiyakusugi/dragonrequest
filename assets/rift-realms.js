@@ -21,7 +21,7 @@ const muHints={
  5: ['きたの　もりの　おくに','エルナという　さとが　ある。','わしのくにを　さったものたちが','そこに　すんでおるそうじゃ。'],
  9: ['セルドのとりでの　たみは','わがくにの　しはいを　きらっておる。','かれらの　こえを　きいてほしい。'],
  2: ['はるか　きたの　りくのはしに','ふるい　ほこらが　あるそうじゃ。','そこへの　みちが　とざされたという。'],
- 8: ['アトランチスは','われらと　あらそってきた　くに。','だが　そのたみも　きずついておる。','どうか　はなしを　きいてくれ。'],
+ 8: ['アトランチスは','われらと　あらそってきた　くに。','おうは　へいわを　こばんだか。','だが　たみの　こえも　ききたい。'],
 };
 const muBit=n=>defs.find(d=>d.n===n)?.bit||0;
 const muNeeded=full^muBit(11),muOrder=[1,6,7,10,4,5,9,2,8];
@@ -39,7 +39,7 @@ const muCanFight=(q,n)=>{const m=muState(q);return m.muPeaceCommission&&!(m.muMi
 const muVictory=(q,n,outcome)=>{if(outcome!=='victory'||!muCanFight(q,n))return false;q.muMidbossWins=muState(q).muMidbossWins|muBit(n);q.muLastDoor=n;return true;};
 const muWitness=(q,n)=>{const m=muState(q),b=muBit(n)&muNeeded;if(!b||!m.muPeaceCommission||!(m.muMidbossWins&b))return false;q.muPeaceEvidence=m.muPeaceEvidence|b;return true;};
 const muReport=q=>{const m=muState(q);q.muPeaceDelivered=m.muPeaceEvidence;if(m.muPeaceCommission&&m.muPeaceEvidence===muNeeded)q.muPeaceReported=true;return muState(q);};
-const muHint=q=>{const m=muState(q);if(m.muPeaceReported&&(m.muMidbossWins&muBit(11)))return ['そなたの　おかげで　われらは','あらそいを　おわらせられた。'];if(m.muPeaceReported)return ['さいしょうを　よぶのじゃ。','これいじょう　あらそいは　ゆるさぬ。'];const witness=muOrder.find(n=>(m.muMidbossWins&muBit(n))&&!(m.muPeaceEvidence&muBit(n)));if(witness)return ['すくわれた　ひとびとから','まことの　おもいを　きいてくれ。',...muHints[witness].slice(0,1)];return muHints[muOrder.find(n=>!(m.muPeaceEvidence&muBit(n)))]||['すべての　はなしを','わしに　きかせてくれ。'];};
+const muHint=q=>{const m=muState(q);if(m.muPeaceReported&&(m.muMidbossWins&muBit(11)))return ['そなたの　おかげで　さいしょうを','とめることが　できた。','じゃが　そらのくには　まだ','いくさを　やめようとは　せぬ。'];if(m.muPeaceReported)return ['さいしょうを　よぶのじゃ。','これいじょう　あらそいは　ゆるさぬ。'];const witness=muOrder.find(n=>(m.muMidbossWins&muBit(n))&&!(m.muPeaceEvidence&muBit(n)));if(witness)return ['すくわれた　ひとびとから','まことの　おもいを　きいてくれ。',...muHints[witness].slice(0,1)];return muHints[muOrder.find(n=>!(m.muPeaceEvidence&muBit(n)))]||['すべての　はなしを','わしに　きかせてくれ。'];};
 const muWorld=globalThis.DQ3World.open(globalThis.DQ3AncientMuWorldData,{ice:true});
 const landSites=globalThis.DQ3AncientMuWorldData.sites.map(t=>({...t,entrances:t.entrances.map(p=>p.slice())}));
 const walkLand=t=>[1,2,3,4,5,8,9,10,11,12,13,15,17,21,27,30,31].includes(t);
@@ -48,6 +48,12 @@ function nearestPlain(x,y){for(let r=0;r<18;r++)for(let dy=-r;dy<=r;dy++)for(let
 for(const [id,name,x,y] of [['bering-shrine','きたの　ほこら',183,29],['aegean-palace','うみの　おうこく',40,108]]){
  const p=nearestPlain(x,y);landSites.push({id,name,anchor:p,cells:[p],entrances:[p],type:'shrine',added:true});
 }
+// Ancient refuge at the location occupied by Baramos' castle in the modern era.
+// Its mountain marker is accessible by Ramia; this is a surviving station BEFORE
+// the later catastrophe, so it cannot show either of the two fissures yet.
+const relayAt=[51,171];
+landSites.push({id:'necro-relay',name:'とびらの　けんきゅうじょ',anchor:relayAt,cells:[relayAt],entrances:[relayAt],type:'shrine',added:true});
+
 const siteNames={'mu-mine':'オリハルこうざん','mu-port':'トリトンの　みなと','atlantis':'アトランチス','eluna':'エルナの　さと','vestor':'ヴェストの　みなと','pharao':'ファラオの　くに','seld':'セルドの　とりで','arya':'アーリアの　いち','yamato':'ヤマトの　さと','orin':'オリンの　みなと','samanao':'いにしえの　サマンオサ','inti':'インティの　しんでん','elea':'エレアの　くに','bering-shrine':'きたの　ほこら','aegean-palace':'うみの　おうこく'};
 const muSites=landSites.filter(t=>!['mu-capital','mu-time','mu-arrival'].includes(t.id)).map(t=>({...t,room:'muSite-'+t.id,title:siteNames[t.id]||t.name,mid:muPlan.find(d=>d.site===t.id),returnAt:nearestPlain(t.entrances[0][0],t.entrances[0][1]+1),entry:[8,12],exit:[8,13],speaker:[5,8],bossAt:[8,3]}));
 const muSite=r=>muSites.find(t=>t.room===r);
@@ -203,6 +209,9 @@ function install(data){
  // Maintain access to the shrine and palace even across impassable mountain chips.
  land[arrivalStart[1]][arrivalStart[0]]=2;land[ramiaPark[1]][ramiaPark[0]]=2;
  for(const t of muSites)land[t.returnAt[1]][t.returnAt[0]]=2;
+ // A short landing path makes the shrine reachable from the nearby mountain.
+ const relay=muSites.find(t=>t.id==='necro-relay');
+ if(relay){let [x,y]=relay.returnAt;while(x!==relay.anchor[0]){x+=Math.sign(relay.anchor[0]-x);land[y][x]=2;}while(y!==relay.anchor[1]){y+=Math.sign(relay.anchor[1]-y);if(y!==relay.anchor[1])land[y][x]=2;}land[relay.anchor[1]][relay.anchor[0]]=21;}
  room(continent,'いにしえの　せかい',land,[1,2,3,4,5,8,9,10,11,12,13,15,17,21,27,30,31],'./assets/surface-atlas.png',0);
  // Local sanctuaries: independent rooms, a witness and a shadow. No modern flags.
  function localHall(id,title,t){

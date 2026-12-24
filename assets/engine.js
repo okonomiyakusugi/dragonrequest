@@ -1470,6 +1470,7 @@
       }
       say('abyss-zoma-victory',abyssSecretLight,[score,
         ['しんゾーマ「……フフフ……。','　　かつて　わがつめで','　　ときを　も　ひきさいた。'],
+        ['　　わたしが　ほろんだ　あのひ','　　いにしえの　じゅつを　つかい','　　ギアガの　おおあなを　とざした。'],
         ['　　わがじゅつが　さくのは','　　だいちばかりでは　ない。'],
         ['　　ひとの　こころと　からだを','　　べつべつの　せかいへ','　　おいやることさえ　できる！'],
         ['　　おまえの　いのちもまた','　　ふたつに　ひきさいたのだ！'],
@@ -1485,9 +1486,9 @@
       const resume={room:s.room,pos:[s.x,s.y],dir:s.dir,layer:s.layer,anchor:s.escapeAnchor,fieldArrival:s.fieldArrival};
       say('nizelpha-victory',()=>nizelphaTree(resume),[
         [fullWidth(turns)+'ターンで　たおした！'],
-        ['ニズゼルファ「……グググ……。','　　わたしの　ちからが','　　くずれてゆく……！'],
+        ['にくしみのこころ「……グググ……。','　　わたしの　ちからが','　　くずれてゆく……！'],
         ['　　だが　わたしは　きえぬ。','　　いつか　ときの　かなたで','　　また　よみがえろう……！'],
-        ['やみの　なかに　ときのさけめが','あらわれた。','ニズゼルファの　すがたが　きえた。'],
+        ['やみの　なかに　ときのさけめが','あらわれた。','にくしみのこころが　きえた。'],
         {lines:['ゆうしゃが　おいかけようとすると','ふしぎな　こえが　ひびいた。'],cue:'travel-door'},
         ['＊「まちなさい。','　　まだ　そなたに　つたえたい','　　ことが　あります。」']
       ]);
@@ -1558,6 +1559,7 @@
         const m=rift.muReport(q),fresh=m.muPeaceDelivered&~mu.muPeaceDelivered;
         say('mu-peace-report',null,[
           ...(fresh?[['＊「そうか……。','　　そのような　くるしみを','　　たみに　あたえていたとは。']]:[]),
+          ...(fresh&rift.muBit(8)?[['＊「そらのくにの　おうは','　　まだ　せかいを　したがえると……。'],['　　だが　かのちの　たみも','　　わしらと　おなじく','　　へいわを　ねがっておろう。']]:[]),
           ...pages(rift.muHint(q)),
           ...(m.muPeaceReported&&!(m.muMidbossWins&rift.muBit(11))?[['　　わしの　みぎにいる','　　さいしょうと　はなしてくれ。']]:[])
         ]);return true;
@@ -1576,8 +1578,8 @@
       }
       if(s.room===rift.atlantisSky&&rift.atlantisRaised(q)){
         if(here(rift.atlantisWitness)){say('atlantis-sky-king',null,[
-          ['＊「ムーに　かつための　ちからを','　　へいわのために　つかうとはな。'],
-          ['　　わしののちの　おうたちも','　　この　ちかいを　まもって','　　くれると　よいのだが。'],
+          ['＊「これで　ムーの　へいも','　　われらには　とどくまい。'],
+          ['　　いずれ　このそらから','　　ちじょうを　おさめるのだ。'],
           ['　　われらが　きずいた　しろの','　　こころは　ときを　こえても','　　そらを　さまようかもしれぬ。']
         ]);return true;}
         if(here([19,9])){say('atlantis-sky-sage',null,[
@@ -1667,9 +1669,9 @@
         ]:[
           ['＊「あかき　とびらは','　　ひとを　はこぶだけではない。'],
           ['　　こころだけを　からだから','　　ひきはなし　とじこめる','　　ことも　できるのじゃ。'],
-          ['　　ムーから　わたってきた','　　けんきゅうしゃが','　　そのじゅつを　しらべておった。'],
-          ['　　はじめは　いくさで　きずつく','　　ひとびとを　すくうためと','　　いっておったのだが……。'],
-          ['　　ひとの　こころを　しばれば','　　たたかわずに　くにを','　　しはいできると　いってな。'],
+          ['　　ムーから　わたってきた','　　ふたりの　けんきゅうしゃが','　　そのじゅつを　しらべておった。'],
+          ['　　ひとりは　いくさで　きずつく','　　ひとびとを　すくうためと','　　いっておった。'],
+          ['　　だが　もうひとりは','　　こころを　しばれば　くにを','　　しはいできると　いってな。'],
           ['　　わしは　とめたのじゃが','　　かれは　あるひ　よそのちへ','　　わたってしまった。'],
           ['　　それから　かれの　ゆくえを','　　しるものは　おらぬのじゃ。'],
           ['　　だれが　ひらいたのか……。','　　いまも　むこうには','　　ひとびとの　こころが……。'],
@@ -1692,6 +1694,14 @@
           challengeMid(d);return true;
         }
         if(here(local.speaker)){
+          if(local.id==='necro-relay'){
+            say('mu-necro-relay',null,[
+              ['＊「ここは　とびらの　けんきゅうじょ。','　　とおくの　くにを　つなぐ','　　ちゅうけいち　なのじゃ。'],
+              ['　　ひがしの　ヤマトからも','　　とびらを　つかって','　　ひとが　やってくる。'],
+              ['　　もし　いくさが　せまっても','　　このちの　とびらから　たみを','　　にがせると　よいのだが……。'],
+              ...(mu.muPeaceEvidence&rift.muBit(8)?[['　　そらに　うかんだ　くにが','　　このちを　ねらわねば','　　よいのだがな。']]:[])
+            ]);return true;
+          }
           const n=d?.series,won=n&&!!(mu.muMidbossWins&rift.muBit(n));
           const before={
             1:['＊「よろいだけの　きしが','　　こうざんを　あらすのじゃ。'],
@@ -1730,7 +1740,7 @@
                   ['これからは　ルーラで','　　このしろへ　こられる。'],
                   ['みなみの　とびらから','　　ときのほこらへ　もどろう。']
                 ]));
-              },[after[n],['　　わがくにの　わざは　もう','　　あらそいには　つかわぬ。'],['　　このしまを　そらに　うかべ','　　だれにも　せめこまれぬ','　　へいわな　ちと　しよう。'],['　　この　はなしを　ムーの','　　おうに　つたえてくれ。']]);
+              },[after[n],['　　このしまを　そらに　うかべ','　　ムーの　ぶきの　とどかぬ','　　ちを　きずくのだ。'],['　　いずれ　われらは　そらから','　　すべての　くにを　したがえる。'],['　　ムーの　おうにも','　　そのように　つたえるがよい。']]);
               return true;
             }
             say('mu-witness-after',()=>{rift.muWitness(q,n);},[after[n],
@@ -1769,7 +1779,7 @@
             ['　　よが　あけると　タケヒコの','　　すがたをした　いしぞうが','　　そこに　たっておった……。'],
             ['　　あのせんしが　おらぬいま','　　まものが　おそってきたらと','　　ねむれぬ　ひびが　つづく。'],
             ['　　ムーの　ものたちとは','　　かつて　うみを　こえて','　　いききしておったのじゃ。'],
-            ['　　だが　あの　けんきゅうしゃが','　　きてから　なにもかも','　　かわってしまった。']
+            ['　　だが　とびらの　わざが','　　しはいのために　つかわれると','　　なにもかも　かわってしまった。']
           ]:[])]);return true;
         }
       }
@@ -1885,10 +1895,12 @@
           if(ok)s.goal='ぼうけんのしょに　きろくした';else s.goal='おうさまに　きろくしてもらおう';
         }),[
           ['フィニス「にくしみを　うむのも','　　きぼうを　つなぐのも','　　ひとなのだな。'],
+          ...(fieldParty().some(a=>a.id==='allstar-secret-12'&&a.hp>0)?[['けんきゅうしゃ「たたかいで','　　うしなったものは　もどらぬ。'],['　　だが　あしたを　いきるものに','　　きぼうを　わたすことは　できる。']]:[]),
           ['　　ならば　わたしは　もう','　　おまえたちの　あすを','　　うばいは　しまい。'],
           ['　　みらいは　おまえたちに','　　たくしたぞ。」'],
           ['７つの　ひかりが　かがやいた。','まじりあった　せかいと　ときは','それぞれの　ながれへ　もどった。'],
-          ['やみは　いつか　もどるだろう。','だが　きぼうは　こころから','こころへと　うけつがれてゆく。'],
+          ['にくしみのこころは','ときの　はざまに　ふうじられた。'],
+          ['にくしみは　いつか　うまれよう。','だが　きぼうのこころも','ひとから　ひとへ　つながってゆく。'],
           ['　　　　　　　　　おわり']
         ]);
       },[
@@ -1900,8 +1912,9 @@
     function nizelphaTree(resume){
       beginScreenCut('travelDoor',()=>{s.layer='lower';s.aboard=false;s.escapeAnchor=null;s.fieldArrival=null;setScene('ancientTree',[7,6],'up');},()=>say('nizelpha-tree',()=>nizelphaFutureRosh(resume),[
         ['いのちのたいじゅ「ゆうしゃよ。','　　このちの　いのちを','　　すくってくれて　ありがとう。'],
-        ['　　じゃしんは　ときを　こえて','　　のがれてしまいました。'],
-        ['　　いまは　おっては　なりません。','　　そのときには　また　べつの','　　ゆうしゃが　たちあがるでしょう。'],
+        ['　　にくしみのこころは','　　ときの　かなたへ　のがれました。'],
+        ['　　にくしみは　だれの　こころにも','　　うまれうる　もの。'],
+        ['　　けれど　きぼうのこころも','　　また　ときを　こえて','　　うけつがれて　ゆくのです。'],
         ['　　ラダトームの　だいちには','　　ゾーマの　つめあとが','　　ふかく　のこっています。'],
         ['　　そのきずが　ときをこえて','　　やみを　ひきよせるのです。'],
         ['　　そなたの　ちをひくものに','　　ラダトームを　まもるよう','　　つたえてください。'],
@@ -1911,7 +1924,7 @@
     }
     function nizelphaFutureRosh(resume){
       beginScreenCut('map-in',()=>{abyssEpilogueScene='rosh';setScene('ancientFutureRosh',[8,8],'up');},()=>say('nizelpha-future-rosh',()=>nizelphaFutureIshi(resume),[
-        ['はるか　のちの　よ……。','じゃしんは　ふたたび　あらわれた。'],
+        ['はるか　のちの　よ……。','べつの　せかいにも　やみが　さした。'],
         ['いのちのたいじゅは','あらたな　ゆうしゃを　えらんだ。'],
         ['ゆうしゃの　つるぎが','しずかに　ひかった。']
       ]));
@@ -1931,7 +1944,7 @@
         if(hasRift){s.escapeAnchor=resume.anchor;s.fieldArrival=resume.fieldArrival;}
         s.quest.nizelphaEpilogue=true;
       },()=>say('nizelpha-return',hasRift?riftInvitation:null,hasRift?[
-        ['いのちのたいじゅ「じゃしんが','　　にげこんだ　さけめから','　　ときが　みだれています。'],
+        ['いのちのたいじゅ「にくしみが','　　ときの　さけめに　あつまり','　　ときが　みだれています。'],
         ['　　ほかの　せかいにも','　　やみが　しのびよるでしょう。'],
         ['　　かつて　ムーと　よばれた','　　ていこくの　ほこらへ','　　おもむいてください。」']
       ]:[['ゆうしゃは　ラダトームへ','もどってきた。'],['ロトの　ちかいは　はるかな','ときの　かなたへ　うけつがれる。']]));
@@ -1967,7 +1980,7 @@
       },()=>say('abyss-secret-legend',null,[
         ['アリアハンの　ゆうしゃは','かぞくと　しずかに　くらした。'],
         ['そして　もうひとりの　ゆうしゃは','ロトとして　たびを　つづけた。'],
-        ['ふたりの　ゆうしゃの　ひみつは','とおい　とおい　のちの　よには','つたわることは　なかった……。'],['ルビス「ラダトームの　おうが','　　あなたを　まっています。」']
+        ['ふたりの　ゆうしゃの　ひみつは','とおい　とおい　のちの　よには','つたわることは　なかった……。'],['ルビス「ラダトームの　おうが','　　あなたを　まっています。」'],['　　まおうのつめあとからも','　　ふしぎな　いのちの　こえが','　　きこえてきます。']
       ]));
       const audience=()=>cut('king','king',[9,5],'up',()=>say('abyss-secret-royal',finish,[
         ['＊「アリアハンの　えいゆうよ。','　　よくぞ　もどってきた。'],
@@ -2439,6 +2452,8 @@
           x:abyssEpilogueScene==='home'?4:5,y:abyssEpilogueScene==='home'?4:2,
           dir:abyssEpilogueScene==='home'?'down':splitHeroDir,solid:true});
       }
+      if(s.room===ancient?.gate.room&&s.quest.abyssSplitHero&&s.quest.abyssZomaBest>0&&!(s.allstarSecretUnlocked&2048)&&!s.checkpoint&&!comparisonOnly)
+        fixed.push({id:'ancient-researcher',sprite:'ancient-researcher',x:7,y:5,dir:'down',solid:true,phase:(frame>>4)&1});
       if(s.room==='r239'&&ancient?.released(s.quest))fixed.push({id:'rubiss-freed',sprite:'r239actor4',x:ancient.rubissSpot[0],y:ancient.rubissSpot[1],dir:'down',solid:true});
       if(s.room==='king'&&abyssEpilogueScene==='king')
         fixed.push({id:'abyss-upper-hero',sprite:gfx.heroTravel?'heroTravel':'hero',x:9,y:5,dir:'up',solid:false});
@@ -5674,13 +5689,15 @@
         if(s.quest.nizelphaBest){
           if(!s.quest.nizelphaEpilogue)finishNizelphaVictory(s.quest.nizelphaBest);
           else if(rift?.ready(s.quest)&&!s.quest.finisWish)riftInvitation();
-          else say('ancient-final-oracle',null,[['＊「じゃしんは　ときの　かなたへ','　　すがたを　けした。'],['　　われらの　いのりが','　　そなたの　せかいにも','　　とどきますように。」']]);
+          else say('ancient-final-oracle',null,[['＊「にくしみは　ときの　かなたへ','　　すがたを　けした。'],['　　われらの　いのりが','　　そなたの　せかいにも','　　とどきますように。」']]);
           return true;
         }
         say('nizelpha-challenge',yes=>{if(yes)beginScreenCut('battle',()=>startStoryBattle(nizelpha.id));},[
-          ['ニズゼルファ「……グググ……。','　　いのちの　ひかりを　もつものよ。'],
-          ['　　わたしは　ニズゼルファ。','　　この　せかいの　いのちを','　　すべて　のみこむものだ。'],
-          ['　　その　ひかりも　また','　　わたしの　なかで　きえる。'],
+          ['にくしみのこころ「……グググ……。','　　いのちの　ひかりを　もつものよ。'],
+          ['　　わたしは　にくしみのこころ。','　　ひとが　ひとを　にくむたび','　　ときを　こえて　そだつもの。'],
+          ['　　おまえの　きぼうのこころも','　　いずれ　にくしみに　かわる。'],
+          ...(fieldParty().some(a=>a.id==='allstar-secret-12'&&a.hp>0)?[['けんきゅうしゃ「この　こえ……。','　　なぜか　きいたことが　ある。'],['　　だが　もう　にくしみに','　　こころを　ゆだねては　ならぬ。']]:[]),
+          ['にくしみのこころ「その　ひかりも','　　わたしの　なかで　きえる。'],
           {lines:['　　さて　のぞみどおり','　　わたしと　たたかうか？'],choice:true}
         ]);return true;
       }
@@ -5971,7 +5988,7 @@
       ];
       if(id==='ancient-royal-minister'&&niz)return [
         ['＊「みっつの　ひかりは','　　このちを　まもっておる。'],
-        [peace?'　　ときも　おだやかに　なった。':'　　じゃしんは　ときのかなたへ。','　　どうか　きをつけてゆかれよ。」']
+        [peace?'　　ときも　おだやかに　なった。':'　　にくしみは　ときのかなたへ。','　　どうか　きをつけてゆかれよ。」']
       ];
       return null;
     }
@@ -5988,6 +6005,25 @@
         return false;
       };
       const [dx,dy]=D[s.dir],x=s.x+dx,y=s.y+dy;
+      if(s.room===ancient?.gate.room&&x===7&&y===5&&s.quest.abyssSplitHero&&s.quest.abyssZomaBest>0&&!(s.allstarSecretUnlocked&2048)&&!s.checkpoint&&!comparisonOnly){
+        say('ancient-researcher-recruit',yes=>{
+          if(!yes)return;
+          if(!unlockSecretGuest(12))return;
+          const snap=guild.snapshot();
+          const i=snap.roster.findIndex(a=>a.id==='allstar-secret-12');
+          if(i>=0)snap.roster[i]=globalThis.DQ3Allstars.researcherRecord();
+          if(snap.party.length<4)snap.party.push('allstar-secret-12');
+          setGuild(snap);fieldPartyVisual?.reorder?.(s,displayParty());
+          say('ancient-researcher-joined',null,snap.party.includes('allstar-secret-12')?
+            [['けんきゅうしゃが','なかまに　くわわった！']]:
+            [['けんきゅうしゃは','ルイーダの　さかばで','まっていると　いった。']]);
+        },[
+          ['＊「ここは……？','　　ヤマトの　ひとびとは','　　ぶじ　なのだろうか……。'],
+          ['　　わたしは　あのひから','　　さきの　ことを　なにも','　　おぼえていない。'],
+          ['　　だが　こんどこそ','　　ひとびとを　すくいたい。'],
+          {lines:['　　わたしも　そなたたちと','　　たびを　して　よいだろうか？'],choice:true}
+        ]);return;
+      }
       if(s.room==='castle'&&s.allstarCycle>1&&x===23&&y===18){
         say('cycle-sage',()=>openCycleHints(),[['＊「わしは　ときのけんじゃ。','　　おまえの　ゆくさきには','　　まえとは　ちがう　やみがある。'],['　　なかまの　えにしこそ','　　やみを　うちやぶる　かぎじゃ。','　　どの　まもののことを　きくか？']]);return;
       }
@@ -6092,6 +6128,7 @@
           ['　　わたしは　こころただしき','　　ひとびとの　いのちを　すくい','　　このちへ　いざないました。'],
           ['　　わたしが　ひらいた　みちとは','　　べつに　とびらを　つくった','　　けんきゅうしゃが　いました。'],
           ['　　ヤマトの　ひとびとを','　　すくおうと　したのです。'],
+          ['　　ネクロゴンドの　けんきゅうじょへ','　　ひとびとを　いざないました。'],
           ['　　けれど　そらから　おちた','　　まほうの　ひかりが','　　ヤマトのたみを　おそった。'],
           ['　　うえのせかいに　のこったのが','　　ギアガの　おおあな。'],
           ['　　ヤマトのひとびとは　かれを','　　あかきとびらへと','　　おしこんだと　ききました。'],
@@ -6111,7 +6148,7 @@
         if(s.quest.nizelphaEpilogue){say('rubiss-rift-reminder',null,[
           ['ルビス「ときの　みだれを','　　おさめねば　なりません。'],
           ...muRescueLore,
-          ['　　じゃしんが　のがれた　ちから','　　ムーの　ていこくへ　つづく','　　さけめへ　おむかいください。」']
+          ['　　にくしみが　のがれた　さけめ','　　ムーの　ていこくへ　つづく','　　さけめへ　おむかいください。」']
         ]);return;}
         if(s.quest.ancientRubissNews){say('rubiss-rift-reminder',null,s.quest.thirdWorldUnlocked?[
           ['ルビス「いにしえの　ちには','　　わたしの　いちぞくも','　　くらしているはずです。'],

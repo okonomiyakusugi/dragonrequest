@@ -393,7 +393,8 @@ function clearPolkaDefense(target){
  target.defense=Math.max(0,target.defense-mark.gain);delete target.battlePolkaDefense;return true;
 }
 function removeBuffs(target){
- let done=target.linkSupport!=null||target.battlePolka!=null||target.battlePolkaDefense!=null||target.battleHolyPrayerUntil!=null||target.battleLambdaUntil!=null;
+ const timeBuff=target.battleTimeWall!=null||target.battleDoorSealUntil!=null;delete target.battleTimeWall;delete target.battleDoorSealUntil;
+ let done=timeBuff||target.linkSupport!=null||target.battlePolka!=null||target.battlePolkaDefense!=null||target.battleHolyPrayerUntil!=null||target.battleLambdaUntil!=null;
  delete target.battleLambdaUntil;delete target.linkSupport;delete target.linkTurn;
  delete target.battleHolyPrayerUntil;
  delete target.battleHeroDance;delete target.battleAttackScale;delete target.battlePolka;delete target.battlePolkaDefense;

@@ -21,7 +21,8 @@ const rows=[
  ['vocation-hero','ゆうしゃ',[8,12,20,20,30,30,30],'hero',['battle-master','sage','ranger','superstar'],'hero','hero','ゆ'],
  ['dragon','ドラゴン',[10,20,20,35,45,60,90],'warrior',[],null,'dragon','ド'],
  ['liquid-metal','はぐれメタル',[10,10,10,20,50,100,100],'fighter',[],null,'liquid-metal','は'],
- ['zenithian','てんくうびと',[15,20,30,35,45,55,70],'hero',[],'hero','zenithian','て']
+ ['zenithian','てんくうびと',[15,20,30,35,45,55,70],'hero',[],'hero','zenithian','て'],
+ ['chronomancer','じくうし',[15,20,25,30,35,40,50],'sage',[],'sage','sage','じ']
 ];
 const config=Object.freeze(Object.fromEntries(rows.map(([job,label,step,base,requirements=[],spellBase,sprite,symbol])=>{
  let n=0;const thresholds=Object.freeze([0,...step.map(x=>Math.round((n+=x)*2/3))]);
@@ -80,7 +81,7 @@ const sprite=j=>entry(j)?.sprite||j;
 const gear=j=>entry(j)?.base?(j==='armamentalist'?'warrior':base(j)):j;
 const advancedLabels=Object.freeze(Object.fromEntries(rows.filter(r=>r[3]).map(r=>[r[0],r[1]])));
 const labelsFor=(w={},jobsEnabled=true,actor={})=>rows.filter(([id])=>
- (actor.id==='hero'?id!=='vocation-hero':actor.id!=null?id!=='hero':id!=='vocation-hero')&&
+ (id!=='chronomancer'||actor.id==='allstar-secret-12')&&(actor.id==='hero'?id!=='vocation-hero':actor.id!=null?id!=='hero':id!=='vocation-hero')&&
  (!Object.hasOwn(hiddenItems,id)||w[id]||actor.vocationLicenses?.includes(id)||actor.items?.includes(hiddenItems[id]))&&
  (jobsEnabled||!['thief','monster-wrangler'].includes(id)||w[id])).map(([id])=>info(id,w[id]));
 // Remake-original, permanent ★8 career perks, derived from the one per-character win history.
@@ -90,7 +91,7 @@ const perks=Object.freeze({
  merchant:{luck:15},jester:{luck:20},dancer:{agility:10},'monster-wrangler':{breath:10},thief:{agility:10},
  'battle-master':{attack:10,critical:5},armamentalist:{magic:10},paladin:{defense:10,death:30},
  sage:{mp:20,dual:1},ranger:{defense:10},superstar:{healing:10},dragon:{breath:20},
- 'liquid-metal':{metal:100},zenithian:{mp:20,element:30}
+ 'liquid-metal':{metal:100},zenithian:{mp:20,element:30},chronomancer:{mp:15}
 });
 const perkLabels={attack:'こうげきカ',defense:'しゅびカ',agility:'すばやさ',luck:'うんのよさ',magic:'まりょく',healing:'かいふく',breath:'いきのいりょく',mp:'じゅもんＭＰ',critical:'かいしんついか',death:'そくしたいせい',metal:'ぞくせいたいせい',dual:'れんぞくじゅもん',element:'ぞくせいたいせい'};
 function perkValues(actor){

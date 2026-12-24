@@ -4,6 +4,7 @@ const BOOK='さとりのしょ';
 const JOBS={hero:'ゆうしゃ',warrior:'せんし',cleric:'そうりょ',mage:'まほうつかい',fighter:'ぶとうか',merchant:'しょうにん',jester:'あそびにん',sage:'けんじゃ','monster-wrangler':'まものつかい',thief:'とうぞく'};
 const ordinary=['warrior','cleric','mage','fighter','merchant'];
 const text={
+588:[['＊「いにしえの　じくうしの','　　ちからは　そなただけのもの。','　　ほかのしょくには　つけぬ。」']],
 577:[['＊「ここは　てんしょくの　しんでん。','　　しょくぎょうを　かえたいものが','　　くるところじゃ。'],['＊「てんしょくを　ごきぼうかな？']],
 578:[['＊「どなたの　しょくぎょうを','　　かえたいのじゃ？']],
 579:[['＊「おろかものめ！','　　ゆうしゃを　やめたいというか？','　　それだけは　ならんっ！']],
@@ -18,7 +19,7 @@ const text={
 516:[['＊「よろしい。　では　おぬしに','　　かつをいれて　しんぜよう。'],['＊「かーーーーっ']],515:[['{name}は　さとりをひらいて','けんじゃに　なった。']]
 };
 const matches=(room,x,y,dir)=>(room==='r51'||room===51)&&x===13&&y===14&&dir==='up';
-const reject=(row,mode={})=>!row?579:mode.enabled!==true&&(row.id==='hero'||row.job==='hero')?579:row.condition==='dead'||row.status==='dead'||(row.hp??row.stats?.hp)===0?666:mode.enabled!==true&&(row.level||1)<20?580:null;
+const reject=(row,mode={})=>row?.job==='chronomancer'?588:!row?579:mode.enabled!==true&&(row.id==='hero'||row.job==='hero')?579:row.condition==='dead'||row.status==='dead'||(row.hp??row.stats?.hp)===0?666:mode.enabled!==true&&(row.level||1)<20?580:null;
 const extra=['monster-wrangler','thief'];
 const basic=['warrior','fighter','mage','cleric','dancer','thief','monster-wrangler','merchant','jester'];
 const advanced=['battle-master','sage','armamentalist','paladin','ranger','superstar'];

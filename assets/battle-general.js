@@ -42,6 +42,10 @@ const warriorCatalog=Object.freeze(Object.fromEntries([
 const hdRanks=Object.freeze({lick:1,song:2,groom:3,blade:4,yell:4,biglick:5,fire:5,rock:6,parabreath:7,ice:8,
  sand:1,sleep:2,wind:3,para:4,assassin:5});
 const expanded=Object.freeze(Object.fromEntries([
+ ['time-wall','ときのかべ','chronomancer',1,18,'party','timeWall',0],
+ ['time-bind','ときのしばり','chronomancer',3,20,'enemy','timeBind',0],
+ ['time-rewind','ときのまきもどし','chronomancer',5,35,'ally','timeRewind',0],
+ ['time-door-seal','とびらのふういん','chronomancer',7,16,'enemy','timeDoorSeal',0],
  ['zenith-slash','てんくうぎり','zenithian',2,18,'all','zenithSlash',1.6],
  ['zenith-wave','てんのはどう','zenithian',4,10,'all','dispel',0],
  ['zenith-protect','てんのまもり','zenithian',6,35,'party','zenithProtect',0],
@@ -229,6 +233,7 @@ const skillFor=(s,a)=>{
 };
 const hdSkills=(a,{hd=true,fighter=hd}={})=>a?Object.values(catalog).filter(s=>{
  if(a.battleSpentSkills?.includes(s.id)||isLinkSkill(s.id)&&a.battleLinkUsed)return false;
+ if(s.job==='chronomancer'&&a.job!=='chronomancer')return false;
  const ranked=s.rank!=null;
  if(ranked?!fighter:!hd&&!fighter)return false;
  if(Array.isArray(a.debugSkills))return a.debugSkills.includes(s.id);
@@ -241,7 +246,7 @@ const knowsCover=(a,mastery=false)=>a?.job==='warrior'||a?.retainedSkills?.inclu
 const fighterSkills=a=>masterySkills(a).filter(s=>s.job==='fighter');
 const skillDefinitions=()=>Object.values(catalog).map(s=>({id:s.id,label:s.label,job:s.job,...(s.rank!=null?{rank:s.rank,wins:requiredWins(s)}:{})}));
 // Stances expire when the round ends and do not alter save stats.
-const skillPriority=id=>id==='zenith-protect'||id==='great-guard'||id==='stand-in'||id==='deflect'?1.5:id==='lullaby-link'?1.25:id==='reckless-strike'?1:id==='warrior-gust'?.5:0;
+const skillPriority=id=>id==='time-wall'||id==='time-bind'||id==='time-door-seal'?1.5:id==='zenith-protect'||id==='great-guard'||id==='stand-in'||id==='deflect'?1.5:id==='lullaby-link'?1.25:id==='reckless-strike'?1:id==='warrior-gust'?.5:0;
 const protectionSkills=Object.freeze(['stand-in','tailwind','great-guard','deflect','beast-mode','hire-army','love-whip','rekko-link','gospel-link','fire-link','metal-link','wave-link','medroa-link','sleep-link','gospel-sword','cross-burst','lullaby-link','swift-link','hero-dance','super-roulette','fairy-polka','shadow-link','mera-hurricane','rose-hurricane','holy-prayer','lambda-prayer',...Object.keys(extraLinks),...Object.keys(finalLinks)]);
 const partners=Object.freeze({...Object.fromEntries(Object.values({...extraLinks,...finalLinks}).map(h=>[h.id,h.ranks])),'rekko-link':{sage:6,fighter:8},'gospel-link':{cleric:6,sage:6},'fire-link':{hero:4,'vocation-hero':4},'metal-link':{hero:7,'vocation-hero':7},'wave-link':{hero:6,'vocation-hero':6},'medroa-link':{sage:8,hero:8,'vocation-hero':8},'sleep-link':{hero:6,'vocation-hero':6,warrior:8},'gospel-sword':{mage:6,sage:6},'cross-burst':{cleric:8,sage:8},'lullaby-link':{hero:6,'vocation-hero':6},'swift-link':{thief:7,hero:7,'vocation-hero':7},'hero-dance':{hero:6,'vocation-hero':6,dancer:6,jester:7,superstar:5},'super-roulette':{hero:7,'vocation-hero':7,thief:7,fighter:7},'fairy-polka':{hero:8,'vocation-hero':8,cleric:8,fighter:8},'shadow-link':{thief:3,hero:3,'vocation-hero':3},'mera-hurricane':{hero:4,'vocation-hero':4,dancer:4,jester:5,superstar:3},'rose-hurricane':{hero:7,'vocation-hero':7,sage:7,dancer:7,superstar:6},'holy-prayer':{hero:6,'vocation-hero':6,cleric:6},'lambda-prayer':{mage:7,cleric:7}});
 const isLinkSkill=id=>Object.hasOwn(partners,id);
@@ -298,7 +303,7 @@ const rewardWithLinks=(award,party)=>{
  return loot.length?{...x,loot}:x;
 };
 const metalLinkFoe=t=>[49,108].includes(t.monsterRecordId)||/^(メタルスライム|はぐれメタル)([A-ZＡ-Ｚ])?$/.test(t.name);
-const linkBuffKeys=['linkSupport','linkTurn','battleLambdaUntil','battleHolyPrayerUntil','battlePolka','battlePolkaDefense','battleHeroDance','battleAttackScale','battleMirror','battleMagicBoostUntil','battleCritical','battleTailwindUntil','battleBreathWard','battleMagicWardUntil','battleMagicWardStages','battleBeastFrom','battleBeastUntil','battleMpFocusStart','battleMpFocusEnd'];
+const linkBuffKeys=['battleTimeWall','battleDoorSealUntil','linkSupport','linkTurn','battleLambdaUntil','battleHolyPrayerUntil','battlePolka','battlePolkaDefense','battleHeroDance','battleAttackScale','battleMirror','battleMagicBoostUntil','battleCritical','battleTailwindUntil','battleBreathWard','battleMagicWardUntil','battleMagicWardStages','battleBeastFrom','battleBeastUntil','battleMpFocusStart','battleMpFocusEnd'];
 function removeLinkBuffs(t){
  for(const k of linkBuffKeys)delete t[k];
  for(const [tag,k] of [['battleBaseAttack','attack'],['battleBaseDefense','defense'],['battleBaseAgility','agility']]){
@@ -393,7 +398,7 @@ function breathTarget(caster,target,round,spells,emit){
  if(ward?.blocked){emit('spell-special',{actor:caster.id,target:ward.target?.id??target.id,kind:'iron-hit'});return null;}
  return ward?.target??target;
 }
-const stanceDamage=(target,damage,turn)=>g.DQ3_LINK_SUPPORT?.immune(target,turn)?0:target.battleGreatGuard===turn?Math.floor(damage/10):target.battleReckless===turn?Math.min(65535,damage*2):damage;
+const stanceDamage=(target,damage,turn)=>g.DQ3_LINK_SUPPORT?.immune(target,turn)?0:target.battleGreatGuard===turn?Math.floor(damage/10):target.battleReckless===turn?Math.min(65535,damage*2):target.battleTimeWall===turn?Math.floor(damage*.6):damage;
 function executeSkill(c,op,{party,foes,groups,allowSpectacle=false,groupWithTargets,living,rnd,add,rules,snapshot,flinch,hdSand,fighterDodge,special,turn,warriorCharge,warriorHit,warriorCritical,treasury}){
   const h=skillFor(catalog[op.skill],c), amount=(lo,hi)=>lo+Math.floor(rnd()*(hi-lo+1));
   if(!h||c.battleSpentSkills?.includes(h.id))return;
@@ -744,6 +749,31 @@ function executeSkill(c,op,{party,foes,groups,allowSpectacle=false,groupWithTarg
       if(focus)warriorCharge?.delete(c.id);
       return warriorHit?warriorHit(c,t,scale,focus):harm(t,impact(t,scale*(focus?2:1)));
     };
+    if(h.mode==='timeWall'){
+      for(const t of living(party)){t.battleTimeWall=turn;announce(t,'time-wall',true);}
+      return;
+    }
+    if(h.mode==='timeBind'){
+      for(const t of targets){
+        const ok=!abyssLocked(t)&&!immune(t)&&rnd()<(t.battleBoss?.25:.7);
+        if(ok)flinch.add(t.id);announce(t,'time-bind',ok);
+      }
+      return;
+    }
+    if(h.mode==='timeRewind'){
+      const t=living(party).find(t=>t.id===op.target);
+      if(t){const gain=Math.max(0,Math.min(t.maxHp,t.battleRoundHp??t.hp)-t.hp);
+        if(gain){t.hp+=gain;add('hd-heal',{actor:c.id,target:t.id,amount:gain,remainingHp:t.hp});}
+        else announce(t,'time-rewind',false);}
+      return;
+    }
+    if(h.mode==='timeDoorSeal'){
+      for(const t of targets){
+        const ok=!abyssLocked(t)&&!immune(t);
+        if(ok)t.battleDoorSealUntil=turn+2;announce(t,'time-door-seal',ok);
+      }
+      return;
+    }
     if(h.mode==='zenithProtect'){
       for(const t of living(party)){t.battleGreatGuard=turn;announce(t,'great-guard',true);}
       return;
@@ -1474,6 +1504,7 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>['ゆめみのけん','ゆめみ�
      if(choice?.type==='wait'){add('effect',{actor:actor.id,lines:[actor.name+'は　ようすを　みている。']});return;}
      if(choice?.type==='summon'){
        add('effect',{actor:actor.id,lines:[actor.name+'は　なかまを　よんだ！']});
+       if((actor.battleDoorSealUntil??0)>=turn){add('effect',{actor:actor.id,lines:['とびらの　ちからで','だれも　こなかった！']});return;}
        if(!summonEnemy(choice.species,actor))add('effect',{actor:actor.id,lines:['しかし　だれも　こなかった！']});return;
      }
      if(choice?.type==='status-attack'){combat(actor,pickTarget(living(party),actor),guards,false,null,false,false,choice.status);return;}
@@ -1630,6 +1661,7 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>['ゆめみのけん','ゆめみ�
  function round(commands){
    if(phase!=='command')throw new Error('Battle is not awaiting commands');
    const actors=living(party), usable=living(foes);
+   for(const a of actors)a.battleRoundHp=a.hp;
    if(!actors.length||!usable.length)throw new Error('Both sides need a conscious fighter');
    if(!Array.isArray(commands)||commands.length!==actors.length)throw new TypeError('Provide each living party member one command');
    validateLinks(commands,actors,turn,special);

@@ -18,7 +18,7 @@ const rows=[
  row('ancient-guardian-tree','いのちの　まもりて',['allstar-11-0','allstar-11-1','allstar-11-2'],['いのちの　たいじゅに　えにしある','たびびとが　こころを　しずめよう。']),
  row('ancient-guardian-snow','こおりの　まもりて',['allstar-11-0','allstar-11-1','allstar-11-2'],['いのちの　たいじゅに　えにしある','たびびとが　こおりを　とかそう。']),
  row('ancient-guardian-fire','ほのおの　まもりて',['allstar-11-0','allstar-11-1','allstar-11-2'],['いのちの　たいじゅに　えにしある','たびびとが　ほのおを　しずめよう。']),
- row('nizelpha','ニズゼルファ',['allstar-11-0','allstar-11-1','allstar-11-2'],['すぎさりし　ときを　もとめた','ものたちが　やみを　うちやぶる。']),
+ row('nizelpha','にくしみのこころ',['allstar-secret-12'],['にくしみを　しる　いにしえの','ものが　きぼうを　つなぐ。']),
  row('rift-finis','フィニス',[],['３つの　ことなる　せかいの','なかまを　ともなえば','ときの　ちからに　あらがえよう。'],'three')
 ];
 const alias={'baharata-minions':'baharata-kandar','orochi-jipang':'orochi-cave','zoma-statues':'zoma','king-hydra':'zoma','baramos-bros':'zoma','baramos-zombie':'zoma','grandragon-trial':'grandragon-ice'};

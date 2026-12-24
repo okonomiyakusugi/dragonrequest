@@ -1,7 +1,7 @@
 /* Optional post-story exchange. Small medals buy one unowned, previously catalogued normal monster species. */
 (function(g){'use strict';
 const api=()=>g.DQ3MonsterMedals;
-const bossNames=['カンダタ','やまたのおろち','ボストロール','バラモス','キングヒドラ','バラモスブロス','バラモスゾンビ','ゾーマ','しんりゅう','グランドラゴーン','グランドラグーン','ダークドレアム','しんゾーマ','ニズゼルファ','フィニス','デスピサロ','オルテガ'];
+const bossNames=['カンダタ','やまたのおろち','ボストロール','バラモス','キングヒドラ','バラモスブロス','バラモスゾンビ','ゾーマ','しんりゅう','グランドラゴーン','グランドラグーン','ダークドレアム','しんゾーマ','にくしみのこころ','フィニス','デスピサロ','オルテガ'];
 function eligible(data){
  const m=api();if(!m)return [];
  const locked=new Set([...bossNames,...(g.DQ3RiftRealms?.defs||[]).map(d=>d.boss.name)].map(m.key));
