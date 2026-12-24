@@ -3,10 +3,11 @@
  * Door graphics are shared with the time-realm doors. */
 (()=>{'use strict';
 const isis=Object.freeze({id:'isis',approach:'r84',gate:[23,7],stair:[23,5],room:'timeVaultIsis',entry:[2,5],chest:[3,2],
-  name:'イシスのしろ　ちかふかく',reward:'ほしのかけら'});
+  name:'イシスのしろ　ちかふかく',reward:'ほしのかけら',secondary:'おうごんのティアラ',secondaryAt:[1,2]});
 // One independent vault per historic town/castle. The extra rooms are
 // attached to existing walls; no native chest, stair, resident or floor is moved.
-// Rewards are provisional data definitions pending the scenario/item review.
+// The first chest retains its star fragment for forge recipes. The second
+// carries a region-specific heirloom, with an independent save claim.
 const placements=[
  ['portoga',111,9,5,'ポルトガ','すばやさのたね'],
  ['baharata',125,6,7,'バハラタ','ごうけつのしょ'],
@@ -39,7 +40,10 @@ const placements=[
  ['mercado',127,12,9,'メルキド','ほしのかけら',true],
  ['domdora',18,7,31,'ドムドーラ','ほしのかけら',true],
 ];
-const defs=Object.freeze([isis,...placements.map(([id,r,x,y,name,reward,lower])=>Object.freeze({id,approach:'r'+r,gate:[x,y],passage:'timePassage_'+id,room:'timeVault_'+id,entry:[2,5],chest:[3,2],name:name+'　ときのたからべや',reward:'ほしのかけら',secondaryCandidate:reward==='ほしのかけら'?null:reward,lower:!!lower}))]);
+const regionHeirlooms=Object.freeze({
+ pirates:'いのりのゆびわ',aliahanTown:'いのちのきのみ',aliahanCastle:'ごうけつのうでわ',reeve:'ラックのたね',romariaTown:'しあわせのくつ',kazave:'ちからのたね',noaniel:'めざましリング',dharma:'さとりのしょ',muor:'スタミナのたね',edinbear:'ルビーのうでわ',samanaoTown:'まよけのすず',samanaoCastle:'ドラゴンシールド',merchantTown:'すばやさのたね',luzami:'かしこさのたね',dragonQueen:'ひかりのドレス',radatomeTown:'いのちのきのみ',radatomeCastle:'けんじゃのいし',mercado:'ごうけつのうでわ',domdora:'ドラゴンメイル'
+});
+const defs=Object.freeze([isis,...placements.map(([id,r,x,y,name,reward,lower])=>Object.freeze({id,approach:'r'+r,gate:[x,y],passage:'timePassage_'+id,room:'timeVault_'+id,entry:[2,5],chest:[3,2],name:name+'　ときのたからべや',reward:'ほしのかけら',secondary:regionHeirlooms[id]||reward,secondaryAt:id==='edinbear'?[1,3]:[1,2],lower:!!lower}))]);
 const gateFloor=new Map();
 const rad=defs.find(d=>d.id==='radatomeCastle');
 const keySeen=q=>ready(q)&&q?.riftTimeKeyGranted===true;
@@ -217,7 +221,7 @@ function installMemories(data){
 const restore=q=>{
  const claimed=ready(q)?validSet(q?.timeVaultClaims):[];
  const opened=ready(q)?[...new Set([...validSet(q?.timeVaultDoors),...claimed])]:[];
- return {redMemoryWins:memories.filter(d=>ready(q)&&q?.riftTimeKeyGranted===true&&(Array.isArray(q?.redMemoryWins)&&q.redMemoryWins.includes(d.id)||memoryStage(q,d)===3)).map(d=>d.id),redMemoryProgress:Object.fromEntries(memories.map(d=>[d.id,memoryStage(q,d)])),timeVaultDoors:opened,timeVaultClaims:claimed,radatomeArchiveFound:ready(q)&&(q?.radatomeArchiveFound===true||opened.includes('radatomeCastle'))};
+ return {redMemoryWins:memories.filter(d=>ready(q)&&q?.riftTimeKeyGranted===true&&(Array.isArray(q?.redMemoryWins)&&q.redMemoryWins.includes(d.id)||memoryStage(q,d)===3)).map(d=>d.id),redMemoryProgress:Object.fromEntries(memories.map(d=>[d.id,memoryStage(q,d)])),timeVaultDoors:opened,timeVaultClaims:claimed,timeVaultSecondary:ready(q)?validSet(q?.timeVaultSecondary).filter(id=>opened.includes(id)):[],radatomeArchiveFound:ready(q)&&(q?.radatomeArchiveFound===true||opened.includes('radatomeCastle'))};
 };
 const opened=(q,d)=>!!d&&restore(q).timeVaultDoors.includes(d.id);
 const claimed=(q,d)=>!!d&&restore(q).timeVaultClaims.includes(d.id);
@@ -229,6 +233,11 @@ function claim(q,d){
  if(!opened(q,d)||claimed(q,d))return false;
  q.timeVaultClaims=[...restore(q).timeVaultClaims,d.id];return true;
 }
+const secondaryClaimed=(q,d)=>!!d&&restore(q).timeVaultSecondary.includes(d.id);
+function claimSecondary(q,d){
+ if(!opened(q,d)||secondaryClaimed(q,d))return false;
+ q.timeVaultSecondary=[...restore(q).timeVaultSecondary,d.id];return true;
+}
 const gateAt=(r,x,y)=>defs.find(d=>d.approach===r&&same(d.gate,x,y))??null;
 const locked=(r,x,y,q)=>{const d=gateAt(r,x,y);return !!d&&!opened(q,d);};
 const isRoom=r=>!!memoryRoom(r)||defs.some(d=>d.room===r||d.passage===r);
@@ -237,6 +246,10 @@ const direction={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]};
 function chestAt(s){
  const delta=direction[s.dir];
  return defs.find(d=>d.room===s.room&&(same(d.chest,s.x,s.y)||delta&&same(d.chest,s.x+delta[0],s.y+delta[1])))??null;
+}
+function secondaryAt(s){
+ const delta=direction[s.dir];
+ return defs.find(d=>d.room===s.room&&(same(d.secondaryAt,s.x,s.y)||delta&&same(d.secondaryAt,s.x+delta[0],s.y+delta[1])))??null;
 }
 function transition(s){
  if(s.checkpoint)return null;
@@ -275,7 +288,7 @@ function archiveSearch(s){
 function revealArchive(q){if(!keySeen(q))return false;q.radatomeArchiveFound=true;return true;}
 
 function edits(r,q){
- return defs.flatMap(d=>d.room===r&&claimed(q,d)?[[...d.chest,63]]:d.passage&&d.approach===r&&opened(q,d)?[[...d.gate,gateFloor.get(d.id)??0x08]]:[]);
+ return defs.flatMap(d=>d.room===r?[...(claimed(q,d)?[[...d.chest,63]]:[]),...(secondaryClaimed(q,d)?[[...d.secondaryAt,63]]:[])]:d.passage&&d.approach===r&&opened(q,d)?[[...d.gate,gateFloor.get(d.id)??0x08]]:[]);
 }
 function encode(rows){return rows.map(r=>r.map(v=>v.toString(16).padStart(2,'0')).join(''));}
 function decode(m){return m.tileIDs.map(r=>r.match(/../g).map(v=>parseInt(v,16)));}
@@ -327,8 +340,9 @@ function install(data){
   if(d===rad)data.rooms[d.room]=archiveRoom(data.rooms[d.room],d.room);
   data.actors[d.passage]=[];data.actors[d.room]=[];
  }
+ for(const d of defs){const m=data.rooms[d.room],rows=decode(m),[x,y]=d.secondaryAt;if((rows[y][x]&31)!==8)throw new Error('Secondary vault placement '+d.id);rows[y][x]=0x2f;m.tileIDs=encode(rows);}
  installMemories(data);
  const edin=defs.find(d=>d.id==='edinbear'),g2=decode(data.rooms[edin.room]);g2[2][1]=0x2b;data.rooms[edin.room].tileIDs=encode(g2);
 }
-globalThis.DQ3TimeVaults=Object.freeze({defs,memories,evacuationRows,stoneAt,paintStone,memoryRoom,memoryWon,guardianTalk,finishGuardian,memoryPortal,memoryTransition,memoryTalk,advanceMemory,memoryStage,restore,ready,opened,claimed,open,claim,gateAt,locked,isRoom,nightRoom,chestAt,transition,drawDoor,edits,install,keySeen,visibleGate,archiveSearch,revealArchive,shelves});
+globalThis.DQ3TimeVaults=Object.freeze({defs,memories,evacuationRows,stoneAt,paintStone,memoryRoom,memoryWon,guardianTalk,finishGuardian,memoryPortal,memoryTransition,memoryTalk,advanceMemory,memoryStage,restore,ready,opened,claimed,open,claim,secondaryClaimed,claimSecondary,secondaryAt,gateAt,locked,isRoom,nightRoom,chestAt,transition,drawDoor,edits,install,keySeen,visibleGate,archiveSearch,revealArchive,shelves});
 })();
