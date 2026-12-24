@@ -83,6 +83,10 @@ function create(cfg={}){
  function close(){state={...stateBase('closed'),window:null};return signal();}
  function say(id,after,name='',context=null){
    const pages=fmt(id,name);
+   if(id===607&&/^allstar-(?:1|2|4|5|6|7|8|9|10|11)-[0-2]$/.test(context||'')){
+     pages.push([name+'は　ふと　なつかしさを','おぼえたようだった。'],
+       ['＊「ふしぎだな。はじめて','　　あった　はずなのに','　　おまえを　しっている。']);
+   }
    if(id===607&&context==='allstar-secret-6')pages.push(['ターニア「おにいちゃん。','　　わたしも　みんなの','　　やくに　たてるといいな。']);
    state={...stateBase('dialogue',id,name),pages,page:0,after,context,window:WINDOWS.dialogue};return signal();
  }

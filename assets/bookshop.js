@@ -1,8 +1,8 @@
 /* Isis bookshop. Native room tiles, one shop day per completed inn stay. */
 ((g)=>{'use strict';
 const id='isisBookshop', name='イシスの　ほんや',origin='r80',enter=[2,33],street=[2,34],spawn=[12,21],exit=[12,22];
-const cp=[{id:'new-books',x:11,y:3,talk:[11,5],stock:'new',sprite:'r113actor4',greeting:[['＊「ようこそ。　どんな　たびにも','　　やくにたつ　ほんが　ある。','　　さあ　てにとって　ごらん。']]},
- {id:'used-books',x:13,y:3,talk:[13,5],stock:'used',sprite:'r72actor6',greeting:[['＊「しーっ。　あまり　おおごえを','　　ださんで　くれよ。','　　きょうは　こんな　ほんが　ある。']]}];
+const cp=[{id:'new-books',x:12,y:3,talk:[12,5],dir:'down',stock:'new',sprite:'r113actor4',greeting:[['＊「ようこそ。　どんな　たびにも','　　やくにたつ　ほんが　ある。','　　さあ　てにとって　ごらん。']]},
+ {id:'used-books',x:22,y:19,talk:[21,19],dir:'left',stock:'used',sprite:'r72actor6',greeting:[['＊「しーっ。　あまり　おおごえを','　　ださんで　くれよ。','　　きょうは　こんな　ほんが　ある。']]}];
 const catalog=[
  ['ごうけつのしょ',1000],['はやてのしょ',1000],['タフのしょ',800],['ちえのしょ',800],['かいうんのしょ',650],
  ['いのちのしょ',1500],['まりょくのしょ',1500],['おてんばのしょ',1350],['てつじんのしょ',1600],
@@ -90,10 +90,16 @@ function create(cfg){
 const atEntry=s=>s.room===origin&&s.x===enter[0]&&s.y===enter[1]&&!s.aboard&&!s.checkpoint;
 const transition=s=>atEntry(s)?{room:id,pos:spawn,dir:'up',stair:true,frames:80}:
  s.room===id&&s.x===exit[0]&&s.y===exit[1]?{room:origin,pos:street,dir:'down',stair:true,frames:80}:null;
-const clerk=s=>s.room===id&&s.dir==='up'?cp.find(v=>v.talk[0]===s.x&&v.talk[1]===s.y):null;
-const shelfLift=4,shelf=[];
-for(const y of [3,6,9,12])for(const range of [[3,7],[10,13]])for(let x=range[0];x<=range[1];x++)shelf.push([x,y+shelfLift]);
-for(const y of [7,10,13])for(let x=16;x<=20;x++)shelf.push([x,y+shelfLift]);
+const facing={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]};
+const clerk=s=>{
+ if(s.room!==id)return null;
+ const [main,used]=cp,d=facing[s.dir];
+ if(s.dir==='up'&&s.x===main.talk[0]&&s.y===main.talk[1])return main;
+ // The discreet used-book seller has no counter; face directly towards him.
+ return d&&s.x+d[0]===used.x&&s.y+d[1]===used.y?used:null;
+};
+const shelf=[];
+for(const y of [6,9,12,15,18])for(const [a,b] of [[4,9],[15,20]])for(let x=a;x<=b;x++)shelf.push([x,y]);
 // Ordinary shelves hold in-world lore. No special label or UI hints for secrets.
 const shelfLore=new Map([
  ['3,3',[["ゆうしゃの　でんき。","たびのはてに　えたちからは","けんにも　たてにも　やどる。"]]],
@@ -148,10 +154,14 @@ const shelfLore=new Map([
  ['19,13',[["こどもの　えほん。","りゅうは　うみを　こえた。","やがて　そらに　きえた。"]]],
  ['20,13',[["イシスの　れきし。","さばくの　ほとりに　みずがわき","ひとびとは　そこに　しろを　たてた。"]]]
 ]);
+// Preserve all previous readable lore in the new symmetric rows.
+const lorePages=[...shelfLore.values()],laidLore=new Map(shelf.map(([x,y],i)=>[
+ x+','+y,lorePages[i]||[['ふるい　ほんが　ずらりと','ならんでいる。']]
+]));
 function hintAt(s){
  if(s.room!==id)return null;
- const dir={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[s.dir];
- const pages=dir&&shelfLore.get((s.x+dir[0])+','+(s.y+dir[1]-shelfLift));
+ const dir=facing[s.dir];
+ const pages=dir&&laidLore.get((s.x+dir[0])+','+(s.y+dir[1]));
  return pages?pages.map(x=>[...x]):null;
 }
 function install(data){
@@ -162,36 +172,42 @@ function install(data){
  room[exit[1]][exit[0]]=0x09;
  for(let x=1;x<=23;x++)room[23][x]=0x0b;
  shelf.forEach(([x,y])=>room[y][x]=0x0b);
- // Two clerks share the enclosed counter at the end of the aisle.
- for(let y=2;y<=4;y++)for(let x=9;x<=15;x++)if(y===4||x===9||x===15)room[y][x]=0x0e;
- for(let y=5;y<=19;y++)room[y][14]=0x03;
+ // A centered counter for the main clerk. The south stair and the front
+ // of it are linked by a single unobstructed aisle; the used seller stands
+ // unceremoniously in the southeast corner, without any counter.
+ for(let y=2;y<=4;y++)for(let x=10;x<=14;x++)if(y===4||x===10||x===14)room[y][x]=0x0e;
+ for(let y=5;y<=19;y++)room[y][12]=0x03;
  const props=src.properties.slice();props[0x16]=128;props[0x0e]=128;
  data.rooms[id]={id,name,w,h,type:src.type,outside:0x16,outer:false,pad:0,image:src.image,
   properties:props,tileIDs:room.map(row=>row.map(n=>n.toString(16).padStart(2,'0')).join(''))};
- data.actors[id]=cp.map(a=>({id:a.id,x:a.x,y:a.y,dir:'down',sprite:a.sprite,turn:false}));
+ data.actors[id]=cp.map(a=>({id:a.id,x:a.x,y:a.y,dir:a.dir,sprite:a.sprite,turn:false}));
 }
 // FC DQ4 Objects sheet, x=84 y=4, 16×16. Reference:
 // https://www.realmofdarkness.net/dq/wp-content/img/nes/dw4/sprites/tiles-objects.png
 // Four original pixel indices remapped to the exact DQ3 r113 atlas colors.
 const shelfPixels=Object.freeze(["0212112211221120","0121221122112210","0011111111111100","0200000000000020","0203011000333020","0203011010333020","0203011010333020","0203011010333020","0022222222222200","0200000000000020","0201110000301020","0201110330301020","0201110330301020","0122222222222210","0011111111111100","0000000000000000"]);
 const shelfPalette=Object.freeze(['#000000','#ff6d47','#ffda9a','#d70a68']);
-let shelfCanvas=null;
-function paintShelf(c,px,py){
+const shelfNightPalette=Object.freeze(['#000000','#5f0000','#b15400','#5b0000']);
+const shelfCanvases=[null,null];
+function paintShelf(c,px,py,night=false){
+ const palette=night?shelfNightPalette:shelfPalette;
  for(let y=0;y<16;y++){
   const row=shelfPixels[y];
   for(let x=0;x<16;){
    let n=x+1;while(n<16&&row[n]===row[x])n++;
-   c.fillStyle=shelfPalette[+row[x]];c.fillRect(px+x,py+y,n-x,1);x=n;
+   c.fillStyle=palette[+row[x]];c.fillRect(px+x,py+y,n-x,1);x=n;
   }
  }
 }
-function drawShelves(c,camX,camY){
- if(!shelfCanvas&&typeof document!=='undefined'){
-  shelfCanvas=document.createElement('canvas');shelfCanvas.width=shelfCanvas.height=16;paintShelf(shelfCanvas.getContext('2d'),0,0);
+function drawShelves(c,camX,camY,night=false){
+ const key=night?1:0;
+ if(!shelfCanvases[key]&&typeof document!=='undefined'){
+  const shelfCanvas=document.createElement('canvas');shelfCanvas.width=shelfCanvas.height=16;paintShelf(shelfCanvas.getContext('2d'),0,0,night);shelfCanvases[key]=shelfCanvas;
  }
+ const shelfCanvas=shelfCanvases[key];
  for(const [x,y] of shelf){
   const a=x*16-camX,b=y*16-camY;if(a<-16||a>256||b<-16||b>240)continue;
-  if(shelfCanvas)c.drawImage(shelfCanvas,a,b);else paintShelf(c,a,b);
+  if(shelfCanvas)c.drawImage(shelfCanvas,a,b);else paintShelf(c,a,b,night);
  }
 }
 g.DQ3Bookshop=Object.freeze({id,origin,enter,street,spawn,exit,cp,catalog,restore,restock,stock,create,atEntry,transition,clerk,hintAt,install,drawShelves});

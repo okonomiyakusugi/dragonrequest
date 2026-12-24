@@ -80,7 +80,7 @@ const living=rows=>rows.filter(u=>!dead(u));
  // individual's lingering sleep, confusion, seal or poison counters.
  function clearRevivalStatus(u){
   u.condition='normal';
-  for(const k of ['battleSleep','battleSeal','spellSilenced','battleConfused','blinded','battleLinkPoison','battlePoison','battleTimeStop'])delete u[k];
+  for(const k of ['battleSleep','battleSeal','spellSilenced','battleConfused','battleConfusionTurns','blinded','battleLinkPoison','battlePoison','battleTimeStop'])delete u[k];
  }
 const spellCost=(s,caster)=>s.effect==='allMpDamage'?Math.max(1,Math.floor(Number(caster.mp)||0)):globalThis.DQ3MedalCombat?.mpCost(caster,s.mp)??s.mp;
 function list(actor,round=actor?.linkTurn){
@@ -139,13 +139,31 @@ function manusaFoeResists(u,rng){
 }
 function manusaPartyResists(u,rng){
  const rawLuck=u.nativeLuck;
- if(!Number.isInteger(rawLuck)||rawLuck<0||rawLuck>(u.thirdWorldUnlocked===true?999:255))return undefined;
+ if(!Number.isInteger(rawLuck)||rawLuck<0||rawLuck>999)return undefined;
  // Keep the FC byte-domain formula at its best native value after the
  // third-world cap is unlocked, rather than falling through to a guaranteed hit.
  const luck=Math.min(255,rawLuck);
  const threshold=(((384-luck)>>1)*160)>>7;
  return Math.floor(roll(rng)*256)>=threshold;
 }
+// Rev0A's observed Mimic handler uses a per-target luck roll for Zaraki
+// and Rariho. Generic enemy casts must not silently fall through to a
+// guaranteed hit; preserve the byte-domain optimum after cap unlock.
+// Zaki shares the instant-death family pending separate native tracing.
+function enemyPartyStatusResists(u,spell,rng){
+ // Common enemy status probability: independent of era and growth unlock.
+ // This is the chosen gameplay rule, not an asserted FC ROM formula.
+ if(spell==='medapani'){const luck=Math.max(0,Math.min(255,Math.trunc(Number(u.nativeLuck)||0)));return roll(rng)>=.60*(1-luck/384);}
+ const base={zaki:32,zaraki:32,rariho:96}[spell];
+ if(base===undefined)return undefined;
+ const luck=Math.max(0,Math.min(255,Math.trunc(Number(u.nativeLuck)||0)));
+ const threshold=(((384-luck)>>1)*base)>>7;
+ return Math.floor(roll(rng)*256)>=threshold;
+}
+// Native enemy spell power ranges measured from the supplied FC data.
+// These are tied to the spell/side, never the current region. Explicit
+// boss power data remains a caster-specific strength parameter.
+const enemyRanges=Object.freeze({gira:[10,17],hyado:[16,23],merami:[52,61]});
 const amount=(s,rng)=>s.min+Math.floor(roll(rng)*(s.max-s.min+1));
 function resists(v,element,rng){
  const n=v?.resistances?.[element];
@@ -153,7 +171,15 @@ function resists(v,element,rng){
  return Number.isInteger(n)&&n>0&&roll(rng)>=[1,.70,.30,0][Math.min(3,n)];
 }
 function baseOf(u,k){const initial='battleBase'+k[0].toUpperCase()+k.slice(1);if(!Number.isFinite(u[initial]))u[initial]=Number(u[k])||0;return u[initial];}
-const statLimit=(u,k)=>u.thirdWorldUnlocked===true&&(k==='attack'||k==='defense')?1999:999;
+// Battle buffs use one temporary numerical ceiling. The permanent job/level
+// growth caps remain separate and are never changed by a spell.
+const statLimit=(_u,k)=>k==='attack'||k==='defense'?1999:999;
+const wisdomPower=(base,wisdom)=>{
+ const n=Math.max(0,Math.min(999,Math.trunc(Number(wisdom)||0)));
+ // At native wisdom 0..255, retain the FC fixed spell range. Above that,
+ // use the same continuous extension curve in every world (3x at 999).
+ return Math.floor(base*(744+2*Math.max(0,n-255))/744);
+};
 const cap=(v,max=999)=>Math.max(0,Math.min(max,Math.floor(v)));
 function changeStat(u,k,v){
  const prev=Number(u[k])||0;u[k]=cap(v,statLimit(u,k));
@@ -202,6 +228,7 @@ function cast(input={}){
   const bossProtection=specialFoe&&['banish','death','confuse','sleep','seal','blind'].includes(s.element);
   const resisted=()=>args.nativeResistance?.(u,s.element,rng)
     ??globalThis.DQ3BattleResistance?.resists(u,s.element,rng,s.id)
+    ??(caster.side==='enemy'&&u.side==='party'?enemyPartyStatusResists(u,s.id,rng):undefined)
     ??(s.id==='manusa'?(caster.side==='enemy'&&u.side==='party'?manusaPartyResists(u,rng):u.side==='enemy'&&!bossProtection?manusaFoeResists(u,rng):undefined):undefined)
     ??(bossProtection||(extra?.resists(u,s,rng)??resists(u,s.element,rng)));
   if(s.element&&eff!=='cure'&&eff!=='singlePierceDamage'&&(resisted()||s.element!=='death'&&globalThis.DQ3MedalCombat?.protects(u,s.element,rng))){notify('spell-fail',u,{reason:'resisted'});notifiedFailure=true;continue;}
@@ -212,18 +239,18 @@ function cast(input={}){
   if(sideEffect!==undefined){if(sideEffect)affected.push(u.id);else if(u.hp>0){notify('spell-fail',u,{reason:'no-effect'});notifiedFailure=true;}continue;}
   let delta=0;
   if(eff.includes('Damage')){
-   const span=args.enemyPower;
+   const span=args.enemyPower??enemyRanges[s.id];
    const power=caster.side==='enemy'&&Array.isArray(span)&&span.length===2&&span.every(Number.isInteger)&&span[0]>=0&&span[1]>=span[0]&&span[1]<=999?{min:span[0],max:span[1]}:s;
    const baseRoll=eff==='allMpDamage'?s.mp*2:amount(power,rng);
-   // Only the unlocked third-world growth curve adds wisdom-based scaling.
-   // FC spell amounts, item powers and Madante remain exactly unchanged.
-   const raw=!fromItem&&eff!=='allMpDamage'&&caster.side==='party'&&caster.thirdWorldUnlocked===true?
-     Math.floor(baseRoll*(500+Math.max(0,Math.min(999,caster.native07c??0)))/500):baseRoll;
+   // Common wisdom scaling, independent of world and growth flag.
+   // Item powers and Madante are defined independently.
+   const raw=!fromItem&&eff!=='allMpDamage'&&caster.side==='party'?wisdomPower(baseRoll,caster.native07c??caster.int??0):baseRoll;
    const rolled=!fromItem&&eff!=='allMpDamage'?Math.floor((globalThis.DQ3JobMastery?.boosted(caster,'magic',raw)??raw)*(globalThis.DQ3MedalCombat?.has(caster,'オーロラのつえ')?1.5:1)):raw;
    const powered=eff!=='allMpDamage'&&(caster.battleMagicBoostUntil??0)>=(args.round??1)?rolled*2:rolled;
    const turn=args.round??1,fieldBonus=(s.element==='fire'&&(u.battleFireLink?.until??0)>=turn||(u.battleElementField?.until??0)>=turn&&u.battleElementField.elements.includes(s.element))?1.25:1;
    const base=eff==='singlePierceDamage'?Math.max(0,Math.floor(support?.spellDamage(caster,powered,turn)??powered)):mitigateMagic(u,(eff==='allMpDamage'?powered:(support?.spellDamage(caster,powered,turn)??powered))*fieldBonus,turn,globalThis.DQ3MedalCombat?.spellElement(s.id,s.element));
-   const d=globalThis.DQ3_WAR_RESEARCH?.stanceDamage(u,base,turn)??base;u.hp=Math.max(0,hp(u)-d);
+   const adjusted=args.guardedTargets?.has(u.id)?Math.floor(base/2):base;
+   const d=globalThis.DQ3_WAR_RESEARCH?.stanceDamage(u,adjusted,turn)??adjusted;u.hp=Math.max(0,hp(u)-d);
    notify('spell-damage',u,{damage:d,amount:d,remainingHp:u.hp});
    if(!u.hp){u.condition='dead';emit('knockout',{actor:u.id,spell:s.id});if(support?.onKnockout(u,turn))notify('spell-status',u,{condition:'revived',status:'revived',remainingHp:u.hp});}
    affected.push(u.id);continue;
@@ -232,8 +259,7 @@ function cast(input={}){
    if(dead(u))continue;
    const boost=(caster.battleHolyPrayerUntil??0)>=(args.round??1)?1.5:1;
    const baseHeal=eff==='fullHeal'?ceil(u):amount(s,rng);
-   const rawHeal=eff!=='fullHeal'&&!fromItem&&caster.side==='party'&&caster.thirdWorldUnlocked===true?
-     Math.floor(baseHeal*(500+Math.max(0,Math.min(999,caster.native07c??0)))/500):baseHeal;
+   const rawHeal=eff!=='fullHeal'&&!fromItem&&caster.side==='party'?wisdomPower(baseHeal,caster.native07c??caster.int??0):baseHeal;
    const heal=eff==='fullHeal'||fromItem?rawHeal:globalThis.DQ3JobMastery?.boosted(caster,'healing',rawHeal)??rawHeal;
    const old=hp(u),next=Math.max(old,Math.min(ceil(u),old+(eff==='fullHeal'?heal:Math.floor(heal*boost))));
    u.hp=next;
@@ -242,7 +268,7 @@ function cast(input={}){
     const bad=['poison','poisoned','paralyzed','sleep','asleep','confused','silenced','blind','blinded','venom','toxic'];
     const changed=bad.includes(u.condition)||u.battleSleep!=null||u.battleConfused||u.battleSeal||u.spellSilenced||u.blinded||u.battlePoison||u.battleLinkPoison;
     if(bad.includes(u.condition))u.condition='normal';
-    for(const k of ['battleSleep','battleConfused','battleSeal','spellSilenced','blinded','battlePoison','battleLinkPoison'])delete u[k];
+    for(const k of ['battleSleep','battleConfused','battleConfusionTurns','battleSeal','spellSilenced','blinded','battlePoison','battleLinkPoison'])delete u[k];
     if(changed)notify('spell-status',u,{condition:u.condition??'normal',status:'cured'});
    }
    affected.push(u.id);continue;
@@ -274,7 +300,7 @@ function cast(input={}){
    stat='defense';const base=baseOf(u,stat),now=Number(u[stat])||0,polka=u.battlePolkaDefense;
    const before=now-(polka?.gain??0);
    const limit=statLimit(u,stat);
-   const raised=cap(args.nativeSupport?Math.min(limit,before+Math.floor(base*s.min/100)):Math.min(base*3,before+base*s.min/100),limit);
+   const raised=cap(before+Math.floor(base*s.min/100),limit);
    if(polka)polka.gain=Math.max(0,now-raised);
    delta=changeStat(u,stat,polka?Math.max(now,raised):raised);
   }else if(eff.startsWith('defenseDown')){
@@ -288,8 +314,8 @@ function cast(input={}){
    delta=changeStat(u,stat,changed);
   }else if(eff==='agilityUp'||eff==='attackUp'){
    stat=eff==='agilityUp'?'agility':'attack';const base=baseOf(u,stat);
-   if(stat==='attack'){delete u.battleHeroDance;if(u.thirdWorldUnlocked===true)u.battleAttackScale=200;} // Baikiruto replaces the dance.
-   delta=changeStat(u,stat,eff==='agilityUp'?Math.min(u.thirdWorldUnlocked===true?999:255,(Number(u[stat])||0)+base):base*2);
+   if(stat==='attack'){delete u.battleHeroDance;u.battleAttackScale=200;} // Baikiruto replaces the dance.
+   delta=changeStat(u,stat,eff==='agilityUp'?Math.min(statLimit(u,stat),(Number(u[stat])||0)+base):base*2);
   }else if(eff==='celestialGuard'){
    const turn=args.round??1;
    u.battleCelestialWardUntil=Math.max(turn+3,u.battleCelestialWardUntil??0);
@@ -311,6 +337,7 @@ function cast(input={}){
  }
  return {ok:true,spell:s,spent:s.mp,affected:[...new Set(affected)]};
 }
+function observedSpellDamage(u,raw,turn,element,guards){const d=mitigateMagic(u,raw,turn,element);return guards?.has(u.id)?Math.floor(d/2):d;}
 function mitigateMagic(u,damage,turn=1,element){
  damage=globalThis.DQ3MedalCombat?.reduce(u,damage,'spell',element)??damage;
  const vulnerable=(u?.battleSpellFrailtyUntil??0)>=turn?1+.25*(u.battleSpellFrailtyStages||1):1;
@@ -338,6 +365,12 @@ function confusedTarget(actor,same,other,rng=Math.random){
  const options=allies.length?allies:other.filter(a=>a.hp>0);
  return options.length?options[Math.floor(roll(rng)*options.length)]:null;
 }
+function finishConfusedAction(actor,emit=()=>{}){
+ if(!Number.isInteger(actor?.battleConfusionTurns))return false;
+ if(--actor.battleConfusionTurns>0)return false;
+ delete actor.battleConfusionTurns;delete actor.battleConfused;if(actor.condition==='confused')delete actor.condition;
+ emit('effect',{actor:actor.id,lines:[actor.name+'は　われにかえった！']});return true;
+}
 function blindMiss(actor,rng){return actor.blinded===true&&Math.floor(roll(rng)*256)<160;}
 function mitigateBreath(target,damage,element,turn=1){
  if(target?.side==='enemy')damage=globalThis.DQ3BattleResistance?.scale(target,element,damage,'breath')??damage;
@@ -348,7 +381,7 @@ function mitigateBreath(target,damage,element,turn=1){
 }
 function clearHeroDance(target){
  const dance=target.battleHeroDance;if(!dance)return false;
- if(target.thirdWorldUnlocked===true&&Number.isFinite(target.battleAttackScale)&&Number.isFinite(target.battleBaseAttack)){
+ if(Number.isFinite(target.battleAttackScale)&&Number.isFinite(target.battleBaseAttack)){
   target.battleAttackScale=Math.max(100,target.battleAttackScale-50);
   target.attack=Math.min(1999,Math.floor(target.battleBaseAttack*target.battleAttackScale/100));
  }else target.attack=Math.max(0,target.attack-dance.gain);
@@ -372,7 +405,7 @@ function removeBuffs(target){
  return done;
 }
 const castItem=input=>cast({...input,itemSource:itemToken,spellWard:input.physicalItem?undefined:globalThis.DQ3SpecialSpells?.ward});
-const api=Object.freeze({clearRevivalStatus,castItem,catalog,list,sortBook,command,validate,validateSpell:validate,cast,useSpell:cast,mitigateBreath,mitigateMagic,removeBuffs,clearHeroDance,clearPolkaDefense,losesTurn,confusedTarget,blindMiss,
+const api=Object.freeze({wisdomPower,statLimit,enemyRanges,observedSpellDamage,finishConfusedAction,enemyPartyStatusResists,clearRevivalStatus,castItem,catalog,list,sortBook,command,validate,validateSpell:validate,cast,useSpell:cast,mitigateBreath,mitigateMagic,removeBuffs,clearHeroDance,clearPolkaDefense,losesTurn,confusedTarget,blindMiss,
  provenance:'FC版の対象・MP・基本範囲。習得はレベル目安、敵耐性はFC資料と照合。乱数列・バフ上限・復活成功率などは別途検証。'});
 globalThis.DQ3BattleSpells=api;if(typeof module!=='undefined')module.exports=api;
 })();

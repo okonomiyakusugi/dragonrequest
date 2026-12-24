@@ -56,7 +56,7 @@ function apply({s,caster,u,rng,notify=()=>{},emit=()=>{}}){
    u.battleSleep=s.id==='rarihoma'?4:3;notify('spell-status',u,{condition:'sleep',status:'sleep'});return true;
   case 'confuse':
    if(u.battleConfused)return false;
-   u.battleConfused=true;notify('spell-status',u,{condition:'confused',status:'confused'});return true;
+   u.battleConfused=true;if(caster.side==='enemy'&&u.side==='party')u.battleConfusionTurns=3;notify('spell-status',u,{condition:'confused',status:'confused'});return true;
   case 'blind':
    if(u.blinded)return false;
    u.blinded=true;notify('spell-status',u,{condition:'blind',status:'blind'});return true;

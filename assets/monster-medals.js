@@ -47,7 +47,7 @@ function apply(before,out){
  return restore({seen:{...a.seen,...out.seen},owned:{...a.owned,...Object.fromEntries(out.earned.map(v=>[v.key,v.name]))},claimed:a.claimed});
 }
 // Ordinary saves record these victories independently of the collection.
-function recoverBossMedals(data,q){
+function recoverBossMedals(data,q,rotoTitle=false){
  const out=restore(data),earned=[];
  const bits=(field,mask)=>Number.isInteger(q?.[field])&&!!(q[field]&mask);
  if(q?.crownVictory===true||[4,5].includes(q?.baharataStage)||bits('f60ba',128))earned.push('カンダタ');
@@ -61,7 +61,11 @@ function recoverBossMedals(data,q){
  ];
  const stage=q?.f60c5===192?128:q?.f60c5;
  const position=late.findIndex(([value])=>value===stage);
- for(let i=0;i<=position;i++)earned.push(late[i][1]);
+ // The original ending seals only the title in the last adventure book.
+ // That title certifies the mandatory final four victories even after the
+ // encounter flags revert to the last pre-ending normal save.
+ if(rotoTitle===true)for(const [,name] of late)earned.push(name);
+ else for(let i=0;i<=position;i++)earned.push(late[i][1]);
  if(q?.abyssZomaBest>0)earned.push('しんゾーマ');
  if(q?.nizelphaBest>0&&g.DQ3Nizelpha?.ready(q))earned.push('ニズゼルファ');
  for(const d of g.DQ3RiftRealms?.defs||[])if(g.DQ3RiftRealms.won(q,d))earned.push(d.boss.name);

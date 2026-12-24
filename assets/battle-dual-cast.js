@@ -206,11 +206,11 @@ function fuse(actor,recipe,groups,mp,{rng,emit,round=1,party=[]}){
       if((target.battleLinkDampen??0)>=round)break;
       const k=step.stat,bk='battleBase'+k[0].toUpperCase()+k.slice(1);
       target[bk]??=target[k];
-      if(k==='attack'&&target.thirdWorldUnlocked===true){
+      if(k==='attack'){
        const prior=target.battleAttackScale??(target[bk]>0?Math.max(100,Math.round(target[k]*100/target[bk])):100);
        target.battleAttackScale=Math.min(200,prior+step.pct);
       }
-      const limit=k==='agility'?(target.thirdWorldUnlocked===true?999:255):Math.min(target.thirdWorldUnlocked===true?1999:999,target[bk]*(k==='attack'?2:3));
+      const limit=k==='agility'?(999):Math.min(1999,target[bk]*(k==='attack'?2:3));
       stat(target,k,Math.max(target[k],Math.min(limit,target[k]+Math.floor(target[bk]*step.pct/100))));break;
      }
      case 'status':
@@ -248,7 +248,7 @@ function fuse(actor,recipe,groups,mp,{rng,emit,round=1,party=[]}){
   const clean=(t,kind)=>{
    let changed=false;
    const previous=t.condition;
-   const flags=kind==='cleanAll'?['battleSleep','battleSeal','spellSilenced','battleConfused','blinded','battleLinkPoison']:kind==='cleanMind'?['battleSleep','battleSeal','spellSilenced','battleConfused','blinded']:kind==='cleanPoison'?['battleLinkPoison']:[];
+   const flags=kind==='cleanAll'?['battleSleep','battleSeal','spellSilenced','battleConfused','battleConfusionTurns','blinded','battleLinkPoison']:kind==='cleanMind'?['battleSleep','battleSeal','spellSilenced','battleConfused','battleConfusionTurns','blinded']:kind==='cleanPoison'?['battleLinkPoison']:[];
    const conditions=kind==='cleanAll'?['sleep','asleep','silenced','confused','blind','poison','paralyzed']:kind==='cleanMind'?['sleep','asleep','silenced','confused','blind']:['poison','paralyzed'];
    if(conditions.includes(t.condition)){t.condition='normal';changed=true;}
    for(const k of flags)if(Object.hasOwn(t,k)){delete t[k];changed=true;}
@@ -258,7 +258,7 @@ function fuse(actor,recipe,groups,mp,{rng,emit,round=1,party=[]}){
    const baseKey='battleBase'+k[0].toUpperCase()+k.slice(1);
    t[baseKey]??=Number(t[k])||0;
    const old=Number(t[k])||0;
-   if(k==='attack'&&t.thirdWorldUnlocked===true){
+   if(k==='attack'){
     const prior=t.battleAttackScale??(t[baseKey]>0?Math.max(100,Math.round(old*100/t[baseKey])):100);
     t.battleAttackScale=Math.min(200,prior+n);
    }
@@ -283,12 +283,12 @@ function fuse(actor,recipe,groups,mp,{rng,emit,round=1,party=[]}){
     const old=t.mp??0,cap=t.maxMp??old;
     t.mp=Math.max(old,Math.min(cap,old+Math.max(10,Math.floor(cap*.30))));
     if(t.mp>old)emit('hd-mp-restored',{...meta,actor:t.id,amount:t.mp-old,remainingMp:t.mp});
-   }else if(recipe.effect==='timeWind')buff(t,'agility',100,t.thirdWorldUnlocked===true?999:255);
+   }else if(recipe.effect==='timeWind')buff(t,'agility',100,999);
    else if((t.battleLinkDampen??0)>=round){emit('spell-fail',{...meta,target:t.id,reason:'dampened'});continue;}
-   else if(recipe.effect==='defense')buff(t,'defense',100,Math.min(t.thirdWorldUnlocked===true?1999:999,(t.battleBaseDefense??t.defense)*3));
+   else if(recipe.effect==='defense')buff(t,'defense',100,Math.min(1999,(t.battleBaseDefense??t.defense)*3));
    else if(recipe.effect==='aura'){
-    buff(t,'attack',50,Math.min(t.thirdWorldUnlocked===true?1999:999,(t.battleBaseAttack??t.attack)*2));
-    buff(t,'agility',50,t.thirdWorldUnlocked===true?999:255);
+    buff(t,'attack',50,Math.min(1999,(t.battleBaseAttack??t.attack)*2));
+    buff(t,'agility',50,999);
    }else if(recipe.effect==='mirror'){
     t.battleMirror=true;
     t.battleMagicWardUntil=Math.max(t.battleMagicWardUntil??0,round+3);

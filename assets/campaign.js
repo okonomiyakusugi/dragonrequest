@@ -1,7 +1,7 @@
 /* Exact recovered local geometry; only selected verified entrances are enabled. */
 (() => {
  const data=globalThis.DQ3_CHAPTER_DATA||{rooms:{},portals:{}};
- const hidden=globalThis.DQ3HiddenCave,books=globalThis.DQ3Bookshop;hidden?.install(data);globalThis.DQ3ZomaAbyss?.install(data);globalThis.DQ3ThirdWorld?.install(data);globalThis.DQ3RiftRealms?.install(data);books?.install(data);globalThis.DQ3WorldTree?.install(data);
+ const hidden=globalThis.DQ3HiddenCave,books=globalThis.DQ3Bookshop;hidden?.install(data);globalThis.DQ3ZomaAbyss?.install(data);globalThis.DQ3ThirdWorld?.install(data);globalThis.DQ3RiftRealms?.install(data);globalThis.DQ3TimeVaults?.install(data);books?.install(data);globalThis.DQ3WorldTree?.install(data);
  // Optional HD-2D-inspired medal king extension, built with existing FC tiles.
  const medalWellId='medalWell',medalWellAt=[28,38],medalWellLadder=[3,3];
  if(data.rooms.r113){
@@ -116,7 +116,7 @@
    const zenithTile=globalThis.DQ3WorldTree?.zenithTile(room,x,y,q);if(zenithTile!=null)return zenithTile;
    if(hidden?.isRoom(room)&&hidden.opened({room,x,y,quest:q})&&hidden.chest({room,x,y})&&
       [0x0f,0x12,0x1c].includes(getGrid(m)[y*m.w+x]&31))return 0x1f;
-   const changed=[...(globalThis.DQ3RiftRealms?.edits(room,q)||[]),...(globalThis.DQ3FirstKandata?.edits(room,q)||[]),...(globalThis.DQ3Treasure?.edits(room,q)||[]),...(globalThis.DQ3GoldenClawRoute?.edits(room,q)||[]),...(globalThis.DQ3SamanaoQuest?.edits(room,q)||[]),...(globalThis.DQ3PurpleOrb?.edits(room,q)||[]),...(globalThis.DQ3GreenSilver?.edits(room,q)||[]),...(globalThis.DQ3Endgame?.edits?.(room,q)||[]),...(globalThis.DQ3LowerRoute?.edits(room,q)||[]),...(globalThis.DQ3Quest?.edits(room,q)||[]),...(globalThis.DQ3OrbQuest?.edits(room,q)||[]),...(globalThis.DQ3LastKey?.edits(room,q)||[]),...(globalThis.DQ3FieldKeys?.edits(room,q)||[])].find(p=>p[0]===x&&p[1]===y);
+   const changed=[...(globalThis.DQ3TimeVaults?.edits(room,q)||[]),...(globalThis.DQ3RiftRealms?.edits(room,q)||[]),...(globalThis.DQ3FirstKandata?.edits(room,q)||[]),...(globalThis.DQ3Treasure?.edits(room,q)||[]),...(globalThis.DQ3GoldenClawRoute?.edits(room,q)||[]),...(globalThis.DQ3SamanaoQuest?.edits(room,q)||[]),...(globalThis.DQ3PurpleOrb?.edits(room,q)||[]),...(globalThis.DQ3GreenSilver?.edits(room,q)||[]),...(globalThis.DQ3Endgame?.edits?.(room,q)||[]),...(globalThis.DQ3LowerRoute?.edits(room,q)||[]),...(globalThis.DQ3Quest?.edits(room,q)||[]),...(globalThis.DQ3OrbQuest?.edits(room,q)||[]),...(globalThis.DQ3LastKey?.edits(room,q)||[]),...(globalThis.DQ3FieldKeys?.edits(room,q)||[])].find(p=>p[0]===x&&p[1]===y);
    return changed?.[2]??getGrid(m)[y*m.w+x];
  }
  // Only measured field boundaries and stairs are actionable for these maps.
@@ -272,6 +272,7 @@
   return null;
  }
  function allows(room,x,y,q,dir){
+  if(globalThis.DQ3TimeVaults?.locked(room,x,y,q)||globalThis.DQ3RiftRealms?.lockedTimeDoor(room,x,y,q))return false;
   const worldTree=globalThis.DQ3WorldTree?.allows(room,x,y,q,dir);if(worldTree!==null&&worldTree!==undefined)return worldTree;
   if(pyramidDrop(room,x,y,dir,q))return true;
   const tower=globalThis.DQ3FirstKandata;
@@ -292,6 +293,7 @@
  }
  function transition(s){
    const {room,x,y,dir}=s;
+   const vaultLink=globalThis.DQ3TimeVaults?.transition(s);if(vaultLink)return vaultLink;
    const bookLink=books?.transition(s);if(bookLink)return bookLink;
    if(medalWellEntrance(s))return {room:medalWellId,pos:medalWellLadder,dir:'down',stair:true};
    if(room===medalWellId&&x===medalWellLadder[0]&&y===medalWellLadder[1])
@@ -458,7 +460,7 @@
      const hiddenVoid=hidden?.isRoom(r)&&!hidden.at(r,x,y);
      if(hiddenVoid&&!hidden.isSky(r))continue;
      const raw=hiddenVoid?0x16:tile(r,x,y,q);
-     if((r.startsWith("ice")||r===books?.id||r===globalThis.DQ3ThirdWorld?.castleHall||r===globalThis.DQ3ThirdWorld?.spiritRoom||globalThis.DQ3ThirdWorld?.castleWingRooms?.includes(r))&&raw===0x16)continue;
+     if((globalThis.DQ3TimeVaults?.isRoom(r)||r.startsWith("ice")||r===books?.id||r===globalThis.DQ3ThirdWorld?.castleHall||r===globalThis.DQ3ThirdWorld?.spiritRoom||globalThis.DQ3ThirdWorld?.castleWingRooms?.includes(r))&&raw===0x16)continue;
      if((r===globalThis.DQ3ThirdTrials?.finalRoom||globalThis.DQ3RiftRealms?.isRoom(r))&&raw===0x17)continue;
      const foreignPlane=plane!==null&&(raw&0xE0)!==plane;
      if(foreignPlane&&!towerPlane&&(!roofedPlane||plane!==0))continue;
@@ -468,7 +470,9 @@
      ctx.drawImage(atlas,0,i*16,16,16,x*16-camx,y*16-camy,16,16);
      if(globalThis.DQ3ZomaAbyss?.unlocked(q)&&source?.rotoTitle&&!source?.checkpoint&&globalThis.DQ3ZomaAbyss.atGate({room:r,x,y}))globalThis.DQ3ZomaAbyss.drawHole(ctx,x*16-camx,y*16-camy);
      const rift=globalThis.DQ3RiftRealms;
-     if(r===rift?.shrine&&rift.defs.some(d=>d.at[0]===x&&d.at[1]===y))globalThis.DQ3ThirdWorld?.drawLight(ctx,x*16-camx,y*16-camy);
+     rift?.drawTimeDoor(ctx,r,x,y,q,x*16-camx,y*16-camy);
+     globalThis.DQ3TimeVaults?.drawDoor(ctx,r,x,y,q,x*16-camx,y*16-camy);
+     if(r===rift?.shrine&&q?.riftWall&&rift.defs.some(d=>d.at[0]===x&&d.at[1]===y&&rift.muVisible(q,d)))globalThis.DQ3ThirdWorld?.drawLight(ctx,x*16-camx,y*16-camy);
      const a=globalThis.DQ3ThirdWorld;
      if(a?.canEnter(q)&&source?.rotoTitle&&!source?.checkpoint&&(a.atGate({room:r,x,y})||r===a.village&&x===a.returnAt[0]&&y===a.returnAt[1]))a.drawLight(ctx,x*16-camx,y*16-camy);
      hidden?.drawRiddleGarden?.(ctx,r,x,y,x*16-camx,y*16-camy);

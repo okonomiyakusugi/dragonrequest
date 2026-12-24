@@ -105,7 +105,7 @@ function create(e,base){
   const t=hy?c.groups.find(x=>x.id==='party')?.members.find(x=>x.hp>0):a;
   if(!t)return {ok:true,spent:mp,affected:[]};
   c.rng();c.rng();
-  if(hy){const n=damage(byte(c.rng),c.guardedTargets?.has(t.id));t.hp=Math.max(0,t.hp-n);c.emit('spell-damage',{...meta,target:t.id,damage:n,amount:n,remainingHp:t.hp});if(!t.hp){t.condition='dead';c.emit('knockout',{actor:t.id,spell:sp.id});}}
+  if(hy){const raw=damage(byte(c.rng),false),n=base.observedSpellDamage?.(t,raw,c.round??1,'ice',c.guardedTargets)??(c.guardedTargets?.has(t.id)?Math.floor(raw/2):raw);t.hp=Math.max(0,t.hp-n);c.emit('spell-damage',{...meta,target:t.id,damage:n,amount:n,remainingHp:t.hp});if(!t.hp){t.condition='dead';c.emit('knockout',{actor:t.id,spell:sp.id});}}
   else{c.rng();c.rng();c.rng();const h=heal(t.hp,byte(c.rng)),n=h-t.hp;t.hp=h;c.emit('spell-heal',{...meta,target:t.id,amount:n,healed:n,remainingHp:t.hp});}
   return {ok:true,spent:mp,affected:[t.id]};
  }}};

@@ -247,8 +247,10 @@
  const normal={'#':0x1b,'.':0x00,'+':0x08,C:0x0e,P:0x06,I:0x15,O:0x05,b:0x02,U:0x09};
  const cavern={...normal,'.':0x08,'~':0x1c,'#':0x1b};
  const rock={'#':0x00,'.':0x13,'+':0x13,C:0x13,P:0x0a,I:0x13,O:0x0a,U:0x0e};
- function draw(ctx,atlas,camx,camy,room=id,claims=[]){
+ function draw(ctx,atlas,camx,camy,room=id,claims=[],night=false){
   const z=layouts[room];if(!z)return;
+  // Hand-painted rugs and counters follow the same night palette as the atlas.
+  const shade=color=>night?({'#881044':'#5b0000','#a82448':'#5f0000','#b82848':'#5f0000','#ec844c':'#b15400','#fce4a0':'#f7b400','#ac5000':'#5f0000','#e7d5c4':'#525252','#585858':'#000000','#b8a090':'#525252'}[color]??color):color;
   const indices=room===id?{...normal,'.':0x08,'+':0x08,R:0x0b,'~':0x1c}:z.cave==='rock'?rock:z.cave?cavern:normal,left=Math.floor(camx/16),top=Math.floor(camy/16);
   ctx.fillStyle='#000';ctx.fillRect(0,0,256,240);
   for(let y=top;y<=top+15;y++)for(let x=left;x<=left+16;x++){
@@ -261,10 +263,10 @@
     // Carry a single rug border along adjoining cells instead of tiling
     // separate mats; gaps at the side are real passable floor.
     const px=x*16-camx,py=y*16-camy;
-    ctx.fillStyle='#881044';ctx.fillRect(px,py,16,16);
-    ctx.fillStyle='#a82448';
+    ctx.fillStyle=shade('#881044');ctx.fillRect(px,py,16,16);
+    ctx.fillStyle=shade('#a82448');
     for(let j=1;j<16;j+=4)for(let k=(j&4)?1:3;k<16;k+=4)ctx.fillRect(px+k,py+j,1,1);
-    ctx.fillStyle='#ec844c';
+    ctx.fillStyle=shade('#ec844c');
     if(tile(room,x-1,y)!=='+')ctx.fillRect(px,py,2,16);
     if(tile(room,x+1,y)!=='+')ctx.fillRect(px+14,py,2,16);
     if(tile(room,x,y-1)!=='+')ctx.fillRect(px,py,16,2);
@@ -274,18 +276,18 @@
    // has bed halves and chests at the old placeholder indices.
    if(z.cave==='rock'&&(ch==='C'||ch==='I')){
     const px=x*16-camx,py=y*16-camy;
-    const rect=(color,a,b,w,h)=>{ctx.fillStyle=color;ctx.fillRect(px+a,py+b,w,h);};
+    const rect=(color,a,b,w,h)=>{ctx.fillStyle=shade(color);ctx.fillRect(px+a,py+b,w,h);};
     if(ch==='C'){rect('#5c1800',0,2,16,12);rect('#ec844c',0,2,16,3);rect('#fce4a0',0,5,16,2);rect('#ac5000',0,7,16,4);rect('#e7d5c4',1,12,14,2);}
     else{rect('#585858',3,1,10,14);rect('#e7d5c4',3,1,10,3);rect('#b8a090',5,4,6,9);rect('#e7d5c4',3,13,10,2);}
    }
    if(z.cave==='rock'&&ch==='+'){
     const px=x*16-camx,py=y*16-camy;
-    ctx.fillStyle='#881044';ctx.fillRect(px,py,16,16);ctx.fillStyle='#b82848';
+    ctx.fillStyle=shade('#881044');ctx.fillRect(px,py,16,16);ctx.fillStyle=shade('#b82848');
     for(let j=1;j<16;j+=4)for(let k=(j&4)?1:3;k<16;k+=4)ctx.fillRect(px+k,py+j,1,1);
    }
    if(prizeRock||ch==='B'){
     const px=x*16-camx,py=y*16-camy;
-    const rect=(color,a,b,w,h)=>{ctx.fillStyle=color;ctx.fillRect(px+a,py+b,w,h);};
+    const rect=(color,a,b,w,h)=>{ctx.fillStyle=shade(color);ctx.fillRect(px+a,py+b,w,h);};
     if(ch==='~'){
      rect('#001850',0,0,16,16);rect('#003078',1,3,14,11);
      rect('#1070b0',3,5,7,1);rect('#1070b0',7,11,6,1);
@@ -300,8 +302,8 @@
     }
    }
    if(t?.x===x&&t.y===y&&claims.includes(t.id)){
-    ctx.fillStyle='#200800';ctx.fillRect(x*16-camx+4,y*16-camy+4,8,5);
-    ctx.fillStyle='#ac5000';ctx.fillRect(x*16-camx+4,y*16-camy+9,8,1);
+    ctx.fillStyle=shade('#200800');ctx.fillRect(x*16-camx+4,y*16-camy+4,8,5);
+    ctx.fillStyle=shade('#ac5000');ctx.fillRect(x*16-camx+4,y*16-camy+9,8,1);
    }
   }
  }

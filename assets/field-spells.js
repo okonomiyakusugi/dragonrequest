@@ -15,7 +15,7 @@ const core={
  behomazun:['ベホマズン',62,'party','healAllHP',0,0,{[H]:40}],
  kiary:['キアリー',2,'member','poison',0,0,{[C]:12,[S]:12}],
  kiarik:['キアリク',6,'member','paralyzed',0,0,{[C]:16,[S]:16}],
- behomalar:['ベホマラー',18,'party','heal',44,55,{[C]:35,[S]:35}],
+ behomalar:['ベホマラー',18,'party','heal',75,94,{[C]:35,[S]:35}],
  zaorik:['ザオリク',20,'member','reviveFull',0,0,{[C]:39,[S]:39}],
  impas:['インパス',3,'none','chest',0,0,{[M]:19,[S]:19}],
  tramana:['トラマナ',2,'none','hazard',0,0,{[M]:20,[S]:20}],
@@ -42,7 +42,7 @@ function list(member){
  if(supplied){for(const id of Object.keys(catalog))if(!ids.includes(id)&&supplied.some(x=>knownName(catalog[id],x)))ids.push(id);}
  return ids.map(id=>catalog[id]).filter(m=>supplied?supplied.some(x=>knownName(m,x)):(m.levels[job]??Infinity)<=Math.max(1,member.level||1));
 }
-const mpCost=(spell,context={},member)=>{const n=spell?.id==='rura'&&context.freeRura===true?0:spell?.mp??0;return globalThis.DQ3MedalCombat?.mpCost(member,n)??globalThis.DQ3JobMastery?.discount(member,n)??n;};
+const mpCost=(spell,context={},member)=>{const shared=globalThis.DQ3BattleSpells?.catalog?.[spell?.id];const n=spell?.id==='rura'&&context.freeRura===true?0:shared?.mp??spell?.mp??0;return globalThis.DQ3MedalCombat?.mpCost(member,n)??globalThis.DQ3JobMastery?.discount(member,n)??n;};
 const name=m=>m?.name||'';
 const dead=m=>m?.hp<=0||m?.condition==='dead';
 const NO='しかし　なにも　おこらなかった！';
@@ -62,7 +62,7 @@ function cast(input={}){
  if(!u)return f('missing-caster',[]);
  const block=whyUnavailable(u);if(block)return f('caster',block);
  const spell=list(u).find(m=>knownName(m,spellId));if(!spell)return f('not-learned',[]);
- const {id,effect,target,min,max}=spell;
+ const {id,effect,target}=spell,shared=globalThis.DQ3BattleSpells?.catalog?.[id],min=shared?.min??spell.min,max=shared?.max??spell.max;
  const mp=mpCost(spell,context,u);
  const v=target==='member'?party.find(m=>m.id===targetId):null;
  if(target==='member'&&!v)return f('target-required',[]);
@@ -93,8 +93,7 @@ function cast(input={}){
   const living=(v?[v]:party).filter(m=>!dead(m));
   for(const a of living){
    const rolled=effect==='healAllHP'?a.maxHp:min+Math.floor(roll(rng)*(max-min+1));
-   const raw=effect!=='healAllHP'&&u.thirdWorldUnlocked===true?
-     Math.floor(rolled*(500+Math.max(0,Math.min(999,u.int??u.stats?.int??0)))/500):rolled;
+   const raw=effect!=='healAllHP'?(globalThis.DQ3BattleSpells?.wisdomPower?.(rolled,u.int??u.stats?.int??u.native07c??0)??rolled):rolled;
    const amount=effect==='healAllHP'?raw:globalThis.DQ3JobMastery?.boosted(u,'healing',raw)??raw;
    a.hp=Math.max(a.hp,Math.min(a.maxHp,a.hp+amount));affected.push(a.id);
    if(effect==='celestialHeal'&&['poison','poisoned','paralyzed','sleep','asleep','confused','silenced','blind','blinded','venom','toxic'].includes(a.condition))a.condition='normal';
@@ -106,7 +105,7 @@ function cast(input={}){
    v.condition='normal';affected.push(v.id);lines.push(name(v)+(effect==='poison'?'の　からだの　どくが　きえた！':'の　からだのしびれが　きえた'));
   }else lines.push(NO);
  }else if(effect==='curse'){
-  const slot=g.DQ3Church?.curseSlot(v)??-1,remove=g.DQ3FieldInventory?.removeBagSlot;
+  const slot=globalThis.DQ3Church?.curseSlot(v)??-1,remove=globalThis.DQ3FieldInventory?.removeBagSlot;
   if(slot<0||!remove)lines.push(NO);
   else{
    const item=v.items[slot];Object.assign(v,remove(v,slot));

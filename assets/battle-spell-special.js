@@ -225,7 +225,7 @@ function clearForm(a){
   delete a.battleFormBase;
  }
 }
-function clear(a){delete a.linkSupport;delete a.linkTurn;g.DQ3BattleSpells?.clearHeroDance(a);g.DQ3BattleSpells?.clearPolkaDefense(a);delete a.battlePolka;delete a.battleHolyPrayerUntil;delete a.battleLambdaUntil;for(const k of ['battleMirror','battleMirrorOnce','battleTailwindUntil','battleStandIn','battleDeflect','battleLinkUsed','battleRoulette','battleLinkDampen','battleBeastFrom','battleBeastUntil','battleIronUntil','battleTimeUntil','battleTimeFrom','battleSurprisedAt','battleCritical','battleDarkness','battleSeal','battleSleep','battleConfused','blinded'])delete a[k];clearForm(a);}
+function clear(a){delete a.linkSupport;delete a.linkTurn;g.DQ3BattleSpells?.clearHeroDance(a);g.DQ3BattleSpells?.clearPolkaDefense(a);delete a.battlePolka;delete a.battleHolyPrayerUntil;delete a.battleLambdaUntil;for(const k of ['battleMirror','battleMirrorOnce','battleTailwindUntil','battleStandIn','battleDeflect','battleLinkUsed','battleRoulette','battleLinkDampen','battleBeastFrom','battleBeastUntil','battleIronUntil','battleTimeUntil','battleTimeFrom','battleSurprisedAt','battleCritical','battleDarkness','battleSeal','battleSleep','battleConfused','battleConfusionTurns','blinded'])delete a[k];clearForm(a);}
 const rows=Object.freeze(entries.map(([id,name,mp,target,effect,_a,_b,level])=>Object.freeze({id,name,label:name,mp,target,effect,level})));
 function wrap(base){
  const byId=Object.fromEntries(rows.map(v=>[v.id,v]));

@@ -9,6 +9,7 @@ const byte=x=>(x||0)&255;
 function restore(q){
  return {f60b7:byte(q?.f60b7),f60b9:byte(q?.f60b9),f60ca:byte(q?.f60ca),f60cd:byte(q?.f60cd),f60ce:byte(q?.f60ce),
   orochiCaveWon:q?.orochiCaveWon===true,
+  orochiSwordClaimed:q?.orochiSwordClaimed===true,
   orochiInjured:q?.orochiInjured===true||!!(byte(q?.f60ca)&128),
   orochiRevealed:q?.orochiRevealed===true||!!(byte(q?.f60b9)&128),
   orochiOrbTaken:q?.orochiOrbTaken===true||!!(byte(q?.f60ce)&8),
@@ -22,6 +23,27 @@ function action(q,e){
  const flags={...q,...restore(q)},items=Array.isArray(e.items)?[...e.items]:[];
  const at=(r,x,y)=>e.room===r&&e.x===x&&e.y===y;
  const ret=(message,extra={})=>({flags,items,message,...extra});
+ // The hero can be full while an active companion has an empty pocket.
+ function awardSword(){
+   const spare=items.length<8?e.owner||'hero':(Array.isArray(e.partyRows)?e.partyRows.map(p=>p.id):Object.keys(e.partyBags||{})).find(id=>id!==e.owner&&Array.isArray(e.partyBags?.[id])&&e.partyBags[id].length<8);
+   if(e.reserveAward===SWORD){
+     flags.orochiSwordClaimed=true;
+     return ret(100,{reserveAwarded:SWORD,got:SWORD,substitute:SWORD,terrain:true});
+   }
+   if(!spare)return ret(null,{rewardNotCarried:SWORD,overflowItem:SWORD,full:true,terrain:true});
+   flags.orochiSwordClaimed=true;
+   if(spare===(e.owner||'hero'))items.push(SWORD);
+   else return ret([100,101],{substitute:SWORD,got:SWORD,bagUpdates:{[spare]:[...e.partyBags[spare],SWORD]},terrain:true});
+   return ret([100,101],{substitute:SWORD,got:SWORD,terrain:true});
+ }
+ // Legacy loss or declined full-bag award: voluntary one-time recovery.
+ if(e.kind==='search'&&e.room==='r187'&&e.y===12&&[33,34].includes(e.x)&&flags.orochiCaveWon&&!flags.orochiSwordClaimed){
+   if(e.orochiSwordOwned&&e.reserveAward!==SWORD){flags.orochiSwordClaimed=true;return ret(null,{displayLines:[['しかし　なにも　みつからなかった。']]});}
+   const recovery=awardSword();
+   if(recovery.got){recovery.message=null;recovery.displayLines=[['{F5}は　{F4}を','みつけた！']];}
+   return recovery;
+ }
+
  function fight(id){
    flags.orochiBattlePrior=!!(flags.f60b7&32);
    flags.f60b7|=32;flags.orochiBattle=id;return ret(null,{battleId:id});
@@ -36,11 +58,7 @@ function action(q,e){
    flags.orochiBattlePrior=false;
    if(e.battleId===B1){
       flags.f60b7=(flags.f60b7&~32)|128;flags.orochiCaveWon=true;
-      if(items.length>=8){
-       if(e.reserveAward!==SWORD)return ret(null,{rewardNotCarried:SWORD,overflowItem:SWORD,terrain:true});
-       return ret(100,{reserveAwarded:SWORD,got:SWORD,substitute:SWORD,terrain:true});
-      }
-      items.push(SWORD);return ret([100,101],{substitute:SWORD,got:SWORD,terrain:true});
+      return awardSword();
    }
    flags.orochiDawnPending=true;return ret(11,{after:'orochiDawn'});
  }

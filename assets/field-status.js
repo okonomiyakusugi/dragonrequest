@@ -72,7 +72,7 @@ const ABILITY_ROWS=4,ABILITY_COLS=2,ABILITY_LABEL=9;
 const box={menu:[32,48,80,64],detail:[32,48,80,96],numbers:[112,48,112,176],equipment:[32,144,80,80],gold:[160,16,64,32]};
 function create(cfg={}){
  let phase='closed',cursor=0,member=0,chosen=[],error='',onlyHero=false;
- let detailPages=[],page=-1,masteryRow=0;
+ let detailPages=[],page=-1;
  const noticePage=()=>detailPages[page];
  const reading=()=>['detail','spells','skills','mastery','growth','resistance','perks'].includes(phase);
  const groups=(rows,size)=>Array.from({length:Math.max(1,Math.ceil(rows.length/size))},(_,i)=>rows.slice(i*size,(i+1)*size));
@@ -100,11 +100,52 @@ function create(cfg={}){
    const totals=(g.DQ3JobMastery?.perkRows(a)??[]).filter(p=>p.id!=='dual');
    const perkPages=groups(totals,7);
    perkPages.forEach((rows,i)=>detailPages.push({type:'perks',title:'マスターとくてん',rows,i,total:perkPages.length}));
-   const pages=groups(mastery(p),6);
+   const pages=groups(mastery(p),3);
    pages.forEach((rows,i)=>detailPages.push({type:'mastery',title:'じゅくれんど',rows,i,total:pages.length}));
   }
  }
- function go(index){page=index;masteryRow=0;phase=detailPages[page]?.type||'detail';return changed();}
+ function go(index){page=index;phase=detailPages[page]?.type||'detail';return changed();}
+ const pageIndices=(...types)=>types.flatMap(type=>detailPages.flatMap((v,i)=>v.type===type?[i]:[]));
+ // The normal A sequence includes only the FC-style base status and spell
+ // lists. The two side branches are ordered outwards from base status;
+ // B returns inward. Spell/skill categories switch horizontally, while
+ // A/B advance/back through pages within the chosen ability list.
+ const sideIndices=side=>pageIndices(...(side==='left'?['growth','resistance']:['mastery','perks']));
+ const sideOf=type=>['growth','resistance'].includes(type)?'left':['mastery','perks'].includes(type)?'right':null;
+ function switchMember(p,d){
+  const next=Math.max(0,Math.min(p.length-1,member+d));
+  if(next===member)return view();
+  const type=phase,idx=noticePage()?.i??0;
+  member=next;prepare(p);
+  const pages=pageIndices(type);
+  return go(pages.length?pages[Math.min(idx,pages.length-1)]:-1);
+ }
+ function switchSide(direction){
+  if(phase==='detail'){
+   const pages=sideIndices(direction);
+   return pages.length?go(pages[0]):view();
+  }
+  const side=sideOf(phase);
+  if(side){
+   const pages=sideIndices(side),i=pages.indexOf(page)+(direction===side?1:-1);
+   return i<0?go(-1):i<pages.length?go(pages[i]):view();
+  }
+  const pages=pageIndices(phase==='spells'?'skills':'spells');
+  return pages.length?go(pages[0]):view();
+ }
+ function advanceAbility(){
+  const pages=pageIndices(phase),i=pages.indexOf(page)+1;
+  return i<pages.length?go(pages[i]):close();
+ }
+ function backAbility(){
+  const pages=pageIndices(phase),i=pages.indexOf(page)-1;
+  if(i>=0)return go(pages[i]);
+  if(phase==='skills'){
+   const spells=pageIndices('spells');
+   if(spells.length)return go(spells[0]);
+  }
+  return go(-1);
+ }
  const masteryEnabled=typeof cfg.getMasteryRows==='function'&&cfg.masteryEnabled!==false;
  const mastery=(p=get())=>masteryEnabled&&p[member]?(cfg.getMasteryRows(p[member].id)||[]).filter(x=>x&&typeof x.job==='string').map(x=>({
    job:x.job,label:x.label||JOBS[x.job]||x.job,unknown:x.unknown===true,rank:Math.max(0,Math.min(8,Math.trunc(Number(x.rank)||0))),
@@ -114,7 +155,7 @@ function create(cfg={}){
  function get(){return members(cfg.getParty?.()||[]);}
  function view(){const shown=noticePage();return {phase,mode:phase,cursor,member,party:get(),commands:commands(),
   ...(shown?{detailPage:{...shown,rows:shown.rows.map(r=>typeof r==='string'?r:{...r})}}:{}),
-  ...(masteryEnabled?{masteryEnabled:true,masteryRow,masteryRows:phase==='mastery'?shown.rows.map(r=>({...r})):[]}:{}),order:[...chosen],error,onlyHero};}
+  ...(masteryEnabled?{masteryEnabled:true,masteryRows:phase==='mastery'?shown.rows.map(r=>({...r})):[]}:{}),order:[...chosen],error,onlyHero};}
  function changed(){cfg.onChange?.(view());return view();}
  function open(){phase='menu';cursor=member=0;page=-1;detailPages=[];chosen=[];error='';onlyHero=false;return changed();}
  function close(back=false){phase='closed';cfg.onClose?.(back);return changed();}
@@ -153,7 +194,9 @@ function create(cfg={}){
   }
   if(reading()){
    if(k==='b'){
-    if(page>=0)return go(page-1);
+    const side=sideOf(phase);
+    if(side)return switchSide(side==='left'?'right':'left');
+    if(phase==='spells'||phase==='skills')return backAbility();
     // FC Rev0A: leaving the base status detail plays the normal decision cue.
     // Other back navigation (including extension pages) remains silent.
     confirm();
@@ -162,13 +205,13 @@ function create(cfg={}){
    }
    if(k==='a'){
     confirm();
-    if(page+1<detailPages.length)return go(page+1);
-    return close();
+    if(phase==='spells'||phase==='skills')return advanceAbility();
+    const spells=pageIndices('spells');
+    return spells.length?go(spells[0]):close();
    }
-   if(phase==='mastery'&&(k==='up'||k==='down')){
-    masteryRow=Math.max(0,Math.min(noticePage().rows.length-1,masteryRow+(k==='up'?-1:1)));return changed();
-   }
-   if(!detailPages.length&&['up','left','right','down'].includes(k))return close();
+   if(!detailPages.length&&cfg.stepBack!==true&&['up','left','right','down'].includes(k))return close();
+   if(k==='up'||k==='down')return switchMember(p,k==='up'?-1:1);
+   if(k==='left'||k==='right')return switchSide(k);
    return view();
   }
   if(k==='b'&&cfg.stepBack){
@@ -217,20 +260,19 @@ function create(cfg={}){
    }
    if(!v.rows.length)t(phase==='mastery'?'まだ　きろくが　ありません。':phase==='perks'?'まだ　とくてんは　ありません':'おぼえていません。',48,80);
    if(phase==='mastery'){
+    // Vertical input now changes party member. Display the full progress of
+    // every known job directly instead of requiring a selected mastery row.
+    const brief={attack:'こうげき',defense:'しゅび',critical:'かいしん',death:'そくし',agility:'すばやさ',luck:'うん',magic:'まりょく',healing:'かいふく',breath:'いき',mp:'ＭＰ',metal:'ぞくせい',element:'ぞくせい'};
     v.rows.forEach((r,i)=>{
-     const y=72+i*16;
-     if(i===masteryRow)c(40,y);t(Array.from(r.label).slice(0,9).join(''),48,y);
+     const y=64+i*48;
+     t(Array.from(r.label).slice(0,9).join(''),48,y);
      for(let j=0;j<8;j++)star(ctx,144+j*8,y,j<r.rank);
+     if(r.unknown)return;
+     t('しょうり：'+fmt(r.wins,5),48,y+16);
+     t(r.rank>=8?'マスター':r.nextWins==null?'つぎ：－':'つぎ：'+fmt(r.nextWins,5),144,y+16);
+     const perk=(g.DQ3JobMastery?.jobPerkRows(r.job)||[]).filter(p=>p.id!=='dual');
+     if(perk.length)t(perk.map(p=>brief[p.id]+(p.minus?'－':'＋')+fmt(p.value,1)+'%').join(' '),48,y+32);
     });
-    const active=v.rows[masteryRow];
-    if(active&&!active.unknown){
-     t('しょうり：'+fmt(active.wins,5),48,168);
-     t(active.rank>=8?'さいこうランク':active.nextWins==null?'つぎ：－':'つぎまで：'+fmt(active.nextWins,5),48,184);
-     const perk=(g.DQ3JobMastery?.jobPerkRows(active.job)||[]).filter(p=>p.id!=='dual');
-     const brief={attack:'こうげき',defense:'しゅび',critical:'かいしん',death:'そくし',agility:'すばやさ',luck:'うん',magic:'まりょく',healing:'かいふく',breath:'いき',mp:'ＭＰ',metal:'ぞくせい'};
-     if(perk.length)t(perk.map(p=>brief[p.id]+(p.minus?'－':'＋')+fmt(p.value,1)+'%').join(' '),48,196);
-
-    }
    }else if(phase==='perks'){
     v.rows.forEach(({label,value,minus},i)=>{
      const y=72+i*16;t(label,48,y);
@@ -254,7 +296,7 @@ function create(cfg={}){
    }else if(phase==='growth'){
     t(v.transfer?'ほせい':'ほん',v.transfer?176:184,48);
     v.rows.forEach(({label,stars,bonus},i)=>{
-     const y=72+16*i;t(label,48,y);
+     const y=64+16*i;t(label,48,y);
      for(let j=0;j<5;j++)star(ctx,128+j*8,y,j<stars);
      if(bonus){
       ctx.fillStyle='#fff';ctx.fillRect(177,y+3,5,1);
@@ -262,8 +304,8 @@ function create(cfg={}){
       t(fmt(Math.abs(bonus),2)+'%',184,y);
      }
     });
-    t(v.remark,48,192);
-    if(v.transfer)t('てんしょく　２０％ぞう',48,208);
+    t(v.remark,48,184);
+    if(v.transfer)t('てんしょく　２０％ぞう',48,196);
    }else v.rows.forEach((label,i)=>{
     const x=48+Math.floor(i/ABILITY_ROWS)*88,y=64+(i%ABILITY_ROWS)*16;
     t(Array.from(label).slice(0,ABILITY_LABEL).join(''),x,y);

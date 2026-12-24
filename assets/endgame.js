@@ -32,12 +32,13 @@ function statueEdits(q){
  for(let i=0;i<wins;i++)for(const y of [18+i*4,19+i*4])for(const x of [22,23,26,27])cells.push([x,y,19]);
  return cells;
 }
+const beyondAbyss=q=>q?.abyssSplitHero===true&&Number.isInteger(q.abyssZomaBest)&&q.abyssZomaBest>0;
 function restore(q){
- const stage=byte(q?.f60c5);
+ const postAbyss=beyondAbyss(q),stage=byte(q?.f60c5);
  return {f6096:byte(q?.f6096)|(q?.lateSun?64:0),f609f:byte(q?.f609f),f60a7:byte(q?.f60a7)|(q?.lateFlute?32:0),f60b6:byte(q?.f60b6),f60ba:byte(q?.f60ba),f60bf:byte(q?.f60bf),
-  f60c4:byte(q?.f60c4),f60c5:[0,1,2,4,128,192].includes(stage)?stage:0,
-  lateSun:q?.lateSun===true||!!(byte(q?.f6096)&64),lateFlute:q?.lateFlute===true||!!(byte(q?.f60a7)&32),lateEscaped:q?.lateEscaped===true,
-  lateThrone:q?.lateThrone===true,lateComplete:q?.lateComplete===true};
+  f60c4:byte(q?.f60c4),f60c5:postAbyss?128:[0,1,2,4,128,192].includes(stage)?stage:0,
+  lateSun:q?.lateSun===true||!!(byte(q?.f6096)&64),lateFlute:q?.lateFlute===true||!!(byte(q?.f60a7)&32),lateEscaped:postAbyss||q?.lateEscaped===true,
+  lateThrone:postAbyss||q?.lateThrone===true,lateComplete:postAbyss||q?.lateComplete===true};
 }
 const isLower=e=>e?.world==='lower'||e?.room==='lower'||e?.room==='underworld';
 const onWorld=e=>['surface','world','lower','underworld'].includes(e?.room);
@@ -46,6 +47,10 @@ const isBattleAt=(b,e)=>roomNumber(e)===204&&(b.row===undefined?e.x>=10&&e.x<=13
 function action(q,e){
  if(!e)return null;
  const flags={...q,...restore(q)}, owner=e.owner??'hero';
+ // The alternate story is already beyond the original coronation. A
+ // repeated ordinary Zoma win on the route to the abyss must not launch
+ // the old credits or replace the newly earned postgame progress.
+ const postAbyss=beyondAbyss(flags);
  const bags=new Map(Object.entries(e.partyBags||{}).filter(([,a])=>Array.isArray(a)).map(([id,a])=>[id,a.slice()]));
  if(Array.isArray(e.reserveTradeNames)&&e.reserveTradeNames.length)bags.set('reserve',e.reserveTradeNames.slice());
  const initial=Array.isArray(e.items)?e.items:[];
@@ -133,23 +138,23 @@ function action(q,e){
   flags.f60c5=b.next;
   return b.id==='zoma'?out(423,{cut:'zoma-collapse'}):out(null);
  }
- if(e.kind==='step'&&flags.f60c5===192&&here(204,12,12,'down')){
+ if(!postAbyss&&e.kind==='step'&&flags.f60c5===192&&here(204,12,12,'down')){
   return out(null,{after:'zomaFall'});
  }
- if(e.kind==='zomaFall'&&flags.f60c5===192&&here(204,12,12,'down')){
+ if(!postAbyss&&e.kind==='zomaFall'&&flags.f60c5===192&&here(204,12,12,'down')){
   flags.f60c5=128;return out(null,{jump:{room:'r197',pos:[7,6],dir:'down',frames:93}});
  }
- if(e.kind==='escapeCave'&&roomNumber(e)===56&&flags.f60c5===128&&!flags.lateEscaped){
+ if(!postAbyss&&e.kind==='escapeCave'&&roomNumber(e)===56&&flags.f60c5===128&&!flags.lateEscaped){
   flags.lateEscaped=true;return out(424,{cut:'lower-dawn'});
  }
- if(e.kind==='enter'&&roomNumber(e)===107&&[128,192].includes(flags.f60c5)&&!flags.lateThrone){
+ if(!postAbyss&&e.kind==='enter'&&roomNumber(e)===107&&[128,192].includes(flags.f60c5)&&!flags.lateThrone){
   flags.f60c5=128;flags.lateThrone=true;
   return out(null,{landing:[10,21,'up'],cut:'roto-ceremony-gather'});
  }
- if(e.kind==='step'&&flags.lateThrone&&!flags.lateComplete&&here(107,10,5,'up')){
+ if(!postAbyss&&e.kind==='step'&&flags.lateThrone&&!flags.lateComplete&&here(107,10,5,'up')){
   return out([414,415,416],{after:'rotoCredits'});
  }
- if(e.kind==='rotoCredits'&&flags.lateThrone&&!flags.lateComplete&&here(107,10,5,'up')){
+ if(!postAbyss&&e.kind==='rotoCredits'&&flags.lateThrone&&!flags.lateComplete&&here(107,10,5,'up')){
   flags.lateComplete=true;return out(null,{cut:'roto-credits',finish:true});
  }
  return null;
@@ -179,7 +184,7 @@ function transition(s){
  }
  const id=roomNumber(s),a=links.find(z=>z[0]===id&&z[1]===s.x&&z[2]===s.y);
  if(!a)return null;
- const ceremony=a[3]===107&&[128,192].includes(s.quest?.f60c5);
+ const ceremony=a[3]===107&&!beyondAbyss(s.quest)&&[128,192].includes(s.quest?.f60c5);
  return {room:'r'+a[3],pos:ceremony?[10,21]:a.slice(4,6),dir:s.dir,stair:true,world:'lower'};
 }
 function battleItem(e){

@@ -85,7 +85,7 @@ function create(base){
     if(ward?.reflected)emit('spell-special',{...meta,target:targets[0].id,kind:'reflected',reflectedTo:target.id});
     if(ward?.blocked){emit('spell-special',{...meta,target:target.id,kind:'iron-hit'});return {ok:true,spent,affected:[]};}
     const raw=16+((8*byte(rng))>>8);
-    const damage=ctx.guardedTargets?.has(target.id)?Math.floor(raw/2):raw;
+    const damage=base.observedSpellDamage?.(target,raw,round??1,'ice',ctx.guardedTargets)??(ctx.guardedTargets?.has(target.id)?Math.floor(raw/2):raw);
     target.hp=Math.max(0,target.hp-damage);
     emit('spell-damage',{...meta,target:target.id,amount:damage,damage,remainingHp:target.hp,lines:[target.name+'は　'+digits(damage)+'のダメージをうけた！！']});
     if(!target.hp){target.condition='dead';emit('knockout',{actor:target.id,spell:'hyado'});}

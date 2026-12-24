@@ -30,7 +30,8 @@
    });
    const block=(x,y,visible)=>residents.some(n=>n.solid!==false&&visible(n)&&occupies(n,x,y));
    function face(id,from){const n=residents.find(a=>a.id===id);if(n&&!n.sleeping&&!n.walk&&opposite[from]&&n.turnOnTalk!==false)n.dir=opposite[from];}
-   return {tick,view,block,face};
+   function remove(id){const i=residents.findIndex(a=>a.id===id);if(i<0)return false;residents.splice(i,1);return true;}
+   return {tick,view,block,face,remove};
  }
  globalThis.DQ3Residents={create};
 })();
