@@ -5663,6 +5663,8 @@
       say('tedon-coffin',null,[[fieldParty()[0].name+'は　ひつぎを　しらべた。'],['ふたは　かたく　とざされ','あけることは　できなかった。']]);return true;
     }
     function hiddenSearch(){
+      const localObject=!comparisonOnly&&!s.checkpoint&&rift?.localInspect?.(s);
+      if(localObject){say('ancient-local-artifact',null,localObject.pages);return true;}
       // FC Jipang basement: search beside the northeast pot, hidden woman
       // appears before the second battle; after victory she is already out.
       if(s.room==='r138'&&s.x===5&&s.y===3&&!s.quest.orochiRevealed&&!s.quest.yayoiFound){
