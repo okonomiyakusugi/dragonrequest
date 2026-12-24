@@ -42,7 +42,10 @@ function action(q,e){
  if(e.kind==='use'&&(['とうぞくのカギ','まほうのかぎ','さいごのかぎ'].includes(e.item)||quickRank>=0)&&(items.includes(e.item)||e.spellDoor)&&e.room==='r54'&&!flags.blueDoor&&[14,15].includes(e.x)&&(e.y===21&&e.dir==='down'||e.y===24&&e.dir==='up'))return out(339,{substitute:e.item,after:'blueDoor'});
  if(e.kind==='blueDoor'&&e.room==='r54'){flags.blueDoor=true;return out(null,{terrain:true});}
  if(e.kind==='search'&&at('r189',29,14)&&!(flags.f609b&64)){
-  if(items.length>=8)return out(null,{full:true});
+  if(items.length>=8){
+   if(e.reserveAward!==BLUE)return out(null,{full:true,overflowItem:BLUE,allowImportantOverflow:true});
+   flags.f609b|=64;flags.f60ce|=16;return out([327,100],{got:BLUE,reserveAwarded:BLUE});
+  }
   return out([327,100,101],{substitute:BLUE,after:'awardBlueOrb'});
  }
  if(e.kind==='awardBlueOrb'&&at('r189',29,14)&&!(flags.f609b&64)&&items.length<8){
@@ -55,7 +58,10 @@ function action(q,e){
   flags.pirateLadder=true;return out(null,{terrain:true});
  }
  if(e.kind==='search'&&at('r139',1,5)&&!(flags.f6097&16)){
-  if(items.length>=8)return out(null,{full:true});
+  if(items.length>=8){
+   if(e.reserveAward!==RED)return out(null,{full:true,overflowItem:RED,allowImportantOverflow:true});
+   flags.f6097|=16;flags.f60ce|=2;return out([327,100],{got:RED,reserveAwarded:RED});
+  }
   return out([327,100,101],{substitute:RED,after:'awardRedOrb'});
  }
  if(e.kind==='awardRedOrb'&&at('r139',1,5)&&!(flags.f6097&16)&&items.length<8){

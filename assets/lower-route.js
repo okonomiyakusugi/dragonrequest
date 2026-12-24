@@ -183,7 +183,11 @@ function action(q,e){
  const cap=Number.isInteger(e.capacity)?e.capacity:8;
  if(e.kind==='talk'&&queenAt()&&!(f.f60ca&queen.flag))return result(1606,{after:'awardLightOrb'});
  if(e.kind==='awardLightOrb'&&queenAt()&&!(f.f60ca&queen.flag)){
-  if(!f.lightAwarded&&items.length>=cap)return result(1703);
+  if(!f.lightAwarded&&items.length>=cap){
+   if(e.reserveAward!==LIGHT)return result(1703,{overflowItem:LIGHT,allowImportantOverflow:true});
+   f.lightAwarded=true;
+   return result([1607,1608],{after:'queenEgg',reserveAwarded:LIGHT});
+  }
   if(!f.lightAwarded){items.push(LIGHT);f.lightAwarded=true;}
   return result([1607,1608],{after:'queenEgg'});
  }

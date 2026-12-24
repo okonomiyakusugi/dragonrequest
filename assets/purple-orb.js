@@ -9,6 +9,7 @@ const byte=x=>(x||0)&255;
 function restore(q){
  return {f60b7:byte(q?.f60b7),f60b9:byte(q?.f60b9),f60ca:byte(q?.f60ca),f60cd:byte(q?.f60cd),f60ce:byte(q?.f60ce),
   orochiCaveWon:q?.orochiCaveWon===true,
+  yayoiFound:q?.yayoiFound===true,
   orochiSwordClaimed:q?.orochiSwordClaimed===true,
   orochiInjured:q?.orochiInjured===true||!!(byte(q?.f60ca)&128),
   orochiRevealed:q?.orochiRevealed===true||!!(byte(q?.f60b9)&128),
@@ -48,7 +49,10 @@ function action(q,e){
    flags.orochiBattlePrior=!!(flags.f60b7&32);
    flags.f60b7|=32;flags.orochiBattle=id;return ret(null,{battleId:id});
  }
- if(e.kind==='step'&&at('r187',33,12)&&!flags.orochiCaveWon&&!flags.orochiBattle)return fight(B1);
+ // Enter combat only when the player selects Talk while facing Orochi.
+ // Merely walking beside him leaves the party free to prepare.
+ if(e.kind==='talk'&&e.room==='r187'&&!flags.orochiCaveWon&&!flags.orochiBattle&&
+   (target(e,33,12,'right')||target(e,35,12,'left')||target(e,34,11,'down')||target(e,34,13,'up')))return fight(B1);
  if(e.kind==='battleFinish'&&flags.orochiBattle&&e.battleId===flags.orochiBattle){
    flags.orochiBattle=null;
    if(e.outcome!=='victory'){
@@ -64,7 +68,7 @@ function action(q,e){
  }
  if(e.kind==='step'&&at('r187',35,12)&&flags.orochiCaveWon){
    flags.f60ca|=128;flags.orochiInjured=true;
-   return ret(null,{jump:{room:'r23',pos:[21,8],dir:'down'},arrival:'orochiWound'});
+   return ret(null,{jump:{room:'r23',pos:[21,8],dir:'down',cut:'travelDoor'},arrival:'orochiWound'});
  }
  if((e.kind==='orochiWound'||e.kind==='arrival'||e.kind==='step')&&at('r23',21,8)&&flags.orochiInjured&&!flags.orochiWoundShown&&!flags.orochiRevealed){
    flags.orochiWoundShown=true;return ret(408,{blue:true});

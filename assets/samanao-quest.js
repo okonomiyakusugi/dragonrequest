@@ -81,7 +81,10 @@ function action(q,e){
  }
  const capacity=Math.min(8,Math.max(0,e.capacity??8));
  const chest=(name,id,after)=>{
-  if(items.length>=capacity)return out(null,{full:true});
+  if(items.length>=capacity){
+   if(e.reserveAward!==name)return out(null,{full:true,overflowItem:name,allowImportantOverflow:true});
+   return out(e.kind==='search'?[327,100]:null,{got:name,itemId:id,terrain:true,reserveAwarded:name});
+  }
   if(e.kind==='search')return out([327,100,101],{substitute:name,after});
   items.push(name);return out(null,{got:name,itemId:id,terrain:true});
  };

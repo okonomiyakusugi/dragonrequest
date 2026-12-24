@@ -594,8 +594,8 @@ function drawField(c,atlas,camx,camy){
 }
 function drawLight(c,x,y){
  c.fillStyle='#000';c.fillRect(x+3,y+3,10,10);
- c.fillStyle='#0072a4';c.fillRect(x+5,y+1,6,14);c.fillRect(x+1,y+5,14,6);
- c.fillStyle='#b0ffff';c.fillRect(x+6,y+3,4,10);c.fillRect(x+3,y+6,10,4);
+ c.fillStyle='#00ab00';c.fillRect(x+5,y+1,6,14);c.fillRect(x+1,y+5,14,6);
+ c.fillStyle='#75e300';c.fillRect(x+6,y+3,4,10);c.fillRect(x+3,y+6,10,4);
  c.fillStyle='#fff';c.fillRect(x+7,y+5,2,6);c.fillRect(x+5,y+7,6,2);
 }
 const same=(s,[x,y])=>s.x===x&&s.y===y;
@@ -706,6 +706,6 @@ function empoweredLower(encounter,quest,room){
 }
 const saveOrigin=r=>r===peaceCastle||r===castleHall||site(r)?'ancient@'+r:'ancient';
 const savedLocation=origin=>origin==='ancient@'+peaceCastle?{room:peaceCastle,pos:[13,5]}:origin==='ancient@'+castleHall?{room:castleHall,pos:[castleKing[0],castleKing[1]+1]}:origin==='ancient'?{room:village,pos:[elder[0],elder[1]+1]}:(typeof origin==='string'&&origin.startsWith('ancient@')&&site(origin.slice(8))?{room:origin.slice(8),pos:[site(origin.slice(8)).actor[0],site(origin.slice(8)).actor[1]+1]}:null);
-const track=r=>r===peaceCastle?'castle':r===peaceMarket?'town':r===globalThis.DQ3RiftRealms?.continent?'field':r===globalThis.DQ3RiftRealms?.city?'town':[globalThis.DQ3RiftRealms?.capital,globalThis.DQ3RiftRealms?.castleFloor].includes(r)?'castle':globalThis.DQ3RiftRealms?.isRoom(r)?'cave':globalThis.DQ3ThirdTrials?.isRoom(r)?'cave':r===field?'field':r===village?'town':r===shrine?'shrine':r===castle||r===castleHall||r===spiritRoom||castleWingRooms.includes(r)?'castle':site(r)?.track;
+const track=r=>r===peaceCastle?'castle':r===peaceMarket?'town':r===globalThis.DQ3RiftRealms?.continent?'field':r===globalThis.DQ3RiftRealms?.city?'town':[globalThis.DQ3RiftRealms?.capital,globalThis.DQ3RiftRealms?.castleFloor,globalThis.DQ3RiftRealms?.atlantisSky].includes(r)?'castle':globalThis.DQ3RiftRealms?.isRoom(r)?'cave':globalThis.DQ3ThirdTrials?.isRoom(r)?'cave':r===field?'field':r===village?'town':r===shrine?'shrine':r===castle||r===castleHall||r===spiritRoom||castleWingRooms.includes(r)?'castle':site(r)?.track;
 globalThis.DQ3ThirdWorld=Object.freeze({peaceCastle,peaceMarket,peaceMarker,peaceEast,peaceLand,peaceSpawn,peaceSlotAt,forgeRecipes,shard,crystal,field,village,shrine,castle,castleHall,spiritRoom,castleWingRooms,castleDoors,castleArrival,commonsStair,chapelStair,spiritStair,spiritExit,royalMarkers,royalLand,castleStair,castleExit,hallExit,services,gate,gateLanding,rubissSpot,rubissLanding,isFissure,canEnter,released,spawn,returnAt,villageExit,villageMarker,shrineMarker,shrineExit,villageLand,shrineLand,elder,healer,guide,oracle,landmarks,links,site,track,savedLocation,saveOrigin,isRoom,atGate,ready,restore,transition,install,drawField,drawLight,fieldTile,roll,recipes,safe,empoweredLower});
 })();
