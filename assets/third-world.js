@@ -174,12 +174,12 @@ const peaceExit=[13,22],peaceDown=[13,9],peaceUp=[15,17],peaceKing=[13,4],peaceS
 const peaceSlotAt=(room,x,y)=>room===peaceMarket&&y===5&&x>=11&&x<=15?{machine:x-11}:null;
 const services=[
  {room:peaceCastle,id:'ancient-peace-king',at:peaceKing,sprite:'r20actor6',kind:'peaceRecord',lines:[['＊「このしろは　たたかいでなく','　　くらしを　まもるためのもの。'],['　　たびびとよ。いそぐことはない。','　　ここで　やすんでおゆき。']]},
- {room:peaceCastle,id:'ancient-peace-guard',at:[17,14],sprite:'r132actor6',lines:[['＊「ここは　やすらぎのしろ。','　　ちかには　いちが　たちます。'],['　　よるでも　あかりが　ともり','　　たびびとを　むかえますよ。」']]},
+ {room:peaceCastle,id:'ancient-peace-guard',at:[17,14],sprite:'r132actor6',lines:[['＊「ここは　プロトンのしろ。','　　ちかには　いちが　たちます。'],['　　よるでも　あかりが　ともり','　　たびびとを　むかえますよ。」']]},
  {room:peaceCastle,id:'ancient-peace-gardener',at:[6,17],sprite:'r20actor5',lines:[['＊「なつには　みずべに','　　ちいさな　はなが　さくんだ。']]},
  {room:peaceCastle,id:'ancient-peace-inn',at:[21,10],sprite:'r20actor6',kind:'peaceInn',price:80},
  {room:peaceCastle,id:'ancient-peace-child',at:[10,18],sprite:'r20actor5',lines:[['＊「ねえ　みて！ ぼくの　ふね。','　　はっぱで　つくったんだ。'],['　　いけの　むこうまで','　　いくと　いいなあ。」']]},
  {room:peaceCastle,id:'ancient-peace-farmer',at:[20,16],sprite:'r20actor4',lines:[['＊「きょうは　かぶが　よくとれた。','　　ひとりじゃ　たべきれないから'],['　　となりの　おなべにも','　　いれてもらったよ。」']]},
- {room:peaceCastle,id:'ancient-peace-elder',at:[9,6],sprite:'r20actor3',lines:[['＊「ムーの　まちでは','　　つるぎを　きそうそうじゃ。'],['　　ここで　きそうのは','　　せいぜい　かぶの　おおきさよ。」']]},
+ {room:peaceCastle,id:'ancient-peace-elder',at:[9,6],sprite:'r20actor3',lines:[['＊「このくにでは　ちからを','　　ひとの　くらしに　いかす。'],['　　みえぬものを　しらべる','　　けんきゅうも　しておるぞ。」']]},
  {room:peaceMarket,id:'ancient-peace-potter',at:[10,12],sprite:'r20actor4',lines:[['＊「かけた　ちゃわんは','　　すてずに　もっておいで。'],['　　なおしたあとが　のこるのも','　　わたしは　すきなんだよ。」']]},
  {room:peaceMarket,id:'ancient-peace-baker',at:[21,15],sprite:'r20actor3',lines:[['＊「ぱんを　やいたよ。','　　こんがり　やけた　はしっこが'],['　　わたしの　いちばんの','　　ごちそうさ。」']]},
  {room:peaceMarket,id:'ancient-peace-weapon',at:[5,6],sprite:'r20actor6',kind:'weapon',items:[['らいじんのけん',65000],['ふぶきのつるぎ',15000],['みずのはごろも',12500],['みかがみのたて',8800]]},
@@ -564,7 +564,7 @@ function install(data){
  peaceCourt[9][20]=2;peaceCourt[9][21]=3;peaceCourt[13][18]=27;peaceCourt[13][19]=27;peaceCourt[13][20]=19;peaceCourt[13][22]=27;peaceCourt[13][23]=27;
  peacePaint(peaceCourt,19,17,22,19,22);
  for(let y=0;y<peaceCourt.length-1;y++)for(let x=0;x<peaceCourt[y].length;x++)if(peaceCourt[y][x]===11&&[25,29,30].includes(peaceCourt[y+1][x]))peaceCourt[y][x]=27;
- data.rooms[peaceCastle]=peaceRoom(peaceCastle,'やすらぎのしろ',peaceCourt);
+ data.rooms[peaceCastle]=peaceRoom(peaceCastle,'プロトンのしろ',peaceCourt);
  const market=Array.from({length:19},()=>Array(31).fill(25));
  peacePaint(market,2,2,28,17,11);peacePaint(market,3,3,27,16,8);
  peacePaint(market,4,9,26,9,30);peacePaint(market,13,6,17,16,30);
@@ -580,7 +580,7 @@ function install(data){
  peacePaint(market,10,5,16,5,11);
  for(let n=11;n<=15;n++)market[5][n]=11;
  market[17][15]=10;market[15][4]=22;market[15][5]=22;market[15][24]=22;market[15][25]=22;
- data.rooms[peaceMarket]=peaceRoom(peaceMarket,'やすらぎの　ちかいち',market);
+ data.rooms[peaceMarket]=peaceRoom(peaceMarket,'プロトンの　ちかいち',market);
  for(const service of services)(data.actors[service.room]??=[]).push(actor(service.id,service.sprite,service.at));
  globalThis.DQ3ThirdTrials?.install(data);
 }

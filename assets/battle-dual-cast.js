@@ -357,5 +357,11 @@ function fuse(actor,recipe,groups,mp,{rng,emit,round=1,party=[]}){
  }
  return {ok:true,spent:mp};
 }
-g.DQ3DualCast=Object.freeze({eligible,allowed,validate,play,recipeFor,recipes});
+// Enemies use exactly the same fusion recipe, resistance and reflection.
+function enemyFusion(actor,ids,groups,context){
+ const recipe=recipeFor(...ids),cost=ids.reduce((n,id)=>n+(g.DQ3BattleSpells?.catalog?.[id]?.mp??9999),0);
+ if(!recipe||actor.mp<cost||actor.battleSeal||actor.spellSilenced)return null;
+ return fuse(actor,recipe,groups,cost,context);
+}
+g.DQ3DualCast=Object.freeze({eligible,allowed,validate,play,recipeFor,recipes,enemyFusion});
 })(globalThis);

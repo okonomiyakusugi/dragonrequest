@@ -272,7 +272,10 @@
   return null;
  }
  function allows(room,x,y,q,dir){
+  // The northern corridor is the priest's solo-trial exit, never a town shortcut.
+  if(room==='r15'&&x===-1&&y===3&&!(q?.f60ba&1))return false;
   if(globalThis.DQ3TimeVaults?.locked(room,x,y,q)||globalThis.DQ3RiftRealms?.lockedTimeDoor(room,x,y,q))return false;
+  if(globalThis.DQ3RiftRealms?.relayBoundary(room,x,y))return true;
   const worldTree=globalThis.DQ3WorldTree?.allows(room,x,y,q,dir);if(worldTree!==null&&worldTree!==undefined)return worldTree;
   if(pyramidDrop(room,x,y,dir,q))return true;
   const tower=globalThis.DQ3FirstKandata;
@@ -293,6 +296,7 @@
  }
  function transition(s){
    const {room,x,y,dir}=s;
+   if(room==='r15'&&x===-1&&y===3&&!(s.quest?.f60ba&1))return null;
    const vaultLink=globalThis.DQ3TimeVaults?.transition(s);if(vaultLink)return vaultLink;
    const bookLink=books?.transition(s);if(bookLink)return bookLink;
    if(medalWellEntrance(s))return {room:medalWellId,pos:medalWellLadder,dir:'down',stair:true};
@@ -425,7 +429,7 @@
  const mixedDisplayPlanes=new Set([
    'r29','r95','r52','r54','r161','r46','r163','r164','r47','r48',medalWellId,
    'r69','r78','r160','r162','r167','r178','r189','r191','r53','r57',
-   'r88','r89','r168','r169','r170','r187','r188','r190','r200','r202','r204'
+   'r88','r89','muRelayChamber','muRelayBasement','r168','r169','r170','r187','r188','r190','r200','r202','r204'
  ]);
  // Tower types 25–27 retain sky/drop metatiles on any plane. Other
  // mismatched metatiles become the tower facade: in these verified
@@ -462,7 +466,7 @@
      if(hiddenVoid&&!hidden.isSky(r))continue;
      const raw=hiddenVoid?0x16:tile(r,x,y,q);
      if((globalThis.DQ3TimeVaults?.isRoom(r)||r.startsWith("ice")||r===books?.id||r===globalThis.DQ3ThirdWorld?.castleHall||r===globalThis.DQ3ThirdWorld?.spiritRoom||globalThis.DQ3ThirdWorld?.castleWingRooms?.includes(r))&&raw===0x16)continue;
-     if((r===globalThis.DQ3ThirdTrials?.finalRoom||globalThis.DQ3RiftRealms?.isRoom(r))&&raw===0x17)continue;
+     if((r===globalThis.DQ3ThirdTrials?.finalRoom||(globalThis.DQ3RiftRealms?.isRoom(r)&&!globalThis.DQ3RiftRealms?.relayFloor(r))||globalThis.DQ3TimeVaults?.memoryRoom(r))&&raw===0x17)continue;
      const foreignPlane=plane!==null&&(raw&0xE0)!==plane;
      if(foreignPlane&&!towerPlane&&(!roofedPlane||plane!==0))continue;
      const i=foreignPlane&&(!towerPlane||(m.properties[raw&31]&15)!==7)?32:

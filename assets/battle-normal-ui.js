@@ -118,7 +118,8 @@ function create(cfg={}){
  const visibleGroups=(s=model.state())=>s.groups.filter(gr=>gr.remaining>0);
  const active=(s=model.state())=>s.party.filter(u=>u.hp>0&&(cfg.rules?.spells?.special?.manual(u,[...s.party,...s.groups.flatMap(gr=>gr.members)],s.turn)??true));
  const who=id=>subjects[id]||'？';
- const spellbook=(s,mp)=>spellCommand?.({party:s.party,actor:mp==null?active(s)[actor]:{...active(s)[actor],mp},state:s})?.filter(v=>v&&(typeof v.id==='string'||Number.isInteger(v.id))&&typeof (v.label??v.name)==='string')??[];
+ const commandOK=op=>g.DQ3_WAR_RESEARCH.commandAllowed(cfg.rules?.commandSeal??e.id,op,active(model.state())[actor]);
+ const spellbook=(s,mp)=>spellCommand?.({party:s.party,actor:mp==null?active(s)[actor]:{...active(s)[actor],mp},state:s})?.filter(v=>v&&(typeof v.id==='string'||Number.isInteger(v.id))&&typeof (v.label??v.name)==='string'&&commandOK({type:'spell',spell:v.id}))??[];
  const standardCommands=s=>spellCommand&&spellbook(s).length
   ?['attack','spell',actor===0?'escape':'defend','item']:actor===0?baseCommands:['attack','defend','item'];
  const coverTargets=(s=model.state())=>s.party.filter(u=>u.hp>0&&u.id!==active(s)[actor]?.id);
@@ -138,18 +139,18 @@ function create(cfg={}){
    const remaining=pool.filter(v=>!selected.includes(v.id));
    return remaining.filter(v=>complete([...crew,v],remaining.filter(w=>w!==v)));
  };
- const hdBook=(s=model.state())=>(hd||fighterEnabled)?g.DQ3_WAR_RESEARCH.hdSkills(active(s)[actor],{hd,fighter:fighterEnabled}).filter(v=>(!cfg.allowedSkills||cfg.allowedSkills.includes(v.id))&&(v.id!=='spectacle-show'||cfg.allowSpectacle!==false&&!cfg.createModel&&!s.groups.some(gr=>gr.members.some(m=>m.battleSpectacle||[101,111].some(id=>id===m.nativeId||id===m.monsterRecordId)||Math.max(m.nativeId??0,m.monsterRecordId??0)>=129)))&&(!isLinkSkill(v.id)||g.DQ3_WAR_RESEARCH.aliveToRepeat(active(s)[actor])&&g.DQ3_WAR_RESEARCH.linkAffordable(active(s)[actor],v.id)&&linkPartners(s,v.id).length>0)):[];
- const skillRows=(s=model.state())=>[...(skills&&canCover(s)?[{id:'cover',label:'かばう'}]:[]),...hdBook(s)];
+ const hdBook=(s=model.state())=>(hd||fighterEnabled)?g.DQ3_WAR_RESEARCH.hdSkills(active(s)[actor],{hd,fighter:fighterEnabled}).filter(v=>commandOK({type:'skill',skill:v.id})&&(!cfg.allowedSkills||cfg.allowedSkills.includes(v.id))&&(v.id!=='spectacle-show'||cfg.allowSpectacle!==false&&!cfg.createModel&&!s.groups.some(gr=>gr.members.some(m=>m.battleSpectacle||[101,111].some(id=>id===m.nativeId||id===m.monsterRecordId)||Math.max(m.nativeId??0,m.monsterRecordId??0)>=129)))&&(!isLinkSkill(v.id)||g.DQ3_WAR_RESEARCH.aliveToRepeat(active(s)[actor])&&g.DQ3_WAR_RESEARCH.linkAffordable(active(s)[actor],v.id)&&linkPartners(s,v.id).length>0)):[];
+ const skillRows=(s=model.state())=>[...(skills&&canCover(s)&&commandOK({type:'cover'})?[{id:'cover',label:'かばう'}]:[]),...hdBook(s)];
  let chosenSkill=null,skillRow=0,skillHeader=false,chosenPartners=[];
  const currentLinkPartners=(s=model.state())=>linkPartners(s,chosenSkill?.id,chosenPartners);
  const hdTargets=(s=model.state())=>chosenSkill?.target==='ally'?s.party.filter(v=>v.hp>0):chosenSkill?.target==='group'?visibleGroups(s):visibleGroups(s).flatMap(gr=>gr.members.filter(v=>v.hp>0)).map(v=>({...v,name:who(v.id)}));
  const dualAbility=s=>skillRows(s).length>0&&spellbook(s).length>0;
  const canRun=()=>(skills||hdBook().length>0)&&actor===0&&cfg.canEscape!==false;
  const commands=s=>{
-   if(!skills&&!hdBook(s).length)return standardCommands(s);
+   if(!skills&&!hdBook(s).length)return standardCommands(s).filter(type=>commandOK({type})&&!(type==='escape'&&e.id.startsWith('memory-guardian-')));
    const magic=spellbook(s).length>0,skill=skillRows(s).length>0, rows=['attack'];
    if(magic||skill)rows.push(magic&&(abilitySide==='spell'||!skill)?'spell':'skill');
-   return [...rows,'defend','item'];
+   return [...rows,'defend','item'].filter(type=>commandOK({type}));
  };
  const abilityLabel=(s,which)=>caption[which]+(dualAbility(s)&&['spell','skill'].includes(which)?' ▶':'');
  const skillView=()=>['skills','coverTarget','hdTarget','linkPartner','hdNoMp','hdNoGold'].includes(phase);
@@ -559,6 +560,8 @@ function create(cfg={}){
        }else if(selected==='item'){
          const s=model.state(),a=active(s)[actor];
          choiceItems=itemCommand?.({party:s.party,actor:a,state:s})?.filter(v=>v&&typeof v.label==='string'&&(typeof v.id==='string'||Number.isInteger(v.id)))??[];
+         if(cfg.rules?.commandSeal==='primordial')choiceItems=choiceItems.filter(x=>commandOK({type:'item',item:x.id,itemName:x.item}));
+         if(e.id==='memory-guardian-atlantis')choiceItems=choiceItems.map(x=>({...x,canEquip:false}));
          if(choiceItems.length){phase='items';itemRow=target=age=0;}
          else{phase=itemCommand?'no-usable-item':'not-yet';age=0;if(!itemCommand)cfg.onUnsupported?.('items');}
        }

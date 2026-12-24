@@ -1114,8 +1114,32 @@ function fighter(v,side,base,abilities,items){
  return o;
 }
 const pick=(arr,rng)=>arr.length?arr[Math.floor(rng()*arr.length)]:null;
+const memoryBuffEffects=new Set(['defenseUp','agilityUp','attackUp','breathWard','magicWard','celestialGuard','mirror','reflect','magicReflect','spellReflect','doubleSpell','magicBoost']);
+const memoryBuffSkills=new Set(['charge','magicBoost','mpFocus','beast','timeWall','zenithProtect','heroDance','holyPrayer','lambdaPrayer','greatGuard','tailwind','deflect','standIn']);
+const memoryHealSkills=new Set(['heal','sacrifice','timeRewind','gospelLink','gospelSword','holyPrayer','lambdaPrayer','cleanse','mpFocus']);
+const recoveryLinks=new Set(['goddess-breath','archangel','saint-proof','fairy-polka','holy-dragon']);
+const isRecovery=e=>/heal|revive|cure|sacrifice|drainmp|recover/i.test(e||'');
+const mundaneSkill=h=>!!h&&(/^(fighter-|warrior-)/.test(h.id)||['power','sure','critical','metal','multihit','fixedFour','reckless','charge','greatGuard','standIn','deflect','stones','lunar','sand','flinch','sleep','paraHit','assassin','blade','loveWhip','confuseHit','hypnos','howl','summon','army'].includes(h.mode??h.kind));
+function commandAllowed(id,op,actor){
+ const mode=id?.startsWith('memory-guardian-')?id.slice(16):id==='primordial'?'primordial':null;
+ if(!mode)return true;
+ if(mode==='dharma')return op.type==='attack';
+ const skill=op.type==='skill'?catalog[op.skill]:null,spells=op.type==='spell'?[op.spell,op.secondSpell?.spell].filter(Boolean).map(x=>g.DQ3BattleSpells?.catalog?.[x]):[];
+ if(mode==='primordial'){
+  if(op.type==='spell'||op.type==='dragon')return false;
+  if(op.type==='item'&&op.item!=null&&!op.itemEquip)return ['やくそう','どくけしそう','まんげつそう','まだらくもいと','どくがのこな'].includes(actor?.items?.[op.item]??op.itemName);
+  if(op.type==='skill')return mundaneSkill(skill);
+  return true;
+ }
+ if(mode==='atlantis')return op.type!=='attack'&&!(op.type==='item'&&op.itemEquip)&&(!skill||['dispel','blackFog'].includes(skill.mode)||skill.traits?.magic===true);
+ if(mode==='samanao')return op.type!=='linkWait'&&!(skill&&isLinkSkill(skill.id));
+ if(mode==='mu')return !spells.some(s=>memoryBuffEffects.has(s?.effect)||/ward|guard|mirror|boost|reflect/i.test(s?.effect||''))&&!(skill&&(memoryBuffSkills.has(skill.mode??skill.kind)||skill.traits?.support))&&!['cover'].includes(op.type);
+ if(mode==='relay')return !spells.some(s=>isRecovery(s?.effect))&&!(skill&&(memoryHealSkills.has(skill.mode??skill.kind)||recoveryLinks.has(skill.id)));
+ return true;
+}
 function createBattle(cfg={}){
  const rules={...APPROX,...cfg.rules}, rnd=rngProvider(cfg.rng);
+ const commandOK=op=>commandAllowed(rules.commandSeal??cfg.encounterId,op,party.find(a=>a.id===op.actor));
  if(!Array.isArray(cfg.party)||cfg.party.length<1||cfg.party.length>4||!Array.isArray(cfg.groups)||!cfg.groups.length)
    throw new TypeError('1–4 party members and enemy groups required');
  const spellRules=typeof rules.spells?.list==='function'&&typeof rules.spells?.validate==='function'&&typeof rules.spells?.cast==='function'?rules.spells:null;
@@ -1501,6 +1525,7 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>['ゆめみのけん','ゆめみ�
        if(target){lastTimeStop=turn;target.battleTimeStop=true;
          add('effect',{actor:actor.id,target:target.id,lines:[actor.name+'は　ときを　とめた！',target.name+'の　ときが　とまった！']});return;}
      }
+     if(choice?.type==='physical-only'){combat(actor,pickTarget(living(party),actor),guards);return;}
      if(choice?.type==='wait'){add('effect',{actor:actor.id,lines:[actor.name+'は　ようすを　みている。']});return;}
      if(choice?.type==='summon'){
        add('effect',{actor:actor.id,lines:[actor.name+'は　なかまを　よんだ！']});
@@ -1582,6 +1607,9 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>['ゆめみのけん','ゆめみ�
         v.hp=Math.max(0,v.hp-d);add('effectDamage',{actor:actor.id,target:v.id,damage:d,remainingHp:v.hp});
         if(!v.hp)linkKnockout(v,turn,add);
        }return;
+     }
+     if(choice?.type==='fusion'&&spellRules){
+       if(g.DQ3DualCast?.enemyFusion(actor,choice.spells,[{id:'party',members:party}],{rng:rnd,emit:add,round:turn,party:foes}))return;
      }
      if(choice?.type==='spell'&&spellRules){
        const spell=spellRules.list(actor,turn).find(v=>v.id===choice.id);
@@ -1668,6 +1696,7 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>['ゆめみのけん','ゆめみ�
    const by=new Map(commands.map(c=>[c?.actor,c])), enemySpells=new Set();
    for(const actor of actors){
      const c=by.get(actor.id);
+     if(c&&!commandOK(c))continue;
      if(c?.type==='linkWait')continue;
      if(c?.type==='skill'){
        const h=(hd||fighterEnabled)&&hdSkills(actor,{hd,fighter:fighterEnabled}).find(v=>v.id===c.skill);
@@ -1689,8 +1718,8 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>['ゆめみのけん','ゆめみ�
        throw new TypeError('Invalid command or empty target group for '+actor.id);
    }
    events=[];covers.clear();
-   const guards=new Set(actors.filter(c=>by.get(c.id).type==='defend').map(c=>c.id));
-   const escape=actors.find(c=>by.get(c.id).type==='escape');
+   const guards=new Set(actors.filter(c=>by.get(c.id).type==='defend'&&commandOK(by.get(c.id))).map(c=>c.id));
+   const escape=actors.find(c=>by.get(c.id).type==='escape'&&commandOK(by.get(c.id)));
    if(escape){
      attempts++;
      add('escape-attempt',{actor:escape.id,attempt:attempts});
@@ -1709,6 +1738,7 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>['ゆめみのけん','ゆめみ�
        if(c.side==='party'&&c.battleTimeStop){
          delete c.battleTimeStop;add('effect',{actor:c.id,lines:[c.name+'は　ときが　とまり','うごけない！']});continue;
        }
+       if(c.side==='party'&&!commandOK(by.get(c.id))){add('effect',{actor:c.id,lines:[c.name+'の　ちからは','ふうじられている！']});continue;}
        if(by.get(c.id)?.type==='linkWait')continue;
        if(c.side==='enemy'&&(flinch.delete(c.id)||c.battleSmile)){delete c.battleSmile;add('hd-flinch',{actor:c.id});continue;}
        if(special?.immune(c,turn)||sleepUsesTurn(c))continue;
@@ -1849,7 +1879,7 @@ const observations=Object.freeze({
  slimeCrowSample:Object.freeze({fieldX:170,fieldY:224,slimeHp:Object.freeze([8,6]),crowHp:Object.freeze([8]),goldTotal:6,experienceTotal:13,heroFinalHp:3}),
  notes:'Early replay confirms candidate species and one group sample. No original zone table, encounter rate, escape odds, multi-party reward division, AI or damage formula implied.',
 });
-const api=Object.freeze({extraLinkHints,finalLinks,knowsCover,advanceLinkSupport,linkCombatStats,linkKnockout,linkCounter,hdSkills,fighterSkills,masterySkills,skillDefinitions,executeSkill,finishSkills,stanceDamage,skillPriority,protectionSkills,validSkillMove,bossCover,coverTarget,breathTarget,deflectTarget,beastActionCount,initiativeActor,aliveToRepeat,canLinkPartner,isLinkSkill,linkAffordable,linkCrewSize,linkIds,distinctLinkRoles,rewardWithLinks,validateLinks,finishFireLink,createBattle,createEncounterSampler,provisionalRules:APPROX,observations});
+const api=Object.freeze({extraLinkHints,finalLinks,knowsCover,advanceLinkSupport,linkCombatStats,linkKnockout,linkCounter,hdSkills,fighterSkills,masterySkills,skillDefinitions,commandAllowed,executeSkill,finishSkills,stanceDamage,skillPriority,protectionSkills,validSkillMove,bossCover,coverTarget,breathTarget,deflectTarget,beastActionCount,initiativeActor,aliveToRepeat,canLinkPartner,isLinkSkill,linkAffordable,linkCrewSize,linkIds,distinctLinkRoles,rewardWithLinks,validateLinks,finishFireLink,createBattle,createEncounterSampler,provisionalRules:APPROX,observations});
 g.DQ3_WAR_RESEARCH=api;
 if(typeof module!=='undefined')module.exports=api;
 })(globalThis);
