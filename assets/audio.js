@@ -61,6 +61,8 @@
     return getVolumes();
   }
   function buffer(name) {
+    // Reuse the game's existing requiem; no additional music asset.
+    if(name==='tedon-day')return buffer('defeat');
     if(name==='defeat'){
       if(!decoded.defeat){
         const rate=ctx.sampleRate||48000,pcm=g.DQ3DefeatCue.render(rate),b=ctx.createBuffer(1,pcm.length,rate);
@@ -94,7 +96,7 @@
     if(name==='level-up'&&!queuedLevels||name==='defeat'&&defeatPlayed)return;
     const token=++epoch;
     stop(itemCues.has(name));
-    if ((name!=='defeat'&&!Object.hasOwn(source,name)&&!Object.hasOwn(separate,name)) || name==='confirm' || name==='stairs') return;
+    if ((name!=='defeat'&&name!=='tedon-day'&&!Object.hasOwn(source,name)&&!Object.hasOwn(separate,name)) || name==='confirm' || name==='stairs') return;
     const oneShot=['level-up','defeat'].includes(name)?{}:fieldCues.has(name)?cue:null;
     if(name==='level-up'){queuedLevels--;levelCue=oneShot;}
     if(name==='defeat'){defeatPlayed=true;defeatCue=oneShot;}
@@ -135,7 +137,7 @@
     if (output) output.gain.setTargetAtTime(muted?0:0.74,ctx.currentTime,0.015);
     return muted;
   }
-  const directTracks=new Set(['cave','tower','shrine','pyramid','village','ghost-ship','book-select']);
+  const directTracks=new Set(['cave','tower','shrine','pyramid','village','ghost-ship','book-select','tedon-day']);
   function scene(id) {
     const key=String(id||'');
     // Hosts can request a music track directly (e.g. postgame dungeon).

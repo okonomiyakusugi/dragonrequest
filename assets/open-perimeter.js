@@ -15,7 +15,7 @@ const sites=Object.freeze({
  r11:["surface",56,20,"down"],
  r12:["surface",86,110,"down"],
  r14:["surface",113,153,"down"],
- r15:["surface",108,214,"down"],
+ r15:["surface",110,214,"right"],
  r16:["lower",92,111,"down"],
  r17:["lower",121,81,"down"],
  r18:["lower",44,98,"down"],

@@ -113,6 +113,7 @@
    if(room==='r239'&&x===15&&y===18&&globalThis.DQ3ThirdWorld?.released(q))return 0x13;
    if(globalThis.DQ3IceCave?.atShrine({room,x,y,rotoTitle:true,quest:q}))return 0x07;
    if(x<0||y<0||x>=m.w||y>=m.h)return m.outside;
+   const worldMapTile=globalThis.DQ3WorldMap?.tile(room,x,y,q);if(worldMapTile!=null)return worldMapTile;
    const zenithTile=globalThis.DQ3WorldTree?.zenithTile(room,x,y,q);if(zenithTile!=null)return zenithTile;
    if(hidden?.isRoom(room)&&hidden.opened({room,x,y,quest:q})&&hidden.chest({room,x,y})&&
       [0x0f,0x12,0x1c].includes(getGrid(m)[y*m.w+x]&31))return 0x1f;
@@ -228,7 +229,7 @@
  function out(room,x,y,dir){
   if(room==='r228'&&x===0&&y===13&&dir==='left')return {...field(202,101),dir:'left'};
   if(room==='r62'&&y===44&&x===13)return field(203,101);
-  if(room==='r28'&&x===15&&y===12&&dir==='up')return field(27,104);
+  if(room==='r28'&&x===15&&y===12)return field(27,104);
   if(room==='r30'&&(x===3||x===4)&&y===-1&&dir==='up')return field(56,147);
   if(room==='r31'&&x===11&&y===17)return field(28,159);
   if(room==='r34'&&x===7&&y===8&&dir==='up')return field(122,49);
@@ -259,7 +260,7 @@
   if(room==='r152'&&x===8&&y===18)return field(190,209);
   if(room==='r59'&&y===48)return field(34,117);
   if(room==='r15'&&x===-1&&y===3)return {room:'surface',pos:[107,214],dir:'left'};
-  if(room==='r15'&&y===52&&x>=17&&x<=27)return field(108,214);
+  if(room==='r15'&&y===52&&x>=17&&x<=27)return {...field(110,214),dir:'right'};
   if(room==='r2'&&y===43&&x>=12&&x<=15)return field(18,43);
   if(room==='r24'&&y===42&&(x===25||x===26))return field(223,203);
   if(room==='r14'&&x===-1&&y===12)return field(113,153);
@@ -272,6 +273,8 @@
   return null;
  }
  function allows(room,x,y,q,dir){
+  // Tedon burial chamber: these native tile 0b objects are coffins, not floor.
+  if(room==='r133'&&x===4&&[4,7].includes(y))return false;
   // The northern corridor is the priest's solo-trial exit, never a town shortcut.
   if(room==='r15'&&x===-1&&y===3&&!(q?.f60ba&1))return false;
   if(globalThis.DQ3TimeVaults?.locked(room,x,y,q)||globalThis.DQ3RiftRealms?.lockedTimeDoor(room,x,y,q))return false;
