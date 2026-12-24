@@ -72,7 +72,6 @@ const localStairs={
 };
 const reciprocalShrines={'r41:9,17':[99,122],'r42:15,8':[125,118],'r56:5,2':[47,21],'r57:3,21':[48,66],'r58:15,2':[123,53]};
 const towerRooms=new Set(['r64','r240','r241','r242','r239']);
-const towerFalls={r240:{up:[64,19,3],right:[64,35,20],down:[64,19,45],left:[64,1,20]},r241:{up:[64,15,2]},r242:{down:[241,21,17]}};
 const dirs=['up','right','down','left'];
 function towerRaw(r,x,y,getTile){
  const supplied=getTile?.(r,x,y);if(Number.isInteger(supplied))return supplied;
@@ -129,9 +128,6 @@ function transition(s,getTile){
  if(r==='r64'){
   const m=globalThis.DQ3_CHAPTER_DATA?.rooms?.r64;
   if(x<0||y<0||x>=(m?.w??36)||y>=(m?.h??46))return field(L,100,10,'down');
- }
- if(towerFalls[r]?.[dir]){const t=towerRaw(r,x,y,getTile);
-  if(t!=null&&[8,9].includes(t&31))return land(L,...towerFalls[r][dir],dir,{cut:'rubiss-fall',stair:true,frames:96});
  }
  if(k==='r8:25,5'&&!q.zomaStair)return null;
  const t=localStairs[k];return t?land(L,...t,{stair:k!=='r7:46,5'}):null;

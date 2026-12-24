@@ -8,10 +8,15 @@
   }
   return result;
  }
- function roll(id,draw){
+ function describe(id){
   if(!Number.isInteger(id)||!Object.hasOwn(records,id))return null;
   const row=records[id],rate=row&7,itemId=row>>3,item=names[itemId];
   if(!item||itemId===29)return null; // Kusanagi belongs to its dedicated story path.
+  return {monsterId:id,itemId,item,rate,oneIn:rate===0?1:rate===7?2048:4<<rate};
+ }
+ function roll(id,draw){
+  const data=describe(id);if(!data)return null;
+  const {rate,itemId,item}=data;
   const byte=()=>{const n=draw();if(!Number.isInteger(n)||n<0||n>255)throw new RangeError('Invalid drop RNG byte');return n;};
   if(rate&&(rate===7?(byte()!==0||byte()>=32):byte()>=(64>>rate)))return null;
   return {monsterId:id,itemId,item};
@@ -27,5 +32,5 @@
   }
   return null;
  }
- g.DQ3NativeDrops=Object.freeze({roll,select,records});
+ g.DQ3NativeDrops=Object.freeze({roll,select,describe,records,fromName});
 })(globalThis);

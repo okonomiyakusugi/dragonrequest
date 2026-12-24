@@ -39,7 +39,7 @@
     return {w,h,get,draw};
   };
   const surface=globalThis.DQ3_SURFACE_GRID?open(globalThis.DQ3_SURFACE_GRID,{wrap:true,ice:true}):null;
-  const lower=globalThis.DQ3_LOWER_GRID?open(globalThis.DQ3_LOWER_GRID):null;
+  const lower=globalThis.DQ3_LOWER_GRID?open(globalThis.DQ3_LOWER_GRID,{wrap:true}):null;
   // FC multi-tile landmarks: exact neighboring graphics identify the
   // implicit halves of a castle, town or tower without touching blank terrain.
   function iconFootprint(map,x,y){
@@ -52,11 +52,18 @@
     else return null;
     if(!pattern.every(([i,j,t])=>valid(left+i,top+j)&&map.get(left+i,top+j)===t))return null;
     const cells=pattern.map(([i,j])=>[left+i,top+j]);
-    // The castle roof is decorative: only its two lower graphic tiles are doors.
-    const entrances=pattern.length===4?cells.slice(2):cells;
+    // The castle roof and tower top are decorative; only the bottom row is a door.
+    const entrances=pattern.length===4||n===18||n===14?cells.filter(([,row])=>row===anchor[1]):cells;
     return {anchor,cells,entrances};
   }
-  globalThis.DQ3World={open,surface,lower,iconFootprint};
+  // Canonical tile coordinates and shortest deltas across the field seam.
+  // Local maps, sky islands and the bounded primordial land are not loops.
+  const period=room=>room==='surface'?surface:room==='lower'?lower:
+    room===globalThis.DQ3RiftRealms?.continent?globalThis.DQ3AncientMuWorldData:null;
+  const position=(room,x,y)=>{const m=period(room);return m?[mask(x,m.w),mask(y,m.h)]:[x,y];};
+  const delta=(room,dx,dy)=>{const m=period(room);return m?
+    [mask(dx+m.w/2,m.w)-m.w/2,mask(dy+m.h/2,m.h)-m.h/2]:[dx,dy];};
+  globalThis.DQ3World={open,surface,lower,iconFootprint,period,position,delta};
   const names={surface:'ふしぎなちず',lower:'ようせいのちず'},block=8;
   const surveyRestore=q=>Object.fromEntries(Object.keys(names).map(k=>{
     const m=globalThis.DQ3World[k],n=m?Math.ceil(m.w/block)*Math.ceil(m.h/block):0;

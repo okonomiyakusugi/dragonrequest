@@ -13,7 +13,7 @@ const medalTraits=Object.freeze({
  'はやてのリング':['すばしっこい',90,120,90,100,80],
  'パワーベルト':['タフネス',120,90,140,80,70],
  'しっぷうのバンダナ':['でんこうせっか',100,140,100,100,100],
- 'ガーターベルト':['セクシーギャル',110,120,110,110,120]
+ 'ガーターベルト':['セクシーギャル',109,120,105,115,120]
 });
 const medalTrait=(items=[])=>items.map(i=>Object.hasOwn(medalTraits,i)?medalTraits[i]:null).find(Boolean);
 function medalGrowth(deltas,items,byte){
@@ -90,8 +90,11 @@ function create(cfg={}){
   if(books&&typeof cfg.getGrowthRates==='function'){
    const rates=cfg.getGrowthRates(a.id);
    const transfer=books.transferBoost(a);
-   const bonuses=books.totalBonuses(rates,transfer);
-   const ranks=books.displayRanks(a.job,rates,transfer);
+   const baseBonuses=books.totalBonuses(rates,transfer),trait=medalTrait(a.equipment);
+   const gear=trait?[...trait.slice(1),trait[3],trait[4]]:[100,100,100,100,100,100,100];
+   const bonuses=baseBonuses.map((v,i)=>(100+v)*gear[i]/100-100);
+   // The visible stars should include the exact accessory growth trait.
+   const ranks=books.displayRanks(a.job,rates,transfer,gear);
    detailPages.push({type:'growth',title:'せいちょう',rows:books.labels.map((label,i)=>({label,stars:ranks[i],bonus:Math.round(bonuses[i])})),remark:books.temperament(ranks),transfer,i:0,total:1});
   }
   const resistance=g.DQ3MedalCombat?.resistancePages(a)??[];
