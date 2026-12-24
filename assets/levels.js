@@ -156,7 +156,14 @@ g.DQ3Rev0AGrowth=Object.freeze({roll,curve,trainingMeans,jobs:Object.freeze(jobs
   const next=current.map((v,i)=>total(i,v));
   if(enforceVitals){
    next[5]=total(5,Math.max(current[5],2*next[2]));
-   if(growsMP(job))next[6]=total(6,Math.max(current[6],2*next[3]));
+   if(growsMP(job)){
+    // A spellcasting career should never stagnate for consecutive levels
+    // because the FC random roll (or a post-transfer high wisdom) yields 0.
+    // Keep the native/retrained rolls and the existing wisdom floor; only
+    // replace the zero result, and never exceed the current era's cap.
+    next[6]=Math.max(total(6,Math.max(current[6],2*next[3])),
+      Math.min(statLimit(6,expanded),current[6]+Math.max(1,Math.floor((next[3]-current[3])/2))));
+   }
   }
   return next.map((v,i)=>v-current[i]);
  }

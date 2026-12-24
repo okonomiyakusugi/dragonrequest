@@ -69,11 +69,12 @@ function action(q,e){
  const here=(r,x,y,d)=>roomNumber(e)===r&&e.x===x&&e.y===y&&(!d||e.dir===d);
  const pickup=(key,bit,withChest)=>{
   if(flags[bit])return null;
-  if(items.length>=8)return out(null,{full:true});
-  give(key);flags[bit]=true;
+  if(items.length>=8&&e.reserveAward!==key)return out(null,{full:true,overflowItem:key,allowImportantOverflow:true});
+  const toReserve=items.length>=8;
+  if(!toReserve)give(key);flags[bit]=true;
   if(bit==='lateSun')flags.f6096|=64;
   if(bit==='lateFlute')flags.f60a7|=32;
-  return out(withChest?[327,100,101]:[327,101],{substitute:key,got:key});
+  return toReserve?out(withChest?[327,100]:[327],{reserveAwarded:key,got:key}):out(withChest?[327,100,101]:[327,101],{substitute:key,got:key});
  };
  if(e.kind==='search'){
   if(here(106,1,2))return pickup(item.sun,'lateSun',true);
@@ -90,9 +91,11 @@ function action(q,e){
  }
  if(e.kind==='talk'&&here(41,9,9,'up')){
   if(flags.f60bf&4)return out(1747);
-  if(items.length>=8)return out(null,{full:true});
-  flags.f60bf|=4;give(item.staff);
-  return out(1627,{got:item.staff});
+  const dest=items.length<8?owner:[...bags].find(([id,b])=>id!=='reserve'&&b.length<8)?.[0];
+  if(dest===undefined&&e.reserveAward!==item.staff)return out(null,{full:true,overflowItem:item.staff,allowImportantOverflow:true});
+  flags.f60bf|=4;
+  if(dest===undefined)return out(1627,{reserveAwarded:item.staff,got:item.staff});
+  bags.get(dest).push(item.staff);changes.add(dest);return out(1627,{got:item.staff});
  }
  if(e.kind==='talk'&&(here(42,10,8,'left')||here(42,8,9,'up')||here(42,8,7,'down')||e.room==='r42'&&e.actorId==='r42actor0')){
   if(flags.f60bf&8)return out([1623,1744]);
@@ -108,9 +111,11 @@ function action(q,e){
  if(e.kind==='use'&&name(e.item)===item.flute&&roomNumber(e)===239&&carry(item.flute)){
   const match=here(239,15,19,'up')||here(239,16,18,'left')||here(239,15,17,'down')||here(239,15,18,'up');
   if(!match||flags.f60ba&32)return out(64);
-  if(items.length>=8)return out(null,{full:true});
-  flags.f60ba|=32;give(item.charm);
-  return out([432,433],{got:item.charm,cut:'rubiss-release'});
+  const dest=items.length<8?owner:[...bags].find(([id,b])=>id!=='reserve'&&b.length<8)?.[0];
+  if(dest===undefined&&e.reserveAward!==item.charm)return out(null,{full:true,overflowItem:item.charm,allowImportantOverflow:true});
+  flags.f60ba|=32;
+  if(dest===undefined)return out([432,433],{reserveAwarded:item.charm,got:item.charm,cut:'rubiss-release'});
+  bags.get(dest).push(item.charm);changes.add(dest);return out([432,433],{got:item.charm,cut:'rubiss-release'});
  }
  if(e.kind==='use'&&name(e.item)===item.drop&&carry(item.drop)){
   if(!onWorld(e)||!isLower(e)||e.x!==84||e.y!==58||e.aboard||e.airborne||flags.f60b6&128)return out(64);

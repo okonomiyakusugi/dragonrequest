@@ -445,6 +445,7 @@
    return ((tile(r,x,y,q)^tile(r,source.x,source.y,q))&0xE0)===0;
  }
  function draw(ctx,atlas,r,camx,camy,q,source){
+   if(r===globalThis.DQ3RiftRealms?.atlantisSky){globalThis.DQ3RiftRealms.drawAtlantisSky(ctx,atlas,camx,camy,q,r,tile);return;}
    if(r===globalThis.DQ3RiftRealms?.continent){globalThis.DQ3RiftRealms.drawLand(ctx,atlas,camx,camy,q,r,tile);return;}
    if(r===globalThis.DQ3ThirdWorld?.field){globalThis.DQ3ThirdWorld.drawField(ctx,atlas,camx,camy);return;}
    const m=data.rooms[r];const left=Math.floor(camx/16), top=Math.floor(camy/16);
@@ -471,7 +472,7 @@
      if(globalThis.DQ3ZomaAbyss?.unlocked(q)&&source?.rotoTitle&&!source?.checkpoint&&globalThis.DQ3ZomaAbyss.atGate({room:r,x,y}))globalThis.DQ3ZomaAbyss.drawHole(ctx,x*16-camx,y*16-camy);
      const rift=globalThis.DQ3RiftRealms;
      rift?.drawTimeDoor(ctx,r,x,y,q,x*16-camx,y*16-camy);
-     globalThis.DQ3TimeVaults?.drawDoor(ctx,r,x,y,q,x*16-camx,y*16-camy);
+     globalThis.DQ3TimeVaults?.drawDoor(ctx,r,x,y,q,x*16-camx,y*16-camy,!!q?.overworldNight&&!r.startsWith("muSite")&&!r.includes("radatome"));
      if(r===rift?.shrine&&q?.riftWall&&rift.defs.some(d=>d.at[0]===x&&d.at[1]===y&&rift.muVisible(q,d)))globalThis.DQ3ThirdWorld?.drawLight(ctx,x*16-camx,y*16-camy);
      const a=globalThis.DQ3ThirdWorld;
      if(a?.canEnter(q)&&source?.rotoTitle&&!source?.checkpoint&&(a.atGate({room:r,x,y})||r===a.village&&x===a.returnAt[0]&&y===a.returnAt[1]))a.drawLight(ctx,x*16-camx,y*16-camy);

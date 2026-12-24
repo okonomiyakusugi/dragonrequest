@@ -210,5 +210,5 @@ function drawShelves(c,camX,camY,night=false){
   if(shelfCanvas)c.drawImage(shelfCanvas,a,b);else paintShelf(c,a,b,night);
  }
 }
-g.DQ3Bookshop=Object.freeze({id,origin,enter,street,spawn,exit,cp,catalog,restore,restock,stock,create,atEntry,transition,clerk,hintAt,install,drawShelves});
+g.DQ3Bookshop=Object.freeze({id,origin,enter,street,spawn,exit,cp,catalog,restore,restock,stock,create,atEntry,transition,clerk,hintAt,install,drawShelves,paintShelf});
 })(globalThis);

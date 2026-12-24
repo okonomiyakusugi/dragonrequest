@@ -41,18 +41,57 @@ const placements=[
 ];
 const defs=Object.freeze([isis,...placements.map(([id,r,x,y,name,reward,lower])=>Object.freeze({id,approach:'r'+r,gate:[x,y],passage:'timePassage_'+id,room:'timeVault_'+id,entry:[2,5],chest:[3,2],name:name+'　ときのたからべや',reward:'ほしのかけら',secondaryCandidate:reward==='ほしのかけら'?null:reward,lower:!!lower}))]);
 const gateFloor=new Map();
+const rad=defs.find(d=>d.id==='radatomeCastle');
+const keySeen=q=>ready(q)&&q?.riftTimeKeyGranted===true;
+const hiddenRad=q=>!opened(q,rad)&&q?.radatomeArchiveFound!==true;
+const visibleGate=(q,d)=>keySeen(q)&&(d!==rad||!hiddenRad(q));
+// Public chronicles: separate records from above and below; never identify the researcher.
+const upperBooks=[
+ [['「ムーと　アトランチス」','かつて　へいわを　ちかった','ふたつの　くには　また　あらそった。'],['そらのしまの　のちの　おうは','ムーとの　ちかいを　わすれた。']],
+ [['「ヤマトの　わざ」','あかい　たびのとびらは','ひとを　とおくへ　はこぶ。'],['こころと　からだを　わける','おそろしい　ちからも　あった。']],
+ [['「ギアガの　おおあな」','ヤマトの　たみが　にげるとき','そらから　まほうのひかりが　おちた。'],['まほうの　ひかりは','そらのアトランチスから　きた。'],['だいちは　さけ','おおきな　あなが　のこった。']],
+ [['「ヤマトの　さいごの　ひ」','あかい　とびらへ　のがれようとした','おおくの　いのちが　うしなわれた。'],['けれど　あるものたちは','とびらの　むこうへと　きえた。']],
+ [['「とざされた　とびら」','ヤマトの　じゅつしゃは','あかい　とびらを　とざした。'],['かれの　いちぞくは　そののち','うみを　こえて　さっていった。']],
+ [['「そらのしまの　おわり」','そらに　うかびし　しまを','くろき　やみが　おおいつくした。'],['やがて　しまは　うみのそこへ','しずみ　すがたを　けしたという。']],
+ [['「うしなわれた　わざ」','そらのしまへ　わたる　すべも','しまの　すいぼつとともに　きえた。']],
+ [['「ふたつの　せかい」','あかい　とびらの　むこうに','べつの　ちがあると　しるされている。']],
+ [['「おうけの　きろく」','さきの　じだいの　あやまちを','くりかえしては　ならぬ。'],['この　しょを　のちの　よに','のこすものと　する。']]
+];
+const lowerBooks=[
+ [['「いじゅうの　きろく」','うえの　せかいから　きた　ものが','このちに　すみはじめた。'],['そのなかには　ひがしの　しまの','きものを　まとった　ものが　いた。']],
+ [['「ある　ひなんみんの　はなし」','われらは　あのひ　そらからの','まほうに　おそわれた。'],['ひとりの　けんきゅうしゃを','みなが　とびらの　おくへ','おしこんだという。']],
+ [['「けんきゅうしゃの　ゆくえ」','かれは　すくえなかった　いのちを','おもい　かなしみに　しずんだ。'],['やがて　ひとびとの　まえから','すがたを　けしたという。']],
+ [['「はへんの　にっき」','……ひかりの　とどかぬ　ちのそこで','なにものかの　こえを　きいた。'],['わすれるものか。あのひの','かなしみも　にくしみも……。']],
+ [['「きたの　どうくつ」','いじゅうの　のち　ながい　ときをへて','だいちが　とつぜん　さけた。'],['さけめは　うえの　おおあなには','つづいていないようだ。']],
+ [['「ふかき　きず」','さけめが　できた　ひ','ふしぎな　まほうを　みたものがいる。'],['その　まほうの　ゆくさきを','しるものは　いない。']],
+ [['「あさの　こない　ひ」','いつしか　ひかりは　よわまり','あさが　こなくなった。'],['ひとびとは　やみを　おそれ','おうのもとに　あつまった。']],
+ [['「まおうの　つめあと」','ひとびとは　あの　ふかき　きずを','まおうのつめあとと　よんだ。'],['それより　まえの　なまえは','もはや　わからない。']],
+ [['「ラダトームの　つたえ」','このちには　いくつもの　くにの','たみが　ともに　くらしている。'],['われらは　その　きおくを','のちの　よへ　つたえよう。']]
+];
+const pharaoBooks=[
+ [['「とびらの　しるし」','あかい　とびらは　ものをはこぶ','だけでは　ないという。'],['ひとの　こころと　からだを','わける　わざにも　なりうる。']],
+ [['「まつりの　おきて」','とびらを　ひらく　すべを','しるものは　ごくわずか。'],['とざす　すべも　また','たいせつに　まもるべし。']]
+];
+const shelves=[];
+for(const [d,books] of [[isis,upperBooks],[rad,lowerBooks]])for(let i=0;i<books.length;i++){
+ const x=5+(i%3)*3,y=2+Math.floor(i/3)*3;
+ for(const dx of [0,1])shelves.push({room:d.room,x:x+dx,y,book:books[i]});
+}
+for(const [i,book] of pharaoBooks.entries())for(const x of [3+i*7,4+i*7])shelves.push({room:'muSite-pharao',x,y:6,book});
+const shelfAt=(r,x,y)=>shelves.find(b=>b.room===r&&b.x===x&&b.y===y);
+
 const ready=q=>globalThis.DQ3RiftRealms?.ready(q)===true;
 const same=(p,x,y)=>p[0]===x&&p[1]===y;
 const validSet=xs=>Array.isArray(xs)?[...new Set(xs.filter(x=>defs.some(d=>d.id===x)))]:[];
 const restore=q=>{
  const claimed=ready(q)?validSet(q?.timeVaultClaims):[];
  const opened=ready(q)?[...new Set([...validSet(q?.timeVaultDoors),...claimed])]:[];
- return {timeVaultDoors:opened,timeVaultClaims:claimed};
+ return {timeVaultDoors:opened,timeVaultClaims:claimed,radatomeArchiveFound:ready(q)&&(q?.radatomeArchiveFound===true||opened.includes('radatomeCastle'))};
 };
 const opened=(q,d)=>!!d&&restore(q).timeVaultDoors.includes(d.id);
 const claimed=(q,d)=>!!d&&restore(q).timeVaultClaims.includes(d.id);
 function open(q,d){
- if(!ready(q)||!defs.includes(d)||opened(q,d))return false;
+ if(!ready(q)||!defs.includes(d)||opened(q,d)||!visibleGate(q,d))return false;
  q.timeVaultDoors=[...restore(q).timeVaultDoors,d.id];return true;
 }
 function claim(q,d){
@@ -90,15 +129,33 @@ function transition(s){
  }
  return null;
 }
-function drawDoor(c,r,x,y,q,px,py){
- return locked(r,x,y,q)&&globalThis.DQ3RiftRealms?.paintTimeDoor(c,px,py);
+function drawDoor(c,r,x,y,q,px,py,night=false){
+ const d=gateAt(r,x,y);
+ if(shelfAt(r,x,y)||(d===rad&&keySeen(q)&&hiddenRad(q))){globalThis.DQ3Bookshop?.paintShelf(c,px,py,night&&!d?.lower);return true;}
+ return !!d&&visibleGate(q,d)&&locked(r,x,y,q)&&globalThis.DQ3RiftRealms?.paintTimeDoor(c,px,py);
 }
+function archiveSearch(s){
+ const delta=direction[s.dir];if(!delta)return null;
+ const x=s.x+delta[0],y=s.y+delta[1];
+ if(s.room===rad.approach&&same(rad.gate,x,y)&&keySeen(s.quest)&&hiddenRad(s.quest))return {discover:true};
+ const b=shelfAt(s.room,x,y);
+ return b?{pages:b.book}:null;
+}
+function revealArchive(q){if(!keySeen(q))return false;q.radatomeArchiveFound=true;return true;}
+
 function edits(r,q){
  return defs.flatMap(d=>d.room===r&&claimed(q,d)?[[...d.chest,63]]:d.passage&&d.approach===r&&opened(q,d)?[[...d.gate,gateFloor.get(d.id)??0x08]]:[]);
 }
 function encode(rows){return rows.map(r=>r.map(v=>v.toString(16).padStart(2,'0')).join(''));}
 function decode(m){return m.tileIDs.map(r=>r.match(/../g).map(v=>parseInt(v,16)));}
+function archiveRoom(m,r){
+ const g=Array.from({length:11},(_,y)=>Array.from({length:15},(_,x)=>y===0||y===10?0x3b:x===0||x===14?0x2b:0x28));
+ g[5][2]=0x2a;g[2][3]=0x2f;
+ for(const b of shelves.filter(b=>b.room===r))g[b.y][b.x]=0x2b;
+ return {...m,w:15,h:11,tileIDs:encode(g)};
+}
 function install(data){
+ const ancient=data.rooms['muSite-pharao'];if(ancient){const a=decode(ancient);for(const b of shelves.filter(b=>b.room==='muSite-pharao'))a[b.y][b.x]=0x0b;ancient.tileIDs=encode(a);}
  const approach=data.rooms[isis.approach],base=data.rooms.r83;
  if(!approach||!base)return;
  const old=decode(approach),g=old.map(r=>r.slice());
@@ -116,11 +173,13 @@ function install(data){
  g[29][22]=0x0b;g[29][23]=0x08;g[29][24]=0x0b;g[30][23]=0x08;
  // Door in the narrow entrance inside the second chapel; the existing
  // central stair graphic points further underground rather than to r83.
+ gateFloor.set(isis.id,g[7][23]);
  approach.tileIDs=encode(g);
  const properties=base.properties.slice();
  properties[0x16]=128;
  data.rooms[isis.room]={...base,id:isis.room,name:isis.name,type:19,outer:false,pad:0,outside:0x16,
    properties,tileIDs:base.tileIDs.slice()};
+ data.rooms[isis.room]=archiveRoom(data.rooms[isis.room],isis.room);
  data.actors??={};data.actors[isis.room]=[];
  for(const d of defs.slice(1)){
   const parent=data.rooms[d.approach];
@@ -134,8 +193,9 @@ function install(data){
   data.rooms[d.passage]={...base,id:d.passage,name:d.name+'　いりぐち',type:19,w:5,h:5,outer:false,pad:0,outside:0x16,properties:properties.slice(),
    tileIDs:['2b3b3b3b2b','2b282a282b','2b2828282b','2b2828282b','3b3b3b3b3b']};
   data.rooms[d.room]={...base,id:d.room,name:d.name,type:19,outer:false,pad:0,outside:0x16,properties:properties.slice(),tileIDs:base.tileIDs.slice()};
+  if(d===rad)data.rooms[d.room]=archiveRoom(data.rooms[d.room],d.room);
   data.actors[d.passage]=[];data.actors[d.room]=[];
  }
 }
-globalThis.DQ3TimeVaults=Object.freeze({defs,restore,ready,opened,claimed,open,claim,gateAt,locked,isRoom,nightRoom,chestAt,transition,drawDoor,edits,install});
+globalThis.DQ3TimeVaults=Object.freeze({defs,restore,ready,opened,claimed,open,claim,gateAt,locked,isRoom,nightRoom,chestAt,transition,drawDoor,edits,install,keySeen,visibleGate,archiveSearch,revealArchive,shelves});
 })();
