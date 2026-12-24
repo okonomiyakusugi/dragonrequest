@@ -101,6 +101,7 @@ function bookArea(row){
  if(k===key('しんゾーマ'))add('やみのさんちょう');
  if(k===key('にくしみのこころ'))add('やみのしんでん');
  if(k===key('フィニス'))add('ときのさいはて');
+ if(k===key('はじまりのかげ'))add('みはりのとう');
  if(k===key('ときのもんばん')){add('こだいせかい');add('ときのはざま');}
  if(k===key(g.DQ3WorldTree?.guardianName))add('せかいじゅ');
  return places.length?places[0]+(places.length>1?'ほか':''):null;

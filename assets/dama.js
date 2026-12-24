@@ -88,7 +88,10 @@ function create(cfg){
  const row=()=>cfg.getParty().find(a=>a.id===target);
  const mastery=()=>({enabled:cfg.mastery===true,wins:cfg.masteryWins?.(row()),ancient:cfg.ancient===true});
  const opts=()=>mode==='member'?cfg.getParty().map(a=>[a.id,a.name]):mode==='job'?choices(row(),cfg.hdJobs===true,mastery()).map(a=>[a,jobLabel(a)]):['welcome','confirm','reset'].includes(mode)?[['yes','はい'],['no','いいえ']]:[];
- const view=()=>({mode,cursor,page,messageId:id,lines:pages[page]||[],choices:(mode==='welcome'&&page<pages.length-1?[]:opts()).map(([id,label])=>({id,label})),target,next});
+ const rankFor=job=>cfg.mastery===true?g.DQ3JobMastery?.info(job,mastery().wins?.[job]??row()?.masteryWins?.[job])?.rank??null:null;
+ const view=()=>({mode,cursor,page,messageId:id,lines:pages[page]||[],choices:(mode==='welcome'&&page<pages.length-1?[]:opts()).map(([id,label])=>{
+  const rank=mode==='job'?rankFor(id):null;return {id,label,...(rank===null?{}:{rank,mastered:rank===8})};
+ }),target,next});
  function set(m,t,fn){
   mode=m;id=t;page=cursor=0;after=fn;
   let a=row(),name=a?.name||'',job=jobLabel(next||a?.job);
@@ -134,7 +137,14 @@ function create(cfg){
   const pitch=enhanced?14:16;
   const limit=masterList?8:rows.length,start=masterList?Math.min(Math.max(0,rows.length-limit),Math.max(0,cursor-limit+1)):0;
   const visible=rows.slice(start,start+limit);
-  box(x,y,w,16+visible.length*pitch);visible.forEach(([,s],i)=>text(s,x+16,y+16+i*pitch));point(x+8,y+16+(cursor-start)*pitch);
+  const header=masterList?8:0;
+  box(x,y,w,16+header+visible.length*pitch);
+  if(masterList)text('じゅく',x+w-32,y+8);
+  visible.forEach(([job,label],i)=>{
+   const yy=y+16+header+i*pitch;text(label,x+16,yy);
+   if(masterList){const rank=rankFor(job);if(rank!==null)text((rank===8?'★':'　')+'１２３４５６７８'[rank-1],x+w-24,yy);}
+  });
+  point(x+8,y+16+header+(cursor-start)*pitch);
  }
  return {open(){target=next=null;set('welcome',577);},input,view,draw};
 }
