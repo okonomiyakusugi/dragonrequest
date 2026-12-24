@@ -491,8 +491,8 @@ function create(cfg={}){
      else if(event.type==='sleep-turn')emit({frames:52,lines:[actorName+(event.woke?'は　めを　さました！':'は　ねむっている！')]});
      else if(event.type==='inactive-turn'&&event.condition==='paralyzed')emit({frames:52,lines:[actorName+'は　からだが　しびれ','うごけない！']});
      else if(event.type==='fighter-ring-out'){hp[event.target]=0;emit({frames:54,lines:[targetName+'を　なげとばした！']});}
-     else if(event.type==='enemy-flee'){hp[event.actor]=0;const last=info.phase==='enemies-fled'&&info.events[eventIndex+1]?.type==='enemies-fled';emit({frames:last?57:54,...(last?{noSkipUntil:57}:{}),lines:[actorName+'は　にげだした！']});}
-     else if(event.type==='escape-attempt')emit({frames:54,lines:[actorName+'は　にげだした！']});
+     else if(event.type==='enemy-flee'){hp[event.actor]=0;const last=info.phase==='enemies-fled'&&info.events[eventIndex+1]?.type==='enemies-fled';emit({frames:last?57:54,attackCue:'battle-escape',...(last?{noSkipUntil:57}:{}),lines:[actorName+'は　にげだした！']});}
+     else if(event.type==='escape-attempt')emit({frames:54,attackCue:'battle-escape',lines:[actorName+'は　にげだした！']});
      else if(event.type==='escape-blocked')emit({frames:65,lines:['しかし','まわりこまれてしまった！']});
      else if(event.type==='victory'&&!cfg.suppressVictoryMessage)emit({frames:cfg.nativeVictoryAudio?79:76,
        ...(cfg.nativeVictoryAudio?{victoryMusic:true,noSkipUntil:79}:{}),lines:['てきを　やっつけた！']});

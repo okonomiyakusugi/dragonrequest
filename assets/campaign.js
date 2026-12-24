@@ -81,26 +81,7 @@
   'r220:14,11':[219,22,16,'left'],'r61:11,16':[219,14,17,'right']
  };
  const garunaDoors={'16,5':[16,17],'16,17':[16,5],'30,17':[16,31],'16,31':[30,17]};
- const garunaPits={
-  'r221:19,6:left':[220,21,11], 'r221:19,6:up':[220,22,10],
-  'r221:18,6:up':[220,25,11], 'r221:20,4:left':[220,22,10],
-  'r219:17,17:right':[61,10,18], 'r219:17,17:down':[61,10,15],
-  'r219:16,18:down':[61,10,18], 'r219:18,16:right':[61,10,15],
-  'r219:18,15:right':[61,10,17], 'r219:18,15:down':[61,10,18],
-  'r219:19,14:right':[61,10,18], 'r219:19,14:down':[61,10,16],
-  'r219:20,13:right':[61,10,16], 'r219:20,12:right':[61,10,15],
-  // Return from the chest side. In native code the step direction
-  // influences the fall/landing even where the raw pit tile is shared.
-  'r219:18,17:left':[61,10,15], 'r219:20,14:up':[61,10,18],
-  'r219:17,18:left':[61,10,16], 'r219:18,16:left':[61,10,18]
- };
- function garunaDrop(room,x,y,dir){
-   const rope=room==='r222'&&x>=19&&x<=21&&((y===8&&dir==='down')||(x===20&&y===6&&dir==='up'));
-   return rope?[221,x,8]:garunaPits[room+':'+x+','+y+':'+dir];
- }
  function garunaTransition(room,x,y,dir){
-   const drop=garunaDrop(room,x,y,dir);
-   if(drop)return {...enter(drop[0],drop.slice(1),dir,true),frames:105};
    const door=room==='r61'&&garunaDoors[x+','+y];
    if(door)return {...enter(61,door,'down',true),cut:'travelDoor',frames:835};
    const stair=garunaStairs[room+':'+x+','+y];
@@ -110,6 +91,7 @@
  function getGrid(m){if(!decoded.has(m))decoded.set(m,m.tileIDs.flatMap(l=>l.match(/../g).map(k=>parseInt(k,16))));return decoded.get(m);}
  function tile(room,x,y,q){
    const m=data.rooms[room];if(!m)return null;
+   if(room===globalThis.DQ3RiftRealms?.continent)[x,y]=globalThis.DQ3World.position(room,x,y);
    if(room==='r239'&&x===15&&y===18&&globalThis.DQ3ThirdWorld?.released(q))return 0x13;
    if(globalThis.DQ3IceCave?.atShrine({room,x,y,rotoTitle:true,quest:q}))return 0x07;
    if(x<0||y<0||x>=m.w||y>=m.h)return m.outside;
@@ -125,21 +107,10 @@
  const townRoutes=Object.entries(data.townRoutes||{});
  const newTownRooms=new Set([...townRoutes.map(([k])=>'r'+k),'r119','r120','r121','r122','r130','r131','r137','r132','r28','r30','r31','r34','r36','r143','r81','r82','r135','r92','r93','r94','r95','r96','r153','r62','r228','r229','r230','r231','r79','r87','r104','r118','r140','r46','r163','r164','r165']);
  const arpRooms=new Set(['r62','r228','r229','r230','r231']);
- const arpPits={'8,9':'ud','9,9':'ud','9,10':'urd','9,11':'u','8,10':'d'};
- function arpDrop(room,x,y,dir){
-   if(!dir)return null;
-   if(room==='r231'&&arpPits[x+','+y]?.includes(dir[0]))return [229,11,13];
-   if(room==='r229'){
-     if((x===11||x===12)&&y===14&&dir==='down')return [228,13,18];
-     if((x===11||x===12)&&y===9&&dir==='up')return [228,13,7];
-     if((y===11||y===12)&&x===9&&dir==='left')return [228,7,13];
-     if((y===11||y===12)&&x===14&&dir==='right')return [228,18,13];
-     if(x===6&&y===3&&dir==='down')return [228,5,6];
-   }
-   if(room==='r230'&&x===6&&y===2&&dir==='down')return [228,13,7];
-   if(room==='r231'&&x===2&&y===4&&dir==='down')return [228,5,6];
-   return null;
- }
+ // FC Rev0A bank E $BCFE–$BD20; nine records in the native fall
+ // destination table $BDB8, indices 0x14–0x1C. Property 8 is the
+ // interior hole; the thresholds classify the actual landing target.
+ const arpFallDest=[[[228,5,6],[228,13,7],[228,20,6]],[[228,7,13],[229,11,13],[228,18,13]],[[228,5,19],[228,13,18],[228,20,19]]];
  const townStairs={
   'r2:5,9':['urd',79,[6,11],'right'],'r79:6,11':['dl',2,[5,9],'left'],
   'r2:27,8':['r',79,[29,8],'right'],'r79:29,8':['dl',2,[27,8],'left'],
@@ -226,6 +197,69 @@
    if((m.properties[from&31]&0x80)||(m.properties[from&31]&15)===7||(m.properties[to&31]&15)!==7)return null;
    return {...field(34+dx,117+dy),dir,cut:'giagaDrop'};
  }
+ // FC Rev0A bank E $BC70–$BD76 and destination records at $BDB8:
+ // properties 7/8 both enter this custom fall resolver. Unlisted maps
+ // fall to the field, not to a guessed lower-floor coordinate.
+ const towerFloors=[
+  {rooms:['r60','r214','r215','r216'],world:'surface',at:[165,218]},
+  {rooms:['r61','r219','r220','r221','r222'],world:'surface',at:[128,112]},
+  {rooms:['r62','r228','r229','r230','r231'],world:'surface',at:[203,101]},
+  {rooms:['r63','r232','r233','r235','r236','r238'],world:'surface',at:[30,60]},
+  {rooms:['r64','r240','r241','r242','r239'],world:'lower',at:[100,10]}
+ ];
+ const stepDirs={up:[0,-1],right:[1,0],down:[0,1],left:[-1,0]};
+ function fallRecord(room,x,y,dir){
+   if(['r229','r230','r231'].includes(room)){
+     const t=room==='r229'?10:6,area=v=>v<t?0:v<14?1:2;
+     return [...arpFallDest[area(y)][area(x)],0];
+   }
+   if(room==='r219'){
+     if(x>=8&&x<23&&y<8)return [61,6,0,0x34];
+     if(x>=16&&x<21&&y>=12&&y<19)return [61,10,14,0x30];
+   }
+   if(room==='r221'){
+     if(x>=28)return [219,30,14,0x50];
+     if(x>=18&&x<23&&y<8)return [220,18,6,0x54];
+     const horizontal=dir==='left'||dir==='right';
+     return [219,x-(horizontal?0:2),y+(horizontal?11:10),0];
+   }
+   if(room==='r222')return x>=30?[219,30,14,0x50]:x<12?[219,x,8,0]:[221,x,8,0];
+   if(room==='r241')return [64,15,2,0];
+   if(room==='r242')return [241,14,12,0x94];
+   if(room==='r240')return {up:[64,12,2,0x16],right:[64,34,16,0x71],down:[64,12,44,0x16],left:[64,0,16,0x71]}[dir];
+   if(room==='r238')return y===0?[235,17,11,0]:[236,x,y,0];
+   if(room==='r236')return ['up','right'].includes(dir)?[235,17,11,0]:[235,1,14,0];
+   return null;
+ }
+ function maskOffsets(mask){
+   let a=[0];for(let i=0;i<4;i++)if(mask&(1<<i))a=Array.from(new Set(a.flatMap(n=>Array.from({length:1<<(i+1)},(_,j)=>n+j))));return a;
+ }
+ function nativeTowerFall(room,x,y,dir,q,rng=null){
+   const d=stepDirs[dir],t=towerFloors.find(t=>t.rooms.includes(room)),m=data.rooms[room];
+   if(!d||!t||!m||t.rooms.indexOf(room)<=0)return null;
+   const [dx,dy]=d,px=x-dx,py=y-dy;
+   if(px<0||py<0||px>=m.w||py>=m.h||x< -1||y< -1||x>m.w||y>m.h)return null;
+   const attr=(r,a,b)=>{const map=data.rooms[r],raw=tile(r,a,b,q);return map?.properties?.[raw&31]??128;};
+   const from=attr(room,px,py),to=attr(room,x,y);
+   if(from&128||[7,8].includes(from&15)||![7,8].includes(to&15))return null;
+   const rec=fallRecord(room,x,y,dir);
+   if(rec){
+     const [id,bx,by,mask]=rec,r='r'+id,target=data.rooms[r];
+     const offset=m=>{let a=0;for(let i=0;i<4;i++)if(m&(1<<i))a+=(rng?Math.floor(rng()*256):0)&((1<<(i+1))-1);return a;};
+     const tx=bx+offset(mask&15),ty=by+offset(mask>>4);
+     const safe=(a,b)=>{if(a<0||b<0||a>=target.w||b>=target.h)return false;const p=attr(r,a,b);return !(p&128)&&![7,8].includes(p&15);};
+     if(safe(tx,ty))return {room:r,pos:[tx,ty],dir,cut:'giagaDrop'};
+     // A handful of decoded outcomes are sky or wall cells in the current
+     // reconstructed map. Prefer another legal native outcome, otherwise
+     // complete the fall to the field rather than strand the party.
+     const legal=[];for(const a of maskOffsets(mask&15))for(const b of maskOffsets(mask>>4))if(safe(bx+a,by+b))legal.push([bx+a,by+b]);
+     legal.sort((a,b)=>Math.abs(a[0]-tx)+Math.abs(a[1]-ty)-Math.abs(b[0]-tx)-Math.abs(b[1]-ty));
+     if(legal.length)return {room:r,pos:legal[0],dir,cut:'giagaDrop'};
+   }
+   const world=globalThis.DQ3World?.[t.world],candidate=[t.at[0]+(dir==='right'&&m.type<25?2:dx),t.at[1]+(dir==='up'?-2:dy)];
+   const land=world&&[1,2,3,4,5,7].includes(world.get(...candidate))?candidate:t.at;
+   return {room:t.world,pos:land,dir,cut:'giagaDrop'};
+ }
  function out(room,x,y,dir){
   if(room==='r228'&&x===0&&y===13&&dir==='left')return {...field(202,101),dir:'left'};
   if(room==='r62'&&y===44&&x===13)return field(203,101);
@@ -283,6 +317,7 @@
   if(pyramidDrop(room,x,y,dir,q))return true;
   const tower=globalThis.DQ3FirstKandata;
   if(tower?.boundary(room,x,y,dir,q))return true;
+  if(nativeTowerFall(room,x,y,dir,q))return true;
   if(room==='r236'&&y>=7&&y<=8&&(x===-1&&dir==='left'||x===14&&dir==='right'))return true;
   if(!(room==='r1'&&q?.crownKing&&y>=48)&&(globalThis.DQ3Reeve?.boundary(room,x,y,dir)||out(room,x,y,dir)||globalThis.DQ3OpenPerimeter?.edge(room,x,y,dir,q,tile)))return true;
   const stair=townStairs[room+':'+x+','+y]||shrineWarp[room+':'+x+','+y];
@@ -290,11 +325,11 @@
   const m=data.rooms[room];if(!m||x<0||y<0||x>=m.w||y>=m.h)return false;
   if(room==='r160'&&(y===14||y===15)&&(x===8||x===9)&&!(q.f60b6&2))return false;
   const t=tile(room,x,y,q);
-  if(arpRooms.has(room)&&[7,8].includes(m.properties[t&31]&15))return !!arpDrop(room,x,y,dir);
+  if(arpRooms.has(room)&&[7,8].includes(m.properties[t&31]&15))return false;
   if(tower?.chamber.has(room)&&(m.properties[t&31]&15)===7)return false;
   // Rev0A Garuna 2F tile 06 is the yellow gridded courtyard (property 00),
   // not a hole. Only the actual pit/sky tiles use the directional drop table.
-  if(garunaUpper.has(room)&&[7,9].includes(t&31))return !!garunaDrop(room,x,y,dir);
+  if(towerFloors.some(t=>t.rooms.slice(1).includes(room))&&[7,8].includes(m.properties[t&31]&15))return false;
   return (m.properties[t&31]&128)===0;
  }
  function transition(s){
@@ -309,6 +344,8 @@
    if(room==='r10'&&y===6&&(x===3||x===4))
      return {...enter(113,[x+11,29],'up'),mapEntry:true};
    const pyramid=pyramidDrop(room,x,y,dir,s.quest);if(pyramid)return pyramid;
+   const specialFall=nativeTowerFall(room,x,y,dir,s.quest,s.fallRandom||Math.random);
+   if(specialFall)return specialFall;
    const tower=globalThis.DQ3FirstKandata?.boundary(room,x,y,dir,s.quest);
    if(tower)return tower;
    const reeve=globalThis.DQ3Reeve?.transition(s);
@@ -366,7 +403,6 @@
      if(room==='r1'&&edge.room==='surface'&&s.quest?.crownKing)return null;
      return edge;
    }
-   const fall=arpDrop(room,x,y,dir);if(fall)return {...enter(fall[0],fall.slice(1),dir,true),frames:105};
    if(room==='r6'&&x===28&&y===6)return null;
    const warp=shrineWarp[room+':'+x+','+y];
    if(dir&&warp?.[0].includes(dir[0]))return {...enter(warp[1],warp[2],'down',true),cut:'travelDoor',frames:744};

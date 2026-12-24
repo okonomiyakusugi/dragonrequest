@@ -74,6 +74,7 @@ function edits(room,flags){
  if(room==='r15'&&flags.blueTemple)return [[14,25,8]];
  if(room==='r54'&&flags.blueDoor)return [[14,22,51],[15,22,51],[14,23,51],[15,23,51]];
  if(room==='r24'&&flags.pirateLadder)return [[26,11,9]];
+ if(room==='r139'&&(flags.f6097&16))return [[1,5,0x1f]];
  return [];
 }
 const api=Object.freeze({pirate,RED,BLUE,restore,action,edits});globalThis.DQ3OrbQuest=api;

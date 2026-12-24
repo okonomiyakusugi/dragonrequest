@@ -3,7 +3,9 @@
 'use strict';
 const D={up:[0,-1],right:[1,0],down:[0,1],left:[-1,0]};
 const p=(s)=>({room:s.room,x:s.x,y:s.y,dir:D[s.dir]?s.dir:'down'});
-const facing=(a,b)=>a.x<b.x?'right':a.x>b.x?'left':a.y<b.y?'down':a.y>b.y?'up':a.dir;
+const delta=(room,a,b)=>g.DQ3World?.delta(room,b.x-a.x,b.y-a.y)??[b.x-a.x,b.y-a.y];
+const cell=(room,x,y)=>(g.DQ3World?.position(room,x,y)??[x,y]).join(',');
+const facing=(a,b)=>{const [dx,dy]=delta(b.room||a.room,a,b);return dx>0?'right':dx<0?'left':dy>0?'down':dy<0?'up':a.dir;};
 const down=a=>a&&((Number.isFinite(a.hp)&&a.hp<=0)||a.condition==='dead'||a.status==='dead');
 const jobSprite=a=>a&&g.DQ3Allstars?.isMember(a.id)&&sprites['allstar:'+a.id]?'allstar:'+a.id:(g.DQ3Allstars?.secretArt(a?.id)||(!a||a.id==='hero'||a.job==='hero'||a.job==='vocation-hero'?'hero':'party:'+(g.DQ3JobMastery?.sprite(a.job)||a.job)+':'+(a.sex==='female'?'female':'male')));
 const outfitKey='bikini:';
@@ -23,7 +25,7 @@ function create(){
  function reset(s,members){trail=[p(s)];crewKey=key(members);}
  function step(s,members){
   const a=p(s),old=trail[0];
-  if(!old||a.room!==old.room||crewKey!==key(members)||Math.abs(a.x-old.x)+Math.abs(a.y-old.y)>1){reset(s,members);return;}
+  if(!old||a.room!==old.room||crewKey!==key(members)||delta(a.room,old,a).reduce((n,d)=>n+Math.abs(d),0)>1){reset(s,members);return;}
   if(a.x===old.x&&a.y===old.y)return;
   a.dir=facing(old,a);
   trail.unshift(a);trail.length=Math.min(trail.length,4);
@@ -32,13 +34,13 @@ function create(){
   if(!trail.length||trail[0].room!==s.room||crewKey!==key(members))return [];
   const z=Math.max(0,Math.min(1,Number(progress)||0));
   const d=D[s.dir]||[0,0];
-  const claimed=new Set([[s.x+d[0]*z,s.y+d[1]*z].join(',')]);
+  const claimed=new Set([cell(s.room,s.x+d[0]*z,s.y+d[1]*z)]);
   return (members||[]).slice(1,4).flatMap((a,i)=>{
    const from=trail[i+1]||trail.at(-1),to=trail[i]||trail.at(-1);
    const moving=from.x!==to.x||from.y!==to.y;
-   const x=from.x+(to.x-from.x)*z,y=from.y+(to.y-from.y)*z;
-   const cell=x+','+y;if(claimed.has(cell))return [];
-   claimed.add(cell);
+   const [dx,dy]=delta(s.room,from,to),x=from.x+dx*z,y=from.y+dy*z;
+   const spot=cell(s.room,x,y);if(claimed.has(spot))return [];
+   claimed.add(spot);
    return [{id:a.id,job:a.job,sex:a.sex,x,y,dir:z>0&&moving?facing(from,to):from.dir,
      phase:moving&&z>0&&z<=.5?0:1,sprite:spriteFor(a),solid:false}];
   });

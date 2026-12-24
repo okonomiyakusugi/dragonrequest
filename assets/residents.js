@@ -44,7 +44,11 @@
      return false;
    }
    function remove(id){const i=residents.findIndex(a=>a.id===id);if(i<0)return false;residents.splice(i,1);return true;}
-   return {tick,view,block,face,remove,nudge};
+   function relocate(id,x,y,dir){
+     const n=residents.find(a=>a.id===id);if(!n)return false;
+     n.x=x;n.y=y;n.walk=null;n.dir=dir||n.dir;n.age=0;return true;
+   }
+   return {tick,view,block,face,remove,nudge,relocate};
  }
  globalThis.DQ3Residents={create};
 })();

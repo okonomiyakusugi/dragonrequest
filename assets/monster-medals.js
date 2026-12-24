@@ -85,6 +85,36 @@ function bookRows(data){
 }
 const digits=n=>String(n).replace(/[0-9]/g,d=>'０１２３４５６７８９'[+d]);
 const PAGE=6;
+// Default FC-profile encounter regions derived from the current world and room tables.
+const bookLocations=Object.freeze({"0":["ちかつうろ",14],"1":["ナジミのとう",7],"2":["ちかつうろ",8],"3":["ナジミのとう",6],"4":["ナジミのとう",14],"5":["ナジミのとう",7],"6":["ナジミのとう",7],"7":["いざないのどうくつ",12],"8":["いざないのどうくつ",7],"9":["ガルナのとう",26],"10":["いざないのどうくつ",1],"11":["いざないのどうくつ",12],"12":["ロマリアのせきしょしゅうへん",5],"13":["いざないのどうくつ",9],"14":["シャンパーニのとう",8],"15":["カザーブしゅうへん",9],"16":["シャンパーニのとう",7],"17":["シャンパーニのとう",9],"18":["シャンパーニのとう",12],"19":["シャンパーニのとう",7],"20":["シャンパーニのとう",12],"21":["りゅうのじょおうのしろしゅうへん",9],"22":["ちていのみずうみ",16],"23":["ちていのみずうみ",6],"24":["ピラミッド",10],"25":["ちていのみずうみ",11],"26":["ちていのみずうみ",8],"27":["ちきゅうのへそ",18],"28":["ちきゅうのへそ",14],"29":["ピラミッド",5],"30":["アッサラームしゅうへん",7],"31":["ピラミッド",2],"32":["ピラミッド",8],"33":["ちきゅうのへそ",12],"34":["ポルトガしゅうへん",4],"35":["ピラミッド",9],"36":["ピラミッド",3],"37":["ちきゅうのへそ",11],"38":["ちきゅうのへそ",13],"39":["バハラタしゅうへん",10],"40":["バハラタのとうぞくのアジト",8],"41":["ノルドのどうくつしゅうへん",8],"42":["ちきゅうのへそ",7],"43":["サマンオサみなみのどうくつ",9],"44":["ガルナのとう",6],"45":["バハラタのとうぞくのアジト",3],"46":["バラモスのしろ",2],"47":["ちきゅうのへそ",6],"48":["ガルナのとう",6],"49":["ちきゅうのへそ",23],"50":["テドンしゅうへん",6],"51":["バハラタのとうぞくのアジト",6],"52":["ちきゅうのへそ",6],"53":["ジパングのどうくつ",9],"55":["アープのとう",1],"56":["ガルナのとう",1],"57":["ムオルしゅうへん",9],"58":["ガルナのとう",11],"59":["アープのとう",10],"60":["ちきゅうのへそ",8],"61":["ムオルしゅうへん",9],"62":["ちきゅうのへそ",12],"63":["うみ",6],"64":["ゆうれいせん",3],"65":["うみ",1],"66":["うみ",1],"67":["ゆうれいせん",6],"68":["ゆうれいせん",5],"69":["アープのとう",11],"70":["ジパングのどうくつ",9],"71":["やまたのおろちのすみか",15],"72":["アープのとう",8],"73":["ガルナのとう",19],"74":["アープのとう",7],"75":["アープのとう",11],"76":["アープのとう",11],"77":["りゅうのじょおうのしろしゅうへん",4],"78":["やまたのおろちのすみか",2],"79":["スーしゅうへん",12],"80":["りゅうのじょおうのしろしゅうへん",14],"81":["サマンオサのどうくつ",2],"82":["グリンラッドしゅうへん",5],"83":["ドムドーラしゅうへん",6],"84":["ラーのどうくつしゅうへん",4],"85":["サマンオサのどうくつ",5],"86":["ルビスのとう",11],"87":["りゅうのじょおうのしろしゅうへん",11],"88":["りゅうのじょおうのしろしゅうへん",10],"89":["サマンオサのどうくつ",4],"90":["いわやまのどうくつ",6],"91":["バラモスのしろ",7],"92":["ネクロゴンドのどうくつ",5],"93":["ネクロゴンドのどうくつ",7],"94":["いわやまのどうくつ",2],"95":["ネクロゴンドのどうくつ",10],"96":["ゆうれいせん",3],"97":["サマンオサのどうくつ",3],"99":["ネクロゴンドのどうくつ",11],"100":["ネクロゴンドのどうくつ",5],"102":["バラモスのしろ",8],"103":["ゾーマのしろ",11],"104":["ドムドーラしゅうへん",8],"105":["ルビスのとう",15],"106":["ルビスのとう",5],"107":["ゾーマのしろ",6],"108":["ルビスのとう",19],"109":["マイラしゅうへん",11],"110":["ネクロゴンドのどうくつ",3],"111":["ドムドーラしゅうへん",7],"112":["ゾーマのしろ",6],"113":["マイラしゅうへん",7],"114":["アレフガルドのうみ",1],"115":["アレフガルドのうみ",1],"116":["いわやまのどうくつ",7],"117":["ゾーマのしろ",1],"118":["ルビスのとう",1],"119":["ゾーマのしろ",7],"120":["ルビスのとう",4],"121":["ルビスのとう",6],"122":["ゾーマのしろ",4],"123":["ゾーマのしろ",4],"124":["ゾーマのしろ",4],"125":["ゾーマのしろ",1],"126":["ゾーマのしろ",1],"127":["ゾーマのしろ",1],"128":["ゾーマのしろ",1]});
+function bookArea(row){
+ const bossAreas={'ひとくいばこ':'ピラミッドほか','ミミック':'ルビスのとうほか','カンダタこぶん':'シャンパーニのとうほか','やまたのおろち':'ジパング','バラモス':'バラモスのしろ','ゾーマ':'ゾーマのしろ','しんりゅう':'なぞのとう','グランドラゴーン':'こおりのどうくつ','カンダタ':'シャンパーニのとう','ボストロール':'サマンオサ','キングヒドラ':'ゾーマのしろ','バラモスブロス':'ゾーマのしろ','バラモスゾンビ':'ゾーマのしろ'};
+ const a=bookLocations[row?.id];if(a)return a[0]+(a[1]>1?'ほか':'');
+ if(bossAreas[row?.name])return bossAreas[row.name];
+ const k=key(row?.name),places=[];
+ const add=p=>{if(p&&!places.includes(p))places.push(p);};
+ if(g.DQ3HiddenTower?.bookNames.some(n=>key(n)===k))add('なぞのとう');
+ if(g.DQ3IceCave?.bookNames.some(n=>key(n)===k))add(k===key('ダークドレアム')?'むげんのさいだん':'こおりのどうくつ');
+ for(const d of g.DQ3RiftRealms?.defs||[])if(key(d.boss.name)===k||d.foes.some(f=>key(f.name)===k))add(d.title);
+ const memoryId=({'やぼうのきし':'mu','おごりのきし':'atlantis','かいこんのきし':'samanao','ぼうきゃくのあくま':'dharma','ぜつぼうのきし':'relay'})[k];
+ if(memoryId)add(g.DQ3TimeVaults?.memories.find(m=>m.id===memoryId)?.name);
+ if(k===key('しんゾーマ'))add('やみのさんちょう');
+ if(k===key('にくしみのこころ'))add('やみのしんでん');
+ if(k===key('フィニス'))add('ときのさいはて');
+ if(k===key('ときのもんばん')){add('こだいせかい');add('ときのはざま');}
+ if(k===key(g.DQ3WorldTree?.guardianName))add('せかいじゅ');
+ return places.length?places[0]+(places.length>1?'ほか':''):null;
+}
+function bookDrop(row){
+ const name=row?.name,k=key(name);
+ if(k===key('やまたのおろち'))return {item:'くさなぎのけん',oneIn:1,story:true};
+ if(k&&k===key(g.DQ3WorldTree?.guardianName))return {item:g.DQ3WorldTree.sword,oneIn:1,story:true};
+ // Ordinary encounters alone consult the FC drop table. Boss-only IDs
+ // and new story foes must not advertise unreachable raw table entries.
+ if(!Number.isInteger(row?.id)||row.id>=129)return null;
+ return g.DQ3NativeDrops?.describe(row.id)||null;
+}
+
 function panel({getData,onClose,onClaim,kind='book',onSound=()=>{}}){
  let row=0,note='',cache=null,last=null,detail=false,gold=false;
  const rowsFor=()=>{
@@ -153,7 +183,7 @@ function panel({getData,onClose,onClaim,kind='book',onSound=()=>{}}){
    const {rows,owned,total}=rowsFor();
    const pages=Math.max(1,Math.ceil(rows.length/PAGE)),page=Math.min(pages-1,Math.floor(row/PAGE));
    return {kind,row,page,pages,rows:rows.slice(page*PAGE,(page+1)*PAGE),count:rows.length,owned,total,note,
-     ...(detail&&kind==='book'?{detail:{name:rows[row].name,view:gold?'medal':'monster',canToggle:!!goldArt(rows[row]),owned:rows[row].owned,medalOrigin:goldArt(rows[row])?.origin??null}}:{})};
+     ...(detail&&kind==='book'?{detail:{name:rows[row].name,view:gold?'medal':'monster',canToggle:!!goldArt(rows[row]),owned:rows[row].owned,drop:bookDrop(rows[row]),area:bookArea(rows[row]),medalOrigin:goldArt(rows[row])?.origin??null}}:{})};
  };
  function input(k){
    const v=status();
@@ -184,8 +214,11 @@ function panel({getData,onClose,onClaim,kind='book',onSound=()=>{}}){
    const v=status(),first=v.page*PAGE;
    if(v.detail){
      const r=v.rows[row-first],source=gold?goldArt(r):normalArt(r);
-     h.windowBox(24,40,208,176,r.name);
-     h.text(gold?'きんいろの　メダルえ':source?.gbc?'GBCの　すがた':'モンスターの　すがた',40,56);
+     h.windowBox(24,24,208,192,r.name);
+     if(!gold)h.text('ばしょ：'+(v.detail.area||'ふめい'),40,40);
+     const drop=v.detail.drop;
+     if(!gold){const item=drop?.item||'なし';h.text('おとす：'+item,40,56);}
+     else h.text('きんいろの　メダルえ',40,56);
      if(source){
        const sh=source.rows.length,sw=source.w,{w:dw,h:dh}=artSize(r,source,gold);
        const ox=Math.floor((256-dw)/2),oy=64+Math.floor((128-dh)/2);
@@ -196,7 +229,8 @@ function panel({getData,onClose,onClaim,kind='book',onSound=()=>{}}){
          if(i&&source.pal[i]){ctx.fillStyle=source.pal[i];ctx.fillRect(ox+x,oy+y,1,1);}
        }
      }else h.text('すがたは　じゅんびちゅう',48,120);
-     if(v.detail.canToggle)h.text('A きりかえ  B もどる',40,200);
+     if(!gold&&drop&&!drop.story){h.text(drop.oneIn===1?'かならず':'１／'+digits(drop.oneIn),40,200);h.text(v.detail.canToggle?'A きりかえ':'B もどる',144,200);}
+     else if(v.detail.canToggle)h.text('A きりかえ  B もどる',40,200);
      else {
        h.text(r.owned?'メダルえ　じゅんびちゅう':'メダルなし',40,200);
        h.text('B もどる',168,200);
@@ -242,5 +276,5 @@ function smallTurnIn(party,bag){
  const stacks=reserve.restore(bag);const held=stacks.find(row=>row.item===smallName)?.count||0;
  count+=held;return {count,party:rows,bag:stacks.filter(row=>row.item!==smallName)};
 }
-g.DQ3MonsterMedals=Object.freeze({key,prizes,restore,plan,apply,recoverBossMedals,bookRows,panel,smallName,smallRate,smallCount,rollSmall,smallTurnIn});
+g.DQ3MonsterMedals=Object.freeze({key,prizes,restore,plan,apply,recoverBossMedals,bookRows,bookDrop,bookArea,panel,smallName,smallRate,smallCount,rollSmall,smallTurnIn});
 })(globalThis);

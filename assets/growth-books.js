@@ -29,12 +29,12 @@ function restoreRecord(raw,ids){
 const referenceJobs=['hero','warrior','fighter','mage','cleric','merchant','jester','sage'];
 const transferBoost=actor=>actor?.jobChanged===true?20:0;
 const totalBonuses=(row,transfer=0)=>restore(row).map(n=>(100+n)*(100+transfer)/100-100);
-function displayRanks(job,row,transfer=0){
+function displayRanks(job,row,transfer=0,gear=null){
  const curve=g.DQ3Levels;
  if(!curve)return ZERO.map(()=>3);
  const baseline=curve.gain(job,1,30);
  const pool=referenceJobs.map(j=>curve.gain(j,1,30));
- const bonuses=totalBonuses(row,transfer);
+ const bonuses=totalBonuses(row,transfer).map((n,i)=>(100+n)*(gear?.[i]??100)/100-100);
  return labels.map((_,i)=>{
   const max=Math.max(1,...pool.map(x=>x[i]));
   const ratio=baseline[i]*(1+bonuses[i]/100)/max;
