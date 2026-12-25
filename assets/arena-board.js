@@ -1513,10 +1513,10 @@ function cadence(v){
  if(v.id===13&&v.entry?.lastOpponent)return 27;
  return autoDefaults.get(v.id)||49;
 }
-function timed(base,{textInstant=false,heroName=()=>'',getText,timing}={}){
+function timed(base,{textInstant=false,heroName=()=>'',getText,timing,onDialogueVoice}={}){
  if(textInstant||typeof getText!=='function'||!timing?.create)return base;
  const reveal=timing.create({framesPerGlyph:1});
- let active=false,arrived=false,appearance=false,t0=0,age=0,readyAge=null,fingerprint='';
+ let active=false,arrived=false,appearance=false,t0=0,age=0,readyAge=null,fingerprint='',impact=null;
  const watched=new Set(['arrival','appearance','battle']);
  const manual=new Set(['offer','receipt','notice','predictionText','predictionReply','leaveText','leaveReply','result']);
  function raw(){
@@ -1525,6 +1525,12 @@ function timed(base,{textInstant=false,heroName=()=>'',getText,timing}={}){
  }
  function sync(){
   const v=raw(),copy=getText(v,heroName());
+  // Frame zero is the same transition that produces the existing impact
+  // cue. A separate clock prevents reopening a pause from replaying a hit.
+  if(v.phase==='battle'&&v.id===12&&v.combatCue?.id===12&&v.entry?.damage>0&&
+    Number.isInteger(v.entry.target)&&v.entry.target>=0&&v.entry.target<v.entries?.length&&impact?.seq!==v.combatCue.seq){
+   impact={seq:v.combatCue.seq,target:v.entry.target,start:t0};
+  }
   // Non-dialogue choice/list states use the message already revealed.
   const key=JSON.stringify([v.id,v.page,v.entry?.actor,v.entry?.target,v.entry?.damage,copy]);
   if(key!==fingerprint){
@@ -1551,11 +1557,15 @@ function timed(base,{textInstant=false,heroName=()=>'',getText,timing}={}){
   }
   if(v.phase==='result'&&v.id===206)lines=age>=43?copy:age>=4?copy.slice(0,1):[];
   const presenting=(manual.has(v.phase)||watched.has(v.phase))&&active;
-  return {...v,age,ready,blink:ready&&manual.has(v.phase)&&v.phase!=='battle'&&((age/16|0)&1)===0,
+  // Match the normal battle's four-off/three-on pattern, for four cycles.
+  const impactAge=impact?t0-impact.start:Infinity;
+  const hitBlinkSlot=v.phase==='battle'&&v.id===12&&impact?.seq===v.combatCue?.seq&&
+    impactAge>=0&&impactAge<28&&impactAge%7<4?impact.target:null;
+  return {...v,age,ready,hitBlinkSlot,blink:ready&&manual.has(v.phase)&&v.phase!=='battle'&&((age/16|0)&1)===0,
    ...(presenting?{uiLines:lines}:{}) ,...(v.phase==='result'&&v.id===206?{showGold:age>=43}:{})};
  }
  function opening(kind){
-  active=true;arrived=appearance=false;t0=0;age=0;fingerprint='';reveal.clear();
+  active=true;arrived=appearance=false;t0=0;age=0;fingerprint='';impact=null;reveal.clear();
   const out=base.opening(kind);sync();return out;
  }
  function arrivalDone(){
@@ -1571,7 +1581,7 @@ function timed(base,{textInstant=false,heroName=()=>'',getText,timing}={}){
   const changed=base.handle(key);
   const v=sync();
   if(prior.phase==='battle'&&v.phase==='battle'&&key==='a'&&changed)age=0;
-  if(prior.phase==='leaveConfirm'&&v.phase==='battle'){age=0;t0=0;}
+  if(prior.phase==='leaveConfirm'&&v.phase==='battle'){age=0;t0=0;if(impact)impact.start=-Infinity;}
   return changed;
  }
  function handle(key){
@@ -1594,7 +1604,16 @@ function timed(base,{textInstant=false,heroName=()=>'',getText,timing}={}){
    const v=sync();
    if(v.phase==='field'||v.phase==='blocked')break;
    if(v.phase==='arrival')continue;
-   age++;t0++;reveal.tick(1);if(readyAge==null&&reveal.done())readyAge=age;
+   // Arena prose has its own timed reveal, separate from the normal
+   // field-dialogue renderer. Only newly printed NPC speech emits voice;
+   // carried rows, menus, narrated battle results and drawing are silent.
+   const speech=typeof onDialogueVoice==='function'&&manual.has(v.phase)&&(v.phase!=='result'||v.id===208);
+   const before=speech?reveal.lines():null;
+   age++;t0++;reveal.tick(1);
+   if(speech&&reveal.lines().some((line,i)=>timing.glyphs(line)
+     .slice(timing.glyphs(before[i]||'').length).some(ch=>!/^\s+$/u.test(ch))))
+    onDialogueVoice();
+   if(readyAge==null&&reveal.done())readyAge=age;
    if(v.phase==='offer'&&v.page===2&&reveal.done()||v.phase==='predictionText'&&reveal.done()){
     changed=advance('a')||changed;continue;
    }
@@ -1652,7 +1671,7 @@ function nativeBounded(draw,n){
  return x%n;
 }
 const {sample:lineup}=makeSampler(catalog,bounded,nativeBounded);
-function create({venue,readGold,commitGold,exposedLevel,rngByte,clock,textInstant=false,heroName=()=>''}){
+function create({venue,readGold,commitGold,exposedLevel,rngByte,clock,textInstant=false,heroName=()=>'',onDialogueVoice}){
  if(!['r72','r154','r135','r153'].includes(venue)||[readGold,commitGold,exposedLevel,rngByte,clock].some(f=>typeof f!=='function'))return null;
  const level=()=>Math.max(1,Math.min(99,Number(exposedLevel())||1))|0;
  const flow=makeFlow({readGold,commitGold,exposedLevel:level,maxGold:9999999,
@@ -1668,7 +1687,7 @@ function create({venue,readGold,commitGold,exposedLevel,rngByte,clock,textInstan
    });
    return (entries.some(e=>e.species===11)?sleep.prepare:entries.some(e=>e.species===7)?mage.prepare:preparePacked)(entries,level(),rngByte,{geometry});
   }});
- return timed(flow,{textInstant,heroName,getText:globalThis.DQ3ArenaUI?.copy,timing:globalThis.DQ3DialogueTiming});
+ return timed(flow,{textInstant,heroName,getText:globalThis.DQ3ArenaUI?.copy,timing:globalThis.DQ3DialogueTiming,onDialogueVoice});
 }
 module.exports=Object.freeze({create,identify});
 
