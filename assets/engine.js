@@ -1513,6 +1513,16 @@
       }};
       let rules={...(usesNativePhysical?globalThis.DQ3_NATIVE_RULES?.create()||{}:{}),...(spells?{spells}:{}),...(useHerbs?{items:globalThis.DQ3BattleItems}:{}),...observedHunterFly?.rules,...observedNajimi?.rules,...observedForest,...observedAnt,...mage,
         ...(observedHunterFly&&observedAnt?{enemyAction:q=>observedAnt.enemyAction(q)??observedHunterFly.rules.enemyAction(q)}:{}),...zomaMimic?.rules,...observedVampire,...observedHoimiSlime,...(story===abyss?.fightId?abyss.rules:{}),...(trials?.rulesFor(story)||{}),...(story===nizelpha?.id?nizelpha.rules:{}),...(story===rift?.finalFight||rift?.findFight(story)||rift?.muFind(story)||rift?.memoryFind(story)||encounter?.id?.startsWith('rift-encounter-')?rift.rules:{}),...((story===ice?.fightId||story===ice?.trialFightId||story===ice?.dreamFightId||encounter?.id?.startsWith('ice-'))?ice.rules:story===tower?.fightId||encounter?.id?.startsWith('tower-')?tower.rules:{}),...(encounter?.id?.startsWith('ancient-foes-')?globalThis.DQ3AncientFoes?.rules:{}),...(story?opt.storyBattleRules:{}),...(guardianBattle?tree.guardianRules:{})};
+      // The first post-clear trial must be approachable with equipment available
+      // before any wishes are granted. Keep the full original rules for rematches.
+      if(story===tower?.fightId&&!s.quest.shinryuWins&&!comparisonOnly&&!s.checkpoint&&!debugSession){
+        rules={...rules,
+          enemyActionCount:(actor,rng,turn)=>turn<=2?1:tower.rules.enemyActionCount(actor,rng),
+          enemyAction:q=>{
+            const action=tower.rules.enemyAction(q);
+            return q.actionIndex>0&&['sleep-glare','breath','critical','sweep','bite','spell'].includes(action?.type)?null:action;
+          }};
+      }
       if(primordialNoMagic()){
         rules={...rules,commandSeal:'primordial'};
       }
@@ -1678,12 +1688,15 @@
             }
           }else if(story===tower?.fightId){
             if(r.outcome==='victory'){
-              const allowed=tower.limit(s.quest);
+              const allowed=tower.limit(s.quest),first=!s.quest.shinryuWins;
               const met=tower.finish(s.quest,r.outcome,r.turn);
               say('shinryu-result',met?openShinryuWishes:null,[[
                 fullWidth(r.turn)+'ターンで　たおした！',
                 met?'＊「ねがいを　ひとつ　かなえよう。':'＊「'+fullWidth(allowed)+'ターンいないに　たおせ。'
-              ]]);
+              ],...(first&&!comparisonOnly&&!s.checkpoint&&!debugSession?[
+                ['　　せかいじゅの　こずえに','　　あらたな　ちからが　めぶいた。'],
+                ['　　いのちの　ひかりを','　　たずねてみるが　よい。']
+              ]:[])]);
             }
           }else if(story)doQuest('battleFinish',{battleId:story,outcome:r.outcome});
           if(r.outcome==='defeated'&&!soloId)returnFromDefeat(priorBattleCue==='defeat');
@@ -6048,7 +6061,25 @@
       if(x!==4||![4,7].includes(y))return false;
       say('tedon-coffin',null,[[fieldParty()[0].name+'は　ひつぎを　しらべた。'],['ふたは　かたく　とざされ','あけることは　できなかった。']]);return true;
     }
+    // An unmarked family record, readable only once the Time Key has been
+    // obtained. Its shelf occupies existing impassable wall tiles.
+    function ortegaFamilyArchive(){
+      if(s.room!=='upstairs'||comparisonOnly||s.checkpoint||debugSession||s.dir!=='up'||s.y!==1||![4,5].includes(s.x))return false;
+      if(!s.quest.riftTimeKeyGranted||!rift?.ready(s.quest)||!ownsTimeKeyAnywhere()){
+        say('ortega-family-archive-faded',null,[['ふるい　ほんが　ならんでいる。','もじは　かすれて　よめない。']]);return true;
+      }
+      say('ortega-family-archive',null,[
+        ['ときのかぎが　ほのかに　ひかった。','かすれた　もじが　うかびあがる。'],
+        ['「いちぞくの　きろく」','むかし　われらの　そせんは','ムーの　ひとりの　せんしだった。'],
+        ['そらの　アトランチスの　ぐんから','にげる　ひとびとを　まもった。'],
+        ['ルビスに　みちびかれた　ものは','やがて　アレフガルドへ　わたった。'],
+        ['だが　われらの　そせんは','このちに　のこったという。'],
+        ['まだ　ここに','まもるべき　ひとが　いると。'],
+        ['そのおもいを　わすれることなく','つぎの　よへ　つたえてゆこう。']
+      ]);return true;
+    }
     function hiddenSearch(){
+      if(ortegaFamilyArchive())return true;
       const ticketSpot=!comparisonOnly&&!s.checkpoint&&!debugSession?globalThis.DQ3Pachisi?.ticketFind(s):null;
       if(ticketSpot){
         const game=globalThis.DQ3Pachisi;
@@ -7257,7 +7288,11 @@
       }
       if(s.room==='zenithKeep'&&x===14&&y===7){
         if(offerZenithianSatori())return;
-        say('zenith-welcome',restoreHiddenSpring,[['＊「よくぞ　まいった。','　　ここは　てんかいのしろ。'],['　　きたひがしの　かいだんから','　　なぞのとうへ　ゆけるぞ。']]);return;
+        say('zenith-welcome',restoreHiddenSpring,[['＊「よくぞ　まいった。','　　ここは　てんかいのしろ。'],['　　きたひがしの　かいだんから','　　なぞのとうへ　ゆけるぞ。'],...(!comparisonOnly&&!s.checkpoint&&!s.quest.shinryuWins?[
+          ['　　このさきは　ちからだけでは','　　どうにも　ならぬこともある。'],
+          ['　　いきや　じゅもんから　みをまもる','　　そうびを　ととのえるのじゃ。'],
+          ['　　ダーマで　みがいた　わざも','　　きっと　やくにたつであろう。']
+        ]:[])]);return;
       }
       if(s.room==='r51'&&x===15&&y===36){kingLater('dama');return;}
       if(openDama()||openVault()||openChurch())return;
@@ -8309,6 +8344,8 @@
         if(s.quest.muSueGateOpened&&(s.room==='r25'||s.room===rift?.arrival)){const p=s.room==='r25'?rift.sueGate:rift.arrivalSueGate;globalThis.DQ3ThirdWorld?.drawLight(c,p[0]*16-camx,p[1]*16-camy);}
         roadShrine?.drawEntrance?.(c,camx,camy,s);
         if(bookshop?.id===s.room)bookshop.drawShelves(c,camx,camy,nativeColorNight());
+        if(s.room==='upstairs'&&!comparisonOnly&&!s.checkpoint&&!debugSession)
+          for(const x of [4,5])bookshop?.paintShelf(c,x*16-camx,-camy,nativeColorNight());
         if(!campaign?.rooms[s.room]){
          const changes=[...(rift?.edits(s.room,s.quest)||[]),...(globalThis.DQ3FieldKeys?.edits(s.room,s.quest)||[]),...(globalThis.DQ3Treasure?.edits(s.room,s.quest)||[])];
          if(changes.length){
