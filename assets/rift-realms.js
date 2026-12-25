@@ -123,23 +123,42 @@ const localVoices=Object.freeze({
   ['jeweler','r51actor6',[4,11],['＊「おうごんの　うでわは','　こころの　ちからを　たかめる。','　かぎりを　しらぬ　ものには……。'],['＊「ちからを　めあてに','　たみに　くるしみを　あたえるな。']],
   ['attendant','r51actor8',[12,11],['＊「おうさまの　おかおが','　まるで　べつのひと　のようだ。'],['＊「おうさまが　もどった！','　これで　みんな　あんしんね。」']]]
 });
+// Additional local residents describe tangible occupations and places.
+const localExtras={
+ 'mu-port':['shipwright','r51actor6',[19,7],['＊「ふねを　なおしても　なおしても','　ぐんが　もっていってしまう。'],['＊「いつか　たびびとを　のせる','　ふねを　つくれると　いいな。」']],
+ 'mu-mine':['foreman','r51actor6',[19,6],['＊「おくの　こうどうは　くらい。','　ひとりでは　はいらぬようにな。'],['＊「こうせきは　くらしのために','　ほることに　したんじゃ。」']],
+ 'eluna':['teacher','r51actor5',[19,8],['＊「こころを　しるものは','　まものを　おさえつけずとも','　その　こころに　ふれられる。'],['＊「この　わざを　ひとをまもる','　ために　つたえてゆくのじゃ。」']],
+ 'vestor':['porter','r51actor6',[20,7],['＊「あの　にもつは　みな','　そらのくにの　ものだ。'],['＊「こどもたちに　たべものを','　はこぶ　しごとがしたい。」']],
+ 'pharao':['librarian','r51actor5',[19,9],['＊「おうの　いいつけで','　ふるい　しょを　まもっている。'],['＊「まことを　しるための','　しょなら　だれでも　よんでよい。」']],
+ 'seld':['watch','r1actor4',[19,8],['＊「とりでの　おくは　たみの','　ねむる　ばしょとなった。'],['＊「もう　へいだけの　とりでと','　よばれたくはないな。」']],
+ 'arya':['weaver','r51actor8',[20,10],['＊「きのうと　おなじ　ぬのを','　きょうも　おっているのよ。」'],['＊「あたらしい　もようを','　おるのが　たのしみだわ。」']],
+ 'orin':['grower','r51actor6',[19,6],['＊「この　はたけを　まもるのが','　わたしの　つとめだ。」'],['＊「たねを　わけあえば','　らいねんも　くらせるよ。」']],
+ 'samanao':['healer','r51actor8',[19,9],['＊「けがに　きく　くすりが','　もう　すくないの。」'],['＊「このくにの　こどもたちが','　おびえぬひに　なるといいね。」']],
+ 'inti':['gardener','r51actor8',[19,8],['＊「いのりの　ひとびとに','　みずと　はなを　そなえるの。」'],['＊「へいわを　ねがう　ひとの','　こころは　たからものね。」']],
+ 'elea':['carver','r51actor6',[20,7],['＊「エルフも　まものも','　もとは　ひとの　つよい','　おもいだったと　いうものもおる。'],['＊「よい　おもいを　わたしたちは','　のちの　よに　のこしたい。」']],
+ 'bering-shrine':['keeper2','r51actor5',[18,8],['＊「さむい　ひは　たびのものを','　ここで　やすませている。」'],['＊「また　ひとびとが　このみちを','　おそれず　わたれますように。」']],
+ 'aegean-palace':['steward','r51actor6',[19,8],['＊「おうは　うでわに　こころを','　うばわれたようなのだ。」'],['＊「おうが　たみの　はなしを','　きくように　なったぞ。」']]
+};
+for(const [id,v] of Object.entries(localExtras))localVoices[id].push(v);
 const localVoice=(r,x,y,q)=>{const t=muSites.find(d=>d.room===r),a=t&&localVoices[t.id]?.find(v=>v[2][0]===x&&v[2][1]===y);if(!a)return null;const m=muState(q),after=t.mid?!!(m.muMidbossWins&muBit(t.mid.series)):m.muPeaceReported;return {id:'mu-local-'+t.id+'-'+a[0],pages:[after?a[4]:a[3]]};};
 // Purpose-built room divisions. Every gap is an open passage rather than
 // an isolated door; key actor and entry coordinates remain stable.
+// Separate topographies, maintaining the established event coordinates.
+// Every room has a shared southern access point only, not a shared layout.
 const localPlans=Object.freeze({
- 'mu-port':[[3,5,6,5],[10,5,13,5],[6,2,6,4],[10,2,10,4]],
- 'mu-mine':[[3,4,6,4],[10,6,13,6],[3,9,6,9],[10,9,13,9]],
- 'eluna':[[3,5,5,5],[11,5,13,5],[6,10,6,12],[10,10,10,12]],
- 'vestor':[[3,6,6,6],[10,6,13,6],[3,9,4,9],[12,9,13,9]],
- 'pharao':[[6,3,6,5],[10,3,10,5],[3,9,5,9],[11,9,13,9]],
- 'seld':[[3,5,6,5],[10,5,13,5],[6,6,6,7],[10,6,10,7]],
- 'arya':[[3,4,5,4],[11,4,13,4],[6,7,6,8],[10,7,10,8],[5,10,6,10],[10,10,11,10]],
- 'orin':[[3,4,6,4],[10,4,13,4],[3,7,4,7],[12,7,13,7]],
- 'samanao':[[3,5,6,5],[10,5,13,5],[3,7,4,7],[12,7,13,7],[7,10,7,11],[9,10,9,11]],
- 'inti':[[3,3,5,3],[11,3,13,3],[6,5,6,6],[10,5,10,6],[3,7,4,7],[12,7,13,7]],
- 'elea':[[3,5,5,5],[11,5,13,5],[6,6,6,7],[10,6,10,7],[3,10,5,10],[11,10,13,10]],
- 'bering-shrine':[[3,4,5,4],[11,4,13,4],[3,6,6,6],[10,6,13,6],[6,10,6,12],[10,10,10,12]],
- 'aegean-palace':[[3,5,5,5],[11,5,13,5],[6,3,6,4],[10,3,10,4],[3,8,4,8],[12,8,13,8]]
+ 'mu-port':{w:27,ground:30,water:[[17,1,25,12]],paths:[[2,7,16,8],[16,6,23,7],[16,10,20,11]],houses:[[2,1,7,6,5,6],[10,1,15,5,12,5]],objects:[[15,9,12],[22,6,12],[19,10,12],[15,2,12],[15,3,12]]},
+ 'mu-mine':{w:24,ground:8,stone:[[2,4,3,9],[2,3,2,3],[6,4,7,5],[10,6,13,6],[15,1,16,4],[15,7,16,10],[20,4,22,5],[19,10,22,10]],objects:[[17,2,4],[20,2,4],[22,8,4],[17,11,4],[18,3,4]],paths:[[8,2,9,12],[13,5,19,6],[14,11,20,12]]},
+ 'eluna':{w:27,ground:29,paths:[[3,7,23,8],[7,3,9,12],[17,5,21,10]],houses:[[2,1,6,6,4,6],[10,1,14,5,12,5],[17,2,23,6,19,6]],trees:[[2,8,2,12],[15,1,15,5],[24,1,25,12],[14,9,15,12]],objects:[[18,3,14],[22,3,12],[21,10,1]]},
+ 'vestor':{w:27,ground:30,water:[[15,1,25,4],[23,5,25,12]],paths:[[2,6,21,7],[19,4,20,8],[21,8,24,8]],houses:[[2,1,7,5,5,5],[10,1,14,5,12,5],[16,9,21,12,18,9]],objects:[[16,5,12],[18,5,12],[19,10,12],[20,10,12],[21,6,12]]},
+ 'pharao':{w:25,ground:30,paths:[[7,2,9,13],[3,7,21,7]],houses:[[2,1,6,6,5,6],[10,1,14,6,12,6],[16,2,22,11,19,11]],stone:[[6,8,6,10],[10,8,10,10]],objects:[[17,3,14],[18,3,14],[20,3,14],[21,3,14],[17,5,12],[21,5,12],[19,5,4]]},
+ 'seld':{w:25,ground:24,fort:true,houses:[[2,1,6,6,5,6],[10,1,14,6,11,6],[16,2,22,11,19,11]],stone:[[6,7,6,8],[10,7,10,8],[14,8,15,8]],objects:[[17,3,2],[18,3,2],[20,3,2],[21,3,2],[17,5,4],[21,5,4],[18,7,12]]},
+ 'arya':{w:27,ground:30,paths:[[2,6,24,7],[7,2,9,12],[15,3,16,12]],houses:[[2,1,6,5,4,5],[10,1,14,5,12,5]],objects:[[16,2,14],[17,2,14],[20,2,14],[21,2,14],[17,5,12],[19,5,12],[21,5,12],[18,9,14],[21,9,14],[23,9,14]]},
+ 'orin':{w:27,ground:29,paths:[[3,7,23,8],[7,2,9,12],[18,2,19,12]],houses:[[2,1,7,6,5,6],[10,1,14,6,12,6]],crops:[[16,2,17,5],[16,9,17,12],[21,2,23,5],[21,9,23,12]],objects:[[16,1,12],[23,1,12],[20,10,12],[14,5,12]]},
+ 'samanao':{w:25,ground:24,fort:true,houses:[[2,1,6,5,5,5],[10,1,14,5,12,5],[16,2,22,11,18,11]],stone:[[5,7,6,7],[10,7,11,7],[7,10,7,11],[9,10,9,11]],objects:[[17,3,2],[21,3,2],[17,5,12],[21,5,12],[19,6,14],[17,8,1]]},
+ 'inti':{w:25,ground:29,paths:[[7,2,9,13],[3,7,22,8]],houses:[[2,1,6,5,5,5],[10,1,14,5,12,5]],water:[[18,2,21,5]],trees:[[15,1,16,3],[22,1,23,4],[16,10,17,12],[22,10,23,12]],objects:[[16,5,12],[22,5,12],[19,10,12],[7,2,4],[9,2,4]]},
+ 'elea':{w:27,ground:24,houses:[[2,1,6,5,4,5],[10,1,14,5,12,5],[17,2,24,11,20,11]],objects:[[18,3,4],[19,3,4],[21,3,4],[22,3,4],[23,3,4],[18,6,14],[23,6,14],[18,9,12],[23,9,12]],stone:[[6,7,6,8],[10,7,10,8]]},
+ 'bering-shrine':{w:23,ground:8,stone:[[2,4,3,9],[2,3,2,3],[13,4,14,6],[15,1,16,3],[15,10,16,11],[19,2,21,4]],houses:[[16,5,21,11,16,8]],objects:[[17,6,2],[20,6,2],[20,9,12],[7,2,4],[8,2,4],[9,2,4]],paths:[[4,7,17,8],[8,3,8,12]]},
+ 'aegean-palace':{w:25,ground:24,fort:true,water:[[15,1,22,3]],paths:[[7,3,9,12],[3,7,22,8]],houses:[[2,1,6,5,5,5],[10,1,14,5,12,5],[16,5,22,11,19,11]],objects:[[17,6,4],[21,6,4],[17,9,12],[21,9,12],[7,2,4],[8,2,4],[9,2,4]]}
 });
 // Local artifacts supplement witness dialogue, using native atlas furniture.
 // They document the contemporary past, never a future catastrophe as fact.
@@ -349,16 +368,40 @@ function install(data){
  room(continent,'いにしえの　せかい',land,[1,2,3,4,5,8,9,10,11,12,13,14,15,17,21,27,30,31],'./assets/surface-atlas.png',0);
  // Local sanctuaries: independent rooms, a witness and a shadow. No modern flags.
  function localHall(id,title,t){
-   const g=grid(17,15,23);rect(g,2,1,14,13,11);rect(g,3,2,13,12,8);g[13][8]=9;if(!t)g[2][8]=9;
-   for(const x of [4,12])for(const y of [4,10])g[y][x]=11;
-   if(t?.mid)for(const x of [6,10])g[5][x]=11;
-   if(t?.id==='yamato')g[3][8]=10;
    const plan=t&&localPlans[t.id];
-   if(plan){for(const z of plan)rect(g,...z,11);for(const p of [t.speaker,t.bossAt,t.entry,...(localVoices[t.id]||[]).map(a=>a[2])])g[p[1]][p[0]]=8;}
-   // Two lateral port storage rooms require real passages.
-   if(t?.id==='mu-port'){g[3][6]=8;g[3][10]=8;}
-   if(t)for(const [x,y,tile] of localArtifacts[t.id]||[])g[y][x]=tile;
-   room(id,title,g,[8,9,10],'./assets/rift-r20-atlas.png');
+   let g;
+   const fac=(x,y,tile)=>{g[y][x]=tile;};
+   if(plan){
+     const w=plan.w;g=grid(w,15,23);
+     rect(g,1,1,w-2,13,plan.ground);
+     if(plan.fort||plan.ground===8){
+       rect(g,1,1,w-2,1,11);rect(g,1,1,1,13,11);rect(g,w-2,1,w-2,13,11);rect(g,1,13,w-2,13,11);
+     } else {
+       // A landscape edge, not an enclosing interior wall.
+       rect(g,1,1,w-2,1,25);rect(g,1,2,1,13,25);rect(g,w-2,2,w-2,13,25);rect(g,2,13,w-3,13,25);
+     }
+     for(const z of plan.water||[])rect(g,...z,28);
+     for(const z of plan.trees||[])rect(g,...z,25);
+     for(const z of plan.crops||[])rect(g,...z,26);
+     for(const z of plan.paths||[])rect(g,...z,plan.ground===8?8:24);
+     for(const [x1,y1,x2,y2,dx,dy] of plan.houses||[]){
+       rect(g,x1,y1,x2,y2,11);rect(g,x1+1,y1+1,x2-1,y2-1,8);fac(dx,dy,8);
+     }
+     for(const z of plan.stone||[])rect(g,...z,plan.ground===8?4:11);
+     for(const [x,y,v] of plan.objects||[])fac(x,y,v);
+     // Preserve all existing actor, entry and artifact anchors. Keep both
+     // central and lateral paths to the original passage below the witness.
+     for(const p of [t.speaker,t.bossAt,t.entry,...localVoices[t.id].map(a=>a[2])])if(![8,9,10,24,29,30].includes(g[p[1]][p[0]]))fac(...p,plan.ground);
+     fac(...t.exit,plan.ground===8?9:24);
+     for(const [x,y,tile] of localArtifacts[t.id]||[])fac(x,y,tile);
+     room(id,title,g,[8,9,10,24,29,30],'./assets/rift-r20-atlas.png');
+   }else{
+     g=grid(17,15,23);rect(g,2,1,14,13,11);rect(g,3,2,13,12,8);g[13][8]=9;if(!t)g[2][8]=9;
+     for(const x of [4,12])for(const y of [4,10])g[y][x]=11;
+     if(t?.mid)for(const x of [6,10])g[5][x]=11;
+     if(t?.id==='yamato')g[3][8]=10;
+     room(id,title,g,[8,9,10],'./assets/rift-r20-atlas.png');
+   }
    data.actors[id]=t?[actor('mu-witness-'+t.id,'r9actor4',t.speaker),...(t.mid&&t.id!=='yamato'?[actor('mu-midboss-'+t.mid.series,'rift-field-mid-'+t.mid.series,t.bossAt)]:[])]:[actor('mu-arrival-elder','r9actor4',arrivalSpeaker)];
    if(t&&localVoices[t.id])data.actors[id].push(...localVoices[t.id].map(a=>actor('mu-local-'+t.id+'-'+a[0],a[1],a[2])));
  }

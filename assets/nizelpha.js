@@ -39,7 +39,7 @@ const rules={enemyActionCount:u=>u.id.startsWith(keys.body)?2:1,enemyAction:({ac
  return a?.type==='spell'&&a.id==='ionazun'?{...a,power:[360,490]}:a?.type==='spell'&&a.id==='mahyado'?{...a,power:[290,405]}:a;
 }};
 const ready=q=>q?.thirdWorldUnlocked===true&&q?.abyssSplitHero===true&&q?.abyssZomaBest>0&&(q?.ancientTrials&7)===7;
-const restore=q=>({nizelphaBest:ready(q)&&Number.isInteger(q?.nizelphaBest)&&q.nizelphaBest>0?Math.min(65535,q.nizelphaBest):0,nizelphaEpilogue:ready(q)&&q?.nizelphaBest>0&&q?.nizelphaEpilogue===true});
+const restore=q=>({nizelphaBest:ready(q)&&Number.isInteger(q?.nizelphaBest)&&q.nizelphaBest>0?Math.min(65535,q.nizelphaBest):0,nizelphaEpilogue:ready(q)&&q?.nizelphaBest>0&&q?.nizelphaEpilogue===true,ancientFirstSpellSeen:ready(q)&&q?.nizelphaBest>0&&q?.ancientFirstSpellSeen===true,ancientMeraSeen:ready(q)&&q?.nizelphaBest>0&&q?.ancientMeraSeen===true});
 const finish=(q,outcome,turn)=>{if(!ready(q)||outcome!=='victory'||!Number.isInteger(turn)||turn<1)return false;const old=restore(q).nizelphaBest;if(!old||turn<old)q.nizelphaBest=turn;return true;};
 globalThis.DQ3Nizelpha=Object.freeze({id,name,armIds,bookNames:[name],profile,portrait,fieldSprite,spawn,rules,ready,restore,finish,supportsSpells:true,supportsItems:true,create:q=>globalThis.DQ3_NORMAL_BATTLE.create({...q,allowSpectacle:false})});
 })();
