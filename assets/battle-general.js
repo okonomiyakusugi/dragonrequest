@@ -1563,7 +1563,14 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>['ゆめみのけん','ゆめみ�
      const choice=traced??chooseNative?.(q);
      if(choice?.type==='time-stop'&&lastTimeStop!==turn){
        const target=pickTarget(living(party).filter(u=>!u.battleTimeStop),actor);
-       if(target){lastTimeStop=turn;target.battleTimeStop=true;
+       if(target){lastTimeStop=turn;
+         // The same bracelet already carries the party across eras.
+         // Holding it in inventory is not enough; only its wearer is protected.
+         const timeBracelet=Array.isArray(target.equippedSlots)
+           ?target.equippedSlots.some(i=>target.items?.[i]==='ときのうでわ')
+           :target.equipment?.includes('ときのうでわ');
+         if(timeBracelet){add('effect',{actor:actor.id,target:target.id,kind:'time-guard',lines:[actor.name+'は　ときを　とめた！','ときのうでわが　ひかり',target.name+'の　ときを　まもった！']});return;}
+         target.battleTimeStop=true;
          add('effect',{actor:actor.id,target:target.id,lines:[actor.name+'は　ときを　とめた！',target.name+'の　ときが　とまった！']});return;}
      }
      if(choice?.type==='physical-only'){
