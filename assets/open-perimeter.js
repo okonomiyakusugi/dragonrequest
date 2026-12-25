@@ -39,6 +39,7 @@ const sites=Object.freeze({
  r116:["surface",237,75,"down"],
  r117:["surface",237,75,"down"],
  r132:["surface",30,24,"down"],
+ r141:["surface",194,25,"down"],
  r150:["surface",36,138,"down"],
 });
 function edge(room,x,y,dir,q,lookup){

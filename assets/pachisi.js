@@ -11,6 +11,27 @@ grid.forEach((row,y)=>{if(row.length!==cols)throw Error('Invalid pachisi row '+y
 const start=20*cols+3,goal=3;
 const stock=[['はがねのつるぎ',1300],['かわのドレス',420],['てつのたて',1200]];
 const ticket='すごろくけん';
+// FC adaptation of several remake-era ticket locations. The original
+// treasure and event coordinates remain untouched; these are dry floor
+// cells beside furnishings, represented as a single loose ticket each.
+const ticketCaches=Object.freeze([
+ {id:'ticket-cache:romaria',room:'r77',at:[3,4]},
+ {id:'ticket-cache:kazave',room:'r20',at:[24,4]},
+ {id:'ticket-cache:assaram',room:'r121',at:[11,8]},
+ {id:'ticket-cache:isis',room:'r82',at:[8,4]}
+]);
+const ticketFind=s=>ticketCaches.find(d=>d.room===s.room&&d.at[0]===s.x&&d.at[1]===s.y)??null;
+// One bonus roll per eligible battle, only if an original drop did not
+// occur. The eight remake drop families retain their ordinary FC items.
+// Magicians/druids near the early courses have a rarer additional chance.
+const ticketOdds=Object.freeze({7:32,34:32,32:16,40:16,48:16,53:16,69:16,86:16,93:16,100:16});
+function ticketDrop(groups,rng=Math.random){
+ const defeated=(groups||[]).flatMap(gr=>(gr.members||[]).filter(u=>u.hp<=0&&!u.fled&&!u.battleNoReward&&!u.battleSpectacle).map(u=>({...u,monsterRecordId:u.monsterRecordId??u.nativeId??gr.nativeId??g.DQ3NativeDrops?.fromName(u.name??gr.name),name:u.name??gr.name})));
+ const eligible=defeated.filter(u=>Object.hasOwn(ticketOdds,u.monsterRecordId));
+ if(!eligible.length)return null;
+ const chosen=eligible.reduce((a,u)=>ticketOdds[u.monsterRecordId]<ticketOdds[a.monsterRecordId]?u:a);
+ return rng()<1/ticketOdds[chosen.monsterRecordId]?{item:ticket,monsterName:chosen.name,multiple:defeated.length>1}:null;
+}
 const goods={L:'いのちのきのみ',T:ticket,B:'ブーメラン',K:'かわのぼうし',Y:'やくそう',N:'せいなるナイフ'};
 const terrain={g:16,f:112,h:208};
 const look={
@@ -45,6 +66,7 @@ const catalog=g.DQ3PachisiCourses||{};
  const validClaim=x=>{
   if(x==='4:key-room'||x===g.DQ3GrowthBooks?.rareClaim&&typeof x==='string')return true;
   if(typeof x!=='string')return false;
+  if(ticketCaches.some(d=>d.id===x))return true;
   // Third-world trial crystal gifts use the same persisted per-cycle claim list.
   if(/^ancient-trial-crystal:(tree|snow|fire)$/.test(x))return true;
   const m=/^([2-5]):(foyer|cleared|prize[0-1]|key[0-1]|tile[0-9]+)$/.exec(x);
@@ -422,5 +444,5 @@ function create(api,course=1){
  return {input,tick,draw,view:()=>({mode,at,turns,index,steps,selected,die,message,floor:Math.floor(at/512),options:[...options],statDice:[...statDice],boardViewport:boardViewport()}),open:ready};
 }
 const baseTiles=tiles,baseEdges=next,baseStart=start,baseGoal=goal;
-g.DQ3Pachisi=Object.freeze({create,ticket,claims,tiles:Object.freeze([...tiles]),edges:Object.freeze([...next]),start,goal,course:n=>courseDefinitions[n]});
+g.DQ3Pachisi=Object.freeze({create,ticket,ticketCaches,ticketFind,ticketOdds,ticketDrop,claims,tiles:Object.freeze([...tiles]),edges:Object.freeze([...next]),start,goal,course:n=>courseDefinitions[n]});
 })(globalThis);

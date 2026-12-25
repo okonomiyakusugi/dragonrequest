@@ -266,7 +266,7 @@
   if(room==='r28'&&x===15&&y===12)return field(27,104);
   if(room==='r30'&&(x===3||x===4)&&y===-1&&dir==='up')return field(56,147);
   if(room==='r31'&&x===11&&y===17)return field(28,159);
-  if(room==='r34'&&x===7&&y===8&&dir==='up')return field(122,49);
+  if(room==='r34'&&x===7&&y===8)return field(122,49);
   if(room==='r36'&&x===5&&y===10)return field(151,142);
   if(room==='r46'&&x===9&&y===2&&['up','right'].includes(dir))return field(32,28);
   if(room==='r132'&&y===30&&(x===10||x===14))return field(30,24);
