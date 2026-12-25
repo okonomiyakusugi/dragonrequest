@@ -830,9 +830,9 @@ function executeSkill(c,op,{party,foes,groups,allowSpectacle=false,groupWithTarg
     if(h.mode==='howl'||h.mode==='summon'){
       for(let i=0;i<4;i++){
         const pool=living(foes);if(!pool.length)break;
-        const count=Math.min(99,c.protectedCount??0);
+        const count=Math.min(99,c.protectedCount??0),power=g.DQ3FieldRescue?.summonPower(count,c.level)??[15+count,22+count];
         const chosen=h.mode==='howl'?pool:[pool[Math.floor(rnd()*pool.length)]];
-        for(const t of chosen)if(immune(t))announce(t,'miss',false);else harm(t,h.mode==='howl'?amount(10,20):amount(15+count,22+count));
+        for(const t of chosen)if(immune(t))announce(t,'miss',false);else harm(t,h.mode==='howl'?amount(10,20):amount(power[0],power[1]));
       }return;
     }
     if(h.mode==='heal'){
@@ -1120,7 +1120,6 @@ const memoryBuffSkills=new Set(['charge','warrior-focus','fighter-evade','magicB
 const memoryHealSkills=new Set(['heal','sacrifice','timeRewind','gospelLink','gospelSword','holyPrayer','lambdaPrayer','cleanse','mpFocus']);
 const recoveryLinks=new Set(['goddess-breath','archangel','saint-proof','fairy-polka','holy-dragon']);
 const isRecovery=e=>/heal|revive|cure|sacrifice|drainmp|recover/i.test(e||'');
-const primordialEnemyActions=new Set(['physical-only','attack','wait','guard','flee','critical','critical-roll','sweep','bite','poison-attack','status-attack']);
 const mundaneSkill=h=>!!h&&!['ember-cut','lightning-cut','vacuum-cut','fighter-gale','summon-pack','howl-pack','hire-army'].includes(h.id)&&(/^(fighter-|warrior-)/.test(h.id)||['power','sure','critical','metal','multihit','fixedFour','reckless','charge','greatGuard','standIn','deflect','stones','rock','lunar','sand','flinch','sleep','paraHit','assassin','blade','loveWhip','confuseHit','hypnos','howl','summon','army'].includes(h.mode??h.kind));
 function commandAllowed(id,op,actor){
  const mode=id?.startsWith('memory-guardian-')?id.slice(16):id==='primordial'?'primordial':null;
@@ -1523,8 +1522,7 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>['ゆめみのけん','ゆめみ�
      const q={actor:snapshot(actor),party:clone(party),enemies:clone(foes),turn,rng:rnd,canCall:(species)=>!!summonInfo(species,actor)};
      const traced=rules.enemyAction?.(q);
      if(nativeAI&&!traced)prepareEnemy(actor);
-     const selected=traced??chooseNative?.(q);
-     const choice=magicSuppressed&&(!selected||!primordialEnemyActions.has(selected.type))?{type:'physical-only'}:selected;
+     const choice=traced??chooseNative?.(q);
      if(choice?.type==='time-stop'&&lastTimeStop!==turn){
        const target=pickTarget(living(party).filter(u=>!u.battleTimeStop),actor);
        if(target){lastTimeStop=turn;target.battleTimeStop=true;
@@ -1833,7 +1831,7 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>['ゆめみのけん','ゆめみ�
    if(!living(party).length||living(party).every(u=>u.condition==='paralyzed'))result('defeated');
    else if(!living(foes).length)result(cfg.nativeAllFled&&foes.every(f=>voluntarilyFled.has(f.id))?'enemies-fled':'victory');
    else {
-     if(!magicSuppressed&&(typeof rules.regenerate==='function'||chooseNative))for(const foe of living(foes)){
+     if(typeof rules.regenerate==='function'||chooseNative)for(const foe of living(foes)){
        if(!foe.regeneration)continue;
        const base=[0,20,50,100][foe.regeneration]??0;
        const want=rules.regenerate?.({foe:{...foe},round:turn},rnd())??Math.floor(base*(.88+.24*rnd()));
