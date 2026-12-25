@@ -152,7 +152,6 @@ function create(cfg={}){
    if(magic||skill)rows.push(magic&&(abilitySide==='spell'||!skill)?'spell':'skill');
    return [...rows,'defend','item'].filter(type=>commandOK({type}));
  };
- const abilityLabel=(s,which)=>caption[which]+(dualAbility(s)&&['spell','skill'].includes(which)?' ▶':'');
  const skillView=()=>['skills','coverTarget','hdTarget','linkPartner','hdNoMp','hdNoGold'].includes(phase);
  const hasSpellTargetSides=()=>cfg.allowSpellEnemyTarget?.(choiceSpells[spellRow])===true;
  const allySpellTarget=()=>!spellEnemyTarget&&['member','ally'].includes(choiceSpells[spellRow]?.target);
@@ -257,7 +256,7 @@ function create(cfg={}){
      ...(phase==='itemTarget'?{itemTargets:itemTargets(s).map(v=>({id:v.id,label:v.name}))}:{}),
      ...((skills||hd)&&phase==='runMenu'?{runOptions:['にげる']}:{}),
      ...(skillView()?{skillRow,skillHeader,skillPage:pageIndex(skillRow),skillOptions:phase==='skills'?skillRows(s).map(v=>confirmedName(v.label)):phase==='hdTarget'?hdTargets(s).map(v=>v.name):phase==='linkPartner'?currentLinkPartners(s).map(v=>v.name):phase==='hdNoMp'?['ＭＰがたりない']:phase==='hdNoGold'?['ゴールドがたりない']:coverTargets(s).map(v=>v.name)}:{}),
-     ...(spellCommand||skills||hd||fighterEnabled?{commandOptions:commands(s).map(v=>caption[v]),...((skills||hd||fighterEnabled)?{commandLabels:commands(s).map(v=>abilityLabel(s,v)),canRun:canRun()}: {}),...(spellView()?{spellChoices:choiceSpells.map(v=>({...v})),spellRow,spellHeader,spellPage:Math.floor(spellRow/SPELL_PAGE),noSpellMp:!!noSpellMp,dualMode,dualStep:dualMode?(dualFirst?2:1):0,dualFirst:dualFirst?{...dualFirst}:null}:{}),...(phase==='spellTarget'?{spellTargets:spellTargets(s).map(a=>({id:a.id,label:a.name})),...(hasSpellTargetSides()?{spellTargetHeader,spellEnemyTarget}:{})}:{} )}:{}),
+     ...(spellCommand||skills||hd||fighterEnabled?{commandOptions:commands(s).map(v=>caption[v]),...((skills||hd||fighterEnabled)?{commandLabels:commands(s).map(v=>caption[v]),canRun:canRun()}: {}),...(spellView()?{spellChoices:choiceSpells.map(v=>({...v})),spellRow,spellHeader,spellPage:Math.floor(spellRow/SPELL_PAGE),noSpellMp:!!noSpellMp,dualMode,dualStep:dualMode?(dualFirst?2:1):0,dualFirst:dualFirst?{...dualFirst}:null}:{}),...(phase==='spellTarget'?{spellTargets:spellTargets(s).map(a=>({id:a.id,label:a.name})),...(hasSpellTargetSides()?{spellTargetHeader,spellEnemyTarget}:{})}:{} )}:{}),
      encounter:e.id,evidence:e.evidence,step:e.step??null,
      ...(ledger?{rewardLedger:ledger}:{}),
      ...(phase==='dropText'?{dropPage,dropLines:dropCopy(ledger.drop)[dropPage]}:{}),...(phase==='medalText'?{medalPage,medalLines:medalLines()}:{}),...(phase==='levelUp'?{levelUp:growthLog.at(-1),levelUpLines:growthLog.slice(-3),levelUpIndex:growthIndex}:{}),
@@ -322,6 +321,9 @@ function create(cfg={}){
        hp[event.target]=event.hp;
        registerEnemy(event.target,event.name);newPosition(event.target,event.enemySlotX,event.group);
        emit({frames:54,lines:[who(event.target)+'が　あらわれた！']});
+     }else if(event.type==='shadow-rewind'){
+       for(const a of event.updates??[])hp[a.id]=a.hp;
+       emit({frames:58,lines:event.lines});
      }else if(event.type==='dream-swing'){
        emit({frames:43,attackCue:'party-attack',lines:[actorName+'の　こうげき！','ゆめみのけんが　ひかる！']});
      }else if(event.type==='dream-mend'){
@@ -811,7 +813,9 @@ function create(cfg={}){
      if(!sublistOverlaps){
        win(32,144,64,16+16*commandsNow.length);
        uiCtx.fillStyle='#000';uiCtx.fillRect(40,144,8+8*Array.from(title).length,8);gfx.drawTile(uiCtx,120,40,144);f(title,48,144);
-       commandsNow.forEach((cmd,i)=>{f(caption[cmd],48,160+i*16);if(dualAbility(v)&&['spell','skill'].includes(cmd))gfx.drawTile(uiCtx,114,80,160+i*16);});
+       // The extension toggles abilities with the existing keys, but the
+       // visible command window retains the ordinary FC labels only.
+       commandsNow.forEach((cmd,i)=>f(caption[cmd],48,160+i*16));
        if(phase==='target'||itemView()||skillView()||age%32<16)gfx.drawTile(uiCtx,114,40,160+cursor*16);
      }
      const groups=visibleGroups(v);
@@ -829,7 +833,8 @@ function create(cfg={}){
        const cost=v.abilityCost;
        // Extend the list down by one row, keeping its two columns and the
        // page tab exactly where they were. The quote follows the cursor.
-       win(56,144,184,96,title);
+       // The original battle ability list has no character-name title.
+       win(56,144,184,96);
        if(cost){
          const amounts=cost.mp.map(japaneseDigits);
          const detail=cost.linked?(amounts.length===2?amounts.join('と'):'ふたりともぜんぶ'):
@@ -843,17 +848,11 @@ function create(cfg={}){
        rows.slice(first,first+SPELL_PAGE).forEach((label,i)=>f(cellName(label),colX(i),rowY(i)));
        if(!header&&(age%32<16||showTarget)&&rows[selected]!=null)gfx.drawTile(uiCtx,114,colX(local)-8,rowY(local));
        if(rows.length>SPELL_PAGE){
+         // FC III manual p.32/photo14: the list-header arrow is the
+         // original selectable next-page affordance, not the skill toggle.
+         // Keep it and its existing cursor/input; omit the added page count.
          uiCtx.fillStyle='#000';uiCtx.fillRect(64,144,24,8);f('→',72,144);
          if(header&&age%32<16)gfx.drawTile(uiCtx,114,64,144);
-         const counter=japaneseDigits(pageIndex(selected)+1)+'／'+japaneseDigits(Math.ceil(rows.length/SPELL_PAGE));
-         const width=Array.from(counter).length*8, x=224-width;
-         // Paint the label's backing over the border before placing the glyphs.
-         uiCtx.fillStyle='#000';uiCtx.fillRect(x-4,144,width+8,8);
-         Array.from(counter).forEach((c,i)=>{
-           const at=x+8*i;
-           if(c!=='／')f(c,at,144);
-           else {uiCtx.fillStyle='#fff';for(let j=0;j<6;j++)uiCtx.fillRect(at+6-j,145+j,1,1);}
-         });
        }
      }
      if(skillView()){

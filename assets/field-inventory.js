@@ -113,7 +113,7 @@ function iteminfo(item){
  return Object.hasOwn(source,item)?source[item]:Object.hasOwn(source,key)?source[key]:Object.hasOwn(medalGear,item)?medalGear[item]:null;
 }
 // One-cycle trophies cannot be discarded; intentional transfer/equip/bag use remain available.
-const neverDiscard=new Set(['まもののまもり','せかいのころも','ふしぎなちず','ようせいのちず','ゆめみのしずく',...Object.keys(skyGear),...Object.keys(dq6Gear),'ゆうしゃのつるぎ', 'ひかりのたいけん', 'ぎんがのつるぎ', 'オーロラのつえ', 'さいしゅうおうぎ', 'ハイパーノヴァ', 'ゴッドアックス', 'じごくのまそう', 'しんわのよろい', 'ウロボロスのたて', 'しんぱんのかぶと', 'ぎんがのうでわ', 'ゆうしゃのうでわ', 'そうせいのよろい', 'むきゅうのたて', 'てんめいのかぶと', 'てんがいのつるぎ', 'ムーのけん', 'ムーのしんけん', 'ムーのたて', 'しんムーのたて','ルビスのしんけん','ゆめみのしんけん','ときのすいしょう','ときのかぎ','ときのうでわ','ルビスのけん','ルビスのけん＋','ゆめみのけん','ゆめのしずく','とうぞくのカギ','まほうのカギ','さいごのカギ','とうぞくのかぎ','まほうのかぎ','さいごのかぎ','まほうのたま','おうのてがみ','くろこしょう','ドラゴンのさとり','はぐれのさとり','てんくうのさとり']);
+const neverDiscard=new Set(['ときのすな','まもののまもり','せかいのころも','ふしぎなちず','ようせいのちず','ゆめみのしずく',...Object.keys(skyGear),...Object.keys(dq6Gear),'ゆうしゃのつるぎ', 'ひかりのたいけん', 'ぎんがのつるぎ', 'オーロラのつえ', 'さいしゅうおうぎ', 'ハイパーノヴァ', 'ゴッドアックス', 'じごくのまそう', 'しんわのよろい', 'ウロボロスのたて', 'しんぱんのかぶと', 'ぎんがのうでわ', 'ゆうしゃのうでわ', 'そうせいのよろい', 'むきゅうのたて', 'てんめいのかぶと', 'てんがいのつるぎ', 'ムーのけん', 'ムーのしんけん', 'ムーのたて', 'しんムーのたて','ルビスのしんけん','ゆめみのしんけん','ときのすいしょう','ときのかぎ','ときのうでわ','ルビスのけん','ルビスのけん＋','ゆめみのけん','ゆめのしずく','とうぞくのカギ','まほうのカギ','さいごのカギ','とうぞくのかぎ','まほうのかぎ','さいごのかぎ','まほうのたま','おうのてがみ','くろこしょう','ドラゴンのさとり','はぐれのさとり','てんくうのさとり']);
 const gearJob=job=>{
  const native=g.DQ3JobMastery?.gear(job)||job;
  return native==='thief'||native==='monster-wrangler'?'merchant':native;
@@ -541,9 +541,6 @@ function create(cfg={}){
   }
   if(operation==='equip'){
    person(32,64,'そうび',ownerIndex);
-   if(realMode==='owner'&&cfg.equipmentExtras===true){
-    box(120,64,96,32);text('→さいきょう',128,80);
-   }
    if(realMode==='equipConfirm'||realMode==='equipParts'){
     const rows=proposalRows().slice(0,5),from=status(),to=status(chosenProposal()),n=v=>digits(v).padStart(3,'　');
     box(24,8,208,16+16*rows.length,'さいきょう');

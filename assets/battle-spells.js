@@ -70,6 +70,20 @@ const mageOrder=[0,45,9,46,3,38,6,24,1,23,10,12,4,50,7,48,2,39,11,41,5,40,8,51];
 const clericOrder=[43,26,21,52,13,25,37,34,44,27,18,53,14,36,22,35,49,28,19,30,15,32,20,33];
 const order={[H]:[0,26,21,42,3,38,36,34,16,27,4,28,7,32,17,31],[M]:mageOrder,[C]:clericOrder,[S]:[...mageOrder,...clericOrder]};
 const rank=(job,label)=>{const i=order[job]?.findIndex(id=>nativeNames[id]===label)??-1;return i<0?999:i;};
+// Keep the observed FC hero battle-book order (learned-bit list). Field-only
+// spells are inserted without moving any of its native entries; the added
+// mastery spells belong beside the corresponding spell family, not in an
+// arbitrary tail determined by a career's acquisition order.
+const heroInsertions=Object.freeze({'ホイミ':['ザオ'],'ルーラ':['リレミト'],'ラリホー':['トヘロス','デイン']});
+const heroOrder=Object.freeze(order[H].flatMap(id=>[nativeNames[id],...(heroInsertions[nativeNames[id]]||[])]));
+const heroRank=new Map(heroOrder.map((name,i)=>[name,i]));
+const baseNameRank=new Map(nativeNames.filter(Boolean).map((name,i)=>[name,i]));
+const extraNameRank=new Map(entries.map((row,i)=>[row[1],i]));
+const heroBookActor=actor=>['hero','vocation-hero'].includes(actor?.battleSpellJob??actor?.job);
+const heroBookRank=name=>heroRank.get(name)??(baseNameRank.has(name)?1000+baseNameRank.get(name):extraNameRank.has(name)?2000+extraNameRank.get(name):3000);
+const compareHeroNames=(a,b)=>heroBookRank(a)-heroBookRank(b)||(a<b?-1:a>b?1:0);
+// Pure ordering only; callers still determine learned/usable spells and MP.
+const sortKnownNames=(names,actor)=>heroBookActor(actor)?[...names].sort(compareHeroNames):names;
 function lookup(id){return catalog[id]||Object.values(catalog).find(s=>s.name===id)||null;}
 const hp=u=>Number(u?.hp)||0,ceil=u=>Math.max(1,Number(u?.maxHp)||hp(u)||1);
 const dead=u=>hp(u)<=0||u?.condition==='dead';
@@ -88,10 +102,10 @@ function list(actor,round=actor?.linkTurn){
  const job=globalThis.DQ3JobMastery?.spellBase(actor.job)||actor.job;
  const planned=Array.isArray(actor.spells)?new Set(actor.spells.map(lookup).filter(Boolean).map(v=>v.id)):null;
  return Object.values(catalog).filter(s=>planned?planned.has(s.id):(s.level[job]??Infinity)<=Math.max(1,Number(actor.level)||1))
- .sort((a,b)=>rank(actor.battleSpellJob??actor.job,a.name)-rank(actor.battleSpellJob??actor.job,b.name)||(a.level[job]??999)-(b.level[job]??999))
+ .sort((a,b)=>heroBookActor(actor)?compareHeroNames(a.name,b.name):rank(actor.battleSpellJob??actor.job,a.name)-rank(actor.battleSpellJob??actor.job,b.name)||(a.level[job]??999)-(b.level[job]??999))
  .map(s=>{const mp=s.effect==='allMpDamage'?spellCost(s,actor):(globalThis.DQ3_LINK_SUPPORT?.mpCost(actor,spellCost(s,actor),round)??spellCost(s,actor));return {...s,mp,enabled:!unable(actor)&&(Number(actor.mp)||0)>=mp};});
 }
-const sortBook=(rows,actor)=>rows.sort((a,b)=>rank(actor?.battleSpellJob??actor?.job,a.name)-rank(actor?.battleSpellJob??actor?.job,b.name));
+const sortBook=(rows,actor)=>rows.sort((a,b)=>heroBookActor(actor)?compareHeroNames(a.name,b.name):rank(actor?.battleSpellJob??actor?.job,a.name)-rank(actor?.battleSpellJob??actor?.job,b.name));
 function command({party=[],actor,round}){return list(typeof actor==='string'?party.find(x=>x.id===actor):actor,round);}
 function normalize(input={}){
  const {party=[],groups=[],command={}}=input;
@@ -412,7 +426,7 @@ function removeBuffs(target){
  return done;
 }
 const castItem=input=>cast({...input,itemSource:itemToken,spellWard:input.physicalItem?undefined:globalThis.DQ3SpecialSpells?.ward});
-const api=Object.freeze({wisdomPower,statLimit,enemyRanges,observedSpellDamage,finishConfusedAction,enemyPartyStatusResists,clearRevivalStatus,castItem,catalog,list,sortBook,command,validate,validateSpell:validate,cast,useSpell:cast,mitigateBreath,mitigateMagic,removeBuffs,clearHeroDance,clearPolkaDefense,losesTurn,confusedTarget,blindMiss,
+const api=Object.freeze({wisdomPower,statLimit,enemyRanges,observedSpellDamage,finishConfusedAction,enemyPartyStatusResists,clearRevivalStatus,castItem,catalog,list,sortBook,sortKnownNames,heroBookActor,command,validate,validateSpell:validate,cast,useSpell:cast,mitigateBreath,mitigateMagic,removeBuffs,clearHeroDance,clearPolkaDefense,losesTurn,confusedTarget,blindMiss,
  provenance:'FC版の対象・MP・基本範囲。習得はレベル目安、敵耐性はFC資料と照合。乱数列・バフ上限・復活成功率などは別途検証。'});
 globalThis.DQ3BattleSpells=api;if(typeof module!=='undefined')module.exports=api;
 })();

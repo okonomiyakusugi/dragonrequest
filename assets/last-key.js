@@ -1,6 +1,11 @@
 /* Rev 0A rock, vase, shoal and shrine. Isolated from the v0.7 release. */
 (()=>{'use strict';
 const VASE='かわきのつぼ',KEY='さいごのかぎ';
+const SHOAL=[162,58],REVEALED_TILE=21;
+// Raw archived map: four shallow-water tiles form a T. Preserve the
+// existing activation area, also allowing both immediately adjacent sides.
+const nearShoal=(x,y)=>(x>=161&&x<=163&&y>=56&&y<=60)||y===58&&(x===160||x===164);
+const worldTile=(x,y,raw,q)=>x===SHOAL[0]&&y===SHOAL[1]&&(q?.f60b6&4)?REVEALED_TILE:raw;
 const DIR={up:[0,-1],right:[1,0],down:[0,1],left:[-1,0]};
 const initial=[[3,10],[5,10],[7,10]],target=[[4,5],[5,5],[6,5]];
 const pos=([x,y])=>Number.isInteger(x)&&Number.isInteger(y)&&x>=0&&x<21&&y>=0&&y<17;
@@ -14,7 +19,7 @@ function action(q,e){
  const out=(message,extra={})=>({flags,items,message,...extra});
  const at=(room,x,y)=>e.room===room&&e.x===x&&e.y===y;
  const full=items.length>=8;
- const shoal=e.room==='surface'&&e.aboard&&e.x>=161&&e.x<=163&&e.y>=56&&e.y<=60&&items.includes(VASE);
+ const shoal=e.room==='surface'&&e.aboard&&nearShoal(e.x,e.y)&&items.includes(VASE);
  if(e.kind==='push'&&e.room==='r78'&&DIR[e.dir]){
   const [dx,dy]=DIR[e.dir],x=e.x+dx,y=e.y+dy,i=flags.rocks.findIndex(r=>has(r,x,y));
   if(i<0)return null;
@@ -42,6 +47,6 @@ function edits(room,q){
  if(room==='r4')return f.f608e&8?[[9,12,31]]:[];
  return [];
 }
-const api=Object.freeze({VASE,KEY,initial,target,restore,action,edits});
+const api=Object.freeze({VASE,KEY,SHOAL,REVEALED_TILE,nearShoal,worldTile,initial,target,restore,action,edits});
 globalThis.DQ3LastKey=api;if(typeof module!=='undefined')module.exports=api;
 })();

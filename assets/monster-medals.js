@@ -82,7 +82,7 @@ function plan(before,groups,story,rng=Math.random){
  const chance=medalRate(saved);
  for(const gr of groups||[])for(const enemy of gr?.members||[]){
    if(g.DQ3Nizelpha?.armIds.includes(gr.id))continue;
-   if(enemy.hp>0||enemy.fled||enemy.battleSpectacle||(!story&&enemy.battleNoReward))continue;
+   if(enemy.hp>0||enemy.fled||enemy.battleSpectacle||enemy.shadowMinion||(!story&&enemy.battleNoReward))continue;
    const name=gr.name||enemy.name,k=key(name);
    if(!k||seen.has(k)||k==='おるてが'||!/^[ぁ-ゖーa-z0-9-]{1,36}$/u.test(k))continue;
    const known=names.get(k);

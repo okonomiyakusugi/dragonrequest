@@ -103,22 +103,22 @@
   function drawMap(ctx,h,key,q,x,y,frame=0,selection=null){
     const m=globalThis.DQ3World[key];if(!m)return false;
     const scale=Math.min(192/m.w,176/m.h),w=Math.round(m.w*scale),ht=Math.round(m.h*scale),ox=Math.floor((256-w)/2),oy=32+Math.floor((176-ht)/2);
-    const ref=q?.mapSurvey?.[key];let cached=mapCache.get(key);
-    if(!cached||cached.ref!==ref){
+    const ref=q?.mapSurvey?.[key],shoalRaised=key==='surface'&&!!(q?.f60b6&4),read=(a,b)=>key==='surface'?(globalThis.DQ3LastKey?.worldTile(a,b,m.get(a,b),q)??m.get(a,b)):m.get(a,b);let cached=mapCache.get(key);
+    if(!cached||cached.ref!==ref||cached.shoalRaised!==shoalRaised){
       const visible=new Set(surveyRestore(q.mapSurvey)[key]),bw=Math.ceil(m.w/block),img=ctx.createImageData(w,ht);
       const pixel=(px,py,c)=>{if(px>=0&&py>=0&&px<w&&py<ht)img.data.set(rgb(c),(py*w+px)*4);};
       for(let py=0;py<ht;py++)for(let px=0;px<w;px++){
         const wx=Math.min(m.w-1,Math.floor(px*m.w/w)),wy=Math.min(m.h-1,Math.floor(py*m.h/ht));
-        pixel(px,py,visible.has(Math.floor(wy/block)*bw+Math.floor(wx/block))?color(m.get(wx,wy),wy,key):'#4c4c4c');
+        pixel(px,py,visible.has(Math.floor(wy/block)*bw+Math.floor(wx/block))?color(read(wx,wy),wy,key):'#4c4c4c');
       }
       // Make town/castle and cave symbols legible even when downsampled.
       for(let wy=0;wy<m.h;wy++)for(let wx=0;wx<m.w;wx++){
         if(!visible.has(Math.floor(wy/block)*bw+Math.floor(wx/block)))continue;
-        const t=m.get(wx,wy);if(![8,10,15,18].includes(t))continue;
+        const t=read(wx,wy);if(![8,10,15,18].includes(t)&&!(shoalRaised&&wx===162&&wy===58&&t===21))continue;
         const c=t===15?'#fc78d8':'#f8b800',a=Math.floor(wx*w/m.w),b=Math.floor(wy*ht/m.h);
         for(let dy=0;dy<2;dy++)for(let dx=0;dx<2;dx++)pixel(a+dx,b+dy,c);
       }
-      cached={ref,img};mapCache.set(key,cached);
+      cached={ref,img,shoalRaised};mapCache.set(key,cached);
     }
     // Only one cached bitmap and the current-location cursor per frame.
     ctx.fillStyle='#000';ctx.fillRect(0,0,256,240);h.windowBox(8,8,240,224,names[key]);
@@ -128,9 +128,12 @@
     ctx.fillStyle='#d82800';ctx.fillRect(px,py,1,1);
     if(selection?.marker){
       const sx=ox+Math.min(w-1,Math.floor(mask(selection.marker[0],m.w)*w/m.w)),sy=oy+Math.min(ht-1,Math.floor(mask(selection.marker[1],m.h)*ht/m.h));
-      // A distinct eight-pixel corner cursor; current-location cross stays red.
-      ctx.fillStyle='#f8b800';for(const dx of [-5,3])for(const dy of [-5,3]){
-        ctx.fillRect(sx+dx,sy+dy,3,1);ctx.fillRect(sx+dx,sy+dy,1,3);
+      // Four inward-facing L corners, mirrored about the selected landmark.
+      // The current-location cross stays red, including when selection overlaps.
+      ctx.fillStyle='#f8b800';for(const dx of [-1,1])for(const dy of [-1,1]){
+        const cx=sx+dx*5,cy=sy+dy*5;
+        ctx.fillRect(cx-Math.max(0,dx)*2,cy,3,1);
+        ctx.fillRect(cx,cy-Math.max(0,dy)*2,1,3);
       }
       const label=selection.name;h.text(label,Math.max(16,128-4*Array.from(label).length),216);
     }else h.text('いま　いる　ばしょ',64,216);

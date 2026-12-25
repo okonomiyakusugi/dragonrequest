@@ -1233,7 +1233,7 @@ function createBattle(cfg={}){
  // Keep the same initial art coordinates supplied by the renderer. The
  // model reserves real horizontal intervals when accepting a summon.
  const enemyX=new Map(),spectacleWidths=new Map();
- const enemyWidth=u=>spectacleWidths.get(u.id)??cfg.nativeEnemyWidths?.[u.group]??g.DQ3DebugMonsters?.portrait(u.nativeId)?.w??24;
+ const enemyWidth=u=>spectacleWidths.get(u.id)??cfg.nativeEnemyWidths?.[u.group]??rules.shadowSummonProfile?.(u)?.bossWidth??g.DQ3DebugMonsters?.portrait(u.nativeId)?.w??24;
  const gap=8,span=foes.reduce((n,u)=>n+enemyWidth(u)+gap,-gap);
  let fallbackX=Math.max(0,Math.floor((256-span)/2));
  for(const u of foes){
@@ -1295,6 +1295,46 @@ function createBattle(cfg={}){
    group.members.push(u);foes.push(u);enemyX.set(id,found.x);
    add('enemy-summon',{actor:actor.id,target:id,species:found.species,name,hp,group:group.id,enemySlotX:found.x});
    return true;
+ }
+ // Authored historical shadows summon a bounded, no-reward group with
+ // the same non-overlap placement rules as native summons. Never resurrect
+ // a slain copy, roll new medals or create ordinary encounter species.
+ function summonShadow(actor) {
+   const spec=rules.shadowSummonProfile?.(snapshot(actor));
+   if(!spec||actor.shadowSummoned)return false;
+   actor.shadowSummoned=true;
+   if((actor.battleDoorSealUntil??0)>=turn){add('effect',{actor:actor.id,lines:['とびらの　ちからで','だれも　こなかった！']});return false;}
+   const width=cfg.nativeEnemyWidths?.[spec.group]??spec.size[0];
+   if(!Number.isInteger(width)||width<1||width>256)return false;
+   const group={id:spec.group,name:spec.groupName??spec.name,gold:0,experience:0,members:[]};let called=0;
+   for(let i=0;i<spec.count&&living(foes).length<8;i++){
+     const x=freeEnemySlot(width,group.id,spec.preferred?.[i]);
+     if(x===null)break;
+     const id=group.id+':'+i,u={...fighter({id,name:spec.name,hp:spec.hp,maxHp:spec.hp,attack:spec.attack,defense:spec.defense,agility:spec.agility,mp:0,maxMp:0,spells:spec.spells,resistances:{death:2,banish:2,sleep:1,confuse:1,paralysis:1}},'enemy',group,spellRules),group:group.id,battleNoReward:true,shadowMinion:true};
+     if(!called)groups.push(group);
+     group.members.push(u);foes.push(u);enemyX.set(id,x);spectacleWidths.set(id,width);
+     add('enemy-summon',{actor:actor.id,target:id,name:u.name,hp:u.hp,group:u.group,enemySlotX:x});called++;
+   }
+   if(!called)add('effect',{actor:actor.id,lines:['しかし　だれも　こなかった！']});
+   return !!called;
+ }
+ // Rewind one recent exchange of HP, not the complete battle/inventory.
+ // The small cap and one-use gate are intentional for this longer campaign.
+ // Do not consume or duplicate items, gold, MP or alter story flags.
+ let shadowRoundStart=null,shadowPreviousStart=null;
+ function shadowRewind(actor){
+   if(actor.shadowRewindUsed||actor.shadowRewindAt!==turn)return;
+   actor.shadowRewindUsed=true;delete actor.shadowRewindAt;
+   const before=shadowPreviousStart??shadowRoundStart;
+   const updates=[];
+   if(before){
+     for(const u of [...living(party),actor]){
+       const oldHp=before.get(u.id),limit=u===actor?Math.floor(u.maxHp*.35):u.maxHp;
+       const amount=Math.max(0,Math.min(u.maxHp-u.hp,(oldHp??u.hp)-u.hp,limit));
+       if(amount){u.hp+=amount;updates.push({id:u.id,hp:u.hp});}
+     }
+   }
+   add('shadow-rewind',{actor:actor.id,updates,lines:[actor.name+'は','ときのすなを　つかった！','ひとつまえの　ときへ　もどった！']});
  }
  const voluntarilyFled=new Set(),banishedParty=[];
  // Resolve at execution, not when a player enters the commands. Keep the
@@ -1614,6 +1654,14 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>['ゆめみのけん','ゆめみ�
        }
        actor.hp=0;actor.condition='dead';actor.battleNoReward=true;add('knockout',{actor:actor.id});return;
      }
+     if(choice?.type==='shadow-rewind-tell'){
+       if(!actor.shadowRewindUsed){actor.shadowRewindAt=turn+1;add('effect',{actor:actor.id,lines:[actor.name+'は','ときのすなを　てにした。']});}return;
+     }
+     if(choice?.type==='shadow-rewind'){shadowRewind(actor);return;}
+     if(choice?.type==='shadow-summon'){
+       add('effect',{actor:actor.id,lines:actor.id.startsWith('mu-midboss-8')?[actor.name+'は','ぶんしんした！']:[actor.name+'は','なかまを　よんだ！']});
+       summonShadow(actor);return;
+     }
      if(choice?.type==='time-stop'&&lastTimeStop!==turn){
        const target=pickTarget(living(party).filter(u=>!u.battleTimeStop),actor);
        if(target){lastTimeStop=turn;
@@ -1868,6 +1916,10 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>['ゆめみのけん','ゆめみ�
        throw new TypeError('Invalid command or empty target group for '+actor.id);
    }
    events=[];covers.clear();
+   if(cfg.encounterId==='mu-midboss-7'){
+     shadowPreviousStart=shadowRoundStart;
+     shadowRoundStart=new Map([...party,...foes].map(u=>[u.id,u.hp]));
+   }
    for(const foe of usable)if(foe.ancientStance&&(foe.ancientStanceUntil??0)<turn){
      if(foe.ancientMirror){delete foe.battleMirror;delete foe.ancientMirror;}
      delete foe.ancientStance;delete foe.ancientStanceUntil;delete foe.ancientReflectUsed;

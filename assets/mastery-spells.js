@@ -43,7 +43,8 @@ function rows(actor,{includeUnsupported=false,known}={}){
 }
 function book(actor,fc=[],opts){
  if(!actor)return [];
- return [...new Set([...fc,...(actor.retainedSpells||[]),...(actor.careerSpells||[]),...rows(actor,opts)])];
+ const labels=[...new Set([...fc,...(actor.retainedSpells||[]),...(actor.careerSpells||[]),...rows(actor,opts)])];
+ return g.DQ3BattleSpells?.sortKnownNames?.(labels,actor)??labels;
 }
 function newlyLearned(actor,opts){
  if(!actor||!Object.hasOwn(SPELLS,actor.job)&&!Object.hasOwn(SUPPLEMENT,actor.job))return [];

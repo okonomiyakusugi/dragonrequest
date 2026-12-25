@@ -77,6 +77,19 @@ function edits(room,flags){
  if(room==='r139'&&(flags.f6097&16))return [[1,5,0x1f]];
  return [];
 }
-const api=Object.freeze({pirate,RED,BLUE,restore,action,edits});globalThis.DQ3OrbQuest=api;
+// The archived B3 map contains the real wall masks (metatile 8).
+// A warning is heard on entering either lane immediately below a mask;
+// same-column movement between the two lanes is not a second encounter.
+// Exact Rev0A trigger rows and wording were not recovered, so keep this
+// as a source-map-based, authored recreation, with no persistent quest flag.
+function navelWarning(room,x,y,from,raw){
+ if(room!=='r189'||typeof raw!=='function'||(raw(x,y)&31)!==19)return null;
+ const maskAt=(a,b)=>[b-1,b-2].find(my=>raw(a,my)===72);
+ const my=maskAt(x,y);if(my===undefined)return null;
+ if(from?.[0]===x&&maskAt(from[0],from[1])===my)return null;
+ if(x===20&&my===13)return ['ひとの　ことばにも','みみを　かたむけるのだ。'];
+ return (x+my)%2?['ひきかえせ！']:['まだ　ひきかえせるぞ！'];
+}
+const api=Object.freeze({pirate,RED,BLUE,restore,action,edits,navelWarning});globalThis.DQ3OrbQuest=api;
 if(typeof module!=='undefined')module.exports=api;
 })();
