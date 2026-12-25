@@ -16,7 +16,7 @@ const eligible=(actor,name)=>!limited.has(name)||g.DQ3FieldInventory?.canEquip(n
 const selfHeal='ちからのたて',SAGESTONE='けんじゃのいし';
 const LEAF='せかいじゅのは', ANTIDOTE='どくけしそう', MOON='まんげつそう', WING='キメラのつばさ', WATER='せいすい', WEB='まだらくもいと', POWDER='どくがのこな';
 const MEDICINE='きずぐすり';
-const medicineAmount=maxHp=>Math.max(1,Math.floor((Number(maxHp)||1)*.40));
+const medicineAmount=maxHp=>Math.max(1,Math.floor((Number(maxHp)||1)*.50));
 const memberItems=new Set([LEAF,ANTIDOTE,MOON,'やくそう',MEDICINE,'ふっかつのつえ',healingStaff]);
 const oneUseGroup=new Set([WATER,WEB,POWDER]);
 const shard='ほしのかけら', SPIRIT='せいれいのしずく';
