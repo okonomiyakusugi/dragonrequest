@@ -243,6 +243,9 @@ function installMemories(data){
    // entire architecture, use the night palette for the darkness.
    data.rooms[d.room]={...palace,id:d.room,name:d.title,outer:false,pad:0,image:'./assets/r113-atlas-night.png',properties:palace.properties.slice(),tileIDs:palace.tileIDs.slice()};
    data.rooms[atlantisPast]={...palace,id:atlantisPast,name:'しずむまえの　アトランチス',outer:false,pad:0,properties:palace.properties.slice(),tileIDs:palace.tileIDs.slice()};
+   // Historical memory deliberately has no active research-room staircase.
+   const pastRows=data.rooms[atlantisPast].tileIDs;
+   if(pastRows[26])pastRows[26]=pastRows[26].slice(0,40)+'08'+pastRows[26].slice(42);
    data.actors[atlantisPast]=pastActors.map(a=>({id:a.id,sprite:a.sprite,x:a.at[0],y:a.at[1],dir:'down',turn:true,wander:false,interval:128,zone:'chapter'}));
    data.actors[d.room]=d.actors.map((a,i)=>({id:'red-memory-'+d.id+'-'+i,sprite:a.sprite,x:a.at[0],y:a.at[1],dir:'down',turn:false,wander:false,interval:128,zone:'chapter'}));
    data.actors[d.room].push({id:guardianId(d),sprite:'rift-field-memory-'+d.id,x:d.guardian[0],y:d.guardian[1],dir:'down',turn:false,wander:false,interval:128,zone:'chapter'});

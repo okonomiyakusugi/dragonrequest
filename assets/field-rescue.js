@@ -22,7 +22,7 @@ const protectedId=(v,id)=>restore(v).includes(id);
 const restoreClaims=(v,records)=>Array.isArray(v)?rewards.filter(([n])=>v.includes(n)&&restore(records).length>=n).map(([n])=>n):[];
 const pending=(records,claimed)=>{const n=restore(records).length,c=restoreClaims(claimed,records);return rewards.filter(([threshold])=>n>=threshold&&!c.includes(threshold));};
 const on=s=>s?.enabled===true;
-const skills=(u,{mastery=false}={})=>(Array.isArray(u?.debugSkills)?u.debugSkills.includes(keen.id):u?.retainedSkills?.includes(keen.id)||(mastery?g.DQ3JobMastery?.hasRank(u,'monster-wrangler',keen.rank):u?.job==='monster-wrangler'&&u.level>=keen.level))&&u.hp>0&&u.condition!=='dead'?[keen]:[];
+const skills=(u,{mastery=false}={})=>(Array.isArray(u?.debugSkills)?u.debugSkills.includes(keen.id):u?.retainedSkills?.includes(keen.id)||(mastery&&g.DQ3JobMastery?.hasRank(u,'monster-wrangler',keen.rank))||(u?.job==='monster-wrangler'&&u.level>=keen.level))&&u.hp>0&&u.condition!=='dead'?[keen]:[];
 function gate(r,s){
  const q=s?.quest||{};
  if(r.gate==='noaniel')return !!(q.f60b7&4);

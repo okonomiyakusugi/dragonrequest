@@ -179,9 +179,203 @@ const rows=[
 const entries=rows.map(([room,x,y,open,reward,address,mask,trap])=>({
  id:room+':'+x+','+y,room,x,y,open,address,mask,...(trap?{trap}:{}),...(Number.isInteger(reward)?{gold:reward}:reward?{item:reward}:{empty:!trap})
 }));
+// SFC remake ground rewards that have an identifiable counterpart on
+// the unchanged FC geometry. Do not manufacture nonexistent pots/cabinets.
+// Source: https://way78.com/dq3/sfc/itemget.html and
+// https://dqwiz.net/dq3re/medal.html (SFC, not mobile substitutions).
+const fieldEntries=[
+ ['r9',23,23,'ちいさなメダル','reeve-rock'],
+ ['r4',9,11,'ちいさなメダル'],
+ ['r25',15,14,'ちいさなメダル','day'],
+ ['r148',8,7,'ちいさなメダル'],
+ ['r33',18,20,'ちいさなメダル'],
+ ['r35',14,4,'ちいさなメダル'],
+ ['r37',8,18,'ちいさなメダル'],
+ // Existing FC cemetery tiles 0x17 and the adjacent paths.
+ ['r20',14,3,'ちいさなメダル'],
+ ['r80',6,39,'ちいさなメダル'],
+ ['r6',29,4,'ちいさなメダル'],
+ ['r6',26,6,'すばやさのたね'],
+ ['r6',27,8,'すごろくけん'],
+ // The unique northeast swamp, island grave and flower ring, and
+ // the north-centre of the travel shrine's central decorative tile ring.
+ ['r21',24,7,'ちいさなメダル'],
+ ['r19',18,13,'ラックのたね'],
+ ['r19',38,11,'ちいさなメダル'],
+ ['r39',10,9,'ちいさなメダル'],
+ // SFC furnishing rewards adapted to their identifiable FC rooms.
+ // These are loose floor finds at the corresponding wall, not new furniture.
+ // Ariahan: hero's two rooms, southeast castle room, separate prison cells.
+ ['upstairs',8,1,'ちからのたね'],
+ ['upstairs',2,1,5],
+ ['castle',24,28,'ちいさなメダル','day'],
+ ['castle',28,28,'どくけしそう','day'],
+ ['r69',1,1,500,'day'],
+ ['r69',10,1,'ちからのたね','day'],
+ // Reeve: northeast locked house, and the elder's upper room.
+ ['r9',20,1,'かしこさのたね'],
+ ['r110',2,3,'どくけしそう'],
+ // Small shrine: northwest inside the gated shrine, southwest/east pot pair.
+ ['r27',1,3,'ちいさなメダル'],
+ ['r27',2,3,'キメラのつばさ'],
+ // Romaria: public inn and its private sleeping room; garden east of pool.
+ ['r1',23,40,'まんげつそう'],
+ ['r1',27,39,'どくけしそう'],
+ ['r1',19,2,'ちいさなメダル'],
+ // Noaniels: northeast house, southwest house, inn upper room, item-shop wall.
+ ['r11',25,6,'ちからのたね'],
+ ['r11',2,27,'すばやさのたね'],
+ ['r120',9,5,'まんげつそう'],
+ ['r11',5,12,'すごろくけん'],
+ // Isis: southeast weapon shop and eastern castle room.
+ ['r80',30,33,'ちいさなメダル'],
+ ['r85',30,10,'すごろくけん'],
+ // Portoga: inn bedroom, northeast paddock, northern house upper room,
+ // and the western shore's separate basement.
+ ['r10',37,12,'すごろくけん'],
+ ['r10',38,6,'ちいさなメダル'],
+ ['r112',3,2,'ちからのたね'],
+ ['r111',5,4,'ちいさなメダル'],
+ // Baharata: the pepper shop stair is beside the customer who mentions
+ // the closed pepper shop; the inn and eastern home retain their rooms.
+ ['r125',1,5,'たびびとのふく'],
+ ['r14',23,18,'すごろくけん'],
+ ['r14',23,2,'ちいさなメダル'],
+ // Muor market's upper room, away from the Ortega helmet conversation.
+ ['r137',1,2,'すごろくけん'],
+ ['r137',2,2,'ちいさなメダル'],
+ // Lancel's western dwelling.
+ ['r15',2,39,'すごろくけん'],
+ ['r15',2,42,5],
+ // Jipang: north-east and north-west houses, basement pottery, and
+ // the east palace rooms. Leave Yayoi's original pot (5,3) untouched.
+ ['r23',31,40,'きのぼうし'],
+ ['r23',3,44,'ふしぎなきのみ'],
+ ['r23',7,44,'どくがのこな'],
+ ['r138',5,5,'ちからのたね'],
+ ['r138',5,6,'ちいさなメダル'],
+ ['r23',26,17,'ちからのたね'],
+ ['r23',27,20,'ちいさなメダル'],
+ ['r23',25,5,'うろこのたて'],
+ ['r23',26,5,'けいこぎ'],
+ // Pirate house: north-west captain's room and north pot / barrel room;
+ // the basement jail reward remains behind the native prison door.
+ ['r24',3,5,'ルーズソックス'],
+ ['r24',10,5,'すごろくけん'],
+ ['r24',14,5,'すごろくけん'],
+ ['r24',12,5,'ちいさなメダル'],
+ ['r140',3,1,'ちいさなメダル','day'],
+ // Samanao eastern ground-floor room, king's bedroom and dungeon bed.
+ ['r97',25,10,'ちいさなメダル'],
+ ['r98',17,4,'こんぼう'],
+ ['r95',16,30,'いのちのいし','troll'],
+ ['r96',2,1,'ちいさなメダル','troll'],
+ // The northern cabinet of the transformation elder's single room.
+ ['r141',3,4,'ちいさなメダル'],
+ ['r141',4,4,'シルクハット'],
+ // Alefgard's harbour: room by the bed, west wall, and northeast pier.
+ ['r145',8,11,'ラックのたね'],
+ ['r145',5,18,'ちからのたね'],
+ ['r145',25,8,'ちいさなメダル'],
+ // Ladatorm town: flower patch east of the weapon shop, castle-town
+ // northeast edge, the church-linked prison and southeast dwelling.
+ ['r7',11,8,'ふしぎなきのみ'],
+ ['r7',29,2,'ちいさなメダル'],
+ ['r101',5,2,'すごろくけん'],
+ ['r103',5,2,'いのちのきのみ'],
+ // Ladatorm Castle: eastern wall and the cat's actual front (facing left),
+ // kitchen, guest quarters, and the room containing the solar stone.
+ ['r105',26,7,'すごろくけん'],
+ ['r105',24,5,'すごろくけん'],
+ ['r105',17,11,'ちいさなメダル'],
+ ['r108',1,3,'すごろくけん'],
+ ['r106',3,1,'すばやさのたね'],
+ ['r106',4,2,550],
+ // Garai's house equivalent is the shrine above the silver harp room.
+ ['r40',8,5,'ちいさなメダル'],
+ // Domdora: inn, resident who sneezes, and northeast pasture corner.
+ ['r18',17,17,'うさみみバンド'],
+ ['r18',6,36,'ちいさなメダル'],
+ ['r18',29,32,'ちいさなメダル'],
+ // Mercado: northwest enclosure, southwest open space, and empty
+ // southeast shop counter front.
+ ['r16',4,4,'ちいさなメダル'],
+ ['r16',6,26,'いのりのゆびわ'],
+ ['r16',24,26,'すごろくけん'],
+ // Maira: the smith's western home, southern home, bath entrance and
+ // the existing shop room upstairs. Fairy-flute location is unchanged.
+ ['r26',2,17,'ぬののふく'],
+ ['r26',3,17,'すごろくけん'],
+ ['r26',9,27,'すごろくけん'],
+ ['r26',11,9,'ちいさなメダル'],
+ ['r142',1,1,'すごろくけん'],
+ ['r142',2,1,'ちいさなメダル'],
+ // Rimuldar: northwest house and the northern western dwelling's
+ // separate upper room. Not the existing Ortega inn chest.
+ ['r17',15,4,'かしこさのたね'],
+ ['r17',16,3,'すごろくけん'],
+ ['r17',17,3,'ちいさなメダル'],
+ ['r129',2,2,'ちいさなメダル'],
+ ['r129',3,1,'ちからのたね'],
+ ['r129',1,4,'さとりのしょ'],
+ // Remaining room-correspondence finds: FC architecture kept unchanged.
+ // Kazave upper sleeping quarters; Assaram southeast inn.
+ ['r131',8,7,'いのちのきのみ'],
+ ['r12',23,22,'どくがのこな','thief-key'],
+ // Desert shrine's northwestern interior, two distinct finds.
+ ['r30',3,2,'ちいさなメダル'],
+ ['r30',4,2,'すごろくけん'],
+ // Sue's northern and southeastern dwelling, not the well/old facility.
+ ['r25',14,2,'ちいさなメダル'],
+ ['r25',20,23,'すばやさのたね'],
+ // Samanao northwest approach and eastern house.
+ ['r6',8,2,'すごろくけん'],
+ ['r6',23,14,'ちからのたね'],
+ // Ariahan hero's ground-floor home and two palace levels.
+ ['town',5,38,'やくそう'],
+ ['king',2,21,'ラックのたね','day'],
+ ['castle',3,3,'ちいさなメダル','thief-key-day'],
+ // Edinbear's distinct southwest and southeast exterior gardens.
+ ['r2',2,35,'ちいさなメダル'],
+ ['r2',17,40,'ちいさなメダル'],
+ // Tedon's northern coffin southwest (GBC documented counterpart);
+ // the existing inspect-tomb interaction remains separate.
+ ['r133',3,5,'いのちのきのみ'],
+ // Prison shrine's northwest locked cell and the hobbit shrine's
+ // northern throne area; Lancel's east temple dead end.
+ ['r29',4,7,'ちいさなメダル'],
+ ['r34',7,1,'ちいさなメダル'],
+ ['r15',27,3,'ちいさなメダル'],
+ // Rain shrine central decorative floor and northeast approach.
+ ['r41',9,9,'ちいさなメダル'],
+ ['r41',14,3,'ぎんのロザリオ'],
+].map(([room,x,y,item,gate])=>Object.freeze({id:'remake-floor:'+room+':'+x+','+y,room,x,y,...(Number.isInteger(item)?{gold:item}:{item}),open:null,fieldOnly:true,gate}));
+entries.push(...fieldEntries);
+function fieldAvailable(e,q){
+ if(['thief-key','thief-key-day'].includes(e?.gate)&&!(q?.f60bf&2))return false;
+ if(e?.gate==='thief-key-day'&&q?.overworldNight===true)return false;
+ if(e?.gate==='troll'&&!(q?.f60cd&32))return false;
+ if(e?.gate==='day'&&q?.overworldNight===true)return false;
+ if(e?.gate==='reeve-rock'){
+  const rock=g.DQ3Reeve?.rock(q)||[23,23];
+  return rock[0]!==e.x||rock[1]!==e.y;
+ }
+ return !!e;
+}
+function fieldAt(s){
+ const e=fieldEntries.find(e=>e.room===s.room&&e.x===s.x&&e.y===s.y);
+ return fieldAvailable(e,s.quest)?e:null;
+}
+function fieldClaim(q,e){
+ if(!fieldEntries.includes(e)||!fieldAvailable(e,q))return false;
+ const saved=restore(q);
+ if(saved.treasureClaims.includes(e.id))return false;
+ q.treasureClaims=[...saved.treasureClaims,e.id];
+ return true;
+}
 const bySite=new Map(entries.map(e=>[e.room+':'+e.x+','+e.y,Object.freeze(e)]));
 const caveRoom=r=>r==='r48'?'r47':r;
-const nativeKey=box=>box.room==='r202'||box.room==='r203'?'f'+box.address.toString(16):null;
+const nativeKey=box=>!box.fieldOnly&&Number.isInteger(box.address)&&(box.room==='r202'||box.room==='r203')?'f'+box.address.toString(16):null;
 const byte=x=>Number.isInteger(x)?x&255:0;
 const restore=q=>{
  const set=new Set(Array.isArray(q?.treasureClaims)?q.treasureClaims:[]);
@@ -212,7 +406,7 @@ function action(q,e){
   return {flags:q,items:(e.items||[]).slice(),message:331};
  if(!['search','treasureOpen','treasureClaim','treasureGuardWin'].includes(e.kind))return null;
  let box=bySite.get(caveRoom(e.room)+':'+e.x+','+e.y);
- if(!box)return null;
+ if(!box||box.fieldOnly)return null;
  if(box.room==='r117'&&(q?.f60cd&128))box={...box,item:undefined,gold:undefined,empty:true};
  const flags={...q,...restore(q)},items=(e.items||[]).slice(),owner=e.owner||'hero';
  const out=(message,more={})=>({flags,items,message,...more});
@@ -267,8 +461,8 @@ function action(q,e){
 }
 function inspect(room,x,y,q){
  const box=bySite.get(caveRoom(room)+':'+x+','+y);
- return box&&!box.empty&&!box.trap&&!restore(q).treasureClaims.includes(box.id)&&q?.treasurePending!==box.id?(box.gold?'gold':'item'):null;
+ return box&&(!box.fieldOnly||fieldAvailable(box,q))&&!box.empty&&!box.trap&&!restore(q).treasureClaims.includes(box.id)&&q?.treasurePending!==box.id?(box.gold?'gold':'item'):null;
 }
-const api=Object.freeze({entries:Object.freeze(entries),restore,edits,action,inspect});
+const api=Object.freeze({entries:Object.freeze(entries),restore,edits,action,inspect,fieldAt,fieldClaim});
 g.DQ3Treasure=api;if(typeof module!=='undefined')module.exports=api;
 })(globalThis);

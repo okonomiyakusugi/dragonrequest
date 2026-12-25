@@ -732,6 +732,7 @@ module.exports=Object.freeze({addNative,MAX_STORAGE});
 // Scope deliberately limited to known counter approaches and the arena
 // rooms traced by normal game inputs. Resident dialog lives outside this.
 const roomData=Object.freeze({
+ muArenaAtlantis:Object.freeze({seat:[7,11],entrance:[9,15],approaches:[[3,12,'left',7,'ticket'],[12,12,'right',6,'prediction']]}),
  r135:Object.freeze({seat:[7,11],entrance:[9,16],approaches:[[3,12,'left',7,'ticket'],[12,12,'right',6,'prediction']]}),
  r153:Object.freeze({seat:[7,11],entrance:[9,16],approaches:[[3,12,'left',7,'ticket'],[12,12,'right',6,'prediction']]}),
  r72:Object.freeze({seat:[7,11],entrance:[9,16],approaches:[
@@ -756,21 +757,22 @@ module.exports=Object.freeze({identify});
 // Private scaffolding only. It accepts real match outcomes from a separate,
 // authoritative engine; it never rolls a winner and is not deployed.
 const GOLD_MAX=999999;
-function make({readGold,commitGold,loadCard,exposedLevel,maxGold=GOLD_MAX,winningGold=(old,credit)=>old+credit}){
+function make({readGold,commitGold,loadCard,exposedLevel,stakeMultiplier=2,stakeLevel=exposedLevel,maxStakeLevel=99,allowCarry=false,loadSpecialCard=null,canSpecial=()=>false,onSpecialReady=()=>{},onSpecialPlay=()=>{},onSpecialWin=()=>false,maxGold=GOLD_MAX,winningGold=(old,credit)=>old+credit,isValidSpecies=e=>Number.isInteger(e?.species)&&e.species>=0&&e.species<=138}){
  if(!Number.isInteger(maxGold)||maxGold<1||maxGold>0xffffff||typeof winningGold!=='function')throw RangeError('Invalid wallet policy');
  const isGold=n=>Number.isInteger(n)&&n>=0&&n<=maxGold;
- if([readGold,commitGold,loadCard,exposedLevel].some(k=>typeof k!=='function'))throw TypeError('Arena dependencies missing');
- let phase='idle',card=null,stake=0,slot=null,result=null,epoch=0,reason=null;
- function refresh(){
-  const row=loadCard();
+ if([readGold,commitGold,loadCard,exposedLevel,stakeLevel].some(k=>typeof k!=='function'))throw TypeError('Arena dependencies missing');
+ if(![2,5,10,20].includes(stakeMultiplier)||![99,255].includes(maxStakeLevel))throw RangeError('Invalid arena stake policy');
+ let phase='idle',card=null,stake=0,slot=null,result=null,epoch=0,reason=null,carried=false,cardSpecial=false,streak=0;
+ function refresh(special=false){
+  const row=special&&loadSpecialCard?loadSpecialCard():loadCard();
   if(!row||!Array.isArray(row.entries)||row.entries.length<2||row.entries.length>4||
-     row.entries.some(e=>!Number.isInteger(e?.species)||e.species<0||e.species>138||!Number.isInteger(e.oddsTenths)||e.oddsTenths<11)||
+     row.entries.some(e=>!isValidSpecies(e)||!Number.isInteger(e.oddsTenths)||e.oddsTenths<11)||
      !Number.isInteger(row.prediction)||row.prediction<0||row.prediction>=row.entries.length)throw TypeError('Invalid observed arena card');
-  card={entries:row.entries.map(e=>({...e})),prediction:row.prediction};
+  card={entries:row.entries.map(e=>({...e})),prediction:row.prediction};cardSpecial=!!special;
  }
- const view=()=>({phase,card:card&&{entries:card.entries.map(e=>({...e})),prediction:card.prediction},stake,slot,result:result&&{...result},reason});
+ const view=()=>({phase,card:card&&{entries:card.entries.map(e=>({...e})),prediction:card.prediction},stake,slot,result:result&&{...result},reason,carried,cardSpecial,streak});
  function debitOrCredit(delta,why){
-  const old=readGold(),next=why==='win'?winningGold(old,delta):old+delta;
+  const old=readGold(),next=why==='win'||allowCarry&&delta>0?winningGold(old,delta):old+delta;
   return isGold(old)&&isGold(next)&&commitGold({expected:old,next,why})===true;
  }
  function predict(yes){
@@ -779,12 +781,12 @@ function make({readGold,commitGold,loadCard,exposedLevel,maxGold=GOLD_MAX,winnin
   if(!yes||!debitOrCredit(-5,'prediction'))return {id:1669};
   return {id:1668,slot:card.prediction};
  }
- function open(){
-  if(phase!=='idle')return false;
-  if(!card)refresh();
-  const lv=exposedLevel();if(!Number.isInteger(lv)||lv<1||lv>99)throw RangeError('bad game level');
-  stake=2*lv;
-  phase='offer';return {id:652,stake};
+ function open(special=false){
+  if(phase!=='idle'||special&&(!loadSpecialCard||!canSpecial()))return false;
+  if(!card||cardSpecial!==special)refresh(special);
+  const lv=stakeLevel();if(!Number.isInteger(lv)||lv<1||lv>maxStakeLevel)throw RangeError('bad game level');
+  stake=stakeMultiplier*lv;carried=false;
+  phase='offer';return {id:652,stake,special:cardSpecial};
  }
  function refuse(why){
   reason=why;phase='exitNotice';
@@ -798,10 +800,10 @@ function make({readGold,commitGold,loadCard,exposedLevel,maxGold=GOLD_MAX,winnin
  }
  function select(n){
   if(phase!=='choices')return false;
-  if(n===null)return refuse('cancel');
+  if(n===null)return carried?false:refuse('cancel');
   if(!Number.isInteger(n)||!card.entries[n])return false;
   if(!debitOrCredit(-stake,'ticket'))return refuse('funds');
-  slot=n;phase='paid';return {id:656,slot};
+  slot=n;phase='paid';if(cardSpecial)onSpecialPlay();return {id:656,slot};
  }
  function begin(){
   if(phase!=='paid')return false;
@@ -820,10 +822,31 @@ function make({readGold,commitGold,loadCard,exposedLevel,maxGold=GOLD_MAX,winnin
  function finish(run,winner){
   if(phase!=='fight'||run!==epoch)return false;
   if(winner!==null&&(!Number.isInteger(winner)||!card.entries[winner]))return false;
-  const won=winner===slot,draw=winner===null,credit=draw?stake:won?Math.ceil(stake*card.entries[slot].oddsTenths/10):0;
+  const won=winner===slot,draw=winner===null,before=readGold();
+  let credit=draw?stake:won?Math.ceil(stake*card.entries[slot].oddsTenths/10):0;
   if(won&&!debitOrCredit(credit,'win'))return false;
-  result={id:draw?208:won?206:207,winner,credit,refundPending:draw};
+  // In the expanded wallet, display and carry only what actually fits.
+  if(allowCarry&&won)credit=Math.max(0,readGold()-before);
+  if(allowCarry&&draw)credit=Math.min(credit,Math.max(0,maxGold-before));
+  if(loadSpecialCard){streak=won?streak+1:0;if(won&&!cardSpecial&&streak===3)onSpecialReady();}
+  const awarded=won&&cardSpecial?onSpecialWin()===true:false;
+  result={id:draw?208:won?206:207,winner,credit,refundPending:draw,
+    ...(allowCarry&&won?{carryAmount:credit}:{}) ,
+    ...(loadSpecialCard?{streak,special:cardSpecial,newTitle:awarded,specialNext:won&&canSpecial()&&(streak>=3||cardSpecial)}:{})};
   phase='result';return {...result};
+ }
+ // Carry the already credited winnings. No cash is debited until a
+ // contestant is selected, just like a normal ticket; cancelling is not
+ // allowed once accepted. The old result cannot be credited again.
+ function carry(){
+  if(!allowCarry||phase!=='result'||result?.id!==206||!result.carryAmount||readGold()<result.carryAmount)return false;
+  const amount=result.carryAmount,special=!!(loadSpecialCard&&result.specialNext&&canSpecial());
+  refresh(special);stake=amount;slot=null;result=null;reason=null;phase='choices';carried=true;epoch++;
+  return {id:18002,stake,carry:true,special:cardSpecial};
+ }
+ function abortChoices(){
+  if(phase!=='choices')return false;
+  phase='exitNotice';reason='unsupported';return true;
  }
  function showDrawRefund(){
   if(phase!=='result'||!result?.refundPending||!debitOrCredit(result.credit,'draw'))return false;
@@ -839,10 +862,10 @@ function make({readGold,commitGold,loadCard,exposedLevel,maxGold=GOLD_MAX,winnin
   if(!['exitNotice','bye','result'].includes(phase)||result?.refundPending)return false;
   const rotate=phase!=='exitNotice';
   if(rotate)refresh();
-  slot=null;result=null;reason=null;stake=0;phase='idle';epoch++;
+  slot=null;result=null;reason=null;stake=0;carried=false;streak=0;phase='idle';epoch++;
   return {seat:rotate?[7,11]:null};
  }
- return Object.freeze({view,predict,open,confirm,select,begin,pendExit,answerExit,finish,showDrawRefund,rollbackUnsupported,close});
+ return Object.freeze({view,predict,open,confirm,select,begin,pendExit,answerExit,finish,carry,abortChoices,showDrawRefund,rollbackUnsupported,close});
 }
 module.exports={make};
 
@@ -854,9 +877,9 @@ module.exports={make};
 const {make}=require('./session-observed.cjs');
 const button=['a','b','up','down'];
 const pages={652:3,653:1,654:1,656:2,657:1,1667:1,1668:2,1669:1,203:1,204:1,206:1,207:1,208:3};
-function create({readGold,commitGold,loadCard,exposedLevel,allocateMatch,maxGold,winningGold}){
+function create({readGold,commitGold,loadCard,exposedLevel,stakeMultiplier,stakeLevel,maxStakeLevel,allowCarry,loadSpecialCard,canSpecial=()=>false,onSpecialReady,onSpecialPlay,onSpecialWin,specialTitle='',allocateMatch,maxGold,winningGold,isValidSpecies}){
  if(typeof allocateMatch!=='function')throw TypeError('real match provider required');
- const ledger=make({readGold,commitGold,loadCard,exposedLevel,maxGold,winningGold});
+ const ledger=make({readGold,commitGold,loadCard,exposedLevel,stakeMultiplier,stakeLevel,maxStakeLevel,allowCarry,loadSpecialCard,canSpecial,onSpecialReady,onSpecialPlay,onSpecialWin,maxGold,winningGold,isValidSpecies});
  let phase='field',id=null,page=0,cursor=0,seat=null,ticket=null,match=null,entry=null,pending=null,prior=null;
  let notices=[], reason=null, hiddenSlots=new Set(),cueSeq=0,combatCue=null;
  function show(p,next){
@@ -864,7 +887,7 @@ function create({readGold,commitGold,loadCard,exposedLevel,allocateMatch,maxGold
  }
  function state(){
   const wallet=readGold(),sv=ledger.view();
-  return {phase,id,page,cursor,seat:seat?.slice()||null,gold:wallet,ticket:ticket&&{...ticket},
+  return {phase,id,page,cursor,seat:seat?.slice()||null,gold:wallet,extendedStake:allowCarry===true,specialAvailable:!!(loadSpecialCard&&canSpecial()),specialTitle,ticket:ticket&&{...ticket},
     entry:entry&&{...entry},hiddenSlots:[...hiddenSlots],entries:sv.card?.entries||null,
     selected:sv.slot,result:sv.result,reason,combatCue:combatCue&&{...combatCue}};
  }
@@ -884,7 +907,9 @@ function create({readGold,commitGold,loadCard,exposedLevel,allocateMatch,maxGold
   if(kind==='prediction'){show('predictionText',1667);return true;}
   if(kind!=='ticket')return false;
   // A new paid bout must not inherit a previous match’s final sound cue.
-  combatCue=null;ticket=ledger.open();show('offer',ticket.id);return true;
+  combatCue=null;
+  if(loadSpecialCard&&canSpecial()){show('venueChoice',18003);return true;}
+  ticket=ledger.open();show('offer',ticket.id);return true;
  }
  function pageStep(p){
   if(page+1<pages[id]){page++;return true;}
@@ -924,6 +949,12 @@ function create({readGold,commitGold,loadCard,exposedLevel,allocateMatch,maxGold
   if(!button.includes(key))return false;
   const direction=key==='down'||key==='up';
   switch(phase){
+   case 'venueChoice':
+    if(direction){cursor=key==='down'?1:0;return true;}
+    if(key==='b'){show('field');return true;}
+    ticket=ledger.open(cursor===1);
+    if(!ticket){show('field');return true;}
+    show('offer',ticket.id);return true;
    case 'offer':if(direction)return false;return pageStep('confirm');
    case 'predictionText':if(direction)return false;return pageStep('predictionConfirm');
    case 'confirm':
@@ -949,11 +980,11 @@ function create({readGold,commitGold,loadCard,exposedLevel,allocateMatch,maxGold
     entry=null;show('field');return true;
    case 'choices':
     if(direction){cursor=Math.max(0,Math.min(ledger.view().card.entries.length-1,cursor+(key==='down'?1:-1)));return true;}
-    if(key==='b'){showNotices(ledger.select(null));return true;}
+    if(key==='b'){if(ticket?.carry)return false;showNotices(ledger.select(null));return true;}
     // Reject unknown/unsupported boards before the user pays anything.
     match=allocateMatch(ledger.view().card.entries);
     if(!match||typeof match.next!=='function'){
-     ledger.select(null);ledger.close();ticket=null;return block('unverified roster');
+     ledger.abortChoices();ledger.close();ticket=null;return block('unverified roster');
     }
     {
      const out=ledger.select(cursor);
@@ -989,7 +1020,19 @@ function create({readGold,commitGold,loadCard,exposedLevel,allocateMatch,maxGold
      if(id===208&&page===1&&!ledger.showDrawRefund())return block('refund unavailable');
      page++;return true;
     }
+    if(id===206&&ledger.view().result?.newTitle){show('titleNotice',18004);return true;}
+    if(id===206&&ledger.view().result?.carryAmount>0){show('carryChoice',18001);return true;}
     return close();
+   case 'titleNotice':
+    if(direction)return false;
+    if(ledger.view().result?.carryAmount>0){show('carryChoice',18001);return true;}
+    return close();
+   case 'carryChoice':
+    if(direction){cursor=key==='down'?1:0;return true;}
+    if(key==='b'||cursor===0)return close();
+    ticket=ledger.carry();
+    if(!ticket)return close();
+    match=entry=pending=prior=null;hiddenSlots=new Set();combatCue=null;show('choices',ticket.id);return true;
    default:return false;
   }
  }
@@ -1518,7 +1561,7 @@ function timed(base,{textInstant=false,heroName=()=>'',getText,timing,onDialogue
  const reveal=timing.create({framesPerGlyph:1});
  let active=false,arrived=false,appearance=false,t0=0,age=0,readyAge=null,fingerprint='',impact=null;
  const watched=new Set(['arrival','appearance','battle']);
- const manual=new Set(['offer','receipt','notice','predictionText','predictionReply','leaveText','leaveReply','result']);
+ const manual=new Set(['offer','receipt','notice','predictionText','predictionReply','leaveText','leaveReply','result','carryChoice','venueChoice','titleNotice']);
  function raw(){
   const v=base.state();
   return appearance&&v.phase==='arrival'?{...v,phase:'appearance'}:v;
@@ -1579,6 +1622,7 @@ function timed(base,{textInstant=false,heroName=()=>'',getText,timing,onDialogue
    appearance=false;
   }
   const changed=base.handle(key);
+  if(prior.phase==='carryChoice'&&base.state().phase==='choices'){arrived=appearance=false;impact=null;fingerprint='';reveal.clear();}
   const v=sync();
   if(prior.phase==='battle'&&v.phase==='battle'&&key==='a'&&changed)age=0;
   if(prior.phase==='leaveConfirm'&&v.phase==='battle'){age=0;t0=0;if(impact)impact.start=-Infinity;}
@@ -1648,6 +1692,314 @@ const {makeSampler}=require('./lineup-runtime.cjs');
 const {identify}=require('../arena/venue-private.cjs');
 const {addNative}=require('../arena/wallet-observed.cjs');
 const catalog=require('./lineups-data.cjs');
+const {complete}=require('./board-observed.cjs');
+const {qualify:normalCard}=require('./roster-gate.cjs');
+// Special exhibition pairings: each passes the existing battle/geometry
+// model at low, mid and high hero levels. No ancient/primordial indices.
+const specialCards=Object.freeze([[47,56],[51,56],[42,51],[88,96],[30,73],[92,112],[115,117],[61,63],[51,63],[32,73],[92,116],[62,70],[47,63],[12,19],[32,64],[42,63],[54,96],[54,102],[67,85],[77,88],[77,96],[112,116],[30,64],[56,64],[62,66],[77,85],[77,116],[85,96],[92,96],[102,116],[16,19],[21,30],[47,73],[54,88],[54,92],[85,88],[96,112],[12,16],[21,73],[30,42],[30,47],[30,51],[32,63],[42,64],[42,73],[51,62],[51,72],[51,85],[54,77],[62,85],[92,102],[96,116],[102,112],[47,51],[30,32],[2,4],[3,6],[5,6],[64,73],[5,8],[3,5],[42,47],[66,70],[70,72],[2,3],[6,8],[8,10],[62,67],[0,1],[1,4],[4,5],[4,8],[42,56],[88,92],[13,21],[17,17,13],[2,104],[131,131,117],[48,54,54],[7,0],[11,5],[14,0]]);
+// Extended exhibition ONLY: authored opponent-vs-opponent adaptation of
+// native field action tables. Existing native spectator model is untouched.
+const extendedPairs=Object.freeze([[25,27],[25,34],[27,34],[27,38],[34,38],[78,84],[78,91],[81,84],[81,91],[83,91],[83,84],[103,122],[103,124],[103,126],[122,124],[122,126],[124,126]]);
+// Wave two adds only tested status/healing duel cards. Keep wave-one
+// cards routed through their original model without changing their RNG.
+const tacticalPairs=Object.freeze([[9,15],[9,23],[15,22],[22,23],[22,26],[23,29],[26,29],[37,39],[37,43],[39,40],[40,43],[40,71],[43,53],[53,57],[53,71],[57,71],[76,97],[76,99],[97,99],[99,105],[100,106],[100,109],[105,109],[106,110],[110,113],[46,99],[46,110],[113,118],[118,119],[118,121],[119,125],[121,125]]);
+const extraTacticalPairs=Object.freeze([[18,20],[24,28],[31,33],[35,36],[41,44],[45,44],[49,108],[50,55],[58,59],[60,65],[68,69],[74,75],[79,74],[80,33],[82,93],[90,107],[94,50],[95,98],[101,123],[111,114]]);
+const tacticalSpecies=new Set([...tacticalPairs,...extraTacticalPairs].flat());
+const extendedSpecies=new Set([...extendedPairs,...tacticalPairs,...extraTacticalPairs].flat());
+const exhibitionArt=id=>globalThis.DQ3ArenaArt?.[id]||globalThis.DQ3DebugMonsters?.portrait(id);
+const {create:makeExhibitionMatch}=require('./sampled-match-private.cjs');
+const {selectSlot:exTarget}=require('./target-observed.cjs');
+const exBreaths=[['ひのいき',8,12,'fire'],['ほのお',35,45,'fire'],['はげしいほのお',80,100,'fire'],['つめたいいき',10,20,'ice'],['こごえるふぶき',40,60,'ice'],['かがやくいき',100,140,'ice']];
+function exhibitionReady(id){
+ const fact=globalThis.DQ3DebugMonsterFacts?.[id],art=exhibitionArt(id),row=globalThis.DQ3EnemyActions?.rows?.[id];
+ return extendedSpecies.has(id)&&fact&&art?.rows?.length&&row&&globalThis.DQ3_ENEMY_NATIVE_STATS?.get(id)&&globalThis.DQ3BattleSpells?.catalog&&globalThis.DQ3BattleResistance?.grade;
+}
+function exhibitionMatch(entries,byte){
+ if(entries.length!==2||entries.some(e=>!e.exhibition||!exhibitionReady(e.species)))return null;
+ const actionTables=globalThis.DQ3EnemyActions,spells=globalThis.DQ3BattleSpells.catalog,resistance=globalThis.DQ3BattleResistance;
+ const lookup=id=>{const [,maxHP,attack,defense,agi]=globalThis.DQ3DebugMonsterFacts[id],{level,mp}=globalThis.DQ3_ENEMY_NATIVE_STATS.get(id);return {level,maxHP,attack,defense,agi,mp,q21:0};};
+ // This is a duel: calls and escape cannot be executed in a sealed arena;
+ // reject those slots before drawing. Only complete attack/crit/breath/spell
+ // paths are admitted. No status, healing or transformation approximations.
+ return makeExhibitionMatch({entries,byte,lookup,nativeLowDamage:true,
+  actionCount:(u,draw)=>actionTables.count({nativeId:u.species},()=>draw('ex-count',u)/256),
+  action(q,draw){
+   const u=q.units[q.turn.actor],row=actionTables.rows[u.species],weights=actionTables.weights[row[0]];
+   const options=row.slice(2).map((op,i)=>({op,w:weights?.[i]??32})).filter(({op})=>{
+    if([2,3].includes(op)||op>=10&&op<=15)return true;
+    const spell=spells[actionTables.spellFor(op)];
+    return spell&&['singleDamage','groupDamage','allDamage'].includes(spell.effect)&&u.mp>=spell.mp;
+   });
+   const total=options.reduce((n,o)=>n+o.w,0);
+   if(!total)return {kind:'unverified'};
+   let n=Math.floor(draw('ex-slot',q)*total/256),op=options.find(o=>(n-=o.w)<0).op;
+   return op===2||op===3?{kind:op===3?'critical':'ordinary',monsterPath:true}:{kind:'ex-damage',op};
+  },
+  other(plan,q,draw){
+   if(plan.kind!=='ex-damage')return null;
+   const {actor,mask}=q.turn,target=exTarget(mask,draw('ex-target',q)),u=q.units[actor];
+   if(target===null)return null;
+   const b=exBreaths[plan.op-10],spell=spells[actionTables.spellFor(plan.op)];
+   const [name,lo,hi,element]=b||[spell.name,spell.min,spell.max,spell.element];
+   const raw=lo+Math.floor(draw('ex-damage',q)*(hi-lo+1)/256);
+   const enemy={nativeId:q.units[target].species};
+   const status=q.units.map(v=>({mp:v.mp,q21:v.q21,status:v.status,blind:v.blind}));
+   if(!b&&u.mp!==255)status[actor].mp-=spell.mp;
+   const damage=b?resistance.scale(enemy,element,raw,'breath'):resistance.resists(enemy,element,()=>draw('ex-resist',q)/256,spell.id)?0:raw;
+   const hpAfter=q.units.map((v,i)=>i===target?Math.max(0,v.hp-damage):v.hp);
+   const style=b?{breath:name}:{spell:name},frames=[{id:2,actor,target,...style,canPause:true,effectFollows:true},
+    {id:damage?12:18,actor,target,...style,damage,canPause:true,defeated:!hpAfter[target]}];
+   if(!hpAfter[target])frames.push({id:13,actor,target,hide:target,canPause:true,lastOpponent:true});
+   return {verified:true,hpAfter,status,frames};
+  }
+ });
+}
+// Special-only, independent two-contestant tactical model. The same field
+// action table feeds each actor; statuses expire, HP/MP are bounded, and
+// a surviving stalemate is a draw after ten rounds (no invented winner).
+function tacticalMatch(entries,byte){
+ if(entries.length!==2||entries.some(e=>!e.tactical||!exhibitionReady(e.species)))return null;
+ const ai=globalThis.DQ3EnemyActions, spells=globalThis.DQ3BattleSpells.catalog, res=globalThis.DQ3BattleResistance;
+ const {spawnHP,criticalDamage,ordinaryDamageByte32,physicalDamage}=require('./physical-observed.cjs');
+ const weak=require('./enemy-damage-observed.cjs'),{initiative}=require('./target-observed.cjs');
+ const random=()=>{const x=byte();if(!Number.isInteger(x)||x<0||x>255)throw RangeError('duel byte');return x;};
+ const roll=(lo,hi)=>lo+Math.floor(random()*(hi-lo+1)/256),queue=[];
+ const units=entries.map(e=>{const [name,maxHP,attack,defense,agi]=globalThis.DQ3DebugMonsterFacts[e.species],{mp}=globalThis.DQ3_ENEMY_NATIVE_STATS.get(e.species);
+  return {nativeId:e.species,name,maxHP,hp:spawnHP(maxHP,random()),attack,baseDef:defense,defense,baseAgi:agi,agi,mp,maxMP:mp,rotation:0,status:{},guard:false};});
+ let round=0,order=[],pending=0,outcome=null;
+ const frame=(id,actor,target,extra={})=>queue.push({type:'text',id,actor,target,canPause:true,...extra});
+ const note=(actor,target,...exLines)=>frame(18010,actor,target,{exLines:exLines.map(l=>l.replace(/[0-9]/g,n=>'０１２３４５６７８９'[n])).flatMap(l=>{const chars=[...l];return Array.from({length:Math.ceil(chars.length/22)},(_,i)=>chars.slice(i*22,i*22+22).join(''));})});
+ const name=i=>units[i].name;
+ function hit(a,t,damage,meta={}){
+  const u=units[t];u.hp=Math.max(0,u.hp-damage);
+  if(damage)frame(12,a,t,{damage,...meta,defeated:u.hp===0});
+  else frame(meta.spell?18:122,a,t,{...meta,damage:0});
+  if(!u.hp){frame(13,a,t,{hide:t,lastOpponent:true});outcome={kind:'winner',slot:a===t?1-a:a};}
+ }
+ function heal(a,spell){
+  const u=units[a],amount=Math.min(u.maxHP-u.hp,spell.effect==='fullHeal'?u.maxHP:roll(spell.min,spell.max));u.hp+=amount;
+  note(a,a,name(a)+'の　キズが　'+amount+'かいふくした！');
+ }
+ function resist(t,key,spell){
+  // Poison/paralysis lack a separate measured FC resistance table; in
+  // this extension use a fixed contest chance, never claim native parity.
+  if(key==='poison'||key==='paralysis')return random()>=64;
+  return res.resists(units[t],key,()=>random()/256,spell)===true;
+ }
+ function afflict(a,t,key,spell){
+  const u=units[t];
+  if(resist(t,key,spell)){note(a,t,name(t)+'には　きかなかった！');return;}
+  if(key==='defenseDown'){u.defense=Math.max(0,Math.floor(u.defense/2));note(a,t,name(t)+'の　しゅびりょくが　さがった！');return;}
+  if(key==='agilityDown'){u.agi=Math.max(1,Math.floor(u.agi/2));note(a,t,name(t)+'の　すばやさが　さがった！');return;}
+  const duration={sleep:2,paralysis:2,poison:3,confuse:2,blind:3,seal:3}[key];
+  if(!duration)return;
+  u.status[key]=duration;
+  const text={sleep:'は　ねむってしまった！',paralysis:'は　マヒした！',poison:'は　どくにおかされた！',confuse:'は　こんらんした！',blind:'は　まぼろしにつつまれた！',seal:'は　じゅもんを　ふうじられた！'}[key];
+  note(a,t,name(t)+text);
+ }
+ function physical(a,t,op){
+  const u=units[a],v=units[t],critical=op===3&&random()<64;
+  frame(1,a,t,{criticalFollows:critical});
+  if(critical)frame(17,a,t,{critical:true});
+  if(!critical&&u.status.blind&&random()<160){frame(34,a,t);return;}
+  let amount;
+  if(critical)amount=criticalDamage(u.attack,random());
+  else if(weak.profile(u.attack,v.defense).path!=='nibble32')amount=weak.finalDamage(u.attack,v.defense,random());
+  else{
+   let r=null;for(let i=0;i<64&&r===null;i++)r=ordinaryDamageByte32(Array.from({length:32},random));
+   amount=physicalDamage(u.attack,v.defense,r??128);
+  }
+  if(v.guard)amount=Math.floor(amount/2);
+  hit(a,t,amount,{critical});
+  if(!outcome&&amount>0&&op>=4&&op<=6)afflict(a,t,['sleep','poison','paralysis'][op-4]);
+ }
+ function choose(a){
+  const u=units[a],v=units[1-a],row=ai.rows[u.nativeId],w=ai.weights[row[0]];
+  const valid=op=>{
+   if(op>=0&&op<=6||op>=10&&op<=18)return true;
+   const spell=spells[ai.spellFor(op)];
+   if(!spell||u.status.seal||u.mp<spell.mp)return false;
+   if(['heal','fullHeal'].includes(spell.effect))return u.hp<u.maxHP;
+   if(['singleDamage','groupDamage','allDamage','deathSingle','deathGroup','defenseDown','defenseDownSingle','agilityDown','slow','sleep','seal','blind','confuse'].includes(spell.effect))return !v.status[spell.element];
+   return false; // no escape, calls, revive, reflection, banish or self-destruction
+  };
+  if(row[0]===3){for(let i=0;i<8;i++){const op=row[2+(u.rotation++&7)];if(valid(op))return op;}return 0;}
+  const choices=row.slice(2).map((op,i)=>({op,w:w[i]})).filter(v=>valid(v.op));
+  const sum=choices.reduce((n,o)=>n+o.w,0);if(!sum)return 0;
+  let n=Math.floor(random()*sum/256);return choices.find(o=>(n-=o.w)<0).op;
+ }
+ function action(a){
+  const t=1-a,u=units[a],v=units[t];
+  if(u.status.sleep||u.status.paralysis){note(a,a,name(a)+(u.status.sleep?'は　ねむっている。':'は　からだが　しびれている。'));return;}
+  if(u.status.confuse){if(random()<128){note(a,a,name(a)+'は　こんらんしている！');return;}physical(a,t,2);return;}
+  const op=choose(a);
+  if(op===0){note(a,a,name(a)+'は　ようすを　みている。');return;}
+  if(op===1){u.guard=true;note(a,a,name(a)+'は　みをまもっている。');return;}
+  if(op<=6){physical(a,t,op);return;}
+  if(op>=10&&op<=15){
+   const [breath,lo,hi,element]=exBreaths[op-10];frame(2,a,t,{breath,effectFollows:true});hit(a,t,res.scale(v,element,roll(lo,hi),'breath'),{breath});return;
+  }
+  if(op>=16&&op<=18){
+   const [breath,key]=[['あまいいき','sleep'],['どくのいき','poison'],['やけつくいき','paralysis']][op-16];
+   frame(2,a,t,{breath,effectFollows:true});afflict(a,t,key);return;
+  }
+  const spell=spells[ai.spellFor(op)],self=['heal','fullHeal'].includes(spell.effect);
+  if(u.mp!==255)u.mp-=spell.mp;
+  frame(2,a,self?a:t,{spell:spell.name,effectFollows:true});
+  if(self){heal(a,spell);return;}
+  if(['singleDamage','groupDamage','allDamage'].includes(spell.effect)){
+   const n=resist(t,spell.element,spell.id)?0:roll(spell.min,spell.max);hit(a,t,n,{spell:spell.name});return;
+  }
+  if(['deathSingle','deathGroup'].includes(spell.effect)){
+   if(resist(t,'death',spell.id)){frame(18,a,t,{spell:spell.name});return;}
+   v.hp=0;note(a,t,name(t)+'は　いきたえた！');frame(13,a,t,{hide:t,lastOpponent:true});outcome={kind:'winner',slot:a};return;
+  }
+  afflict(a,t,spell.element,spell.id);
+ }
+ function next(){
+  while(!queue.length){
+   if(outcome)return {type:'result',result:{...outcome}};
+   if(!order.length&&!pending){
+    if(round>=10){return {type:'result',result:{kind:'draw',slot:null}};}
+    if(round){
+     for(let i=0;i<2;i++){
+      const u=units[i];
+      if(u.status.poison){const dmg=Math.max(1,Math.floor(u.maxHP/16));u.hp=Math.max(0,u.hp-dmg);note(1-i,i,name(i)+'は　どくのダメージをうけた！');if(!u.hp){frame(13,1-i,i,{hide:i,lastOpponent:true});outcome={kind:'winner',slot:1-i};break;}}
+      for(const k of Object.keys(u.status)){if(--u.status[k]<=0)delete u.status[k];}
+      const base=[0,20,50,100][ai.regeneration(u)]??0;
+      if(base&&u.hp&&u.hp<u.maxHP){const amount=Math.min(u.maxHP-u.hp,Math.floor(base*(.88+.24*random()/256)));u.hp+=amount;note(i,i,name(i)+'の　キズが　'+amount+'かいふくした！');}
+     }
+     if(outcome)continue;
+    }
+    round++;units.forEach(u=>u.guard=false);
+    const scores=units.map(u=>initiative(u.agi,random()));order=scores[0]>scores[1]?[0,1]:[1,0];
+    if(queue.length)break;
+   }
+   if(!order.length)continue;
+   const a=order[0];if(!pending)pending=ai.count(units[a],()=>random()/256);
+   action(a);if(--pending===0||units[a].status.sleep||units[a].status.paralysis){pending=0;order.shift();}
+  }
+  return queue.shift();
+ }
+ return {next};
+}
+// Ancient research contests are isolated from the four historical rosters.
+// All chosen specimens use their actual field HP/ATK/DEF/AGI, resistances
+// and supported field AI commands. Other specimens are deliberately not
+// advertised until their full behavior is adapted to a two-monster duel.
+const ancientVenue='muArenaAtlantis';
+const ancientNormalPairs=Object.freeze([
+ ['ゴーレム','メタルハンター'],
+ ['デスマシーン','メタルドラゴン'],['キラーマジンガ','メタルドラゴン'],['デスマシーン','キラーマジンガ'],
+ ['デビルアーマー','メカバーン'],['デビルアーマー','サイクロプス'],['メカバーン','サイクロプス']
+]);
+const ancientSpecialPairs=Object.freeze([
+ ['アトラス','クロノス・ドラゴン'],['アトラス','メカバーン'],['クロノス・ドラゴン','デビルアーマー']
+]);
+const ancientNames=new Set([...ancientNormalPairs,...ancientSpecialPairs].flat());
+const ancientSpecimen=e=>{
+ const m=globalThis.DQ3AncientFoes?.byKey(e?.ancientKey);
+ return m&&ancientNames.has(m.name)&&['proto','ancient'].includes(m.era)&&e.species===1000+Number(m.key.split('-').at(-1))?m:null;
+};
+function ancientCard(special,draw){
+ const source=globalThis.DQ3AncientFoes, choices=(special?ancientSpecialPairs:ancientNormalPairs).filter(p=>p.every(n=>source?.get(n)?.sprite?.rows?.length));
+ if(!choices.length)throw Error('ancient specimens unavailable');
+ const ids=choices[nativeBounded(draw,choices.length)],models=ids.map(n=>source.get(n));
+ // The shared odds board receives temporary native IDs only; no ancient
+ // ID passes the historical packer or changes its existing RNG rules.
+ const placeholder=models.map((m,i)=>({species:i,level:Math.min(63,20+(m.era==='ancient'?15:0)+m.tier*5)}));
+ const card=complete(placeholder,n=>nativeBounded(draw,n)),span=models.reduce((n,m)=>n+m.sprite.w,8);
+ let x=Math.floor((256-span)/2);
+ card.entries=card.entries.map((e,i)=>{
+  const m=models[i],a=m.sprite,entry={...e,species:1000+Number(m.key.split('-').at(-1)),ancientKey:m.key,name:m.name,bounds:[x,136-a.h,a.w,a.h]};
+  x+=a.w+8;return entry;
+ });
+ return card;
+}
+function ancientMatch(entries,draw){
+ if(entries.length!==2||entries.some(e=>!ancientSpecimen(e)))return null;
+ const source=globalThis.DQ3AncientFoes,res=globalThis.DQ3BattleResistance,rand=()=>byte(draw())/256,
+  roll=(a,b)=>a+Math.floor(rand()*(b-a+1)),queue=[];
+ const units=entries.map(e=>{
+  const m=ancientSpecimen(e),group=source.encounter([m],'arena',185).groups[0],member=group.members[0];
+  return {...member,id:m.key+':0',name:m.name,attack:group.attack,defense:group.defense,agility:group.agility,guard:false};
+ });
+ let round=0,order=[],outcome=null;
+ const frame=(id,actor,target,extra={})=>queue.push({type:'text',id,actor,target,canPause:true,...extra});
+ const note=(a,t,line)=>frame(18010,a,t,{exLines:[...line].reduce((rows,c,i)=>{if(i%22===0)rows.push('');rows[rows.length-1]+=c;return rows;},[])});
+ const hit=(a,t,amount,meta={})=>{
+  const v=units[t],damage=Math.max(0,Math.floor(amount*(v.guard?.5:1)));
+  v.hp=Math.max(0,v.hp-damage);
+  if(damage)frame(12,a,t,{damage,...meta,defeated:!v.hp});
+  else frame(meta.breath||meta.spell?18:122,a,t,meta);
+  if(!v.hp){frame(13,a,t,{hide:t,lastOpponent:true});outcome={kind:'winner',slot:a};}
+ };
+ function action(a,index){
+  const t=1-a,u=units[a],v=units[t],op=source.rules.enemyAction({actor:u,turn:round,actionIndex:index,rng:rand});
+  switch(op?.type){
+   case 'physical-only':case 'sweep':case 'critical':case 'multi-strike':{
+    const hits=op.type==='multi-strike'?op.hits:1;
+    for(let i=0;i<hits&&!outcome;i++){
+      const critical=op.type==='critical';
+      frame(1,a,t,{criticalFollows:critical});
+      if(critical)frame(17,a,t,{critical:true});
+      const base=critical?u.attack:Math.max(1,u.attack/2-v.defense/4)*(op.ratio??1);
+      const amount=roll(Math.max(1,Math.floor(base*.875)),Math.max(1,Math.ceil(base*1.125)));
+      hit(a,t,amount,{critical});
+    }
+    break;
+   }
+   case 'element-wave':case 'breath':{
+    const amount=roll(op.power[0],op.power[1]);
+    frame(2,a,t,{breath:op.name,effectFollows:true});
+    hit(a,t,res.scale(v,op.element,amount,op.type==='breath'?'breath':'technique'),{breath:op.name});
+    break;
+   }
+   case 'guard':u.guard=true;note(a,a,u.name+'は　みを　まもっている。');break;
+   case 'wait':note(a,a,u.name+'は　ようすを　みている。');break;
+   default:throw Error('Unsupported ancient duel action '+op?.type);
+  }
+ }
+ function next(){
+  while(!queue.length){
+   if(outcome)return {type:'result',result:{...outcome}};
+   if(!order.length){
+    if(round>=20)return {type:'result',result:{kind:'draw',slot:null}};
+    round++;units.forEach(u=>u.guard=false);
+    const scores=units.map(u=>u.agility*roll(128,255));
+    order=scores[0]>scores[1]?[0,1]:[1,0];
+   }
+   const a=order.shift(),count=source.rules.enemyActionCount(units[a],rand,round)??1;
+   for(let i=0;i<count&&!outcome;i++)action(a,i);
+  }
+  return queue.shift();
+ }
+ return {next,view:()=>({round,units:units.map(u=>({...u}))})};
+}
+const titleNames=Object.freeze({r72:'ロマリアのおうしゃ',r135:'イシスのおうしゃ',r153:'サマンオサのおうしゃ',r154:'メルキドのおうしゃ',muArenaAtlantis:'しけんのめいじん'});
+const venueBits=Object.freeze({r72:1,r135:2,r153:4,r154:8,muArenaAtlantis:16});
+function specialCard(venue,seen,draw){
+ const caps={r72:12,r135:24,r153:40,r154:63},mins={r72:0,r135:13,r153:25,r154:38};
+ const known=new Set(seen||[]);
+ const eligible=[...specialCards,...extendedPairs.filter(ids=>ids.every(exhibitionReady)),...tacticalPairs.filter(ids=>ids.every(exhibitionReady)),...extraTacticalPairs.filter(ids=>ids.every(exhibitionReady))].filter(ids=>Math.max(...ids.map(i=>catalog.levels[i]))<=caps[venue]);
+ // Prefer unseen species; venue's own strength band is the secondary
+ // tiebreak. When the bestiary is exhausted the exhibition still runs.
+ const rank=ids=>[...new Set(ids)].filter(id=>!known.has(id)).length*100+
+   Number(Math.max(...ids.map(i=>catalog.levels[i]))>=mins[venue])*10+Number(!normalCard(ids));
+ const best=Math.max(...eligible.map(rank)),choices=eligible.filter(ids=>rank(ids)===best);
+ const ids=choices[nativeBounded(draw,choices.length)];
+ const entries=ids.map((id,i)=>{
+  if(extendedSpecies.has(id)){
+   const a=exhibitionArt(id),name=globalThis.DQ3DebugMonsterFacts[id][0];
+   return {species:id,level:catalog.levels[id],name,exhibition:true,...(tacticalSpecies.has(id)?{tactical:true}:{}),bounds:[i===0?40:144,a.baseY,a.w,a.rows.length]};
+  }
+  const [dx,y,w,h]=catalog.shape[id],x=(ids.length===2?(i===0?48:144):16+i*80);
+  return {species:id,level:catalog.levels[id],bounds:[x+dx,y,w,h]};
+ });
+ const card=complete(entries,n=>nativeBounded(draw,n));
+ card.entries=card.entries.map((e,i)=>entries[i].exhibition?({...e,name:entries[i].name,exhibition:true,...(entries[i].tactical?{tactical:true}:{}),bounds:entries[i].bounds}):({...e,bounds:entries[i].bounds}));
+ return card;
+}
 const {timed}=require('./timed-flow.cjs');
 function byte(v){if(!Number.isInteger(v)||v<0||v>255)throw RangeError('arena expects a byte');return v;}
 function bounded(draw,n){
@@ -1671,13 +2023,25 @@ function nativeBounded(draw,n){
  return x%n;
 }
 const {sample:lineup}=makeSampler(catalog,bounded,nativeBounded);
-function create({venue,readGold,commitGold,exposedLevel,rngByte,clock,textInstant=false,heroName=()=>'',onDialogueVoice}){
- if(!['r72','r154','r135','r153'].includes(venue)||[readGold,commitGold,exposedLevel,rngByte,clock].some(f=>typeof f!=='function'))return null;
+function create({venue,readGold,commitGold,exposedLevel,rngByte,clock,comparisonOnly=true,specialEnabled=false,readEncountered=()=>[],canSpecial=()=>false,onSpecialReady=()=>{},onSpecialPlay=()=>{},onSpecialWin=()=>false,textInstant=false,heroName=()=>'',onDialogueVoice}){
+ if(venue===ancientVenue&&comparisonOnly)return null;
+ if(!['r72','r154','r135','r153',ancientVenue].includes(venue)||[readGold,commitGold,exposedLevel,rngByte,clock].some(f=>typeof f!=='function'))return null;
  const level=()=>Math.max(1,Math.min(99,Number(exposedLevel())||1))|0;
- const flow=makeFlow({readGold,commitGold,exposedLevel:level,maxGold:9999999,
-  loadCard:()=>lineup(level(),Number(clock())||0,rngByte,venue),
-  winningGold:(old,nominal)=>old<=99999?addNative(old,nominal):Math.min(9999999,old+nominal),
+ // Regional stakes are an optional extension; retain the original 99
+ // cap for monster selection and odds regardless of expanded hero levels.
+ const stakeMultiplier=comparisonOnly?2:({r72:2,r135:5,r153:10,r154:20,muArenaAtlantis:20})[venue];
+ const maxStakeLevel=comparisonOnly?99:255;
+ const stakeLevel=()=>Math.max(1,Math.min(maxStakeLevel,Number(exposedLevel())||1))|0;
+ const special=!comparisonOnly&&specialEnabled,ancient=venue===ancientVenue;
+ const flow=makeFlow({readGold,commitGold,exposedLevel:level,stakeMultiplier,stakeLevel,maxStakeLevel,allowCarry:!comparisonOnly,maxGold:9999999,
+  ...(special?{loadSpecialCard:()=>ancient?ancientCard(true,rngByte):specialCard(venue,readEncountered(),rngByte),canSpecial,onSpecialReady,onSpecialPlay,onSpecialWin,specialTitle:titleNames[venue]}:{}),
+  loadCard:()=>ancient?ancientCard(false,rngByte):lineup(level(),Number(clock())||0,rngByte,venue),
+  ...(ancient?{isValidSpecies:e=>!!ancientSpecimen(e)}:{}),
+  winningGold:(old,nominal)=>comparisonOnly&&old<=99999?addNative(old,nominal):Math.min(9999999,old+nominal),
   allocateMatch:entries=>{
+   if(ancient)return ancientMatch(entries,rngByte);
+   if(entries.every(e=>e.tactical))return tacticalMatch(entries,rngByte);
+   if(entries.every(e=>e.exhibition))return exhibitionMatch(entries,rngByte);
    if(entries.some(e=>e.species===14))return seal.prepare(entries,level(),rngByte);
    const geometry=entries.map(e=>{
     const d=catalog.desc[e.species],shape=catalog.shape[e.species];
@@ -1689,7 +2053,7 @@ function create({venue,readGold,commitGold,exposedLevel,rngByte,clock,textInstan
   }});
  return timed(flow,{textInstant,heroName,getText:globalThis.DQ3ArenaUI?.copy,timing:globalThis.DQ3DialogueTiming,onDialogueVoice});
 }
-module.exports=Object.freeze({create,identify});
+module.exports=Object.freeze({create,identify,titleNames,venueBits,specialCards,extendedPairs,tacticalPairs,extraTacticalPairs,ancientNormalPairs,ancientSpecialPairs,ancientMatch});
 
 }};
 const cache=Object.create(null);
