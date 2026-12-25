@@ -285,7 +285,19 @@ function panel({getData,onClose,onClaim,kind='book',onSound=()=>{}}){
    const selected=v.rows[row-v.page*PAGE];
    if(detail&&kind==='book'){
      if(k==='b'){detail=false;gold=false;onSound('cancel');}
-     else if((k==='a'||k==='left'||k==='right')&&goldArt(selected)){gold=!gold;onSound('confirm');}
+     else if(k==='left'||k==='right'){
+       // The detail browser follows the same canonical order as the list.
+       // Unseen entries remain hidden, just as when selecting them with A.
+       const {rows}=rowsFor(),step=k==='right'?1:-1;
+       for(let distance=1;distance<rows.length;distance++){
+         const next=(row+step*distance+rows.length)%rows.length;
+         if(!rows[next].seen)continue;
+         row=next;
+         if(gold&&!goldArt(rows[row]))gold=false;
+         onSound('cursor');break;
+       }
+     }
+     else if(k==='a'&&goldArt(selected)){gold=!gold;onSound('confirm');}
      return;
    }
    if(k==='b'){onSound('cancel');onClose();return;}

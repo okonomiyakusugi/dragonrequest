@@ -96,7 +96,7 @@ function lines(id,ctx){
 function create(cfg={}){
  let def=null, localParty=Array.isArray(cfg.party)?cfg.party.map(clean):[],localGold=Number(cfg.gold||0);
  let haggle=0;
- let phase='closed',cursor=0,ownerId=null,pending=null,stocked=false,messageId=null,dialogue=[],lastTransaction=null,elapsed=0;
+ let phase='closed',cursor=0,ownerId=null,pending=null,stocked=false,messageId=null,dialogue=[],lastTransaction=null,elapsed=0,purchaseBonus=null,bonusThenClose=false;
  const party=()=>((cfg.getParty?.()||localParty).map(clean));
  const gold=()=>Number(cfg.getGold?.()??localGold)||0;
  const wp=()=>def?.kind==='weapon';
@@ -116,14 +116,14 @@ function create(cfg={}){
   sellStart();cursor=Math.max(0,i);cfg.onChange?.(view());return view();
  }
  function goto(next,id,ctx={}){
-  phase=next;cursor=0;elapsed=0;if(id!=null){messageId=id;dialogue=id==='reserveFull'?['＊「ふくろには　これいじょう','　　はいりませんよ。']:id==='reserveEmpty'?['＊「ふくろには　なにも','　　はいっていませんが。']:lines(id,ctx);}else{messageId=null;dialogue=[];}
+  phase=next;cursor=0;elapsed=0;if(id!=null){messageId=id;dialogue=id==='reserveFull'?['＊「ふくろには　これいじょう','　　はいりませんよ。']:id==='reserveEmpty'?['＊「ふくろには　なにも','　　はいっていませんが。']:id==='ticketBonus'?ctx.lines.slice():lines(id,ctx);}else{messageId=null;dialogue=[];}
   const out=view();if(id!=null)cfg.onMessage?.(dialogue.slice(),out);cfg.onChange?.(out);return out;
  }
  function open(shop){
   if(typeof shop==='string')shop=shops[shop]; if(!shop)return false;
   const rows=shop.stock||stock(shop.stockIndex);
   if(!rows.length||!party().length)return false;
-  def={...shop,stock:rows.map(r=>({...r}))};ownerId=null;pending=null;stocked=false;lastTransaction=null;
+  def={...shop,stock:rows.map(r=>({...r}))};ownerId=null;pending=null;stocked=false;lastTransaction=null;purchaseBonus=null;bonusThenClose=false;
   haggle=0;
   if(def.kind==='bargain')goto('bargainIntro',1512);
   else goto(wp()?'weaponGreeting':'itemGreeting',wp()?542:556);return true;
@@ -148,10 +148,18 @@ function create(cfg={}){
  function commit(p,newGold,change){
    if(!Number.isSafeInteger(newGold)||newGold<0||p.some(a=>a.items.length>capacity))return false;
    if(cfg.commit?.({party:p.map(clean),gold:newGold,transaction:change})===false)return false;
-   localParty=p.map(clean);localGold=newGold;lastTransaction=change;cfg.onTransaction?.(change);return true;
+   localParty=p.map(clean);localGold=newGold;lastTransaction=change;cfg.onTransaction?.(change);
+   // Grant only after the underlying purchase committed exactly once.
+   if(change.kind==='buy')purchaseBonus=cfg.onPurchaseBonus?.(change)||null;
+   return true;
  }
  function list(){stocked=true;return goto('buyList',wp()?543:557);}
- function moreBuy(){stocked=false;pending=null;return goto('moreBuy',wp()?554:566);}
+ function showPurchaseBonus(closeAfter=false){
+  if(!Array.isArray(purchaseBonus)||!purchaseBonus.length)return false;
+  const msg=purchaseBonus;purchaseBonus=null;bonusThenClose=closeAfter;stocked=false;pending=null;
+  return goto('purchaseBonus','ticketBonus',{lines:msg});
+ }
+ function moreBuy(){stocked=false;pending=null;return showPurchaseBonus()||goto('moreBuy',wp()?554:566);}
  function moreSell(){pending=null;return goto('moreSell',575);}
  function bye(id){stocked=false;pending=null;return goto('farewell',id||(wp()?555:576));}
  function close(){phase='closed';cursor=0;dialogue=[];messageId=null;const out=view();cfg.onClose?.(out);return out;}
@@ -286,7 +294,8 @@ function create(cfg={}){
        return yes?sell():goto('declineSell',573);
      case 'sold':case 'declineSell':case 'cannotSell':return moreSell(); case 'noItems':return bye();
      case 'moreSell':return yes?sellStart():bye();
-     case 'farewell':return close();
+     case 'purchaseBonus':if(a)cfg.onSound?.('dialogue-confirm');return bonusThenClose?close():moreBuy();
+     case 'farewell':return showPurchaseBonus(true)||close();
      default:return view();
    }
  }

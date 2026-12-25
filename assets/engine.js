@@ -415,6 +415,71 @@
       // message. Match only sleep-talking cues, not references to other sleepers.
       return Array.isArray(lines)&&/(ぐうぐう|グーグー|むにゃ|ムニャ|すやすや|スヤスヤ|スースー|コックり|こっくり|コックリ)/.test(lines.flat().join(' '));
     }
+    // New story phase (not native FC dialogue): the three visitors who
+    // announced their desired jobs have finished their first job change by
+    // the time the player obtains a ship. Their original inn sleeping poses
+    // stay on the beds, with matching dreams and identities at night.
+    const damaAfterShip=()=>!comparisonOnly&&!s.checkpoint&&!!(s.quest.shipGranted||(s.quest.f60b8&128)||(s.quest.f60cb&128)||s.rotoTitle);
+    const damaBaramosWon=()=>!!(s.quest.f60cb&128)||s.rotoTitle;
+    const damaVisitorJobs=Object.freeze({
+      r51actor6:'party:merchant:male',r51actor7:'party:mage:female',r51actor8:'party:fighter:female'
+    });
+    const damaVisitorSpeech=Object.freeze({
+      r51actor4:[['＊「てんしょくした　ひとたちを','　　みてごらん。'],['　　それまで　つんだ　けいけんは','　　あたらしい　みちでも','　　むだには　ならぬものじゃ。']],
+      r51actor5:[['＊「このあいだ　まほうつかいから','　　せんしになった　わかものが','　　おったよ。'],['　　つるぎも　じゅもんも','　　つかいこなすと　はりきって','　　しゅぎょうに　でていったぞ。']],
+      r51actor6:[['＊「ぼくね　しょうにんに','　　なれたんだ！'],['　　いつか　ふねにのって','　　とおいくにで　しょうばいを','　　するんだ！']],
+      r51actor7:[['＊「あたし　まほうつかいに','　　なったの！'],['　　まだ　メラしか　じしんは','　　ないけど　まいにち','　　べんきょうしているわ。']],
+      r51actor8:[['＊「ついに　ぶとうかに','　　てんしょくしました。'],['　　からだは　まだ　なれませんが','　　しゅぎょうを　つづけて','　　つよくなりたいです。']],
+      r51actor9:[['＊「みんな　てんしょくして','　　おったのう。'],['　　わしも　ぴちぴちギャルに','　　なりたいが……。','　　まだ　ゆるしが　でんわい。']],
+      r92actor2:[['＊「はるかひがしの　うみには','　　ジパングとよばれる','　　おうごんのくにが　あるという。'],['　　ふねを　てにいれたなら','　　いちど　おとずれてみるがよい。']],
+      r92actor2night:[['＊「ぐうぐう……。','　　もう　いっかい　あちょー！']],
+      r92actor3night:[['＊「ぐうぐう……。','　　わしも　てんしょくを……。','　　ぴちぴちギャルじゃ……。']],
+      r92actor4night:[['＊「むにゃむにゃ……。','　　ふねいっぱいの　おたから……。']],
+      r92actor5night:[['＊「ひるまの　しゅぎょうで','　　みんな　つかれたようだ。']],
+      r92actor6night:[['＊「すやすや……。','　　メラ……　メラミ……。']]
+    });
+    const damaAfterBaramosSpeech=Object.freeze({
+      r51actor4:[['＊「まおうが　たおれたと','　　きいたぞ。'],['　　たたかいで　つんだ　けいけんも','　　これからは　ひとを　たすける','　　ために　いかせると　よいな。']],
+      r51actor5:[['＊「ゆうしゃたちが　まおうを','　　たおしたと　いうではないか。'],['　　ちからも　まほうも','　　ひとを　まもるために','　　つかってほしいものじゃ。']],
+      r51actor6:[['＊「まおうが　いなくなったなら','　　ぼくも　うみを　わたれるね！'],['　　こまっている　まちに','　　たべものを　とどける','　　しょうにんに　なるんだ！']],
+      r51actor7:[['＊「まおうを　たおしたのね！'],['　　あたしも　まほうを　つかって','　　ひとびとの　くらしを','　　たすけたいな。']],
+      r51actor8:[['＊「まおうが　たおされたと','　　ききました。'],['　　これからも　しゅぎょうして','　　よわい　ひとを　まもる','　　ぶとうかに　なります。']],
+      r51actor9:[['＊「ほっほっほ！　ついに','　　ぴちぴちギャルに　なれたのじゃ！'],['　　まおうも　たおれたことじゃ。','　　これからは　わしも','　　じんせいを　たのしむぞい！']],
+      r92actor2:[['＊「まおうが　たおされたと','　　うみのむこうにも','　　うわさが　ひろがることだろう。'],['　　いつか　ジパングへも','　　たびに　でてみたいものじゃ。']],
+      r92actor2night:[['＊「ぐうぐう……。','　　もう　みんな　あんしんじゃ……。']],
+      r92actor3night:[['＊「ぐうぐう……。','　　ぴちぴちギャルに','　　なれたぞい……。']],
+      r92actor4night:[['＊「むにゃむにゃ……。','　　みんなに　パンを……。']],
+      r92actor5night:[['＊「まおうが　たおれたと　きいた。','　　みんな　きもちよさそうに','　　ねむっているよ。']],
+      r92actor6night:[['＊「すやすや……。','　　まほうで　あかりを……。']]
+    });
+    // Only expose the added job paths when the mastery rules are active.
+    // Each named prerequisite matches DQ3JobMastery.config, and mastering
+    // the prerequisite jobs means reaching their final (eighth) star.
+    const damaVisitorHints=Object.freeze({
+      r51actor6:[
+        ['　　しょうにんに　くわえて','　　とうぞくと　まものつかいも','　　きわめてみたいな。'],
+        ['　　そうしたら　レンジャーに','　　なれるんだって！']],
+      r51actor7:[
+        ['　　まほうつかいと　そうりょの','　　ふたつの　みちを　きわめれば','　　けんじゃに　なれるんだって。']],
+      r51actor8:[
+        ['　　せんしと　ぶとうかの','　　ふたつを　きわめたものが','　　バトルマスターだそうです。']],
+      r92actor2night:[['　　バトルマスター……。']],
+      r92actor4night:[['　　レンジャーに　なるぞ……。']],
+      r92actor6night:[['　　けんじゃに　なるの……。']]
+    });
+    const damaBaramosHints=Object.freeze({
+      r51actor6:[
+        ['　　しょうにん　とうぞく','　　まものつかいを　きわめて','　　レンジャーに　なりたいな。'],
+        ['　　そうすれば　どんなところへも','　　たすけに　いけるだろ？']],
+      r51actor7:[
+        ['　　そうりょの　みちも','　　きわめれば　けんじゃとして','　　みんなを　たすけられるわね。']],
+      r51actor8:[
+        ['　　ぶとうかと　そうりょを','　　きわめると　パラディンに','　　なれるそうです。'],
+        ['　　ひとを　まもれる','　　そんな　パラディンに','　　なりたいものです。']],
+      r92actor2night:[['　　パラディンに……。']],
+      r92actor4night:[['　　レンジャー……。']],
+      r92actor6night:[['　　けんじゃ……。']]
+    });
     const resetResidents=()=>{
       if(assaram&&!s.quest.overworldNight){assaram=null;fieldPartyVisual?.reset?.(s,displayParty());}
       const layout=shipQuest?.placement(s.room,s.quest)||{};
@@ -561,6 +626,13 @@
       // edits, leaving unrelated townsfolk (including other shopkeepers) alone.
       base=base.map(n=>{
         const sprite=globalThis.DQ3MerchantQuest?.residentSprite(s.quest,s.room,n);
+        return sprite?{...n,sprite}:n;
+      });
+      if((s.room==='r51'||s.room==='r92')&&damaAfterShip())base=base.map(n=>{
+        // The old man's running gag becomes a real transformation only
+        // after Baramos. Keep his original resident ID and sleeping slot.
+        const sprite=damaBaramosWon()&&n.id==='r51actor9'?'r51actor8':
+          damaBaramosWon()&&n.id==='r92actor3night'?'r23actor9night':damaVisitorJobs[n.id];
         return sprite?{...n,sprite}:n;
       });
       const rows=base.filter(v=>!layout.hideSlots?.includes(v.slot)&&!layout.hide?.some(p=>p[0]===v.x&&p[1]===v.y))
@@ -1408,7 +1480,6 @@
           }
           records.set(r.id,{from,to,before,current});
          }
-         let learnedSkill=false;
          if(masteryLive())for(const row of party){
           const member=memberById.get(row.id);
           if(!member||row.hp<=0||row.condition==='dead')continue;
@@ -1419,16 +1490,13 @@
           const list=a=>[...masterySkillBook(a),...(extraFieldOn()?fieldSkillList(a):[])];
           const before=new Set(list(member).map(x=>x.id));
           const wins=(member.masteryWins?.[member.job]||0)+1;
-          for(const skill of list({...member,masteryWins:{...member.masteryWins,[member.job]:wins}})){
-           if(!before.has(skill.id))learnedSkill=true;
-          }
+          // Announce once per learner, even if several techniques unlock together.
+          const learnedSkill=list({...member,masteryWins:{...member.masteryWins,[member.job]:wins}}).some(skill=>!before.has(skill.id));
+          if(learnedSkill)growth.push({id:row.id,subject:member.name+'は',line:'とくぎを　おぼえた！'});
          }
-         // A victory may unlock multiple battle/field skills for multiple members.
-         // Keep all actual mastery progress, but announce new skills only once.
-         if(learnedSkill)growth.push({line:'とくぎを　おぼえた！'});
          const medalPlan=medals&&!debugSession&&!comparisonOnly&&!s.checkpoint?
            medals.plan(s.monsterMedals,groups||encounter?.groups,story,opt.medalRandom??Math.random):null;
-         growthPlan={records,medalPlan,ledger:{gold:Math.min(9999999,s.gold+reward.gold),perMember,gainGold:reward.gold,rows,growth,drop:planDrop(party,(guardianBattle&&!tree.guardianWon(s.quest)?{item:tree.sword,monsterName:tree.guardianName,multiple:false}:null)??reward.drop??(!story&&expandedGrowth()&&ancient?.isRoom(s.room)&&!debugSession&&!comparisonOnly&&!s.checkpoint&&(opt.forgeDropRandom??Math.random)()<.30?{item:ancient.shard,monsterName:encounter.groups[0]?.name||'まもの',multiple:encounter.groups.length>1}:null)),medals:medalPlan?.earned||[]}};
+         growthPlan={records,medalPlan,ledger:{gold:Math.min(9999999,s.gold+reward.gold),perMember,gainGold:reward.gold,rows,growth,drop:planDrop(party,(guardianBattle&&!tree.guardianWon(s.quest)?{item:tree.sword,monsterName:tree.guardianName,multiple:false}:null)??reward.drop??(!story&&!fieldAfter&&!debugSession&&!comparisonOnly&&!s.checkpoint&&!ancient?.isRoom(s.room)&&!rift?.isRoom(s.room)?globalThis.DQ3Pachisi?.ticketDrop(groups||encounter?.groups,opt.pachisiTicketRandom??Math.random):null)??(!story&&expandedGrowth()&&ancient?.isRoom(s.room)&&!debugSession&&!comparisonOnly&&!s.checkpoint&&(opt.forgeDropRandom??Math.random)()<.30?{item:ancient.shard,monsterName:encounter.groups[0]?.name||'まもの',multiple:encounter.groups.length>1}:null)),medals:medalPlan?.earned||[]}};
          return growthPlan.ledger;
       }
       // Debug battles get a disposable wallet; ordinary battles spend only the carried gold.
@@ -5097,6 +5165,13 @@
         }
         emit();return true;
        },
+       onPurchaseBonus:transaction=>{
+        if(comparisonOnly||s.checkpoint||debugSession||!['item','weapon','bargain'].includes(spec.kind)||
+          ancient?.isRoom(s.room)||rift?.isRoom(s.room)||transaction.kind!=='buy'||transaction.price<500)return null;
+        const receipt=grantEventAward(globalThis.DQ3Pachisi?.ticket||'すごろくけん');
+        if(!receipt)return ['＊「すごろくけんの　おまけは','　　もちものが　いっぱいで','　　わたせないようだ。'];
+        return ['＊「おまけに　すごろくけんを','　　１まい　どうぞ。',...receipt.lines];
+       },
        onClose:()=>closeFieldPanel(false),onChange:emit
       });
       if(!tax)return false;
@@ -5771,7 +5846,7 @@
         if(!entrant||entrant.hp<=0||['dead','paralyzed'].includes(entrant.condition)){
           say('pachisi-no-entrant',null,[['せんとうのひとは','すごろくに　さんかできない。']]);return;
         }
-        if(!payTicket()){say('pachisi-no-ticket',null,[['すごろくけんを','もってきて　ください。']]);return;}
+        if(!payTicket()){say('pachisi-no-ticket',null,[['すごろくけんを','もってきて　ください。'],['　　まものも　たまに','　　けんを　もっているそうだよ。'],...(course===1?[['　　ロマリアのしろの　とうや','　　カザーブのやどやにも','　　のこっているそうだ。']]:[])]);return;}
         let actorId=entrant.id;
         const actor=()=>fieldParty().find(row=>row.id===actorId);
         const money=n=>{s.gold=Math.max(0,Math.min(9999999,s.gold+n));};
@@ -5901,7 +5976,7 @@
       ]);
       if(!claimed(foyer)&&!holding('ゴールドパス')){
         const receipt=grantEventAward(game.ticket,foyer);
-        if(receipt){say('pachisi-foyer',ask,[['＊「ここは　すごろくば。','　　はじめての　おきゃくさん。','　　すごろくけんを　どうぞ。'],receipt]);return true;}
+        if(receipt){say('pachisi-foyer',ask,[['＊「ここは　すごろくば。','　　はじめての　おきゃくさん。','　　すごろくけんを　どうぞ。'],receipt,...(course===1?[['　　ロマリアのしろの　とうにも','　　けんが　のこっているそうだ。']]:[])]);return true;}
       }
       ask();return true;
     }
@@ -5938,6 +6013,14 @@
       say('tedon-coffin',null,[[fieldParty()[0].name+'は　ひつぎを　しらべた。'],['ふたは　かたく　とざされ','あけることは　できなかった。']]);return true;
     }
     function hiddenSearch(){
+      const ticketSpot=!comparisonOnly&&!s.checkpoint&&!debugSession?globalThis.DQ3Pachisi?.ticketFind(s):null;
+      if(ticketSpot){
+        const game=globalThis.DQ3Pachisi;
+        if(pachisiClaims().includes(ticketSpot.id)){say('pachisi-ticket-empty',null,[['しかし　なにも　みつからなかった！']]);return true;}
+        const receipt=grantEventAward(game.ticket,ticketSpot.id);
+        if(!receipt){say('pachisi-ticket-full',null,[['もちものが　いっぱいだ。']]);return true;}
+        say('pachisi-ticket-found',null,[[fieldParty()[0].name+'は　あしもとを','しらべた。'],receipt]);return true;
+      }
       const well=globalThis.DQ3SueWell,inspection=!comparisonOnly&&!s.checkpoint&&!debugSession?well?.inspect(s):null;
       if(inspection){
         if(inspection.kind==='entrance'){
@@ -7200,13 +7283,46 @@
           'endor-actor-15':['＊「コインを　おもとめなら','　　まどぐちの　まえへ　どうぞ。']
         })[n?.id]:null;
       if(otherSide){say('counter-approach',null,[otherSide]);return;}
-      // Actor slot 2: original message 1604 is a question, but its
-      // affirmative branch was absent from the decoded runtime packet table.
+      // The original western shrine leaf route remains available at every
+      // stage. The newer tree is unlocked by Shinryu, not by a mere visit
+      // to the leaf tile or the Baramos ending.
       if(s.room==='r34'&&['r34actor2','r34actor2night'].includes(n?.id)){
         residents?.face(n.id,s.dir);
-        say('hobbit-cat-question',yes=>{if(yes)say('hobbit-cat-hint',null,[
-          ['＊「では　ここから　みなみ。','　　４つのいわやまの　まんなかを','　　しらべてください。']
-        ]);},[{lines:['＊「にゃーん？'],choice:true}]);return;
+        say('hobbit-cat-question',yes=>{
+          if(!yes)return;
+          const pages=[['＊「では　ここから　みなみ。','　　４つのいわやまの　まんなかを','　　しらべてください。']];
+          if(!comparisonOnly&&!s.checkpoint){
+            if(globalThis.DQ3WorldTree?.unlocked(s.quest)){
+              pages.push(['　　いまでは　そのちに','　　おおきな　きが','　　そびえているそうです。'],
+                ['　　むかし　いのちのたいじゅと','　　よばれた　ふしぎな　きが','　　あったと　ききます。'],
+                ['　　あのきも　いのちを　つなぐ','　　ちからを　もつのかも','　　しれませんね。']);
+            }else if((s.quest.f60cb&128)||s.rotoTitle){
+              pages.push(['　　そこには　いのちを　よびもどす','　　ふしぎな　はが　あると','　　いわれています。'],
+                ['　　せかいじゅのは　というそうです。']);
+            }
+          }
+          say('hobbit-cat-hint',null,pages);
+        },[{lines:['＊「にゃーん？'],choice:true}]);return;
+      }
+      if(s.room==='r34'&&['r34actor1','r34actor1night'].includes(n?.id)&&
+         !comparisonOnly&&!s.checkpoint&&(s.quest.shipGranted||(s.quest.f60b8&128)||(s.quest.f60cb&128)||s.rotoTitle)){
+        residents?.face(n.id,s.dir);
+        if(s.quest.hobbitHeroKnown){
+          say('hobbit-hero-known',null,[
+            ['＊「おお　よくきたな。','　　オルテガさまの　おこよ。'],
+            ['　　おまえさんは　おとうさまに','　　よく　にておる。','　　どうか　ぶじで　いておくれ。']
+          ]);return;
+        }
+        const pages=campaign?.data?.messages?.[955]||globalThis.DQ3NativeNpcDialogue?.lines(955);
+        say('hobbit-hero-introduction',yes=>{
+          if(!yes)return;
+          s.quest.hobbitHeroKnown=true;
+          say('hobbit-hero-recognized',null,[
+            ['＊「なんと！　オルテガさまの','　　おこさまで　あったか！'],
+            ['　　そうか　あのかたの　おこも','　　こうして　たびに　でたのか。'],
+            ['　　どうか　いのちを　だいじに','　　しておくれよ。']
+          ]);
+        },[...(pages||[]),{lines:['　　おや？　そのかお……。','　　もしや　オルテガさまの','　　おこさまでは　ないか？'],choice:true}]);return;
       }
       if(s.room==='r10'&&(n?.id==='r10actor2'||n?.id==='r10actor2night')){
         residents?.face(n.id,s.dir);
@@ -7291,6 +7407,12 @@
       if(n?.id==='motherHome'){residents?.face(n.id,s.dir);motherVisit();return;}
       if(n?.id){
         residents?.face(n.id,s.dir);
+        if((s.room==='r51'||s.room==='r92')&&damaAfterShip()&&damaVisitorSpeech[n.id]){
+          const won=damaBaramosWon();
+          const pages=(won?damaAfterBaramosSpeech:damaVisitorSpeech)[n.id];
+          const hints=masteryLive()&&(won?damaBaramosHints:damaVisitorHints)[n.id];
+          say((won?'dama-after-baramos:':'dama-after-ship:')+n.id,null,hints?[...pages,...hints]:pages);return;
+        }
         // Keep the native coastal-cave line and join it to the next clue.
         // This is a local rumor, not an objective arrow or forced route.
         if(!comparisonOnly&&!s.checkpoint&&s.room==='town'&&!aliahanNight()&&n.id==='town-9'&&!(s.quest.f60b6&2)&&!ownsFieldItem(quest.KEY)){
