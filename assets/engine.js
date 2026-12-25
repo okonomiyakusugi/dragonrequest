@@ -897,6 +897,10 @@
       // A retained palette is only for continuous drawing within one visit
       // (field clock changes). Re-entry must wait for the destination phase.
       if(!maps[id])return false;
+      // Native cached doors remain open on ordinary map revisits. Never
+      // carry key provenance into a closed door (e.g. an old/reset cache).
+      if(id==='r69'&&s.room!==id&&(campaign?.tile(id,8,5,s.quest)&31)!==8)
+        s.prisonOrtegaKeyOpened=false;
       readyPalette.clear();
       wallSoundAt=null;wallSoundNext=-1;
       if(id!==s.room)fieldGlow=null;
@@ -1480,18 +1484,18 @@
           }
           records.set(r.id,{from,to,before,current});
          }
-         if(masteryLive())for(const row of party){
+         if(masteryLive()||extraFieldOn())for(const row of party){
           const member=memberById.get(row.id);
           if(!member||row.hp<=0||row.condition==='dead')continue;
           const known=knownAt(member,records.get(row.id)?.to??member.level);
-          for(const name of globalThis.DQ3MasterySpells?.newlyLearned(member)||[]){
+          for(const name of masteryLive()?(globalThis.DQ3MasterySpells?.newlyLearned(member)||[]):[]){
            if(!known.has(name)){growth.push({id:row.id,spell:name,subject:member.name+'は',line:'じゅもんを　ひとつ　おぼえた！'});known.add(name);}
           }
-          const list=a=>[...masterySkillBook(a),...(extraFieldOn()?fieldSkillList(a):[])];
+          const list=a=>[...(masteryLive()?masterySkillBook(a):[]),...(extraFieldOn()?fieldSkillList(a):[])];
           const before=new Set(list(member).map(x=>x.id));
-          const wins=(member.masteryWins?.[member.job]||0)+1;
+          const wins=(member.masteryWins?.[member.job]||0)+(masteryLive()?1:0);
           // Announce once per learner, even if several techniques unlock together.
-          const learnedSkill=list({...member,masteryWins:{...member.masteryWins,[member.job]:wins}}).some(skill=>!before.has(skill.id));
+          const learnedSkill=list({...member,level:records.get(row.id)?.to??member.level,masteryWins:{...member.masteryWins,[member.job]:wins}}).some(skill=>!before.has(skill.id));
           if(learnedSkill)growth.push({id:row.id,subject:member.name+'は',line:'とくぎを　おぼえた！'});
          }
          const medalPlan=medals&&!debugSession&&!comparisonOnly&&!s.checkpoint?
@@ -3265,6 +3269,7 @@
       if(!comparisonOnly)repairOwnedShips();
       if(s.quest.shipBattle)s.quest.shipBattle=null;
       s.quest.fieldDoors=[];
+      s.prisonOrtegaKeyOpened=false;
       const prehistoricSave=s.quest.thirdWorldUnlocked?ancient?.savedLocation(d.origin):null;
       if(prehistoricSave){
         s.layer='lower';setScene(prehistoricSave.room,prehistoricSave.pos,'up');
@@ -3779,6 +3784,12 @@
       const openedDoor=(kind==='commitFieldDoor'&&r.open===true&&r.door?.length>0)
         ||(['nordDoor','bahDoor','checkpointDoor','blueDoor','blueTemple','openLowerPortDoor'].includes(kind)&&doorFlags.some(k=>!!r.flags[k]&&r.flags[k]!==previous[k]))
         ||(kind==='use'&&globalThis.DQ3FieldKeys?.itemRank(input.item)>=0&&['doorOpen','shrineDoor','caveDoors'].some(k=>!!r.flags[k]&&r.flags[k]!==previous[k]));
+      // Only a real final-key unlock of the unnamed prisoner's own bars
+      // qualifies; Abacum and the other cell's key do not unlock this story.
+      if(!comparisonOnly&&!s.checkpoint&&s.room==='r69'&&kind==='commitFieldDoor'&&
+         openedDoor&&!input.spellDoor&&globalThis.DQ3FieldKeys?.itemRank(input.item)===2&&
+         r.door.some(([x,y,t])=>x===8&&y===5&&(t&31)===8))
+        s.prisonOrtegaKeyOpened=true;
       if(openedDoor)sound('door-open');
       if(Number.isInteger(r.goldFound)&&r.goldFound>0){s.gold=Math.min(9999999,s.gold+r.goldFound);s.goal=fullWidth(r.goldFound)+'ゴールドを　てにいれた';}
       if(r.ghostShipUnlocked){staffForm=null;s.quest.ghost={at:[64,108],age:0};}
@@ -7252,6 +7263,24 @@
       }
       if(n?.id){
         const id=n.id.replace(/night$/,'');
+        // This optional recollection is independent of the original key
+        // quest. Count only conversations within the unlocked right cell;
+        // the first two still run every existing phase-specific talk route.
+        if(!comparisonOnly&&!s.checkpoint&&s.room==='r69'&&id==='r69actor2'&&
+           s.prisonOrtegaKeyOpened&&(nativeTile(8,5)&31)===8&&
+           s.x>=6&&s.x<=10&&s.y>=1&&s.y<=4){
+          if((s.quest.prisonOrtegaTalks||0)>=2){
+            residents?.face(n.id,s.dir);
+            say('prison-ortega-memory',null,[
+              ['＊「……おまえさん　しつこいな。','　　そういえば　オルテガも','　　そんな　やつだったっけ。'],
+              ['　　わかいころは　まいにち','　　ひろばで　けんの　けいこを','　　していたよ。'],
+              ['　　あるとき　けいこに　まけて','　　ないている　こどもがいた。'],
+              ['　　あいつは　じぶんの　きのけんを','　　そのこに　わたし','　　おそくまで　つきあってた。'],
+              ['　　つよいだけの　おとこじゃ','　　なかったんだぜ。','　　……オレも　わすれちまうとこだ。']
+            ]);return;
+          }
+          s.quest.prisonOrtegaTalks=(s.quest.prisonOrtegaTalks||0)+1;
+        }
         const loreLines=storyLoreSpeech(id);
         if(loreLines){residents?.face(n.id,s.dir);say('story-lore:'+id,null,loreLines);return;}
         const timeLines=aliahanTimeSpeech(id);
@@ -8416,7 +8445,7 @@
       innWallet=false;
       dlg=walk=sequence=townCut=battle=guild=registration=shop=stairsCut=restCut=sealCut=itemPanel=fieldPanel=chapterCut=rescuePose=rockMove=innCut=lateCut=olivia=boatTransit=null;mainReveal?.clear();panelReveal?.clear();
       abyssEpilogueScene=null;hopeVision=null;splitHeroDir='down';clearInputs();encounterSampler?.reset();midSampler?.reset();sfcAreaSampler?.reset();frame=menu=elderAge=elderStep=0;elderX=112;elderY=80;elderTarget=null;elderDir='left';
-      s={revivalOrigin:'king',allstarCycle:globalThis.DQ3Allstars.cycle(allstarCycle),allstarUnlocked:globalThis.DQ3Allstars.mask(allstarUnlocked),allstarSecretUnlocked:globalThis.DQ3Allstars.secretMask(allstarSecretUnlocked),monsterMedals:medals?.restore(),goldenClawsResearch:opt.goldenClawsResearch===true,room:'upstairs',x:4,y:6,dir:'down',mode:'walk',event:null,page:-1,goal:'おかあさんの　はなしをきく',quest:quest?.restore()||{},complete:false,aboard:false,checkpoint:false,visited:['aliahan'],gold:0,casinoCoins:0,hp:15,mp:6,experience:0,items:initialEquipment.slice(),equipment:initialEquipment.slice(),reserveBag:[],vault:{gold:0,items:[]},vaultPending:[],vaultMerchantMigrated:false,condition:null,flags:{},referenceFrame:null};
+      s={prisonOrtegaKeyOpened:false,revivalOrigin:'king',allstarCycle:globalThis.DQ3Allstars.cycle(allstarCycle),allstarUnlocked:globalThis.DQ3Allstars.mask(allstarUnlocked),allstarSecretUnlocked:globalThis.DQ3Allstars.secretMask(allstarSecretUnlocked),monsterMedals:medals?.restore(),goldenClawsResearch:opt.goldenClawsResearch===true,room:'upstairs',x:4,y:6,dir:'down',mode:'walk',event:null,page:-1,goal:'おかあさんの　はなしをきく',quest:quest?.restore()||{},complete:false,aboard:false,checkpoint:false,visited:['aliahan'],gold:0,casinoCoins:0,hp:15,mp:6,experience:0,items:initialEquipment.slice(),equipment:initialEquipment.slice(),reserveBag:[],vault:{gold:0,items:[]},vaultPending:[],vaultMerchantMigrated:false,condition:null,flags:{},referenceFrame:null};
       if(heroName!=='ああああ'||starters)setGuild({hero:{name:heroName},...(starters?{roster:starters}:{})});
       setScene(maps.upstairs?'upstairs':Object.keys(maps)[0],[4,6],'left');
       if(!opt.skipIntro){

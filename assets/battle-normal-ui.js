@@ -90,7 +90,7 @@ function create(cfg={}){
  const spellCommand=cfg.createModel?cfg.spellCommand:spellModule&&(cfg.spellCommand??(({actor,state})=>spellModule.list(actor,state?.turn)));
  const itemModule=!cfg.createModel&&['list','targets','validate','use'].every(k=>typeof cfg.rules?.items?.[k]==='function')?cfg.rules.items:null;
  const itemCommand=cfg.createModel?cfg.itemCommand:(itemModule?(({actor})=>itemModule.list(actor,{groups:model.state().groups,encounterId:e.id})):cfg.itemCommand);
- let age=0, phase='appearance',cursor=0, target=0, actor=0, pending=[], messages=[], box=null, action=0, choiceItems=[], choiceSpells=[], spellRow=0, noSpellMp=0, itemRow=0,itemAction=0,spellHeader=false,spellEnemyTarget=false,spellTargetHeader=false,abilitySide='spell';
+ let age=0, phase='appearance',cursor=0, target=0, actor=0, pending=[], messages=[], box=null, action=0, choiceItems=[], choiceSpells=[], spellRow=0, noSpellMp=0, itemRow=0,itemAction=0,spellHeader=false,spellEnemyTarget=false,spellTargetHeader=false,abilitySide=null;
  let dualFirst=null,dualMode=false,dualFirstRow=0,dualFirstTarget=0,dualFirstSides=false,dualFirstHadTarget=false;
  let ledgerCache=null,growthIndex=0,growthLog=[];const levelMusicFrames=136;
  const shownGrowthLevels=new Map();
@@ -145,13 +145,20 @@ function create(cfg={}){
  let chosenSkill=null,skillRow=0,skillHeader=false,chosenPartners=[];
  const currentLinkPartners=(s=model.state())=>linkPartners(s,chosenSkill?.id,chosenPartners);
  const hdTargets=(s=model.state())=>chosenSkill?.target==='ally'?s.party.filter(v=>v.hp>0):chosenSkill?.target==='group'?visibleGroups(s):visibleGroups(s).flatMap(gr=>gr.members.filter(v=>v.hp>0)).map(v=>({...v,name:who(v.id)}));
- const dualAbility=s=>skillRows(s).length>0&&spellbook(s).length>0;
  const canRun=()=>(skills||hdBook().length>0)&&actor===0&&cfg.canEscape!==false;
- const commands=s=>{
+ // The native commands remain the default, even on a physical-only member
+ // who has learned techniques. Right can replace the selected attack or
+ // spell row in place, but the row count, cursor, and other commands stay put.
+ const baseActions=s=>{
    if(!skills&&!hdBook(s).length)return standardCommands(s).filter(type=>commandOK({type})&&!(type==='escape'&&e.id.startsWith('memory-guardian-')));
-   const magic=spellbook(s).length>0,skill=skillRows(s).length>0, rows=['attack'];
-   if(magic||skill)rows.push(magic&&(abilitySide==='spell'||!skill)?'spell':'skill');
+   const rows=['attack'];
+   if(spellbook(s).length)rows.push('spell');
    return [...rows,'defend','item'].filter(type=>commandOK({type}));
+ };
+ const commands=s=>{
+   const rows=baseActions(s);
+   if(abilitySide&&skillRows(s).length&&rows.includes(abilitySide))return rows.map(v=>v===abilitySide?'skill':v);
+   return rows;
  };
  const skillView=()=>['skills','coverTarget','hdTarget','linkPartner','hdNoMp','hdNoGold'].includes(phase);
  const hasSpellTargetSides=()=>cfg.allowSpellEnemyTarget?.(choiceSpells[spellRow])===true;
@@ -212,7 +219,7 @@ function create(cfg={}){
  }
  const announce=id=>{if(id)cfg.onSound?.(id);};
  const acknowledge=()=>{phase='done';model.acknowledge();};
- const choose=()=>{phase='command';cursor=target=actor=age=spellRow=noSpellMp=0;spellHeader=skillHeader=false;skillRow=0;abilitySide='spell';dualMode=false;dualFirst=null;pending=[];};
+ const choose=()=>{phase='command';cursor=target=actor=age=spellRow=noSpellMp=0;spellHeader=skillHeader=false;skillRow=0;abilitySide=null;dualMode=false;dualFirst=null;pending=[];};
  const advance=()=>{action++;age=0;if(action>=messages.length){box=null;
    const s=model.state();
    if(s.phase==='command'&&model.canAutoRound?.()){
@@ -515,7 +522,7 @@ function create(cfg={}){
      for(let i=actor+1;i<a.length;i++)if(!reserved(a[i].id))pending.push({actor:a[i].id,type:'defend'});
      actor=a.length;
    }else{do{actor++;}while(actor<a.length&&reserved(a[actor].id));}
-   if(actor<a.length){phase='command';cursor=target=age=0;abilitySide='spell';return;}
+   if(actor<a.length){phase='command';cursor=target=age=0;abilitySide=null;return;}
    const waits=pending.flatMap(q=>g.DQ3_WAR_RESEARCH.linkIds(q).map(id=>({actor:id,type:'linkWait',leader:q.actor})));
    const ordered=new Map([...pending,...waits].map(q=>[q.actor,q]));
    const before=model.state(),commands=a.map(q=>ordered.get(q.id));
@@ -552,8 +559,15 @@ function create(cfg={}){
        startSpell(true);age=0;return state();
      }
      if(k==='left'&&canRun()){phase='runMenu';age=0;return state();}
-     if(k==='right'&&dualAbility(view)&&['spell','skill'].includes(choices[cursor])){
-       abilitySide=choices[cursor]==='spell'?'skill':'spell';age=0;return state();
+     if(k==='right'&&skillRows(view).length){
+       const selected=choices[cursor],base=baseActions(view);
+       // A sealed battle may prohibit both ordinary attack and spell rows;
+       // expose its permitted techniques on the first surviving native row
+       // instead of auto-inserting a skill command or bypassing the seal.
+       const sealedFallback=!base.some(x=>x==='attack'||x==='spell')&&selected===base[0];
+       if(selected==='skill'||selected==='attack'||selected==='spell'||sealedFallback){
+         abilitySide=selected==='skill'?null:selected;age=0;return state();
+       }
      }
      if(k==='up'||k==='down')cursor=Math.max(0,Math.min(choices.length-1,cursor+(k==='up'?-1:1)));
      if(k==='a'){
@@ -573,7 +587,8 @@ function create(cfg={}){
          else{phase=itemCommand?'no-usable-item':'not-yet';age=0;if(!itemCommand)cfg.onUnsupported?.('items');}
        }
      }
-     if(k==='b'&&actor>0){const held=pending.pop();actor=Math.max(0,active().findIndex(x=>x.id===held?.actor));cursor=0;abilitySide='spell';}
+     if(k==='b'&&actor>0){const held=pending.pop();actor=Math.max(0,active().findIndex(x=>x.id===held?.actor));cursor=0;abilitySide=null;}
+     else if(k==='b'&&abilitySide){abilitySide=null;age=0;}
    }else if(phase==='target'){
      if(k==='b'){phase='command';age=0;}
      if(k==='up'||k==='down')target=Math.max(0,Math.min(visibleGroups().length-1,target+(k==='up'?-1:1)));

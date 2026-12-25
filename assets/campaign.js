@@ -279,7 +279,7 @@
   if(room==='r80'&&x===-1&&y===36)return {...enter(150,[7,9],'left'),mapEntry:true};
   if(room==='r150'&&x===8&&y===15)return field(36,138);
   if(room==='r51'&&y===40&&x>=0&&x<34)return field(122,129);
-  if(room==='r38'&&x===7&&y===13)return field(244,152);
+  if(room==='r38'&&x>=6&&x<=8&&y===13&&dir==='down')return field(244,152);
   if(room==='r39'&&x===10&&y===14)return field(211,44);
   if(room==='r141'&&(x===0&&y===60||x===-1&&y===59))return field(194,25);
   if(room==='r97'&&x===14&&y===31)return {...enter(6,[5,31],'down'),mapEntry:true};

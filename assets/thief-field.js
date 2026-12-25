@@ -8,7 +8,7 @@ const definitions=Object.freeze([
 ]);
 const mpOf=a=>Number(a?.mp??a?.stats?.mp??0);
 const eligible=a=>a&&(a.hp??a.stats?.hp??0)>0&&a.condition!=='dead'&&a.status!=='dead';
-const skills=(a,{mastery=false}={})=>Array.isArray(a?.debugSkills)?((a.hp??a.stats?.hp??0)>0&&a.condition!=='dead'&&a.status!=='dead'?definitions.filter(x=>a.debugSkills.includes(x.id)):[]):eligible(a)?definitions.filter(x=>a.retainedSkills?.includes(x.id)||(mastery?g.DQ3JobMastery?.hasRank(a,'thief',x.rank):a.job==='thief'&&Number(a.level)>=x.level)):[];
+const skills=(a,{mastery=false}={})=>Array.isArray(a?.debugSkills)?((a.hp??a.stats?.hp??0)>0&&a.condition!=='dead'&&a.status!=='dead'?definitions.filter(x=>a.debugSkills.includes(x.id)):[]):eligible(a)?definitions.filter(x=>a.retainedSkills?.includes(x.id)||(mastery&&g.DQ3JobMastery?.hasRank(a,'thief',x.rank))||(a.job==='thief'&&Number(a.level)>=x.level)):[];
 function markers(room,quest,catalog=g.DQ3Treasure){
  const tree=g.DQ3WorldTree;
  if(tree?.isRoom(room))return tree.unlocked(quest)?tree.zenithChests.filter(c=>c.room===room&&!tree.zenithClaims(quest).includes(c.id)).map(c=>({x:c.x,y:c.y})):[];
