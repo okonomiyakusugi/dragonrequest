@@ -1566,7 +1566,11 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>['ゆめみのけん','ゆめみ�
        if(target){lastTimeStop=turn;target.battleTimeStop=true;
          add('effect',{actor:actor.id,target:target.id,lines:[actor.name+'は　ときを　とめた！',target.name+'の　ときが　とまった！']});return;}
      }
-     if(choice?.type==='physical-only'){combat(actor,pickTarget(living(party),actor),guards);return;}
+     if(choice?.type==='physical-only'){
+       let target=choice.focus?living(party).find(u=>u.id===actor.battleFocusTarget):null;
+       if(!target){target=pickTarget(living(party),actor);if(choice.focus&&target)actor.battleFocusTarget=target.id;}
+       if(target)combat(actor,target,guards);return;
+     }
      if(choice?.type==='wait'){add('effect',{actor:actor.id,lines:choice.lines??[actor.name+'は　ようすを　みている。']});return;}
      if(choice?.type==='restore-mp'){
        actor.mp=actor.maxMp??actor.mp;add('effect',{actor:actor.id,lines:choice.lines??[actor.name+'の　まりょくが　もどった！'],remainingMp:actor.mp});return;
@@ -1606,6 +1610,8 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>['ゆめみのけん','ゆめみ�
      if(choice?.type==='critical'||choice?.type==='critical-roll'){
        const target=pickTarget(living(party),actor);
        const crit=choice.type==='critical'||Math.floor(rnd()*256)<choice.threshold;
+       if(choice.lines)add('effect',{actor:actor.id,lines:choice.lines});
+       if(target&&!crit&&choice.missOnFail){add('effect',{actor:actor.id,target:target.id,lines:['ミス！']});return;}
        if(target)combat(actor,target,guards,crit);
        return;
      }
@@ -1652,7 +1658,23 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>['ゆめみのけん','ゆめみ�
         if(!u.hp)continue;
         const v=breathTarget(actor,coverTarget(actor,u,party,turn,special,add),turn,spellRules,add);if(!v)continue;
         const n=choice.power[0]+Math.floor(rnd()*(choice.power[1]-choice.power[0]+1));
-        const d=stanceDamage(v,spellRules?.mitigateBreath?.(v,n,/(ふぶき|吹雪|つめたい|こごえ|かがやく)/.test(choice.name||'')?'ice':'fire',turn)??medal?.reduce(v,n,'breath',/(ふぶき|吹雪|つめたい|こごえ|かがやく)/.test(choice.name||'')?'ice':'fire')??n,turn);
+        const element=choice.element??(/(ふぶき|吹雪|つめたい|こごえ|かがやく)/.test(choice.name||'')?'ice':'fire');
+        const reduced=spellRules?.mitigateBreath?.(v,n,element,turn)??medal?.reduce(v,n,'breath',element)??n;
+        const d=stanceDamage(v,choice.guardable&&guards.has(v.id)?Math.floor(reduced/2):reduced,turn);
+        v.hp=Math.max(0,v.hp-d);add('effectDamage',{actor:actor.id,target:v.id,damage:d,remainingHp:v.hp});
+        if(!v.hp)linkKnockout(v,turn,add);
+       }return;
+     }
+     // Non-spell elemental waves used by the authored ancient shadows.
+     // They emit ordinary effect/damage events; guard and elemental gear
+     // work, while spell reflection and the breath ward do not apply.
+     if(choice?.type==='element-wave'&&Array.isArray(choice.power)){
+       add('effect',{actor:actor.id,lines:choice.lines??[actor.name+'は　'+choice.name+'を　はなった！']});
+       for(const u of living(party)){
+        const v=coverTarget(actor,u,party,turn,special,add);if(!v?.hp||special?.immune(v,turn))continue;
+        const n=choice.power[0]+Math.floor(rnd()*(choice.power[1]-choice.power[0]+1));
+        const reduced=medal?.reduce(v,n,'spell',choice.element)??n;
+        const d=stanceDamage(v,guards.has(v.id)?Math.floor(reduced/2):reduced,turn);
         v.hp=Math.max(0,v.hp-d);add('effectDamage',{actor:actor.id,target:v.id,damage:d,remainingHp:v.hp});
         if(!v.hp)linkKnockout(v,turn,add);
        }return;
