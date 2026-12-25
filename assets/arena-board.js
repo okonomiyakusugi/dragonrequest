@@ -916,7 +916,7 @@ function create({readGold,commitGold,loadCard,exposedLevel,allocateMatch,maxGold
   if(w.hide!=null)hiddenSlots.add(w.hide);
   // Original arena even uses the enemy swing for both sides (X=$16).
   // Reuse the original $0E impact and $1A miss waveforms, not the party $18 miss.
-  const cue=w.id===2&&w.nativeRukananPrelude===16?'arena-rukanan':({1:'enemy-attack',12:'enemy-impact',17:'arena-critical',34:'party-dodge'})[w.id];
+  const cue=w.id===2&&w.nativeRukananPrelude===16?'arena-rukanan':({1:'enemy-attack',12:'enemy-impact',17:'arena-critical',34:'party-dodge',122:'party-dodge'})[w.id];
   if(cue)combatCue={seq:++cueSeq,name:cue,id:w.id};
   pending={...w};entry={...pending};show('battle',pending.id);return true;
  }
