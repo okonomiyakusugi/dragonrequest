@@ -24,6 +24,7 @@ const legendItem=item=>skyItem(item)||dq6Item(item);
 const legendEligible=(item,job,id)=>skyItem(item)?skyEligible(job,id):dq6Eligible(job,id);
 const legendPower=(item,id)=>skyItem(item)?skyPower(item,id):dq6Gear[item]?.[dq6Reck(id)?1:0];
 const medalGear=Object.freeze({
+ 'ほしふるうでわ':[4,0,255],
  'ラミアスのつるぎ':[0,400,0],'オルゴーのよろい':[1,320,0],'スフィーダのたて':[2,260,0],'セバスのかぶと':[3,180,0],
  'てんくうのつるぎ':[0,350,0],'てんくうのよろい':[1,320,0],
  'てんくうのたて':[2,260,0],'てんくうのかぶと':[3,180,0],
@@ -162,13 +163,17 @@ const gearEffects=Object.freeze({
  'さばきのつえ':'せんとうで　バギ','ふぶきのつるぎ':'せんとうで　ヒャダルコ',
  'いなずまのけん':'せんとうで　イオラ','らいじんのけん':'せんとうで　ベギラゴン',
  'くさなぎのけん':'せんとうで　ルカナン','ねむりのつえ':'せんとうで　ラリホー','けんじゃのつえ':'せんとうで　ベホイミ','さざなみのつえ':'せんとうで　マホカンタ','ゆうわくのけん':'せんとうで　メダパニ','チェーンクロス':'グループこうげき','はがねのむち':'グループこうげき','まほうのたて':'じゅもんダメージをへらす','ドラゴンシールド':'ほのお・ふぶきを　ふせぐ','ルビスのけん':'せんとうで　ギガデイン','ルビスのけん＋':'せんとうで　ギガデイン','ゆめみのけん':'ぜんたいこうげき・みかたのＨＰかいふく','いのちのゆびわ':'たいりょく＋２５／１ほでＨＰ＋１','まふうじのつえ':'せんとうで　マホトーン','マジカルスカート':'こうげきじゅもんに　つよい','モーニングスター':'てき１グループをこうげき','ひかりのドレス':'じゅもんと　いきに　つよい','ふっかつのつえ':'せんとうで　ザオラル','しんぴのビキニ':'５ほで　HPが１かいふく','せいぎのそろばん':'しょうにんが　Gをかぞえる','とげのむち':'てき１グループをこうげき','やいばのブーメラン':'てきぜんたいをこうげき','ドラゴンテイル':'１グループ・りゅうに　つよい','しのびのふく':'こうげきを　よけやすい','ほのおのブーメラン':'ぜんたいに　ほのおのこうげき','バスターウィップ':'てき１グループをこうげき','ドラゴンクロウ':'りゅうに　つよい','ドラゴンローブ':'ほのお・ふぶきを　へらす','めがみのたて':'じゅもんと　いきに　つよい','グリンガムのむち':'てき１グループをこうげき','そうてんのトーガ':'じゅもん・どく・ねむり・マヒに つよい','ほしふるうでわ':'すばやさが　２ばい','いかづちのつえ':'せんとうで　ベギラマ','おうじゃのけん':'せんとうで　バギクロス', 'おうごんのつめ':'もっていると　てきがふえる','ひかりのよろい':'じゅもん・いきに　つよくＨＰかいふく','ゆうしゃのたて':'いきに　つよい','はかいのつるぎ':'かいしん・のろいで　うごけないことも','もろはのつるぎ':'のろい・こうげきの　はんどう','じごくのよろい':'じゅもんに　つよいが　のろい','なげきのたて':'なかまにも　ダメージ','ふこうのかぶと':'うんのよさが　０になる','はんにゃのめん':'のろいで　こんらんする','にげにげリング':'すばやさ＋７／のろいあり','いしのかつら':'しゅび＋１５／のろいあり','まほうのまえかけ':'じゅもんダメージをへらす','ほほえみのつえ':'てきを　ほほえませる','うさぎのしっぽ':'うんのよさ＋８','アサシンダガー':'ときどき　てきをいちげきでたおす','やみのころも':'こうげきを４ぶんの１で　よける','しあわせのくつ':'うん＋５０／あるくと　けいけんち','めがみのゆびわ':'かしこさ＋３３／あるくとＭＰかいふく'});
-function equipmentBonuses(equipment=[],job,id){
+function equipmentBonuses(equipment=[],job,id,sex){
  const originalJob=job;job=gearJob(job);
  let attack=0,defense=0,agility=0,intelligence=0,vitality=0,luck=0;
- const used=new Set();
- for(const item of equipment||[]){
+ const used=new Set(),allowedGear=(equipment||[]).filter(item=>{
   const row=iteminfo(item);
-  if(!row||row[0]!==4&&used.has(row[0])||row[0]===2&&equipment.some(twoHanded)||legendItem(item)&&!legendEligible(item,originalJob,id))continue;
+  return !!row&&(typeof originalJob!=='string'||(sex===undefined?itemAllowed(item,row,originalJob,id):wearable(item,row,{job:originalJob,id,sex})))&&(!legendItem(item)||legendEligible(item,originalJob,id));
+ });
+ const mainWeapon=allowedGear.find(item=>iteminfo(item)?.[0]===0);
+ for(const item of allowedGear){
+  const row=iteminfo(item);
+  if(row[0]!==4&&used.has(row[0])||row[0]===2&&twoHanded(mainWeapon))continue;
   const power=legendItem(item)?legendPower(item,id):row[0]===0&&job==='fighter'&&Number.isInteger(row[3])?row[3]:row[1];
   if(row[0]!==4)used.add(row[0]);if(row[0]===0)attack+=power;else defense+=power;
   const extra=medalBonuses[item];
@@ -196,7 +201,7 @@ function itemAllowed(item,row,job,id){
 const wearable=(item,row,a)=>itemAllowed(item,row,a.job,a.id)&&(!sexRestrictedGear.has(item)||a.sex==='female')&&(!maleRestrictedGear.has(item)||a.sex==='male');
 const twoHanded=item=>item==='ひかりのたいけん';
 function clean(p){
- const items=(p.items||[]).filter(v=>typeof v==='string').slice(0,capacity);
+ const items=(p.items??p.equipment??[]).filter(v=>typeof v==='string').slice(0,capacity);
  const equipped=[];
  if(Array.isArray(p.equippedSlots)){
   for(const v of p.equippedSlots)if(Number.isInteger(v)&&v>=0&&v<items.length&&!equipped.includes(v))equipped.push(v);
@@ -206,7 +211,15 @@ function clean(p){
    if(i>=0)equipped.push(i);
   }
  }
- const permitted=equipped.filter(i=>!legendItem(items[i])||legendEligible(items[i],p.job,p.id));
+ // Legacy books can contain duplicated, incompatible or stale equipment
+ // indices. Repair equip flags only; never delete the owner's held items.
+ const categoriesUsed=new Set(),permitted=[];
+ for(const i of equipped){
+  const name=items[i],row=iteminfo(name);if(!row||!Number.isInteger(row[0])||row[0]<0||row[0]>4)continue;
+  if(typeof p.job==='string'&&!(p.sex===undefined?itemAllowed(name,row,p.job,p.id):wearable(name,row,p)))continue;
+  if(row[0]!==4&&categoriesUsed.has(row[0]))continue;
+  if(row[0]!==4)categoriesUsed.add(row[0]);permitted.push(i);
+ }
  const slots=permitted.some(i=>twoHanded(items[i]))?permitted.filter(i=>iteminfo(items[i])?.[0]!==2):permitted;
  return {...p,items,equippedSlots:slots,equipment:slots.map(i=>items[i]),stats:p.stats?{...p.stats}:undefined};
 }
