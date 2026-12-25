@@ -2022,7 +2022,18 @@
           applyFieldParty(fieldParty().map(a=>({...a,hp:a.maxHp,mp:a.maxMp,condition:null})));
           say('rift-record',save=>{if(save){if(!guild)setGuild();const ok=writeSave(guild.snapshot(),'riftShrine');say('rift-save-result',ok?savedContinue:null,[[ok?'たびの　きろくを　つけた。':'きろくが　できなかった。']]);}},[{lines:['＊「きろくも　していくか？」'],choice:true}]);
         },[{lines:['＊「ここで　やすんでゆくか？」'],choice:true}]);
-        if(q.riftWall){const prizes=!debugSession&&!comparisonOnly&&!s.checkpoint?claimRiftGear():[];if(prizes.length)say('rift-gear-reward',service,prizes);else say('mu-shrine-status',service,[[seriesCount?'＊「'+fullWidth(seriesCount)+'つの　とびらが　ひらいた。':'＊「まだ　とびらは　ひらかぬ。','　　かくちの　やみを　はらうのじゃ。']]);return true;}
+        if(q.riftWall){
+          const prizes=!debugSession&&!comparisonOnly&&!s.checkpoint?claimRiftGear():[];
+          const finalHints=rift.all(q)&&!q.finisWish?[
+            ['＊「もはや　のこるは','　　ときの　おわりだけじゃ。'],
+            ['　　ときのうでわを　つけたものは','　　ときが　とまることは　ない。'],
+            ['　　まもりの　たてや　よろいは','　　いのちを　つなぐ　ものに。'],
+            ['　　やみを　はらう　いなずまと','　　よにんの　ちからを　しんじよ。」']
+          ]:[];
+          if(prizes.length)say('rift-gear-reward',service,[...prizes,...finalHints]);
+          else say('mu-shrine-status',service,finalHints.length?finalHints:[[seriesCount?'＊「'+fullWidth(seriesCount)+'つの　とびらが　ひらいた。':'＊「まだ　とびらは　ひらかぬ。','　　かくちの　やみを　はらうのじゃ。']]);
+          return true;
+        }
         if(hasFieldItem(rift.ball)){say('rift-ball-hint',service,[['＊「その　まほうのたまを','　　かべのまえで　つかうのじゃ。」']]);return true;}
         say('rift-ball-gift',()=>{const receipt=grantEventAward(rift.ball);if(!receipt)say('rift-ball-full',null,[['もちものが　いっぱいじゃ。']]);else say('rift-ball-received',service,[receipt]);},[
           ['＊「わしは　この　ほこらを','　　まもっておる。'],
