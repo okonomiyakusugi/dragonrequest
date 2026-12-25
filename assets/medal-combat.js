@@ -89,6 +89,7 @@ function damageFactor(target,kind,element,gear=true){
   if((thermal||majorSpell&&element!=='blast')&&has(target,'そうてんのトーガ')){numerator*=3;denominator*=4;}
   if((kind==='spell'&&elementFamily(element)||kind==='breath')&&(has(target,'ウロボロスのたて')||has(target,'むきゅうのたて')))denominator*=2;
   if((kind==='spell'&&elementFamily(element)||kind==='breath')&&has(target,'せいれいのたて')){numerator*=3;denominator*=4;}
+  if((kind==='spell'&&elementFamily(element)||kind==='breath')&&has(target,'せかいのころも')){numerator*=3;denominator*=4;}
   const family=elementFamily(element);
   if((thermal||kind==='spell')&&family==='fire'&&has(target,'オルゴーのよろい')){numerator*=2;denominator*=3;}
   if((thermal||kind==='spell')&&family==='ice'&&has(target,'スフィーダのたて')){numerator*=2;denominator*=3;}
@@ -124,6 +125,7 @@ function statusRate(target,raw,gear=true){
  if(['poison','sleep','paralysis','confuse','blind','seal'].includes(kind)&&has(target,'ゆうしゃのうでわ'))rates.push(50);
  if(['poison','sleep','paralysis'].includes(kind)&&has(target,'そうてんのトーガ'))rates.push(30);
  if(['poison','sleep','paralysis'].includes(kind)&&has(target,'せいれいのよろい'))rates.push(25);
+ if(['poison','sleep','paralysis','confuse'].includes(kind)&&has(target,'まもののまもり'))rates.push(75);
  if(kind==='sleep'&&has(target,'めざましリング'))rates.push(50);
  if(['confuse','seal'].includes(kind)&&has(target,'まよけのすず'))rates.push(50);
  return Math.round(100*(1-rates.reduce((n,v)=>n*(100-v)/100,1)));

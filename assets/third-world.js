@@ -668,7 +668,8 @@ function roll(spot,rng=Math.random,forced=false){
  const nearVillage=Math.abs(spot.x-villageMarker[0])+Math.abs(spot.y-villageMarker[1])<=15&&['plains','forest'].includes(region);
  const zone=nearVillage?(spot.night?'frontierNight':'frontier'):spot.night&&region!=='snow'&&region!=='volcano'?'night':region;
  const rate=tile===3||tile===4?1/12:1/19;if(!forced&&rng()>=rate)return null;
- const pool=recipes[zone],profile=zones[zone],choice=Math.floor(rng()*pool.length);
+ const profile=zones[zone],added=globalThis.DQ3AncientFoes?.roll(spot,zone,profile,rng);if(added)return added;
+ const pool=recipes[zone],choice=Math.floor(rng()*pool.length);
  let source=null;
  // The rare metal family remains a low-HP escape-prone native enemy.
  if(rng()<.022){

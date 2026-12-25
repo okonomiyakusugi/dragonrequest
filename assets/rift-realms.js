@@ -892,6 +892,7 @@ function roll(s,rng=Math.random,forced=false){
  if(local&&[d.entry,d.bossAt].some(p=>Math.abs(s.x-p[0])+Math.abs(s.y-p[1])<=2))return null;
  if(!local&&[first,second].includes(s.room)&&[exitAt,upperStair].some(p=>Math.abs(s.x-p[0])+Math.abs(s.y-p[1])<=2))return null;
  if(s.room===continent&&[landStart,landShrine,capitalReturn].some(p=>Math.abs(s.x-p[0])+Math.abs(s.y-p[1])<=3))return null;
+ const added=globalThis.DQ3AncientFoes?.roll(s,s.room,{level:Math.min(255,185+d.index*7)},rng);if(added)return added;
  const choices=d.foes.map((m,i)=>({...m,key:'rift-enemy-'+d.n+'-'+i}));
  const pick=()=>choices[Math.min(choices.length-1,Math.floor(rng()*choices.length))];
  const r=rng(),n=r<.16?1:r<.56?2:r<.93?3:4,entries=Array.from({length:n},pick);

@@ -8,7 +8,8 @@ const prizes=Object.freeze([
  [2,'とげのむち'],[3,'かわのドレス'],[5,'ガーターベルト'],[8,'やいばのブーメラン'],[12,'シルバートレイ'],[15,'いのりのゆびわ'],
  [20,'ちからのゆびわ'],[23,'インテリめがね'],[27,'はやてのリング'],[30,'ふっかつのつえ'],[35,'パワーベルト'],[40,'はやてのベスト'],
  [50,'ドラゴンテイル'],[60,'しのびのふく'],[65,'ほのおのブーメラン'],[70,'しっぷうのバンダナ'],[75,'バスターウィップ'],
- [80,'ドラゴンクロウ'],[85,'せいぎのそろばん'],[90,'ドラゴンローブ'],[95,'しんぴのビキニ'],[100,'めがみのたて'],[105,'グリンガムのむち'],[110,'そうてんのトーガ']
+ [80,'ドラゴンクロウ'],[85,'せいぎのそろばん'],[90,'ドラゴンローブ'],[95,'しんぴのビキニ'],[100,'めがみのたて'],[105,'グリンガムのむち'],[110,'そうてんのトーガ'],
+ [150,'メダルりつ２ばい'],[180,'まもののまもり'],[200,'せかいのころも'],[205,'まものはかせ']
 ].map(Object.freeze));
 // Stable species keys survive reordering and spelling corrections in old saves.
 const displayNames={
@@ -21,6 +22,18 @@ const displayNames={
 const storyOrder=['カンダタこぶん','カンダタ','やまたのおろち','ボストロール','バラモス','キングヒドラ','バラモスブロス','バラモスゾンビ','ゾーマ'];
 const muOrder=[1,6,7,10,4,5,9,2,8,11];
 const memories=['やぼうのきし','おごりのきし','かいこんのきし','ぼうきゃくのあくま','ぜつぼうのきし'];
+// Display order only. Stable normalized names remain the saved collection keys.
+const addedOrder=Object.freeze({
+ proto:['ゴーレム','いしにんぎょう','ミステリドール','メタルハンター','メタルドラゴン','キラーマジンガ','デスマシーン','プロト・シャドウ','バズズプライム','モノリス・タイタン','ゲノム・プライム','じげんりゅう','ドラゴロード・オリジン','シドー・オリジン','バラモス・オリジン','ゾーマ・オリジン'],
+ ancient:['キングスライム','メタルキング','まどうし','ようじゅつし','まどうしゅうと','ワイトキング','どぐうせんし','デビルアーマー','マジックアーマー','サイクロプス','アトラス','シルバーデビル','デビルロード','バズズ','メカバーン','クロノス・ドラゴン','エンシェント・シャドウ','エンシェント・キメラ'],
+ late:['ゴールデンスライム','プラチナキング','スライムオリジン','ガイアゴーレム','アカシック・ドール','オリハルコン・ハンター','キラーカイザー','オメガマシン','アストラル・ドラゴン','エンペラー・アーマー','アルケイン・ソーサラー','アビス・チェスト','えでんのいひつ','タイタン・ギガンテス','エンペラー・バズズ','ゲノムロード','ジェノシドー','エンペラー・ドラゴロード','ジェネシス・シドー','インペリアル・バラモス','エンシェント・ゾーマ']
+});
+function addedInEra(era){
+ const pool=(g.DQ3AncientFoes?.pool||[]).filter(m=>m.era===era);
+ const order=new Map((addedOrder[era]||[]).map((n,i)=>[key(n),i]));
+ return pool.slice().sort((a,b)=>(order.get(key(a.name))??Number.MAX_SAFE_INTEGER)-(order.get(key(b.name))??Number.MAX_SAFE_INTEGER)||a.tier-b.tier);
+}
+
 function catalog(){
  const found=new Map(),native=new Map(),R=g.DQ3RiftRealms;
  const add=(name,section)=>{const k=key(name);if(!k||k==='おるてが'||found.has(k))return;
@@ -37,24 +50,36 @@ function catalog(){
  if(g.DQ3WorldTree?.guardianName)add(g.DQ3WorldTree.guardianName,'tower');
  for(const name of g.DQ3IceCave?.bookNames||[])if(!['グランドラゴーン','ダークドレアム'].includes(name))add(name,'ice');
  for(const name of ['グランドラゴーン','ダークドレアム',...(g.DQ3ZomaAbyss?.bookNames||[])])add(name,'ice');
+ for(const m of addedInEra('proto'))add(m.name,'primordial');
  for(const n of g.DQ3TimeGuard?.names||[])add(n,'primordial');
  for(const n of g.DQ3Nizelpha?.bookNames||[])add(n,'primordial');
+ for(const m of addedInEra('ancient'))add(m.name,'mu');
  add('はじまりのかげ','mu');
  for(const n of muOrder){const d=R?.muPlan.find(p=>p.series===n);if(d)add(d.boss+'のかげ','mu');}
  for(const name of memories)add(name,'memory');
  for(const d of R?.defs||[]){for(const f of d.foes)add(f.name,'history');add(d.boss.name,'history');}
  for(const name of R?.names||[])if(name!=='フィニス')add(name,'history');
+ for(const m of addedInEra('late'))add(m.name,'history');
  if(R?.names.includes('フィニス'))add('フィニス','final');
- return found;
+ // Keep ordinary encounters first, followed by fixed story encounters in
+ // campaign order. Do not reuse the medal reward boss set for presentation:
+ // the original Kandar henchman is story-only, and new variants remain
+ // ordinary even if their names refer to famous bosses.
+ const fixed=new Set([...storyOrder,...bossNames,'はじまりのかげ',...memories,
+   ...(R?.muPlan||[]).map(m=>m.boss+'のかげ'),...(R?.defs||[]).map(d=>d.boss.name),'フィニス'].map(key));
+ const isFixed=([k,r])=>fixed.has(k)&&!g.DQ3AncientFoes?.get(r.name);
+ const entries=[...found.entries()];
+ return new Map([...entries.filter(v=>!isFixed(v)),...entries.filter(isFixed)]);
 }
 function restore(src){
- const clean=rows=>Object.fromEntries(Object.entries(rows&&typeof rows==='object'?rows:{}).slice(0,256)
+ const clean=rows=>Object.fromEntries(Object.entries(rows&&typeof rows==='object'?rows:{}).slice(0,512)
    .filter(([k,v])=>/^[ぁ-ゖーa-z0-9-]{1,36}$/u.test(k)&&typeof v==='string'&&v.length>0&&v.length<=24).map(([k,v])=>k===key('せいなるもんばん')?[key('せいなるきょぞう'),'せいなるきょぞう']:k===key('ニズゼルファ')?[key('にくしみのこころ'),'にくしみのこころ']:[k,k===key('しんゾーマ')?'しんゾーマ':v]));
  const seen=clean(src?.seen),owned=clean(src?.owned);
  return {seen:{...seen,...owned},owned,claimed:[...new Set((Array.isArray(src?.claimed)?src.claimed:[]).filter(n=>prizes.some(([i])=>i===n)))]};
 }
 function plan(before,groups,story,rng=Math.random){
  const saved=restore(before),names=catalog(),seen=new Map(),earned=[];
+ const chance=medalRate(saved);
  for(const gr of groups||[])for(const enemy of gr?.members||[]){
    if(g.DQ3Nizelpha?.armIds.includes(gr.id))continue;
    if(enemy.hp>0||enemy.fled||enemy.battleSpectacle||(!story&&enemy.battleNoReward))continue;
@@ -65,7 +90,7 @@ function plan(before,groups,story,rng=Math.random){
    const boss=bossKeys.has(k)||!!story&& !/こぶん|みならい/.test(k);
    const canonical=known?.name||name;
    seen.set(k,canonical);
-   if(!Object.hasOwn(saved.owned,k)&&(boss||rng()<.25))earned.push({key:k,name:canonical});
+   if(!Object.hasOwn(saved.owned,k)&&(boss||rng()<chance))earned.push({key:k,name:canonical});
  }
  return {seen:Object.fromEntries(seen),earned};
 }
@@ -116,16 +141,39 @@ function recoverBossMedals(data,q,rotoTitle=false){
  }
  return out;
 }
+// Use only the canonical species list for the completion count. Unknown
+// legacy keys remain in the save, but cannot inflate progress or block 100%.
 function bookRows(data){
- const q=restore(data),all=catalog();
- for(const [k,name] of Object.entries(q.seen))if(!all.has(k))all.set(k,{key:k,name});
- return [...all.values()].map(r=>({...r,seen:Object.hasOwn(q.seen,r.key),owned:Object.hasOwn(q.owned,r.key)}));
+ const q=restore(data);
+ return [...catalog().values()].map(r=>({...r,seen:Object.hasOwn(q.seen,r.key),owned:Object.hasOwn(q.owned,r.key)}));
+}
+const completePrize=205;
+function progress(data){
+ const rows=bookRows(data);
+ return {owned:rows.filter(r=>r.owned).length,seen:rows.filter(r=>r.seen).length,total:rows.length};
+}
+const requiresItem=n=>n!==150&&n!==completePrize;
+const title=data=>restore(data).claimed.includes(completePrize)?'まものはかせ':'';
+const medalRate=data=>restore(data).claimed.includes(150)?.50:.25;
+function readyPrize(data,n){
+ const row=prizes.find(([i])=>n===i);if(!row)return false;
+ const p=progress(data);
+ return n===completePrize?p.total>=completePrize&&p.owned===p.total:p.owned>=n;
+}
+function claim(data,n,item){
+ const record=restore(data);
+ if(record.claimed.includes(n)||!prizes.some(([i,name])=>i===n&&name===item)||!readyPrize(record,n))return null;
+ return {...record,claimed:[...record.claimed,n]};
+}
+function prizeNotice(n,item){
+ return n===150?'メダルが　でやすくなった！':n===completePrize?'まものはかせの　しょうごう！':item+'を　もらった！';
 }
 const digits=n=>String(n).replace(/[0-9]/g,d=>'０１２３４５６７８９'[+d]);
 const PAGE=6;
 // Default FC-profile encounter regions derived from the current world and room tables.
 const bookLocations=Object.freeze({"0":["ちかつうろ",14],"1":["ナジミのとう",7],"2":["ちかつうろ",8],"3":["ナジミのとう",6],"4":["ナジミのとう",14],"5":["ナジミのとう",7],"6":["ナジミのとう",7],"7":["いざないのどうくつ",12],"8":["いざないのどうくつ",7],"9":["ガルナのとう",26],"10":["いざないのどうくつ",1],"11":["いざないのどうくつ",12],"12":["ロマリアのせきしょしゅうへん",5],"13":["いざないのどうくつ",9],"14":["シャンパーニのとう",8],"15":["カザーブしゅうへん",9],"16":["シャンパーニのとう",7],"17":["シャンパーニのとう",9],"18":["シャンパーニのとう",12],"19":["シャンパーニのとう",7],"20":["シャンパーニのとう",12],"21":["りゅうのじょおうのしろしゅうへん",9],"22":["ちていのみずうみ",16],"23":["ちていのみずうみ",6],"24":["ピラミッド",10],"25":["ちていのみずうみ",11],"26":["ちていのみずうみ",8],"27":["ちきゅうのへそ",18],"28":["ちきゅうのへそ",14],"29":["ピラミッド",5],"30":["アッサラームしゅうへん",7],"31":["ピラミッド",2],"32":["ピラミッド",8],"33":["ちきゅうのへそ",12],"34":["ポルトガしゅうへん",4],"35":["ピラミッド",9],"36":["ピラミッド",3],"37":["ちきゅうのへそ",11],"38":["ちきゅうのへそ",13],"39":["バハラタしゅうへん",10],"40":["バハラタのとうぞくのアジト",8],"41":["ノルドのどうくつしゅうへん",8],"42":["ちきゅうのへそ",7],"43":["サマンオサみなみのどうくつ",9],"44":["ガルナのとう",6],"45":["バハラタのとうぞくのアジト",3],"46":["バラモスのしろ",2],"47":["ちきゅうのへそ",6],"48":["ガルナのとう",6],"49":["ちきゅうのへそ",23],"50":["テドンしゅうへん",6],"51":["バハラタのとうぞくのアジト",6],"52":["ちきゅうのへそ",6],"53":["ジパングのどうくつ",9],"55":["アープのとう",1],"56":["ガルナのとう",1],"57":["ムオルしゅうへん",9],"58":["ガルナのとう",11],"59":["アープのとう",10],"60":["ちきゅうのへそ",8],"61":["ムオルしゅうへん",9],"62":["ちきゅうのへそ",12],"63":["うみ",6],"64":["ゆうれいせん",3],"65":["うみ",1],"66":["うみ",1],"67":["ゆうれいせん",6],"68":["ゆうれいせん",5],"69":["アープのとう",11],"70":["ジパングのどうくつ",9],"71":["やまたのおろちのすみか",15],"72":["アープのとう",8],"73":["ガルナのとう",19],"74":["アープのとう",7],"75":["アープのとう",11],"76":["アープのとう",11],"77":["りゅうのじょおうのしろしゅうへん",4],"78":["やまたのおろちのすみか",2],"79":["スーしゅうへん",12],"80":["りゅうのじょおうのしろしゅうへん",14],"81":["サマンオサのどうくつ",2],"82":["グリンラッドしゅうへん",5],"83":["ドムドーラしゅうへん",6],"84":["ラーのどうくつしゅうへん",4],"85":["サマンオサのどうくつ",5],"86":["ルビスのとう",11],"87":["りゅうのじょおうのしろしゅうへん",11],"88":["りゅうのじょおうのしろしゅうへん",10],"89":["サマンオサのどうくつ",4],"90":["いわやまのどうくつ",6],"91":["バラモスのしろ",7],"92":["ネクロゴンドのどうくつ",5],"93":["ネクロゴンドのどうくつ",7],"94":["いわやまのどうくつ",2],"95":["ネクロゴンドのどうくつ",10],"96":["ゆうれいせん",3],"97":["サマンオサのどうくつ",3],"99":["ネクロゴンドのどうくつ",11],"100":["ネクロゴンドのどうくつ",5],"102":["バラモスのしろ",8],"103":["ゾーマのしろ",11],"104":["ドムドーラしゅうへん",8],"105":["ルビスのとう",15],"106":["ルビスのとう",5],"107":["ゾーマのしろ",6],"108":["ルビスのとう",19],"109":["マイラしゅうへん",11],"110":["ネクロゴンドのどうくつ",3],"111":["ドムドーラしゅうへん",7],"112":["ゾーマのしろ",6],"113":["マイラしゅうへん",7],"114":["アレフガルドのうみ",1],"115":["アレフガルドのうみ",1],"116":["いわやまのどうくつ",7],"117":["ゾーマのしろ",1],"118":["ルビスのとう",1],"119":["ゾーマのしろ",7],"120":["ルビスのとう",4],"121":["ルビスのとう",6],"122":["ゾーマのしろ",4],"123":["ゾーマのしろ",4],"124":["ゾーマのしろ",4],"125":["ゾーマのしろ",1],"126":["ゾーマのしろ",1],"127":["ゾーマのしろ",1],"128":["ゾーマのしろ",1]});
 function bookArea(row){
+ const added=g.DQ3AncientFoes?.get(row?.name);if(added)return added.area;
  const bossAreas={'ひとくいばこ':'ピラミッドほか','ミミック':'ルビスのとうほか','カンダタこぶん':'シャンパーニのとうほか','やまたのおろち':'ジパング','バラモス':'バラモスのしろ','ゾーマ':'ゾーマのしろ','しんりゅう':'なぞのとう','グランドラゴーン':'こおりのどうくつ','カンダタ':'シャンパーニのとうほか','ボストロール':'サマンオサほか','キングヒドラ':'ゾーマのしろ','バラモスブロス':'ゾーマのしろ','バラモスゾンビ':'ゾーマのしろ'};
  if(bossAreas[row?.name])return bossAreas[row.name];
  const a=bookLocations[row?.id];
@@ -151,6 +199,7 @@ function bookArea(row){
 }
 function bookDrop(row){
  const name=row?.name,k=key(name);
+ const added=g.DQ3AncientFoes?.describe(name);if(added)return added;
  if(k===key('やまたのおろち'))return {item:'くさなぎのけん',oneIn:1,story:true};
  if(k&&k===key(g.DQ3WorldTree?.guardianName))return {item:g.DQ3WorldTree.sword,oneIn:1,story:true};
  // Ordinary encounters alone consult the FC drop table. Boss-only IDs
@@ -160,7 +209,7 @@ function bookDrop(row){
 }
 
 const dreamArt=r=>r?.key===key('ダークドレアム')?g.DQ3ArenaExArt?.['dark-dream']:r?.key===key('しんゾーマ')?g.DQ3ZomaAbyss?.portrait():r?.key===key('にくしみのこころ')?g.DQ3Nizelpha?.portrait():g.DQ3RiftRealms?.portrait(r?.name)??g.DQ3TimeGuard?.portrait(r?.name)??g.DQ3WorldTree?.guardianPortrait(r?.name)??null;
-const bookPortrait=r=>g.DQ3DebugMonsters?.portrait(r.id)??g.DQ3GbcMedalArt?.preview(r.key)??g.DQ3GbcMedalArt?.portrait(r.key)??dreamArt(r)??null;
+const bookPortrait=r=>g.DQ3AncientFoes?.portrait(r?.name)??g.DQ3DebugMonsters?.portrait(r.id)??g.DQ3GbcMedalArt?.preview(r.key)??g.DQ3GbcMedalArt?.portrait(r.key)??dreamArt(r)??null;
 
 function panel({getData,onClose,onClaim,kind='book',onSound=()=>{}}){
  let row=0,note='',cache=null,last=null,detail=false,gold=false;
@@ -168,12 +217,12 @@ function panel({getData,onClose,onClaim,kind='book',onSound=()=>{}}){
    const data=getData();
    if(cache&&data===last)return cache;
    last=data;
-   const q=restore(data),book=bookRows(q),owned=Object.keys(q.owned).length;
+   const q=restore(data),book=bookRows(q),p=progress(q);
    const rows=kind==='book'?book:prizes.map(([n,item])=>{
-     const claimed=q.claimed.includes(n),ready=owned>=n;
+     const claimed=q.claimed.includes(n),ready=readyPrize(q,n);
      return {n,item:ready||claimed?item:'？？？？',claimed,ready};
    });
-   return cache={rows,owned,total:book.length};
+   return cache={rows,owned:p.owned,total:p.total,title:title(q)};
  };
  const normalArt=r=>r?.seen?bookPortrait(r):null;
  // Unique species absent from the GBC source: derive a circular gold medal
@@ -226,9 +275,9 @@ function panel({getData,onClose,onClaim,kind='book',onSound=()=>{}}){
    return {w:Math.max(1,Math.floor(src.w*fit)),h:Math.max(1,Math.floor(src.rows.length*fit))};
  };
  const status=()=>{
-   const {rows,owned,total}=rowsFor();
+   const {rows,owned,total,title}=rowsFor();
    const pages=Math.max(1,Math.ceil(rows.length/PAGE)),page=Math.min(pages-1,Math.floor(row/PAGE));
-   return {kind,row,page,pages,rows:rows.slice(page*PAGE,(page+1)*PAGE),count:rows.length,owned,total,note,
+   return {kind,row,page,pages,rows:rows.slice(page*PAGE,(page+1)*PAGE),count:rows.length,owned,total,title,note,
      ...(detail&&kind==='book'?{detail:{name:rows[row].name,view:gold?'medal':'monster',canToggle:!!goldArt(rows[row]),owned:rows[row].owned,drop:bookDrop(rows[row]),area:bookArea(rows[row]),medalOrigin:goldArt(rows[row])?.origin??null}}:{})};
  };
  function input(k){
@@ -250,7 +299,7 @@ function panel({getData,onClose,onClaim,kind='book',onSound=()=>{}}){
      const r=v.rows[row-v.page*PAGE];if(!r)return;
      if(r.claimed)note='もう　わたしたぞ。';
      else if(!r.ready)note='メダルが　たりぬようじゃ。';
-     else if(onClaim(r.n,r.item)){note=r.item+'を　もらった！';onSound('confirm');}
+     else if(onClaim(r.n,r.item)){note=prizeNotice(r.n,r.item);onSound('confirm');}
      else note='にもつに　あきを　つくるのじゃ。';
      return;
    }else return;
@@ -286,7 +335,7 @@ function panel({getData,onClose,onClaim,kind='book',onSound=()=>{}}){
    h.windowBox(24,56,208,152,kind==='book'?'モンスターずかん':'メダルおう');
    h.pageCounter?.(216,56,v.page,v.pages);
    h.text(kind==='book'?'かいしゅうりつ '+digits(v.total?Math.floor(v.owned*100/v.total):0)+'％':'あつめたメダル '+digits(v.owned)+'まい',40,72);
-   if(kind==='book'){h.text('A すがた',40,88);h.text(digits(v.owned)+'／'+digits(v.total),168,88);}
+   if(kind==='book'){h.text(v.title||'A すがた',40,88);h.text(digits(v.owned)+'／'+digits(v.total),168,88);}
    else h.text('まいすう　けいひん',40,88);
    v.rows.forEach((r,i)=>{
      const y=104+i*16;
@@ -294,7 +343,7 @@ function panel({getData,onClose,onClaim,kind='book',onSound=()=>{}}){
        h.text(r.seen?r.name:'？？？？？？',48,y);
        if(r.owned)h.text('あり',184,y);
      }else {
-       h.text(digits(r.n).padStart(3,'　'),48,y);
+       h.text((r.n===completePrize?'ぜんぶ':digits(r.n).padStart(3,'　')),48,y);
        h.text(r.item,80,y);
        if(r.claimed)h.text('すみ',200,y);
      }
@@ -322,5 +371,5 @@ function smallTurnIn(party,bag){
  const stacks=reserve.restore(bag);const held=stacks.find(row=>row.item===smallName)?.count||0;
  count+=held;return {count,party:rows,bag:stacks.filter(row=>row.item!==smallName)};
 }
-g.DQ3MonsterMedals=Object.freeze({key,prizes,restore,plan,apply,recoverBossMedals,bookRows,bookDrop,bookArea,bookPortrait,panel,smallName,smallRate,smallCount,rollSmall,smallTurnIn});
+g.DQ3MonsterMedals=Object.freeze({key,prizes,restore,plan,apply,progress,readyPrize,claim,requiresItem,title,medalRate,recoverBossMedals,bookRows,bookDrop,bookArea,bookPortrait,panel,smallName,smallRate,smallCount,rollSmall,smallTurnIn});
 })(globalThis);
