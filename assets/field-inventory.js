@@ -116,7 +116,7 @@ const gearJob=job=>{
  const native=g.DQ3JobMastery?.gear(job)||job;
  return native==='thief'||native==='monster-wrangler'?'merchant':native;
 };
-const useTargets=new Set(['やくそう','どくけしそう','せかいじゅのは','まんげつそう','いのりのゆびわ']);
+const useTargets=new Set(['やくそう','きずぐすり','どくけしそう','せかいじゅのは','まんげつそう','いのりのゆびわ']);
 const isBook=item=>!!g.DQ3GrowthBooks?.lookup(item);
 const bagTargets=item=>item==='まほうのせいすい'||useTargets.has(item)||!!g.DQ3FieldStatItems?.lookup(item)||isBook(item);
 const gearEffects=Object.freeze({
@@ -132,6 +132,7 @@ const gearEffects=Object.freeze({
  'せいれいのたて':'じゅもん・いきを　２５％けいげん',
  'せいれいのよろい':'どく・ねむり・マヒに　つよい',
  'せいれいのしずく':'せんとうでＨＰ３０％　ＭＰ２０％',
+ 'きずぐすり':'ＨＰ４０％　かいふく',
 
  'そうせいのよろい':'まいターン　ＨＰかいふく','むきゅうのたて':'じゅもん・いき　５０％へる','てんがいのつるぎ':'しゅびはんぶん　むし・ダウン',
  'ルビスのしんけん':'てきの　よいこうかを　けす','ゆめみのしんけん':'ぜんたいこうげき・ＨＰかいふく','ほしのかけら':'せんとうで　メダパニ',
@@ -454,7 +455,7 @@ function create(cfg={}){
    if(!active())return view();confirm();act=0;mode='action';
   } else if(mode==='action'){
    if(act===0){
-    if((party.length>1&&(useTargets.has(active())||isBook(active())))||['やくそう','どくけしそう'].includes(active())){confirm();recipient=0;mode='target';return view();}
+    if((party.length>1&&(useTargets.has(active())||isBook(active())))||['やくそう','きずぐすり','どくけしそう'].includes(active())){confirm();recipient=0;mode='target';return view();}
     confirm(true);return use();
    }
    if(act===1){
@@ -609,7 +610,7 @@ function drawShopPreview(preview,{box,text,sign}){
 }
 // Paid upgrades bridge the large stat jump following Shin-Zoma. Old
 // shops remain unchanged; the peaceful market shares the same honest prices.
-const ancientPrice=Object.freeze({'せいれいのつるぎ':55000,'せいれいのよろい':48000,'せいれいのたて':36000,'せいれいのかぶと':26000,'せいれいのしずく':6000});
+const ancientPrice=Object.freeze({'せいれいのつるぎ':55000,'せいれいのよろい':48000,'せいれいのたて':36000,'せいれいのかぶと':26000,'せいれいのしずく':6000,'きずぐすり':4000});
 const ancientStock=(id,base=[])=>{
  const rows=(items)=>items.map(item=>[item,ancientPrice[item]]);
  if(id==='ancient-royal-arms'||id==='ancient-peace-weapon')

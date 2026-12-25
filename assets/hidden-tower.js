@@ -94,10 +94,10 @@ function encounter(label,def,count,key,boss=false){
  const zoom=boss?2:1,w=source.w*zoom,h=source.h*zoom,gap=8;
  count=Math.min(count,Math.floor(248/(w+gap))||1);
  const positions={}, members=[];
- const resistance={death:3,expel:3,sleep:3,seal:3,defense:3,blind:3,confuse:3,drain:3,slow:3,paralysis:3};
+ const resistance={death:3,banish:3,sleep:3,seal:3,defenseDown:3,blind:3,confuse:3,mpDrain:3,agilityDown:3,paralysis:3};
  for(let i=0;i<count;i++){
   const id=key+':'+i;positions[id]=[Math.floor((256-(w+gap)*count+gap)/2)+i*(w+gap),142-h];
-  members.push({id,maxHp,hp:maxHp,mp,maxMp:mp,...(boss?{resistances:resistance}:{})});
+  members.push({id,maxHp,hp:maxHp,mp,maxMp:mp,spells:[...new Set((actions[label]||[]).filter(a=>a?.type==='spell').map(a=>a.id))],...(boss?{resistances:resistance}:{})});
  }
  return {id:key,groups:[{id:key,name:label,members,attack,defense,agility,experience,gold}],
   positions,enemyArt:{art:{[key]:{w,h,baseY:142-h}},drawEnemy:(c,id,x,y)=>id===key&&drawArt(c,source,x,y,Infinity,zoom)}};
@@ -110,14 +110,14 @@ const wave={type:'dispel'};
 const glare={type:'sleep-glare'};
 const crush={type:'critical'};
 const actions={
- [name]:[null,blaze,ice,wave,glare,crush],
+ [name]:[null,blaze,ice,wave,glare,{type:'spell',id:'ionazun'},{type:'sweep'},{type:'bite'}],
  'メタルキメラ':[null,null,{type:'flee'}],
  'デーモンソード':[null,null], 'デビルウィザード':[null,{type:'spell',id:'ionazun'},{type:'spell',id:'merazoma'}],
  'ダークトロル':[null,null,crush],'バラモスエビル':[null,blaze,ice,wave],
  'ほうおう':[null,null,{type:'spell',id:'behoimi'}],'てんのもんばん':[null,null,crush]
 };
 const rules={
- enemyActionCount:a=>[name,'デーモンソード','バラモスエビル'].includes(a.name)?2:1,
+ enemyActionCount:(a,rng)=>a.name===name?(rng()<.6?2:1):['デーモンソード','バラモスエビル'].includes(a.name)?2:1,
  enemyAction:({actor,rng})=>{const list=actions[actor.name];return list?.[Math.floor(rng()*list.length)]??null;}
 };
 globalThis.DQ3HiddenTower=Object.freeze({sections,extra,bookNames:[name,...roster],keepGate:p(19,5),summit:p(14,7),name,restore,limit,wishes,apply,finish,fightId,spawn,field,encounter,drawArt,rules,

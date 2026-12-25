@@ -14,9 +14,9 @@ const fieldSprite=(c,x,y)=>{const scale=32/art.w;for(let j=0;j<25;j++)for(let i=
 const armIds=[keys.left,keys.right];
 const resistances={death:3,sacrifice:3,banish:3,sleep:3,paralysis:3,confuse:3,seal:3,blind:2,mpDrain:2,defenseDown:1,agilityDown:1,fire:2,ice:2,wind:1,blast:1,lightning:1,dark:3};
 const profile={
- left:{name:'うらみのかげＡ',hp:10500,atk:930,def:520,agi:470,mp:999},
- body:{name,hp:45000,atk:1130,def:740,agi:600,mp:999},
- right:{name:'うらみのかげＢ',hp:9500,atk:890,def:500,agi:520,mp:999}
+ left:{name:'うらみのかげＡ',hp:8500,atk:830,def:520,agi:470,mp:999},
+ body:{name,hp:34000,atk:1000,def:740,agi:600,mp:999},
+ right:{name:'うらみのかげＢ',hp:7500,atk:790,def:500,agi:520,mp:999}
 };
 function spawn(key){
  if(key!==id)return null;
@@ -28,15 +28,29 @@ function spawn(key){
  });
  return {id,groups,positions,enemyArt:{art:sprites,drawEnemy:(c,k,x,y,u)=>{const p=partFor(k);if(!p)return false;plot(c,art.parts[p],x,y,palette(false));return true;}},canEscape:false};
 }
-const breath=(name,lo,hi)=>({type:'breath',name,power:[lo,hi]});
-const body=[null,{type:'dispel'},breath('かがやくいき',450,600),{type:'spell',id:'ionazun'},{type:'critical'},{type:'sweep'}];
-const late=[{type:'dispel'},breath('しゃくねつのほのお',500,650),{type:'spell',id:'mahyado'},{type:'critical'},{type:'sweep'},breath('かがやくいき',480,680)];
-const left=[null,{type:'critical'},{type:'sweep'},null];
-const right=[{type:'spell',id:'ionazun'},{type:'spell',id:'mahyado'},breath('しゃくねつのほのお',380,540),null];
-const rules={enemyActionCount:u=>u.id.startsWith(keys.body)?2:1,enemyAction:({actor,rng})=>{
- const table=actor.id.startsWith(keys.left)?left:actor.id.startsWith(keys.right)?right:actor.hp<=profile.body.hp/2?late:body;
- const a=table[Math.min(table.length-1,Math.floor(rng()*table.length))];
- return a?.type==='spell'&&a.id==='ionazun'?{...a,power:[360,490]}:a?.type==='spell'&&a.id==='mahyado'?{...a,power:[290,405]}:a;
+const breath=(name,lo,hi,element)=>({type:'breath',name,power:[lo,hi],element,guardable:true});
+const bodyIce=breath('かがやくいき',450,600,'ice'),bodyFire=breath('しゃくねつのほのお',500,650,'fire');
+const rightFire=breath('しゃくねつのほのお',320,440,'fire');
+const rules={enemyActionCount:u=>u.id.startsWith(keys.body)?2:1,enemyAction:({actor,rng,turn=1,actionIndex=0})=>{
+ const beat=(turn-1)%4,late=actor.hp<=profile.body.hp/2;
+ // The four actions are staggered: the arms remain independent priority
+ // targets but never pile two all-party breaths on the strongest body hit.
+ if(actor.id.startsWith(keys.right)){
+  if(beat===0)return {type:'spell',id:'ionazun',power:[260,360]};
+  if(beat===1)return rng()<.5?{type:'spell',id:'mahyado',power:[230,310]}:null;
+  if(beat===2)return null;
+  return rng()<.5?rightFire:{type:'spell',id:'ionazun',power:[260,360]};
+ }
+ if(actor.id.startsWith(keys.left)){
+  if(beat===1)return {type:'critical-roll',threshold:128,missOnFail:true};
+  if(beat===3&&rng()<.5)return {type:'sweep'};
+  return null;
+ }
+ if(actionIndex>0)return beat===3&&rng()<.5?{type:'dispel'}:null;
+ if(beat===1)return {type:'wait',lines:['にくしみのこころは　おおきく','いきを　すいこんだ！']};
+ if(beat===2)return late?bodyFire:bodyIce;
+ if(beat===3)return rng()<.5?{type:'spell',id:'merazoma',power:[260,360]}:{type:'sweep'};
+ return rng()<.5?{type:'critical-roll',threshold:96}:null;
 }};
 const ready=q=>q?.thirdWorldUnlocked===true&&q?.abyssSplitHero===true&&q?.abyssZomaBest>0&&(q?.ancientTrials&7)===7;
 const restore=q=>({nizelphaBest:ready(q)&&Number.isInteger(q?.nizelphaBest)&&q.nizelphaBest>0?Math.min(65535,q.nizelphaBest):0,nizelphaEpilogue:ready(q)&&q?.nizelphaBest>0&&q?.nizelphaEpilogue===true,ancientFirstSpellSeen:ready(q)&&q?.nizelphaBest>0&&q?.ancientFirstSpellSeen===true,ancientMeraSeen:ready(q)&&q?.nizelphaBest>0&&q?.ancientMeraSeen===true});

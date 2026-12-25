@@ -1158,7 +1158,7 @@ function commandAllowed(id,op,actor){
  const skill=op.type==='skill'?catalog[op.skill]:null,spells=op.type==='spell'?[op.spell,op.secondSpell?.spell].filter(Boolean).map(x=>g.DQ3BattleSpells?.catalog?.[x]):[];
  if(mode==='primordial'){
   if(op.type==='spell'||op.type==='dragon')return false;
-  if(op.type==='item'&&!op.itemEquip)return ['やくそう','どくけしそう','まんげつそう','まだらくもいと','どくがのこな'].includes(actor?.items?.[op.item]??op.itemName);
+  if(op.type==='item'&&!op.itemEquip)return ['やくそう','きずぐすり','どくけしそう','まんげつそう','まだらくもいと','どくがのこな'].includes(actor?.items?.[op.item]??op.itemName);
   if(op.type==='skill')return mundaneSkill(skill);
   return true;
  }
@@ -1585,6 +1585,14 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>['ゆめみのけん','ゆめみ�
        if((actor.battleDoorSealUntil??0)>=turn){add('effect',{actor:actor.id,lines:['とびらの　ちからで','だれも　こなかった！']});return;}
        if(!summonEnemy(choice.species,actor))add('effect',{actor:actor.id,lines:['しかし　だれも　こなかった！']});return;
      }
+     if(choice?.type==='multi-strike'&&Number.isInteger(choice.hits)){
+       add('effect',{actor:actor.id,lines:choice.lines??[actor.name+'は　つづけて　おそいかかった！']});
+       for(let i=0;i<Math.min(4,Math.max(1,choice.hits));i++){
+        const t=pickTarget(living(party),actor);if(!t||!actor.hp)break;
+        const estimate=Math.max(1,Math.floor(rules.damage(snapshot(actor),snapshot(t),rnd())*Math.max(.1,Math.min(2,choice.ratio??1))));
+        combat(actor,t,guards,false,estimate);
+       }return;
+     }
      if(choice?.type==='status-attack'){combat(actor,pickTarget(living(party),actor),guards,false,null,false,false,choice.status);return;}
      if(choice?.type==='status-breath'){
        const name={sleep:'あまいいき',poison:'どくのいき',paralyzed:'やけつくいき'}[choice.status];
@@ -1670,7 +1678,9 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>['ゆめみのけん','ゆめみ�
      // work, while spell reflection and the breath ward do not apply.
      if(choice?.type==='element-wave'&&Array.isArray(choice.power)){
        add('effect',{actor:actor.id,lines:choice.lines??[actor.name+'は　'+choice.name+'を　はなった！']});
-       for(const u of living(party)){
+       const victims=choice.single?[pickTarget(living(party),actor)]:living(party);
+       for(const u of victims){
+        if(!u?.hp)continue;
         const v=coverTarget(actor,u,party,turn,special,add);if(!v?.hp||special?.immune(v,turn))continue;
         const n=choice.power[0]+Math.floor(rnd()*(choice.power[1]-choice.power[0]+1));
         const reduced=medal?.reduce(v,n,'spell',choice.element)??n;
