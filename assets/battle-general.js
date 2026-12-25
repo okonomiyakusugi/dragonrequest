@@ -398,7 +398,7 @@ function breathTarget(caster,target,round,spells,emit){
  if(ward?.blocked){emit('spell-special',{actor:caster.id,target:ward.target?.id??target.id,kind:'iron-hit'});return null;}
  return ward?.target??target;
 }
-const stanceDamage=(target,damage,turn)=>g.DQ3_LINK_SUPPORT?.immune(target,turn)?0:target.battleGreatGuard===turn?Math.floor(damage/10):target.battleReckless===turn?Math.min(65535,damage*2):target.battleTimeWall===turn?Math.floor(damage*.6):damage;
+const stanceDamage=(target,damage,turn)=>g.DQ3_LINK_SUPPORT?.immune(target,turn)?0:target.battleGreatGuard===turn?Math.floor(damage/10):target.battleReckless===turn?Math.min(65535,damage*2):target.battleTimeWall===turn?Math.floor(damage*.6):target.ancientStance==='shell'&&(target.ancientStanceUntil??0)>=turn?Math.floor(damage*.55):damage;
 function executeSkill(c,op,{party,foes,groups,allowSpectacle=false,groupWithTargets,living,rnd,add,rules,snapshot,flinch,hdSand,fighterDodge,special,turn,warriorCharge,warriorHit,warriorCritical,treasury}){
   const h=skillFor(catalog[op.skill],c), amount=(lo,hi)=>lo+Math.floor(rnd()*(hi-lo+1));
   if(!h||c.battleSpentSkills?.includes(h.id))return;
@@ -1393,7 +1393,19 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>['ゆめみのけん','ゆめみ�
    for(const k of ['battleMagicWardUntil','battleMagicWardStages','battleBreathWard','battleCelestialWardUntil','battleMirror','battleMagicBoostUntil','linkSupport','battlePolkaDefense','battleHeroDance','battleAttackScale'])if(Object.hasOwn(actor,k)){delete actor[k];changed=true;}
    if(changed)add('hd-skill-effect',{actor:attacker.id,target:actor.id,kind:'dispel',ok:true});
  }
+ // Ordinary ancient machine: reflect one physical strike while its
+ // signalled armour is active. No recursive counter and no inventory effects.
+ function ancientRebound(attacker,target,guards){
+   if(attacker.side!=='party'||target.side!=='enemy'||target.ancientStance!=='physical'||
+      (target.ancientStanceUntil??0)<turn||target.ancientReflectUsed)return false;
+   target.ancientReflectUsed=true;
+   const amount=Math.min(attacker.hp,Math.max(1,Math.floor(rules.damage(snapshot(attacker),snapshot(attacker),rnd())*.5)));
+   attacker.hp-=amount;
+   add('effectDamage',{actor:target.id,target:attacker.id,damage:amount,remainingHp:attacker.hp,lines:[target.name+'は　こうげきを','はねかえした！']});
+   if(!attacker.hp)linkKnockout(attacker,turn,add);return true;
+ }
  function landCritical(attacker,actor,guards){
+   if(ancientRebound(attacker,actor,guards))return 0;
    if(abyssLocked(actor)){add('abyss-block',{actor:attacker.id,target:actor.id});return 0;}
    let damage=rules.criticalDamage?.(snapshot(linkCombatStats(attacker,turn)),rnd())??g.DQ3_NATIVE_RULES?.criticalDamage(linkCombatStats(attacker,turn).attack,Math.floor(rnd()*256))??linkCombatStats(attacker,turn).attack;
    actor=deflectTarget(attacker,actor,party,foes,turn,special,rnd,add);
@@ -1424,6 +1436,7 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>['ゆめみのけん','ゆめみ�
    return null;
  }
  function doWarriorHit(attacker,target,guards,scale,focus){
+   if(ancientRebound(attacker,target,guards))return 0;
    if(abyssLocked(target)){add('abyss-block',{actor:attacker.id,target:target.id});return 0;}
    const miss=!focus&&physicalMiss(attacker,target);
    if(miss){add('hd-skill-effect',{actor:attacker.id,target:target.id,kind:'miss',ok:false});return 0;}
@@ -1440,6 +1453,7 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>['ゆめみのけん','ゆめみ�
  }
  function combat(attacker,actor,guards,special=false,estimate=null,poison=false,normalAttack=false,hitStatus=null){
    if(!actor?.hp)return;
+   if(ancientRebound(attacker,actor,guards))return 0;
    if(abyssLocked(actor)){add('abyss-block',{actor:attacker.id,target:actor.id});return 0;}
    const requested=actor;
    if(attacker.side==='enemy'&&actor.side==='party'){const p=g.DQ3_LINK_SUPPORT?.intercept(party,actor,turn,rnd);if(p){add('cover-hit',{actor:p.id,target:actor.id});actor=p;}}
@@ -1561,6 +1575,45 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>['ゆめみのけん','ゆめみ�
      const traced=rules.enemyAction?.(q);
      if(nativeAI&&!traced)prepareEnemy(actor);
      const choice=traced??chooseNative?.(q);
+     // Scripted actions used exclusively by regular ancient encounters.
+     if(choice?.release)delete actor.ancientPending;
+     if(choice?.type==='ancient-cancel'){
+       delete actor.ancientPending;add('effect',{actor:actor.id,lines:choice.lines});return;
+     }
+     if(choice?.type==='ancient-prepare'){
+       actor.ancientPending={key:choice.key,hp:actor.hp};add('effect',{actor:actor.id,lines:choice.lines});return;
+     }
+     if(choice?.type==='ancient-lock'){
+       const t=living(party).slice().sort((a,b)=>b.defense-a.defense)[0];
+       if(t){actor.battleFocusTarget=t.id;add('effect',{actor:actor.id,target:t.id,lines:[actor.name+'は',t.name+'に　ねらいを　さだめた！']});}return;
+     }
+     if(choice?.type==='ancient-stance'){
+       if(actor.ancientMirror){delete actor.battleMirror;delete actor.ancientMirror;}
+       actor.ancientStance=choice.mode;actor.ancientStanceUntil=turn+1;delete actor.ancientReflectUsed;
+       if(choice.mode==='magic'){actor.battleMirror=true;actor.ancientMirror=true;}
+       add('effect',{actor:actor.id,lines:choice.lines});return;
+     }
+     if(choice?.type==='ancient-recover'){
+       if(choice.clean){delete actor.blinded;delete actor.battleSeal;delete actor.battleConfused;delete actor.battleSleep;
+         if(actor.condition!=='dead')actor.condition='normal';
+         for(const [key,stat] of [['battleBaseAttack','attack'],['battleBaseDefense','defense'],['battleBaseAgility','agility']])
+           if(Number.isFinite(actor[key])&&actor[stat]<actor[key]){actor[stat]=actor[key];delete actor[key];}
+       }
+       if(choice.dispel)for(const u of living(party)){g.DQ3BattleSpells?.removeBuffs?.(u);removeLinkBuffs(u);delete u.battleMirror;delete u.battleMirrorOnce;}
+       const amount=Math.max(0,Math.min(actor.maxHp-actor.hp,choice.amount??0));actor.hp+=amount;
+       actor.mp=Math.min(actor.maxMp??actor.mp,actor.mp+(choice.mp??0));
+       add('effect',{actor:actor.id,lines:[actor.name+'は　ちからを　とりもどした！'],remainingMp:actor.mp});
+       if(amount)add('regenerate',{actor:actor.id,amount,remainingHp:actor.hp});return;
+     }
+     if(choice?.type==='ancient-burst'){
+       add('effect',{actor:actor.id,lines:[actor.name+'は　メガンテを　となえた！']});
+       for(const u of living(party)){
+         const v=coverTarget(actor,u,party,turn,special,add);if(!v?.hp||special?.immune(v,turn))continue;
+         const raw=choice.power[0]+Math.floor(rnd()*(choice.power[1]-choice.power[0]+1));const damage=Math.min(v.hp,stanceDamage(v,guards.has(v.id)?Math.floor(raw/2):raw,turn));
+         v.hp-=damage;add('effectDamage',{actor:actor.id,target:v.id,damage,remainingHp:v.hp});if(!v.hp)linkKnockout(v,turn,add);
+       }
+       actor.hp=0;actor.condition='dead';actor.battleNoReward=true;add('knockout',{actor:actor.id});return;
+     }
      if(choice?.type==='time-stop'&&lastTimeStop!==turn){
        const target=pickTarget(living(party).filter(u=>!u.battleTimeStop),actor);
        if(target){lastTimeStop=turn;
@@ -1595,8 +1648,8 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>['ゆめみのけん','ゆめみ�
      if(choice?.type==='multi-strike'&&Number.isInteger(choice.hits)){
        add('effect',{actor:actor.id,lines:choice.lines??[actor.name+'は　つづけて　おそいかかった！']});
        for(let i=0;i<Math.min(4,Math.max(1,choice.hits));i++){
-        const t=pickTarget(living(party),actor);if(!t||!actor.hp)break;
-        const estimate=Math.max(1,Math.floor(rules.damage(snapshot(actor),snapshot(t),rnd())*Math.max(.1,Math.min(2,choice.ratio??1))));
+        const t=(choice.focus&&living(party).find(u=>u.id===actor.battleFocusTarget))||pickTarget(living(party),actor);if(!t||!actor.hp)break;
+        const estimate=Math.max(1,Math.floor(rules.damage(snapshot(actor),choice.pierce?{...snapshot(t),defense:0}:snapshot(t),rnd())*Math.max(.1,Math.min(2,choice.ratio??1))));
         combat(actor,t,guards,false,estimate);
        }return;
      }
@@ -1605,6 +1658,14 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>['ゆめみのけん','ゆめみ�
        const name={sleep:'あまいいき',poison:'どくのいき',paralyzed:'やけつくいき'}[choice.status];
        add('breath',{actor:actor.id,name,lines:[actor.name+'は　'+name+'を　はいた！']});
        for(const u of living(party))applyEnemyStatus(actor,u,choice.status);
+       return;
+     }
+     if(choice?.type==='mp-dance'&&(choice.all||choice.amount)){
+       const victims=choice.all?living(party):[pickTarget(living(party),actor)].filter(Boolean);
+       if(!victims.length)return;
+       add('effect',{actor:actor.id,lines:[actor.name+'は　ふしぎな　おどりを','おどった！']});
+       for(const u of victims){const n=Math.min(u.mp,choice.amount??(3+Math.floor(rnd()*8)));u.mp-=n;
+        add('spell-drain-mp',{actor:actor.id,target:u.id,remainingMp:u.mp,casterMp:actor.mp,amount:n,gained:0});}
        return;
      }
      if(choice?.type==='mp-dance'){
@@ -1623,7 +1684,7 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>['ゆめみのけん','ゆめみ�
        add('effect',{actor:actor.id,...(Number.isInteger(choice.frames)?{frames:choice.frames,enemyGuard:true}:{}),lines:[actor.name+'は　みをまもっている。']});return;
      }
      if(choice?.type==='critical'||choice?.type==='critical-roll'){
-       const target=pickTarget(living(party),actor);
+       const target=(choice.focus&&living(party).find(u=>u.id===actor.battleFocusTarget))||pickTarget(living(party),actor);
        const crit=choice.type==='critical'||Math.floor(rnd()*256)<choice.threshold;
        if(choice.lines)add('effect',{actor:actor.id,lines:choice.lines});
        if(target&&!crit&&choice.missOnFail){add('effect',{actor:actor.id,target:target.id,lines:['ミス！']});return;}
@@ -1807,6 +1868,10 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>['ゆめみのけん','ゆめみ�
        throw new TypeError('Invalid command or empty target group for '+actor.id);
    }
    events=[];covers.clear();
+   for(const foe of usable)if(foe.ancientStance&&(foe.ancientStanceUntil??0)<turn){
+     if(foe.ancientMirror){delete foe.battleMirror;delete foe.ancientMirror;}
+     delete foe.ancientStance;delete foe.ancientStanceUntil;delete foe.ancientReflectUsed;
+   }
    const guards=new Set(actors.filter(c=>by.get(c.id).type==='defend'&&commandOK(by.get(c.id))).map(c=>c.id));
    const escape=actors.find(c=>by.get(c.id).type==='escape'&&commandOK(by.get(c.id)));
    if(escape){

@@ -325,6 +325,11 @@
     const staffDuration=32; // Browser tuning until exact FC expiry is measured.
     let staffForm=null;
     const residentVisible=n=>{
+      // Original actor tables contain unspawned off-map slots for later
+      // story phases. Preserve the records; render/block only after they
+      // are placed inside the current map by its event.
+      const bounds=campaign?.rooms?.[s.room];
+      if(bounds&&(n.x<0||n.y<0||n.x>=bounds.w||n.y>=bounds.h))return false;
       if(n.id?.startsWith('memory-guardian-'))return !globalThis.DQ3TimeVaults?.memoryWon(s.quest,globalThis.DQ3TimeVaults?.memoryRoom(s.room));
       if(n.warriorEcho)return rift?.yamatoWon(s.quest)&&!rift.yamatoWarriorRejoined(s.quest);
       if(n.heartEcho&&rift?.yamatoWon(s.quest))return false;
@@ -658,18 +663,19 @@
     }
     function fieldParty(){
       const v=guild?.snapshot(),h=v?.hero,c=heroCap();
-      const equipment=(s.equipment||initialEquipment).slice();
-      const status={str:c[0],agi:bangleAgi(c[1],{items:s.items,equipment,equippedSlots:s.equippedSlots}),vit:c[2],int:c[3],luck:c[4],hp:s.hp,mp:s.mp,maxHp:Math.max(c[5],s.hp),maxMp:Math.max(c[6],s.mp),exp:s.experience};
       // Disabling mastery stops mastery features, not an already chosen vocation.
       const career=!comparisonOnly&&!s.checkpoint?s.heroCareer:null;
-      const calc=globalThis.DQ3FieldInventory?.equipmentBonuses,heroJob=debugActor('hero')?.job||career?.job||'hero';
+      const inv=globalThis.DQ3FieldInventory,calc=inv?.equipmentBonuses,heroJob=debugActor('hero')?.job||career?.job||'hero';
+      const rawHand={id:'hero',job:heroJob,sex:h?.sex||'male',items:s.items,equipment:(s.equipment||initialEquipment).slice(),equippedSlots:s.equippedSlots};
+      const heroHand=!comparisonOnly&&!s.checkpoint?inv?.canonicalBag(rawHand)??rawHand:rawHand,equipment=heroHand.equipment;
+      const status={str:c[0],agi:bangleAgi(c[1],heroHand),vit:c[2],int:c[3],luck:c[4],hp:s.hp,mp:s.mp,maxHp:Math.max(c[5],s.hp),maxMp:Math.max(c[6],s.mp),exp:s.experience};
       if(calc){
-        const e=calc(equipment,heroJob,'hero');status.agi=Math.min(growthLimit(1),status.agi+(e.agility??0));status.int=Math.min(growthLimit(3),status.int+(e.intelligence??0));status.vit=Math.min(growthLimit(2),status.vit+(e.vitality??0));status.luck=!primordialNoMagic()&&equipment.includes('ふこうのかぶと')?0:Math.min(growthLimit(4),status.luck+(e.luck??0));status.attack=Math.max(0,c[0]+e.attack+(s.checkpoint&&!s.checkpointKit?32:0));status.defense=Math.floor(status.agi/2)+e.defense+(s.checkpoint&&!s.checkpointKit?34:0);
+        const e=calc(equipment,heroJob,'hero',h?.sex||'male');status.agi=Math.min(growthLimit(1),status.agi+(e.agility??0));status.int=Math.min(growthLimit(3),status.int+(e.intelligence??0));status.vit=Math.min(growthLimit(2),status.vit+(e.vitality??0));status.luck=!primordialNoMagic()&&equipment.includes('ふこうのかぶと')?0:Math.min(growthLimit(4),status.luck+(e.luck??0));status.attack=Math.max(0,c[0]+e.attack+(s.checkpoint&&!s.checkpointKit?32:0));status.defense=Math.floor(status.agi/2)+e.defense+(s.checkpoint&&!s.checkpointKit?34:0);
       }else{status.attack=c[0]+12+(s.checkpoint&&!s.checkpointKit?32:0);status.defense=11+Math.floor((c[1]-6)/2)+(s.checkpoint&&!s.checkpointKit?34:0);}
       if(s.checkpointId==='zoma'&&!debugActor('hero')){if(!s.checkpointKit){status.attack=258;status.defense=190;}status.agi=180;status.maxHp=Math.max(s.hp,720);status.maxMp=Math.max(s.mp,144);}
       if(expandedGrowth())for(const k of ['str','agi','vit','int','luck','hp','mp','maxHp','maxMp','attack','defense'])status[k]=capFieldStat(k,status[k]);
       const hero={id:'hero',thirdWorldUnlocked:expandedGrowth(),name:h?.name||'ああああ',job:heroJob,sex:h?.sex||'male',level:heroLevel(),
-        stats:status,items:s.items.slice(),equipment,cursed:cursedGear(),equippedSlots:s.equippedSlots?.slice(),spells:debugActor('hero')?.spells??h?.spells,status:s.condition||null,condition:s.condition||null};
+        stats:status,items:heroHand.items.slice(),equipment,cursed:cursedGear(),equippedSlots:heroHand.equippedSlots?.slice(),spells:debugActor('hero')?.spells??h?.spells,status:s.condition||null,condition:s.condition||null};
       return (assaram?.split?['hero']:(v?.party||['hero'])).map(id=>{
         if(id==='hero'){
           const row={...hero,...status,experience:status.exp,masteryWins:{...masteryRecord[id]},
@@ -677,10 +683,10 @@
           const fc=nativeSpellBook(row,h?.spells);
           return {...row,spells:debugActor('hero')?.spells??masteryBook(row,fc)};
         }
-        const a=v.roster.find(x=>x.id===id), stats={...a.stats};
+        const saved=v.roster.find(x=>x.id===id),a=!comparisonOnly&&!s.checkpoint?inv?.canonicalBag(saved)??saved:saved,stats={...saved.stats};
         if(Number.isFinite(stats.agi))stats.agi=bangleAgi(stats.agi,a);
         if(calc&&(!s.checkpoint||s.checkpointKit)){
-          const native=calc(a.equipment||[],a.job,a.id);stats.agi=Math.min(growthLimit(1),(stats.agi||0)+(native.agility??0));stats.int=Math.min(growthLimit(3),(stats.int||0)+(native.intelligence??0));stats.vit=Math.min(growthLimit(2),(stats.vit||0)+(native.vitality??0));stats.luck=!primordialNoMagic()&&(a.equipment||[]).includes('ふこうのかぶと')?0:Math.min(growthLimit(4),(stats.luck||0)+(native.luck??0));stats.attack=Math.max(0,(stats.str??stats.attack??0)+native.attack);
+          const native=calc(a.equipment||[],a.job,a.id,a.sex);stats.agi=Math.min(growthLimit(1),(stats.agi||0)+(native.agility??0));stats.int=Math.min(growthLimit(3),(stats.int||0)+(native.intelligence??0));stats.vit=Math.min(growthLimit(2),(stats.vit||0)+(native.vitality??0));stats.luck=!primordialNoMagic()&&(a.equipment||[]).includes('ふこうのかぶと')?0:Math.min(growthLimit(4),(stats.luck||0)+(native.luck??0));stats.attack=Math.max(0,(stats.str??stats.attack??0)+native.attack);
           stats.defense=Math.floor((stats.agi||0)/2)+native.defense;
         }
         if(expandedGrowth())for(const k of ['str','agi','vit','int','luck','hp','mp','maxHp','maxMp','attack','defense'])if(Number.isFinite(stats[k]))stats[k]=capFieldStat(k,stats[k]);
@@ -1290,7 +1296,7 @@
       // legal physical-stat range. Preserve pre-cap equipment attack separately
       // so swapping a weapon while capped can recompute the real base.
       const perkStat=(a,key,n)=>{const v=jobMastery?.stat(a,key,n)??n;return key==='attack'||key==='defense'?Math.min(1999,Math.max(0,v)):v;};
-      const rawWeaponAttack=a=>{const raw=(a.str??a.stats?.str??0)+(globalThis.DQ3FieldInventory?.equipmentBonuses(a.equipment||[],a.job,a.id)?.attack??0);return Math.max(a.attack??a.stats?.attack??0,raw);};
+      const rawWeaponAttack=a=>{const raw=(a.str??a.stats?.str??0)+(globalThis.DQ3FieldInventory?.equipmentBonuses(a.equipment||[],a.job,a.id,a.sex)?.attack??0);return Math.max(a.attack??a.stats?.attack??0,raw);};
       const formation=currentParty.map(a=>({id:a.id,name:a.name,hp:a.hp,maxHp:Math.max(a.hp,a.maxHp||1),mp:a.mp||0,
         side:'party',thirdWorldUnlocked:expandedGrowth(),job:a.job,sex:a.sex,level:a.level,spells:a.spells,protectedCount:s.fieldRescue?.length??0,masteryWins:a.masteryWins,retainedSkills:a.retainedSkills,debugSkills:debugActor(a.id)?.skills,items:a.items?.slice()||[],equippedSlots:(a.equippedSlots??globalThis.DQ3FieldInventory?.canonicalBag(a)?.equippedSlots)?.slice(),condition:a.condition??a.status??null,maxMp:a.maxMp,attack:perkStat(a,'attack',a.attack??a.stats?.attack??5),defense:perkStat(a,'defense',a.defense??a.stats?.defense??5),agility:perkStat(a,'agility',a.agi??a.stats?.agi??4),battleRawWeaponAttack:rawWeaponAttack(a),battleAttackPerk:jobMastery?.perk(a,'attack')??0,native07c:a.int??a.stats?.int??0,nativeLuck:perkStat(a,'luck',a.luck??a.stats?.luck??0),weaponScope:a.equipment?.map(name=>globalThis.DQ3FieldInventory?.weaponScope(name)).find(Boolean)}));
       if(!formation.some(p=>p.hp)){if(story)doQuest('battleFinish',{battleId:story,outcome:'defeated'});return false;}
@@ -2926,8 +2932,11 @@
           if(target.state!=='ready'&&target.state!=='empty')return false;
           expectedBookRaw=target.raw??null;
         }
+        const inv=globalThis.DQ3FieldInventory;
+        const savedHero=inv?.canonicalBag({id:'hero',job:s.heroCareer?.job||'hero',sex:snapshot?.hero?.sex||'male',items:s.items,equipment:s.equipment,equippedSlots:s.equippedSlots})??s;
+        if(inv&&Array.isArray(snapshot?.roster))snapshot={...snapshot,roster:snapshot.roster.map(a=>inv.canonicalBag(a))};
         const data={version:1,origin,revivalOrigin:validRevivalOrigin(s.revivalOrigin)?s.revivalOrigin:'king',...(s.allstarCycle>1?{allstarCycle:globalThis.DQ3Allstars.cycle(s.allstarCycle)}:{}),...(s.allstarUnlocked?{allstarUnlocked:globalThis.DQ3Allstars.mask(s.allstarUnlocked)}:{}),...(s.allstarSecretUnlocked?{allstarSecretUnlocked:globalThis.DQ3Allstars.secretMask(s.allstarSecretUnlocked)}:{}),...(Object.keys(s.growthBooks||{}).length?{growthBooks:s.growthBooks}:{}),pachisiClaims:globalThis.DQ3Pachisi?.claims(s.pachisiClaims),monsterMedals:medals?.restore(s.monsterMedals),casinoCoins:counters?.normalize(s.casinoCoins)??0,discoveredJobs:[...discoveredJobs],...(s.heroCareer?{heroCareer:s.heroCareer}:{}),...(Object.keys(masteryRecord).length?{masteryRecord}:{}),...(s.fieldRescue?.length?{fieldRescue:globalThis.DQ3FieldRescue.restore(s.fieldRescue),fieldRescueClaims:globalThis.DQ3FieldRescue.restoreClaims(s.fieldRescueClaims,s.fieldRescue)}:{}),...(s.sneakSteps>0?{sneakSteps:boundedSneak(s.sneakSteps)}:{}),...(s.rotoTitle?{rotoTitle:true}:{}),quest:s.quest,party:snapshot,reserveBag:reserve?.restore(s.reserveBag)||[],vault:globalThis.DQ3FieldVault?.normalize(s.vault),vaultMerchantMigrated:s.vaultMerchantMigrated===true,vaultPending:s.vaultPending?.slice(),hero:{
-          gold:s.gold,hp:s.hp,mp:s.mp,experience:s.experience,items:[...s.items],equipment:[...s.equipment],equippedSlots:s.equippedSlots,condition:s.condition,seedMods:globalThis.DQ3FieldStatItems?.restore(s.heroSeedMods),growthStats:validGrowthStats(s.heroGrowthStats)?s.heroGrowthStats.slice():undefined,visited:s.visited?.slice(),crowTrace:s.flags.crowTrace===true
+          gold:s.gold,hp:s.hp,mp:s.mp,experience:s.experience,items:[...savedHero.items],equipment:[...savedHero.equipment],equippedSlots:savedHero.equippedSlots,condition:s.condition,seedMods:globalThis.DQ3FieldStatItems?.restore(s.heroSeedMods),growthStats:validGrowthStats(s.heroGrowthStats)?s.heroGrowthStats.slice():undefined,visited:s.visited?.slice(),crowTrace:s.flags.crowTrace===true
         }};
         if(!bookStore.write(slot,data,expectedBookRaw))return false;
         expectedBookRaw=JSON.stringify(data);return true;
