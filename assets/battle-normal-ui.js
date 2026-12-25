@@ -96,6 +96,7 @@ function create(cfg={}){
  const shownGrowthLevels=new Map();
  function appendGrowth(row){
    if(Number.isInteger(row.level)&&row.head&&row.id!=null)shownGrowthLevels.set(row.id,row.level);
+   if(row.subject)growthLog.push(row.subject);
    growthLog.push(row.line);
  }
  const showGrowth=rows=>shownGrowthLevels.size?rows.map(a=>shownGrowthLevels.has(a.id)?{...a,level:shownGrowthLevels.get(a.id)}:a):rows;
