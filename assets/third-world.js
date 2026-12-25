@@ -194,7 +194,7 @@ const services=[
  {room:'ancientWest',id:'ancient-west-merchant',at:[7,27],sprite:'r20actor6',kind:'item',items:[['やくそう',8],['いのちのきのみ',200],['ちからのたね',240],['スタミナのたね',120]]},
  {room:'ancientWest',id:'ancient-west-villager',at:[12,24],sprite:'r20actor5',lines:[['＊「もりの　けものも　このところ','　　おそろしい　すがたに　なった。','　　なにが　おきているのかねえ。']]},
  {room:'ancientDesert',id:'ancient-desert-merchant',at:[16,5],sprite:'r20actor6',kind:'item',items:[['やくそう',8],['どくけしそう',10],['せいすい',20],['いのりのゆびわ',2500]]},
- {room:'ancientDesert',id:'ancient-desert-villager',at:[20,20],sprite:'r20actor5',lines:[['＊「たびのとびらが　あっても','　　うみは　こわいねえ。','　　いつか　ふねを　つくりたいよ。']]},
+ {room:'ancientDesert',id:'ancient-desert-villager',at:[20,20],sprite:'r20actor5',lines:[['＊「わたしぶねは　あっても','　　うみは　こわいねえ。','　　いつか　おおきな　ふねを','　　つくりたいよ。']]},
  {room:village,id:'ancient-village-host',at:[23,23],sprite:'r20actor4',lines:[['＊「はじめての　たびなら','　　いりぐち　ちかくに','　　かえりみちを　おぼえておきな。'],['　　からだを　やすめるなら','　　この　いえの　おくが　いいよ。']]},
  {room:village,id:'ancient-village-mason',at:[17,7],sprite:'r20actor3',lines:[['＊「いけの　いしを　つんだのは','　　わしの　おやじじゃった。'],['　　あれから　いくつ　むらが','　　うまれたか　しれぬなあ。']]},
  {room:'ancientWest',id:'ancient-west-lightkeeper',at:[16,23],sprite:'r239actor4',lines:[['＊「あしもとの　いしを','　　ひとつずつ　わたるのよ。'],['　　みずの　むこうの　おじいさんが','　　たびの　ことを　おしえてくれる。']]},
@@ -220,7 +220,7 @@ const services=[
 ].map(n=>{const spot=castleServices[n.id];return spot?{...n,room:spot[0],at:spot[1]}:n;});
 const linkPairs=[];
 // Modern mainland and southern crescent are separated by sea. Retain
-// geography and connect the historical adventure using ancient travel doors
+// geography and connect the historical adventure using ferry stations
 // rather than fabricating a land bridge. Additional major isolated land
 // components, if any, are connected in the same way.
 const remaining=components(), connected=[...remaining[0]];
@@ -630,7 +630,7 @@ function transition(s){
  if(s.room===shrine&&same(s,shrineExit))return go(field,shrineLand,'down',{mapEntry:true});
  if(s.room===field){
    const local=landmarks.find(a=>same(s,a.marker));if(local)return go(local.id,local.spawn,'up',{mapEntry:true});
-   const link=links.find(a=>same(s,a.marker));if(link)return go(field,link.pos,'down',{cut:'travelDoor'});
+   const link=links.find(a=>same(s,a.marker));if(link)return go(field,link.pos,'down',{cut:'primordialFerry'});
  }
  const local=site(s.room);if(local&&same(s,local.exit))return go(field,local.land,'down',{mapEntry:true});
  return null;

@@ -48,8 +48,18 @@ const elementFamily=e=>['fire','gira','mera','blast'].includes(e)?'fire':['ice',
 // Mastered vocation resistance is a career perk in this remake. Never copy it from another actor,
 // infer it from the current job, or store a second flag outside the persisted mastery history.
 const metalJob='liquid-metal';
-const masteredMetal=row=>row?.side!=='enemy'&&g.DQ3JobMastery?.info(metalJob,row?.masteryWins?.[metalJob])?.rank===8;
+const masteredMetal=row=>row?.battleNoMagic!==true&&row?.side!=='enemy'&&g.DQ3JobMastery?.info(metalJob,row?.masteryWins?.[metalJob])?.rank===8;
 function damageFactor(target,kind,element,gear=true){
+  // Material-based fire/ice protection remains physical; magic and legendary
+  // wards cannot act here. Raw equipment DEF/ATK never uses this code.
+  if(target?.battleNoMagic===true){
+   let numerator=1,denominator=1;
+   if(gear&&kind==='breath'){
+    if(has(target,'ドラゴンメイル')||has(target,'ドラゴンローブ')){numerator*=2;denominator*=3;}
+    if(has(target,'ドラゴンシールド')){numerator*=3;denominator*=4;}
+   }
+   return [numerator,denominator];
+  }
   if(masteredMetal(target)&&(kind==='breath'||kind==='spell'&&elementFamily(element)))return [0,1];
   const elementPerk=(kind==='breath'||kind==='spell'&&elementFamily(element))?(g.DQ3JobMastery?.perk(target,'element')??0):0;
   if(!gear)return elementPerk?[Math.max(0,100-elementPerk),100]:[1,1];
@@ -91,7 +101,7 @@ function reduce(target,damage,kind,element){
   const reduced=numerator===denominator?damage:Math.floor(damage*numerator/denominator);
   // Preserve the SFC fixed reductions too. The new ratio is the scalable floor.
   const family=elementFamily(element),thermal=kind==='breath'||kind==='elemental-weapon'&&element==='fire';
-  const nativeFloor=(thermal||kind==='spell')?(family==='fire'&&has(target,'オルゴーのよろい')?35:family==='ice'&&has(target,'スフィーダのたて')?30:0):0;
+  const nativeFloor=target?.battleNoMagic!==true&&(thermal||kind==='spell')?(family==='fire'&&has(target,'オルゴーのよろい')?35:family==='ice'&&has(target,'スフィーダのたて')?30:0):0;
   return Math.max(0,Math.min(reduced,damage-nativeFloor));
 }
 const statusKind=k=>({paralyzed:'paralysis',asleep:'sleep',confused:'confuse',silenced:'seal',expel:'banish',drain:'mpDrain',slow:'agilityDown',zaki:'death'})[k]??k;
@@ -100,7 +110,7 @@ function statusRate(target,raw,gear=true){
  const kind=statusKind(raw);
  if(masteredMetal(target)&&covered.has(kind))return 100;
  const career=kind==='death'?(g.DQ3JobMastery?.perk(target,'death')??0):0;
- if(!gear)return career;
+ if(!gear||target?.battleNoMagic===true)return career;
  if(kind==='sacrifice'&&has(target,'せいなるまもり'))return 100;
  if(kind==='death'){
   if(has(target,'せいなるまもり'))return 100;
@@ -133,8 +143,9 @@ function resistancePages(target){
  const status=statusRows.map(([l,k])=>row(l,statusRate(target,k),statusRate(target,k,false)));
  return [{caption:'ダメージけいげん',rows:damage},{caption:'じょうたいいじょう',rows:status.slice(0,8)},{caption:'そのほかのたいせい',rows:status.slice(8)}];
 }
-function physical(actor,target,damage,rng=Math.random,critical=false){
+function physical(actor,target,damage,rng=Math.random,critical=false,magicSuppressed=false){
   if(damage<=0)return damage;
+  if(magicSuppressed&&['てんくうのつるぎ','ラミアスのつるぎ','ゆうしゃのつるぎ','ハイパーノヴァ','ほのおのブーメラン','ゾンビキラー'].includes(weapon(actor)))return damage;
   if(weapon(actor)==='てんくうのつるぎ'){
     const boost=g.DQ3FieldInventory?.skySolo?.(actor?.id)?1.2:1.1;
     return Math.min(65535,Math.floor(damage*boost*(skyFull(actor)?1.2:1)));
@@ -153,7 +164,7 @@ function weaponDebuff(actor,target,rng){
  if(!['ぎんがのつるぎ','てんがいのつるぎ','ゴッドアックス'].includes(weapon(actor))||target.side!=='enemy'||!target.hp||rng()>=.5||g.DQ3BattleResistance?.resists(target,'defenseDown',rng))return 0;
  const before=target.defense;target.battleBaseDefense??=before;target.defense=Math.max(0,before-Math.max(1,Math.floor(before*.25)));return before-target.defense;
 }
-const evade=(target,rng)=>normal(target)&&(has(target,'やみのころも')?rng()<.25:(has(target,'しのびのふく')||has(target,'みかわしのふく'))&&rng()<.125);
+const evade=(target,rng)=>normal(target)&&(target?.battleNoMagic!==true&&has(target,'やみのころも')?rng()<.25:(has(target,'しのびのふく')||has(target,'みかわしのふく'))&&rng()<.125);
 const protects=(target,kind,rng)=>{const rate=statusRate(target,kind);return rate===100||rate>0&&rng()<rate/100;};
 function curseStops(actor,type,rng,emit){
  if(!has(actor,'じごくのよろい')&&!(type==='attack'&&weapon(actor)==='はかいのつるぎ'))return false;

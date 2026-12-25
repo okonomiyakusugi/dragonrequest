@@ -611,8 +611,8 @@
     }
     const growthLimit=i=>levels?.statLimit(i,expandedGrowth())??(i<5?255:65535);
     const capFieldStat=(key,v)=>expandedGrowth()?Math.min(key==='hp'||key==='maxHp'?9999:key==='attack'||key==='defense'?1999:999,Math.max(0,v)):v;
-    const bangleAgi=(base,row)=>hasBangle(row)?Math.min(growthLimit(1),base*2):base;
-    const cursedGear=()=>globalThis.DQ3Church?.cursed||[];
+    const bangleAgi=(base,row)=>!primordialRoom()&&hasBangle(row)?Math.min(growthLimit(1),base*2):base;
+    const cursedGear=()=>primordialRoom()?[]:globalThis.DQ3Church?.cursed||[];
     const knownSpellLabels=a=>{
       if(!a)return [];
       const core=globalThis.DQ3BattleSpells;
@@ -664,7 +664,7 @@
       const career=!comparisonOnly&&!s.checkpoint?s.heroCareer:null;
       const calc=globalThis.DQ3FieldInventory?.equipmentBonuses,heroJob=debugActor('hero')?.job||career?.job||'hero';
       if(calc){
-        const e=calc(equipment,heroJob,'hero');status.agi=Math.min(growthLimit(1),status.agi+(e.agility??0));status.int=Math.min(growthLimit(3),status.int+(e.intelligence??0));status.vit=Math.min(growthLimit(2),status.vit+(e.vitality??0));status.luck=equipment.includes('ふこうのかぶと')?0:Math.min(growthLimit(4),status.luck+(e.luck??0));status.attack=Math.max(0,c[0]+e.attack+(s.checkpoint&&!s.checkpointKit?32:0));status.defense=Math.floor(status.agi/2)+e.defense+(s.checkpoint&&!s.checkpointKit?34:0);
+        const e=calc(equipment,heroJob,'hero');status.agi=Math.min(growthLimit(1),status.agi+(e.agility??0));status.int=Math.min(growthLimit(3),status.int+(e.intelligence??0));status.vit=Math.min(growthLimit(2),status.vit+(e.vitality??0));status.luck=!primordialRoom()&&equipment.includes('ふこうのかぶと')?0:Math.min(growthLimit(4),status.luck+(e.luck??0));status.attack=Math.max(0,c[0]+e.attack+(s.checkpoint&&!s.checkpointKit?32:0));status.defense=Math.floor(status.agi/2)+e.defense+(s.checkpoint&&!s.checkpointKit?34:0);
       }else{status.attack=c[0]+12+(s.checkpoint&&!s.checkpointKit?32:0);status.defense=11+Math.floor((c[1]-6)/2)+(s.checkpoint&&!s.checkpointKit?34:0);}
       if(s.checkpointId==='zoma'&&!debugActor('hero')){if(!s.checkpointKit){status.attack=258;status.defense=190;}status.agi=180;status.maxHp=Math.max(s.hp,720);status.maxMp=Math.max(s.mp,144);}
       if(expandedGrowth())for(const k of ['str','agi','vit','int','luck','hp','mp','maxHp','maxMp','attack','defense'])status[k]=capFieldStat(k,status[k]);
@@ -680,7 +680,7 @@
         const a=v.roster.find(x=>x.id===id), stats={...a.stats};
         if(Number.isFinite(stats.agi))stats.agi=bangleAgi(stats.agi,a);
         if(calc&&(!s.checkpoint||s.checkpointKit)){
-          const native=calc(a.equipment||[],a.job,a.id);stats.agi=Math.min(growthLimit(1),(stats.agi||0)+(native.agility??0));stats.int=Math.min(growthLimit(3),(stats.int||0)+(native.intelligence??0));stats.vit=Math.min(growthLimit(2),(stats.vit||0)+(native.vitality??0));stats.luck=(a.equipment||[]).includes('ふこうのかぶと')?0:Math.min(growthLimit(4),(stats.luck||0)+(native.luck??0));stats.attack=Math.max(0,(stats.str??stats.attack??0)+native.attack);
+          const native=calc(a.equipment||[],a.job,a.id);stats.agi=Math.min(growthLimit(1),(stats.agi||0)+(native.agility??0));stats.int=Math.min(growthLimit(3),(stats.int||0)+(native.intelligence??0));stats.vit=Math.min(growthLimit(2),(stats.vit||0)+(native.vitality??0));stats.luck=!primordialRoom()&&(a.equipment||[]).includes('ふこうのかぶと')?0:Math.min(growthLimit(4),(stats.luck||0)+(native.luck??0));stats.attack=Math.max(0,(stats.str??stats.attack??0)+native.attack);
           stats.defense=Math.floor((stats.agi||0)/2)+native.defense;
         }
         if(expandedGrowth())for(const k of ['str','agi','vit','int','luck','hp','mp','maxHp','maxMp','attack','defense'])if(Number.isFinite(stats[k]))stats[k]=capFieldStat(k,stats[k]);
@@ -847,6 +847,10 @@
       if(assaram?.split&&s.room==='r122'&&id==='r12'&&assaram.stage==='inside')assaram.backtrack=true;
       const arrivedRegistration=id==='registration'&&s.room!=='registration';
       if(id!==s.room)staffForm=null;
+      if(primordialRoom(id)){
+        // Magic persists neither through arrival nor on a saved primordial map.
+        s.remuolSteps=0;s.remuolFade=false;s.edinInvisible=false;s.tramana=null;s.repelSteps=0;
+      }
       s.room=id;[s.x,s.y]=pair(pos||room().spawn||room().start,[8,7]);s.dir=dir;
       if(worldLayer(id)&&!comparisonOnly&&!s.checkpoint)globalThis.DQ3WorldMap?.survey(s.quest,id,s.x,s.y);
       if(id!=='registration')travelerOffer=null;
@@ -1061,7 +1065,7 @@
     let sfcAreaSampler=null;
     // FC Happy Shoes: experience only where a natural encounter profile exists.
     function happyShoeStep(){
-      if(!levels||s.aboard)return false;
+      if(!levels||s.aboard||primordialRoom())return false;
       const team=guild?.snapshot(), messages=[];
       let changed=false;
       for(const member of fieldParty()){
@@ -1108,7 +1112,7 @@
         const lastRaw=Array.isArray(prev)?nativeTile(...prev):null;
         spot.encounterBoost=Number.isInteger(lastRaw)&&Number.isInteger(spot.terrain)&&(lastRaw&224)!==(spot.terrain&224);
       }
-      spot.encounterAttractor=globalThis.DQ3GoldenClawEncounter?.inActiveBags(fieldParty())===true;
+      spot.encounterAttractor=!primordialRoom()&&globalThis.DQ3GoldenClawEncounter?.inActiveBags(fieldParty())===true;
       const fullWorld=opt.worldEncounters===true&&worldLayer(spot.room);
       if(!forced&&!s.aboard&&(hidden?.sections?.some(room=>room.id===spot.room&&room.enemies?.length)||useSfc&&sfc?.scope(spot,{sfc:useSfc,precise})||fullWorld&&sfc?.worldScope(spot)||measuredDungeon||mid?.zone(spot)||nativeSampler?.zone(spot)||spot.room==='surface'&&globalThis.DQ3_ENCOUNTERS?.early(spot))&&happyShoeStep())return true;
       if(graceStep)return false;
@@ -1387,8 +1391,7 @@
       let rules={...(usesNativePhysical?globalThis.DQ3_NATIVE_RULES?.create()||{}:{}),...(spells?{spells}:{}),...(useHerbs?{items:globalThis.DQ3BattleItems}:{}),...observedHunterFly?.rules,...observedNajimi?.rules,...observedForest,...observedAnt,...mage,
         ...(observedHunterFly&&observedAnt?{enemyAction:q=>observedAnt.enemyAction(q)??observedHunterFly.rules.enemyAction(q)}:{}),...zomaMimic?.rules,...observedVampire,...observedHoimiSlime,...(story===abyss?.fightId?abyss.rules:{}),...(trials?.rulesFor(story)||{}),...(story===nizelpha?.id?nizelpha.rules:{}),...(story===rift?.finalFight||rift?.findFight(story)||rift?.muFind(story)||rift?.memoryFind(story)||encounter?.id?.startsWith('rift-encounter-')?rift.rules:{}),...((story===ice?.fightId||story===ice?.trialFightId||story===ice?.dreamFightId||encounter?.id?.startsWith('ice-'))?ice.rules:story===tower?.fightId||encounter?.id?.startsWith('tower-')?tower.rules:{}),...(story?opt.storyBattleRules:{}),...(guardianBattle?tree.guardianRules:{})};
       if(primordialRoom()){
-        const enemyAction=rules.enemyAction,spellSet=new Set(['spell','fusion','dispel','time-stop','summon','mp-dance']);
-        rules={...rules,commandSeal:'primordial',enemyAction:q=>{const a=enemyAction?.(q);return !a||spellSet.has(a.type)?{type:'physical-only'}:a;}};
+        rules={...rules,commandSeal:'primordial'};
       }
       battle=controller.create({
         treasury,id:story,encounter,party:formation,cycleBoss:story&&!comparisonOnly&&!debugSession&&!s.checkpoint?globalThis.DQ3CycleBosses?.assess(story,formation,s.allstarCycle):null,onSound:sound,allowDebugSkills:!!debugSession,fighterSkills:!!debugSession||masteryLive()&&!zomaMimic,hdJobs:!!debugSession||opt.hdJobs===true&&!comparisonOnly&&!s.checkpoint&&!zomaMimic,skillsEnabled:opt.skillsEnabled===true&&!comparisonOnly&&!s.checkpoint&&!zomaMimic,nativeVictoryAudio:!story||!comparisonOnly,nativeAllFled:!story,nativeDrops:!story&&!debugSession&&!zomaMimic&&!comparisonOnly&&!s.checkpoint,dropRng:opt.dropRandom,smallMedalDrops:!story&&!debugSession&&!comparisonOnly&&!s.checkpoint,smallMedalRng:opt.smallMedalRandom,nativeDefeatAudio:!story&&!comparisonOnly&&!s.checkpoint,rng:opt.battleRandom,
@@ -2294,7 +2297,7 @@
       return p===5?2:p===6?15:0;
     }
     function orgoWalkStep(){
-      if(s.aboard||airborne())return false;
+      if(s.aboard||airborne()||primordialRoom())return false;
       const party=fieldParty(),medal=globalThis.DQ3MedalCombat;
       const eligible=a=>a.hp>0&&medal?.has(a,'オルゴーのよろい');
       if(!party.some(eligible)){delete s.quest.orgoWalkCounter;return false;}
@@ -2444,6 +2447,10 @@
           bitmap(phasedBackground(source(chapter.room),chapter.room));
           if(!fxEnabled)sound('travel-door');
           beginScreenCut(chapter.cut,()=>setScene(chapter.room,chapter.pos,chapter.dir,true));
+        }
+        else if(chapter.cut==='primordialFerry'){
+          s.goal='わたしぶねで　うみを　わたる';
+          beginScreenCut('map',()=>setScene(chapter.room,chapter.pos,chapter.dir));
         }
         else if(transitionFx?.localRoute?.(id,chapter.room))crossMap(chapter.room,chapter.pos,chapter.dir,false,chapter.stair===true);
         else if(chapter.stair)stairScene(chapter.room,chapter.pos,chapter.dir,chapter.frames||80);
@@ -4254,7 +4261,7 @@
     const remakeFieldTravel=()=>!comparisonOnly||!!debugSession;
     const travelSeals=new Set(['r56','r95','r96','r195','r197','r207','r208']);
     const endingTravelRooms=new Set(['r8','r107','r200','r201','r202','r203','r204']);
-    const primordialRoom=()=>!!ancient?.isRoom(s.room)&&!rift?.isRoom(s.room)&&!globalThis.DQ3TimeVaults?.memoryRoom(s.room);
+    const primordialRoom=(id=s.room)=>!!ancient?.isRoom(id)&&!rift?.isRoom(id)&&!globalThis.DQ3TimeVaults?.memoryRoom(id);
     const primordialMagicText='このせかいでは　じゅもんの　ちからが　はたらかない。';
     const primordialCanRura=()=>rift?.muBraceletEquipped(fieldParty())===true;
     function sealedReturn(allowShip=false){
@@ -4445,6 +4452,7 @@
       if(!extraFieldOn())return false;
       const rows=fieldParty(),actor=rows.find(a=>a.id===owner);
       if(actor&&debugActor(owner))actor.debugSkills=debugActor(owner).skills;
+      if(primordialRoom()&&['remirama','shout'].includes(id)&&fieldSkillList(actor).some(v=>v.id===id)){fieldNotice([primordialMagicText]);return true;}
       if(id==='dig'||id==='shout'){
         const move=fieldSkillList(actor).find(v=>v.id===id);if(!move)return false;
         const blocked=s.aboard||airborne()||s.checkpoint;
@@ -5639,7 +5647,7 @@
     function restoreHiddenSpring(){
       const rows=fieldParty();if(!rows.some(a=>a.hp>0&&(a.hp<a.maxHp||a.mp<a.maxMp)))return;
       const party=rows.map(a=>a.hp>0?{...a,hp:a.maxHp,mp:a.maxMp}:a);
-      if(applyFieldParty(party))fieldNotice(['いずみの　ちからで','ＨＰとＭＰが　かいふくした！'],null,'fc-spell-cast');
+      if(applyFieldParty(party))fieldNotice([primordialRoom()?'いずみで　ひとやすみ。':'いずみの　ちからで','ＨＰとＭＰが　かいふくした！'],null,primordialRoom()?undefined:'fc-spell-cast');
     }
     function timeChest(i,old){
       const chest=rift?.timeChests[i];
@@ -5952,10 +5960,11 @@
           },[...service.lines,{lines:['ぼうけんを　きろくする？'],choice:true}]);return true;
         }
         if(service.kind==='item'||service.kind==='weapon'){
-          return openNativeShop({id:service.id,kind:service.kind,stock:globalThis.DQ3FieldInventory.ancientStock(service.id,service.items).map(([item,price])=>({item,price}))});
+          const stock=globalThis.DQ3FieldInventory.ancientStock(service.id,service.items).filter(([item])=>!primordialRoom()||!['せいれいのしずく','いのちのいし','キメラのつばさ','まほうのせいすい','いのりのゆびわ','せいすい'].includes(item));
+          return openNativeShop({id:service.id,kind:service.kind,stock:stock.map(([item,price])=>({item,price}))});
         }
         if(service.kind==='heal'){
-          say('ancient-royal-rest',yes=>{if(yes){applyFieldParty(fieldParty().map(p=>({...p,hp:p.maxHp,mp:p.maxMp,condition:null})));fieldNotice(['てあてを　うけて　ひとやすみ。','なかまたちは　かいふくした。'],null);}},
+          say('ancient-royal-rest',yes=>{if(yes){applyFieldParty(fieldParty().map(p=>primordialRoom()&&(p.hp<=0||p.condition==='dead')?p:{...p,hp:p.maxHp,mp:p.maxMp,condition:null}));fieldNotice(['てあてを　うけて　ひとやすみ。','なかまたちは　かいふくした。'],null);}},
             [['＊「とおいところから　よくぞ。','　　ここで　やすんでいきなさい。'],{lines:['　　ひとやすみ　するかい？'],choice:true}]);return true;
         }
         if(service.kind==='record'){
@@ -5981,7 +5990,7 @@
         face('ancient-healer');
         say('ancient-heal',yes=>{
           if(!yes)return;
-          if(applyFieldParty(fieldParty().map(p=>({...p,hp:p.maxHp,mp:p.maxMp,condition:null}))))
+          if(applyFieldParty(fieldParty().map(p=>primordialRoom()&&(p.hp<=0||p.condition==='dead')?p:{...p,hp:p.maxHp,mp:p.maxMp,condition:null})))
             fieldNotice(['てあてを　うけて　ひとやすみ。','なかまたちは　かいふくした。'],null);
         },[['＊「たびの　つかれを','　　いやして　いくといいよ。'],{lines:['　　ここで　やすむかい？'],choice:true}]);return true;
       }
@@ -5991,7 +6000,7 @@
           [s.quest.nizelphaBest?'　　このごろ　そらが　あかるいね。':'　　このごろ　もりの　けものが','　　おそろしい　すがたに　なったよ。'],
           ['　　きたには　いのちの','　　ほこらが　あるよ。'],
           ['　　にしには　もりと　ゆきぐに。','　　みなみの　うみの　むこうには','　　すなと　ひのやまが　あるよ。'],
-          ['　　うみべの　ひかる　ほこらは','　　とおくのきしへ　つながる','　　いにしえの　たびのとびらだ。'],
+          ['　　うみべの　ほこらでは','　　わたしぶねが　まっている。','　　むこうのきしまで　いけるよ。'],
           ['　　むらの　まわりで　うでを','　　ならしてゆくと　いいよ。'],
           ['　　どうぐやに　せいれいの','　　まもりの　そうびも　あるよ。'],
           ['　　くらくなると　なおさら','　　きをつけて　ゆくんだよ。'],
@@ -6048,7 +6057,7 @@
           say(local.id+'-record-result',ok?savedContinue:null,ok?[['たびの　きおくを','　　この　しょに　きざんだぞ。']]:[['きろくが　できなかった。']]);
         },[{lines:['ぼうけんを　きろくする？'],choice:true}]);
         say(local.id+'-keeper',yes=>{
-          if(yes){applyFieldParty(fieldParty().map(p=>({...p,hp:p.maxHp,mp:p.maxMp,condition:null})));sound('fc-spell-cast');say(local.id+'-rested',record,[['いのちの　ちからが　みちた！','なかまたちは　かいふくした。']]);}
+          if(yes){applyFieldParty(fieldParty().map(p=>primordialRoom()&&(p.hp<=0||p.condition==='dead')?p:{...p,hp:p.maxHp,mp:p.maxMp,condition:null}));if(!primordialRoom())sound('fc-spell-cast');say(local.id+'-rested',record,[[primordialRoom()?'てあてを　うけて　ひとやすみ。':'いのちの　ちからが　みちた！','なかまたちは　かいふくした。']]);}
           else record();
         },[...local.lines,...(trials?.site(local.id)?[trials.done(s.quest,trials.site(local.id))?['　　ひかりを　とりもどしたのじゃな。']:['　　ほこらの　かいだんを　すすめ。','　　そのさきに　ひかりが　ある。']]:[]),{lines:['　　ここで　やすんで','　　いきなさい。'],choice:true}]);return true;
       }
@@ -7279,7 +7288,7 @@
             if(s.remuolSteps>0){s.remuolSteps--;if(!s.remuolSteps){s.remuolFade=true;if(s.room==='r2')s.edinInvisible=false;}}
             if(staffForm&&--staffForm.steps<=0)staffForm=null;
             fieldPartyVisual?.step?.(s,displayParty());
-            if(s.complete&&!s.aboard){
+            if(s.complete&&!s.aboard&&!primordialRoom()){
               const party=fieldParty(),phases={},previous=s.medalBikiniSteps||{};let healed=false;
               for(const a of party){
                 if(a.hp<=0)continue;

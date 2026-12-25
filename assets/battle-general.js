@@ -1032,7 +1032,8 @@ function finishFireLink(foes,turn,add,special){
   if(!t.hp){t.condition='dead';add('knockout',{actor:t.id});}
  }
 }
-function finishSkills(party,turn,add){
+function finishSkills(party,turn,add,magicSuppressed=false){
+ if(magicSuppressed)return;
  for(const a of party)if(a.hp>0&&(g.DQ3MedalCombat?.has(a,'しんわのよろい')||g.DQ3MedalCombat?.has(a,'そうせいのよろい'))){const gain=Math.min(a.maxHp-a.hp,Math.max(1,Math.floor(a.maxHp*.08)));if(gain>0){a.hp+=gain;add('hd-heal',{actor:a.id,target:a.id,amount:gain,remainingHp:a.hp});}}
  for(const a of party)if(a.hp>0&&Number.isInteger(a.battleMpFocusStart)&&a.battleMpFocusStart<=turn&&a.battleMpFocusEnd>=turn){
   const n=Math.max(0,Math.min((a.maxMp??a.mp)-a.mp,Math.max(1,Math.floor((a.level??1)/10)+2)));
@@ -1119,7 +1120,8 @@ const memoryBuffSkills=new Set(['charge','warrior-focus','fighter-evade','magicB
 const memoryHealSkills=new Set(['heal','sacrifice','timeRewind','gospelLink','gospelSword','holyPrayer','lambdaPrayer','cleanse','mpFocus']);
 const recoveryLinks=new Set(['goddess-breath','archangel','saint-proof','fairy-polka','holy-dragon']);
 const isRecovery=e=>/heal|revive|cure|sacrifice|drainmp|recover/i.test(e||'');
-const mundaneSkill=h=>!!h&&(/^(fighter-|warrior-)/.test(h.id)||['power','sure','critical','metal','multihit','fixedFour','reckless','charge','greatGuard','standIn','deflect','stones','lunar','sand','flinch','sleep','paraHit','assassin','blade','loveWhip','confuseHit','hypnos','howl','summon','army'].includes(h.mode??h.kind));
+const primordialEnemyActions=new Set(['physical-only','attack','wait','guard','flee','critical','critical-roll','sweep','bite','poison-attack','status-attack']);
+const mundaneSkill=h=>!!h&&!['ember-cut','lightning-cut','vacuum-cut','fighter-gale','summon-pack','howl-pack','hire-army'].includes(h.id)&&(/^(fighter-|warrior-)/.test(h.id)||['power','sure','critical','metal','multihit','fixedFour','reckless','charge','greatGuard','standIn','deflect','stones','rock','lunar','sand','flinch','sleep','paraHit','assassin','blade','loveWhip','confuseHit','hypnos','howl','summon','army'].includes(h.mode??h.kind));
 function commandAllowed(id,op,actor){
  const mode=id?.startsWith('memory-guardian-')?id.slice(16):id==='primordial'?'primordial':null;
  if(!mode)return true;
@@ -1127,7 +1129,7 @@ function commandAllowed(id,op,actor){
  const skill=op.type==='skill'?catalog[op.skill]:null,spells=op.type==='spell'?[op.spell,op.secondSpell?.spell].filter(Boolean).map(x=>g.DQ3BattleSpells?.catalog?.[x]):[];
  if(mode==='primordial'){
   if(op.type==='spell'||op.type==='dragon')return false;
-  if(op.type==='item'&&op.item!=null&&!op.itemEquip)return ['やくそう','どくけしそう','まんげつそう','まだらくもいと','どくがのこな'].includes(actor?.items?.[op.item]??op.itemName);
+  if(op.type==='item'&&!op.itemEquip)return ['やくそう','どくけしそう','まんげつそう','まだらくもいと','どくがのこな'].includes(actor?.items?.[op.item]??op.itemName);
   if(op.type==='skill')return mundaneSkill(skill);
   return true;
  }
@@ -1139,6 +1141,7 @@ function commandAllowed(id,op,actor){
 }
 function createBattle(cfg={}){
  const rules={...APPROX,...cfg.rules}, rnd=rngProvider(cfg.rng);
+ const magicSuppressed=(rules.commandSeal??cfg.encounterId)==='primordial';
  const commandOK=op=>commandAllowed(rules.commandSeal??cfg.encounterId,op,party.find(a=>a.id===op.actor));
  if(!Array.isArray(cfg.party)||cfg.party.length<1||cfg.party.length>4||!Array.isArray(cfg.groups)||!cfg.groups.length)
    throw new TypeError('1–4 party members and enemy groups required');
@@ -1149,7 +1152,8 @@ function createBattle(cfg={}){
  const skills=cfg.skillsEnabled===true,hd=cfg.hdJobs===true,fighterEnabled=typeof cfg.fighterSkills==='boolean'?cfg.fighterSkills:hd,covers=new Map(),flinch=new Set(),hdSand=new Set(),fighterDodge=new Map(),warriorCharge=new Map();
  const party=cfg.party.map(v=>{
    const unit=fighter(v,'party',undefined,spellRules||skills||hd||fighterEnabled,itemRules);
-   const scope=v.weaponScope??g.DQ3FieldInventory?.weaponScope(medal?.weapon(unit));
+   if(magicSuppressed)unit.battleNoMagic=true;
+   const scope=magicSuppressed&&['ゆめみのけん','ゆめみのしんけん'].includes(medal?.weapon(unit))?null:v.weaponScope??g.DQ3FieldInventory?.weaponScope(medal?.weapon(unit));
    if(scope==='group'||scope==='all')unit.weaponScope=scope;
    if(medal?.has(unit,'ふこうのかぶと'))unit.nativeLuck=0;
    return unit;
@@ -1348,7 +1352,7 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>['ゆめみのけん','ゆめみ�
     if(!who.hp)linkKnockout(who,turn,add);
    };
    if(medal?.has(target,'やいばのよろい')&&medal.banishable(attacker,rnd))backlash(attacker,Math.floor(dealt/2)+1);
-   if(medal?.has(target,'なげきのたて'))backlash(pick(living(party),rnd),dealt);
+   if(!magicSuppressed&&medal?.has(target,'なげきのたて'))backlash(pick(living(party),rnd),dealt);
  }
  function rubissDispel(attacker,actor){
    let changed=false;for(const [key,stat] of [['battleBaseAttack','attack'],['battleBaseDefense','defense'],['battleBaseAgility','agility']])if(Number.isFinite(actor[key])&&actor[stat]>actor[key]){actor[stat]=actor[key];delete actor[key];changed=true;}
@@ -1359,10 +1363,10 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>['ゆめみのけん','ゆめみ�
    if(abyssLocked(actor)){add('abyss-block',{actor:attacker.id,target:actor.id});return 0;}
    let damage=rules.criticalDamage?.(snapshot(linkCombatStats(attacker,turn)),rnd())??g.DQ3_NATIVE_RULES?.criticalDamage(linkCombatStats(attacker,turn).attack,Math.floor(rnd()*256))??linkCombatStats(attacker,turn).attack;
    actor=deflectTarget(attacker,actor,party,foes,turn,special,rnd,add);
-   damage=medal?.physical(attacker,actor,damage,rnd,true)??damage;
+   damage=medal?.physical(attacker,actor,damage,rnd,true,magicSuppressed)??damage;
    const defended=guards.has(actor.id);
    if(defended)damage=rules.defend(damage);
-   if(attacker.side==='enemy'&&medal?.has(actor,'なげきのたて'))damage=Math.floor(damage/2);
+   if(!magicSuppressed&&attacker.side==='enemy'&&medal?.has(actor,'なげきのたて'))damage=Math.floor(damage/2);
    damage=stanceDamage(actor,damage,turn);
    damage=g.DQ3_LINK_SUPPORT?.onIncoming(actor,damage,true,turn)??damage;
    if(!INT(damage,0,65535))throw new RangeError('Invalid critical damage');
@@ -1371,7 +1375,7 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>['ゆめみのけん','ゆめみ�
    const dealt=oldHp-actor.hp;
    add('critical-hit',{actor:attacker.id,target:actor.id,damage,remainingHp:actor.hp,defended});
    if(actor.hp===0)linkKnockout(actor,turn,add);
-   else if(dealt>0&&!abyssLocked(actor)&&attacker.side==='party'&&medal?.weapon(attacker)==='ルビスのしんけん')rubissDispel(attacker,actor);
+   else if(dealt>0&&!abyssLocked(actor)&&attacker.side==='party'&&!magicSuppressed&&medal?.weapon(attacker)==='ルビスのしんけん')rubissDispel(attacker,actor);
    hurtArmor(attacker,actor,damage);
    cursedRecoil(attacker,actor,dealt);
    return dealt;
@@ -1440,13 +1444,13 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>['ゆめみのけん','ゆめみ�
      return landCritical(attacker,actor,guards);
    }
    let amt=attacker.linkSupport||actor.linkSupport?rules.damage(snapshot(linkCombatStats(attacker,turn)),snapshot(linkCombatStats(actor,turn)),rnd()):estimate??rules.damage(snapshot(attacker),snapshot(actor),rnd());
-   if(eq==='じごくのまそう'||eq==='てんがいのつるぎ')amt=rules.damage(snapshot(linkCombatStats(attacker,turn)),{...snapshot(actor),defense:eq==='じごくのまそう'?0:Math.floor(linkCombatStats(actor,turn).defense/2)},rnd());
+   if(!magicSuppressed&&(eq==='じごくのまそう'||eq==='てんがいのつるぎ'))amt=rules.damage(snapshot(linkCombatStats(attacker,turn)),{...snapshot(actor),defense:eq==='じごくのまそう'?0:Math.floor(linkCombatStats(actor,turn).defense/2)},rnd());
    if(focus&&!/メタル/.test(actor.name))amt=Math.min(65535,amt*2);
    actor=deflectTarget(attacker,actor,party,foes,turn,spellRules?.special,rnd,add);
    if(abyssLocked(actor)){add('abyss-block',{actor:attacker.id,target:actor.id});return 0;}
-   amt=medal?.physical(attacker,actor,amt,rnd,!normalAttack)??amt;
+   amt=medal?.physical(attacker,actor,amt,rnd,!normalAttack,magicSuppressed)??amt;
    if(guards.has(actor.id))amt=rules.defend(amt);
-   if(attacker.side==='enemy'&&medal?.has(actor,'なげきのたて'))amt=Math.floor(amt/2);
+   if(!magicSuppressed&&attacker.side==='enemy'&&medal?.has(actor,'なげきのたて'))amt=Math.floor(amt/2);
    amt=stanceDamage(actor,amt,turn);
    if(!INT(amt,0,65535))throw new RangeError('Damage rule returned invalid value');
    const oldHp=actor.hp;
@@ -1454,7 +1458,7 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>['ゆめみのけん','ゆめみ�
    const dealt=oldHp-actor.hp;
    add('attack',{actor:attacker.id,target:actor.id,damage:amt,remainingHp:actor.hp,defended:guards.has(actor.id)});
    if(actor.hp===0)linkKnockout(actor,turn,add);
-   if(eq&&dealt>0&&actor.hp>0&&!abyssLocked(actor)){const down=medal?.weaponDebuff(attacker,actor,rnd)??0;if(down)add('spell-buff',{actor:attacker.id,target:actor.id,stat:'defense',amount:-down,delta:-down});if(eq==='ルビスのしんけん')rubissDispel(attacker,actor);}
+   if(eq&&!magicSuppressed&&dealt>0&&actor.hp>0&&!abyssLocked(actor)){const down=medal?.weaponDebuff(attacker,actor,rnd)??0;if(down)add('spell-buff',{actor:attacker.id,target:actor.id,stat:'defense',amount:-down,delta:-down});if(eq==='ルビスのしんけん')rubissDispel(attacker,actor);}
    hurtArmor(attacker,actor,amt);
    cursedRecoil(attacker,actor,dealt);
    if(attacker.side==='enemy'&&amt>0)linkCounter(actor,attacker,{intercepted:requested!==actor,damage:amt},turn,add,rules,rnd,spellRules?.special);
@@ -1519,7 +1523,8 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>['ゆめみのけん','ゆめみ�
      const q={actor:snapshot(actor),party:clone(party),enemies:clone(foes),turn,rng:rnd,canCall:(species)=>!!summonInfo(species,actor)};
      const traced=rules.enemyAction?.(q);
      if(nativeAI&&!traced)prepareEnemy(actor);
-     const choice=traced??chooseNative?.(q);
+     const selected=traced??chooseNative?.(q);
+     const choice=magicSuppressed&&(!selected||!primordialEnemyActions.has(selected.type))?{type:'physical-only'}:selected;
      if(choice?.type==='time-stop'&&lastTimeStop!==turn){
        const target=pickTarget(living(party).filter(u=>!u.battleTimeStop),actor);
        if(target){lastTimeStop=turn;target.battleTimeStop=true;
@@ -1742,7 +1747,7 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>['ゆめみのけん','ゆめみ�
        if(by.get(c.id)?.type==='linkWait')continue;
        if(c.side==='enemy'&&(flinch.delete(c.id)||c.battleSmile)){delete c.battleSmile;add('hd-flinch',{actor:c.id});continue;}
        if(special?.immune(c,turn)||sleepUsesTurn(c))continue;
-       if(c.side==='party'&&medal?.has(c,'はんにゃのめん')){c.battleConfused=true;delete c.battleConfusionTurns;}
+       if(c.side==='party'&&!magicSuppressed&&medal?.has(c,'はんにゃのめん')){c.battleConfused=true;delete c.battleConfusionTurns;}
        if(confusion(c,guards))continue;
        if(c.side==='enemy'){repeatEnemy(c,guards);continue;}
        if(special?.dragon(c,turn)&&special.dragonBreath(c,living(foes),turn,{rng:rnd,emit:add,hit:(target,raw)=>{
@@ -1754,7 +1759,7 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>['ゆめみのけん','ゆめみ�
        }}))continue;
        const op=by.get(c.id);
        const eq=medal?.weapon(c);
-       if(medal?.has(c,'じごくのよろい')&&rnd()<1/3||op.type==='attack'&&eq==='はかいのつるぎ'&&rnd()<1/4){
+       if(!magicSuppressed&&(medal?.has(c,'じごくのよろい')&&rnd()<1/3||op.type==='attack'&&eq==='はかいのつるぎ'&&rnd()<1/4)){
          add('effect',{actor:c.id,lines:[c.name+'は　のろいで','うごけなかった！']});continue;
        }
        const repeats=beastActionCount(c,op,turn);
@@ -1794,14 +1799,14 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>['ゆめみのけん','ゆめみ�
          const played=itemRules.use(itemInput(c,op));
          if(played?.departure==='wing'){departure='wing';phase='escaped';return state();}
          if(!played?.equipped)continue;
-         c.weaponScope=g.DQ3FieldInventory?.weaponScope(medal?.weapon(c));
+         c.weaponScope=magicSuppressed&&['ゆめみのけん','ゆめみのしんけん'].includes(medal?.weapon(c))?null:g.DQ3FieldInventory?.weaponScope(medal?.weapon(c));
        }
-       if(op.type==='attack'&&eq==='りりょくのつえ'&&c.mp>=3){
+       if(!magicSuppressed&&op.type==='attack'&&eq==='りりょくのつえ'&&c.mp>=3){
          c.mp-=3;add('equipment-mp',{actor:c.id,remainingMp:c.mp});
        }
        const group=groupWithTargets(op.group);
        const candidates=living(group?.members??[]);
-       if(op.type==='attack'&&dreamWeapon(c)){dreamStrike(c,guards);continue;}
+       if(op.type==='attack'&&!magicSuppressed&&dreamWeapon(c)){dreamStrike(c,guards);continue;}
        if(op.type==='attack'&&c.weaponScope){
          for(const target of c.weaponScope==='all'?living(foes):candidates)combat(c,target,guards,false,null,false,true);
          continue;
@@ -1812,7 +1817,7 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>['ゆめみのけん','ゆめみ�
        if(!target){add('no-target',{actor:c.id,group:op.group});continue;}
        lastTarget=target.id;
        combat(c,target,guards,false,chosen?.damage,false,true);
-       if(op.type==='attack'&&(eq==='はやぶさのけん'||eq==='ラミアスのつるぎ'&&medal?.ramiasRepeat(c,rnd))&&aliveToRepeat(c)){
+       if(op.type==='attack'&&(eq==='はやぶさのけん'||!magicSuppressed&&eq==='ラミアスのつるぎ'&&medal?.ramiasRepeat(c,rnd))&&aliveToRepeat(c)){
          const next=target.hp>0?target:pick(living(group?.members??[]),rnd);
          if(next)combat(c,next,guards,false,null,false,true);
        }
@@ -1820,7 +1825,7 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>['ゆめみのけん','ゆめみ�
      }
    }
    if(living(party).length)finishFireLink(foes,turn,add,special);
-   if(living(foes).length)for(const a of living(party)){
+   if(!magicSuppressed&&living(foes).length)for(const a of living(party)){
      if(special?.immune(a,turn))continue;
      const amount=medal?.orgoHeal(a)??0;if(amount>0){a.hp+=amount;add('regenerate',{actor:a.id,amount,remainingHp:a.hp});}
    }
@@ -1828,7 +1833,7 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>['ゆめみのけん','ゆめみ�
    if(!living(party).length||living(party).every(u=>u.condition==='paralyzed'))result('defeated');
    else if(!living(foes).length)result(cfg.nativeAllFled&&foes.every(f=>voluntarilyFled.has(f.id))?'enemies-fled':'victory');
    else {
-     if(typeof rules.regenerate==='function'||chooseNative)for(const foe of living(foes)){
+     if(!magicSuppressed&&(typeof rules.regenerate==='function'||chooseNative))for(const foe of living(foes)){
        if(!foe.regeneration)continue;
        const base=[0,20,50,100][foe.regeneration]??0;
        const want=rules.regenerate?.({foe:{...foe},round:turn},rnd())??Math.floor(base*(.88+.24*rnd()));
@@ -1837,7 +1842,7 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>['ゆめみのけん','ゆめみ�
        if(recovered>0){foe.hp+=recovered;add('regenerate',{actor:foe.id,amount:recovered,remainingHp:foe.hp});}
      }
      for(const [id,expires] of warriorCharge)if(expires<=turn||!party.find(a=>a.id===id&&a.hp>0))warriorCharge.delete(id);
-     finishSkills(party,turn,add);special?.finishRound([...party,...foes],turn,add);advanceLinkSupport(party,turn+1,add);
+     finishSkills(party,turn,add,magicSuppressed);special?.finishRound([...party,...foes],turn,add);advanceLinkSupport(party,turn+1,add);
      turn++;
    }
    return state();
@@ -1846,7 +1851,7 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>['ゆめみのけん','ゆめみ�
    if(!['victory','defeated','escaped','enemies-fled'].includes(phase))return state();
    const outcome=phase;
    phase='done';
-   if(!delivered){delivered=true;const final=clone(party);final.forEach(a=>special?.clear(a));cfg.onFinish?.({outcome,departure,turn,party:final,banished:clone(banishedParty).map(a=>{special?.clear(a);return a;}),reward:award?{...award}:null});}
+   if(!delivered){delivered=true;const final=clone(party);final.forEach(a=>{delete a.battleNoMagic;special?.clear(a);});cfg.onFinish?.({outcome,departure,turn,party:final,banished:clone(banishedParty).map(a=>{special?.clear(a);return a;}),reward:award?{...award}:null});}
    return state();
  }
  if(!living(party).length||!living(foes).length)throw new RangeError('Both sides must start with living fighters');
