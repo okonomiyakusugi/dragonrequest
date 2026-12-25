@@ -875,7 +875,9 @@ function encounter(id,entries,boss=false,index=0){
   groups.push({id:k,name:m.name,
    attack:boss?(m.attack??(isFinis?1680:930+index*57)):570+index*43+variant*35,
    defense:boss?(role?.defense??m.defense??(isFinis?1150:590+index*46)):310+index*34+variant*30,agility:Math.min(999,agi),
-   experience:memoryFind(k)?0:boss?(isFinis?4000000:1450000+index*180000):Math.floor((440000+index*60000)/n),
+   // Keep the primordial curve intact; the following two arcs have many
+   // mandatory bosses. Reward progress without making levels alone the solution.
+   experience:memoryFind(k)?0:boss?(isFinis?2000000:Math.floor((1450000+index*180000)*0.5)):Math.floor((440000+index*60000)*0.55/n),
    gold:memoryFind(k)?0:boss?18000+index*1200:Math.floor((5500+index*600)/n),members});
  }
  return {id,groups,positions,enemyArt:{art:sprites,drawEnemy:(c,k,x,y)=>draw(c,artOf(k),x,y)},canEscape:!boss,areaLevel:Math.min(255,185+index*7)};
