@@ -3245,7 +3245,6 @@
 
       if((s.quest.f60cb&128)&&!s.quest.ortegaRevived){say('npc:1648',()=>beginMotherRest(false),aliahanBaramosText[1648]);return;}
 
-      const sailing=aliahanShipSpeech('motherHome');if(sailing){say('aliahan-ship:motherHome',()=>beginMotherRest(false),sailing);return;}
       say('motherWelcome',()=>beginMotherRest(false),[
         special('motherWelcome',['＊「おかえりなさい','わたしのかわいい　ああああ。'],{blink:true}),
         special('motherRest',['わたしのかわいい　ああああ。','＊「さぞや　つかれたでしょう。','さあ　もう　おやすみ。'],{carry:true,wait:false})
@@ -5564,6 +5563,7 @@
         if(arenaVisit?.venue!==venue){
           const flow=board.create({venue,readGold:()=>s.gold,exposedLevel:()=>fieldParty()[0]?.level??heroLevel(),textInstant:!!opt.fastText,heroName:()=>guild?.snapshot()?.hero?.name,
             clock:()=>s.quest.fieldClock??(s.quest.overworldNight?151:0),
+            onDialogueVoice:()=>{if(((s.quest.f60b7||0)&32)===0)sound('dialogue-voice');},
             rngByte:()=>Math.floor((opt.arenaRandom?.()??Math.random())*256),
             commitGold:({expected,next})=>{
               if(!current()||s.gold!==expected||!Number.isInteger(next)||next<0||next>0xffffff)return false;
@@ -5630,7 +5630,8 @@
               if(typeof flow.tick==='function'){
                 const prev=flow.state();
                 const heldEdge=[...held].reverse().find(isDialogueButton)?.[1]||null;
-                flow.tick(1,heldEdge);const next=flow.state();
+                const advancing=prev.phase==='battle'?scaledFrames('arenaBattle','battleSpeed'):1;
+                if(advancing)flow.tick(advancing,heldEdge);const next=flow.state();
                 if(prev.phase!==next.phase||prev.id!==next.id||prev.page!==next.page||prev.gold!==next.gold||prev.combatCue?.seq!==next.combatCue?.seq){sync();emit();}
               }
             }catch(_){fail();return true;}
@@ -5645,7 +5646,10 @@
                 return;
               }
               const accepted=flow.handle(key);
-              if(accepted)sound(key==='up'||key==='down'?'cursor':'confirm');
+              if(accepted){
+                const prose=['offer','predictionText','predictionReply','notice','receipt','leaveText','leaveReply','result'].includes(prev.phase);
+                sound(key==='up'||key==='down'?'cursor':prose?'dialogue-confirm':'confirm');
+              }
               sync();
             }catch(_){fail();}
           },
@@ -5653,7 +5657,7 @@
             const v=present(),h=fieldPaint();
             if(v.phase==='arenaWalk')return;
             try{ui.draw(c,{...h,nativeText,image:path=>typeof path==='string'?bitmap(path.startsWith('./')?path:'./assets/'+path)?.image||null:null,
-              frame,room:s.room,heroName:guild?.snapshot()?.hero?.name},v);}catch(_){fail();}
+              frame,room:s.room,reducedMotion,heroName:guild?.snapshot()?.hero?.name},v);}catch(_){fail();}
           }
         }};
         emit();return true;
@@ -6681,14 +6685,13 @@
       const town=night?{
         'town-night-east':[['＊「ふねの　たびは　どうだい？','　　オレも　ひとつ　うみに','　　でてみたいもんだ。ひっく。']],
         'town-night-southeast':[['＊「このごろは　たびびとも','　　ふえてきたが　みせは','　　もう　しまったよ。']],
-        'town-night-watch':[['＊「まあ　よく　かえったわね。','　　うみのうえでは　ちゃんと','　　ねむれているの？'],['　　さあ　うえで　おやすみ。」']]
       }:{
-        'town-5':[['＊「うみのむこうからも','　　おきゃくさんが　くるように','　　なりましたよ。']],
+        'town-5':[['＊「ふねを　てにいれたと','　　ききましたよ。'],['　　うみのむこうは　どんな','　　ところなのでしょうね。']],
         'town-6':[['＊「うみには　うみの','　　まものが　いるそうだ。','　　かいふくやくも　わすれるなよ。']],
         'town-9':[['＊「みさきに　たって','　　うみを　ながめると','　　とおくへ　いきたくなりますわ。'],['　　ふねのある　あなたが','　　うらやましいですわ。']],
         'town-11':[['＊「オルテガの　うわさは','　　うみのむこうでも　きける','　　かも　しれませぬぞ。']],
         'town-12':[['＊「しまは　まだまだ','　　せかいじゅうに　ある。','　　ふねなら　たずねられるのう。']],
-        'town-14':[['＊「このまちは　おだやかでも','　　うみのむこうでは','　　くるしむひとが　いるのね。'],['　　どうか　たすけて','　　あげてくださいね。']],
+        'town-14':[['＊「まちのそとに　でるのも','　　おそろしい　ごじせいです。'],['　　うみのむこうにも','　　くるしむひとが　いるのね。','　　どうか　たすけてあげて。']],
         'town-15':[['＊「われわれも　ちいさな','　　せかいに　すんでいたのだな。'],['　　ふねの　たびのはなし','　　いつか　きかせてくれよ。']]
       };
       const castle=night?{
@@ -6724,7 +6727,6 @@
         'registrationTavernGuest':[['＊「うみのむこうに　けんじゃに','　　なれる　ひみつが　あると','　　きいたよ。'],['　　しゅぎょうは　まだまだ','　　これからだね。']]
       };
       const home={
-        'motherHome':[['＊「おかえりなさい。','　　うみの　たびは　たいへん','　　でしょうね。'],['　　いつでも　ここへ','　　かえっておいで。','　　さあ　やすみなさい。」']],
         'elderHome':[['＊「おまえの　ちちも','　　とおくへ　たびだって','　　いったものじゃ。'],['　　いいか　いのちを　だいじに。','　　それが　なによりじゃ。']]
       };
       const underground={
@@ -7171,7 +7173,7 @@
         if(loreLines){residents?.face(n.id,s.dir);say('story-lore:'+id,null,loreLines);return;}
         const timeLines=aliahanTimeSpeech(id);
         if(timeLines){residents?.face(n.id,s.dir);say('aliahan-time:'+id,null,timeLines);return;}
-        const sailing=id==='town-night-watch'?null:aliahanShipSpeech(id);
+        const sailing=aliahanShipSpeech(id);
         if(sailing){residents?.face(n.id,s.dir);say('aliahan-ship:'+id,null,sailing);return;}
         const lines=thirdJourneySpeech(id);
         if(lines){residents?.face(n.id,s.dir);say('third-journey:'+id,null,lines);return;}
@@ -7275,7 +7277,6 @@
         residents?.face(n.id,s.dir);
         bitmap(source('upstairs'));
         if(motherRevival(true))return;
-        const sailing=aliahanShipSpeech(n.id);if(sailing){say('aliahan-ship:'+n.id,()=>beginMotherRest(true),sailing);return;}
         say('npc:1466',()=>beginMotherRest(true),aliahanNightText[1466].map(lines=>({lines,blink:true})));
         return;
       }

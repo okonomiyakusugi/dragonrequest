@@ -146,6 +146,7 @@
   if(battle){
    ctx.fillStyle='#000000';ctx.fillRect(0,0,256,240);
    const hidden=new Set(v.hiddenSlots||[]);
+   if(v.phase==='battle'&&!h.reducedMotion&&Number.isInteger(v.hitBlinkSlot))hidden.add(v.hitBlinkSlot);
    if(v.phase==='result'&&Number.isInteger(v.result?.winner))ns.forEach((_,i)=>{if(i!==v.result.winner)hidden.add(i);});
    renderUnits(ctx,sprites(es,h.art||root.DQ3ArenaArt||root.DQ3NativeEncounters?.art),hidden);
    if((v.id===206&&v.showGold!==false)||(v.id===208&&v.page===2))gold();
