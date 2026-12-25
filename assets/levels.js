@@ -103,6 +103,14 @@ g.DQ3Rev0AGrowth=Object.freeze({roll,curve,trainingMeans,jobs:Object.freeze(jobs
   const cap=(optional[base]?.xp||data.experience[base])?.[98];
   return Number.isFinite(cap)&&xp+gain>=cap?Math.min(expandedMaxExp,maxExp+xp+gain-cap):Math.min(expandedMaxExp,xp+gain);
  }
+ // Exact EXP threshold for a newly joining veteran. Use the same native/
+ // extended table as levelFor; this never changes awarded battle experience.
+ function experienceFor(job,level,expanded=false){
+  job=globalThis.DQ3JobMastery?.base(job)||job;
+  const arr=expanded?extendedXp(job):optional[job]?.xp||data?.experience[job]||[0];
+  const n=Math.max(1,Math.min(limitFor(expanded),Math.trunc(Number(level)||1)));
+  return arr[Math.min(arr.length-1,n-1)]??0;
+ }
  function next(job,experience,expanded=false){
   job=globalThis.DQ3JobMastery?.base(job)||job;
   const level=levelFor(job,experience,expanded),t=(expanded?extendedXp(job):optional[job]?.xp||data?.experience[job])?.[level];
@@ -166,7 +174,7 @@ g.DQ3Rev0AGrowth=Object.freeze({roll,curve,trainingMeans,jobs:Object.freeze(jobs
   }
   return next.map((v,i)=>v-current[i]);
  }
- const api=Object.freeze({levelFor,sample,gain,roll,variableGain,localMeans,next,maxExp,expandedMaxExp,limitFor,xpLimit,statLimit,newThreshold,advance,growsMP,mpFloor,growthAmounts});
+ const api=Object.freeze({levelFor,experienceFor,sample,gain,roll,variableGain,localMeans,next,maxExp,expandedMaxExp,limitFor,xpLimit,statLimit,newThreshold,advance,growsMP,mpFloor,growthAmounts});
  globalThis.DQ3Levels=api;
  if(typeof module!=='undefined')module.exports=api;
 })();

@@ -59,7 +59,7 @@ function resists(target,key,rng,spell){
 }
 function scale(target,key,raw,kind='technique'){
  const tier=grade(target,key)??0;
- return Math.floor(raw*(kind==='breath'?[256,204,153,128]:[256,205,115,0])[tier]/256);
+ return Math.floor(raw*(kind==='breath'?[256,204,153,128]:[256,205,115,0])[tier]/256*(g.DQ3RiftRealms?.weaknessFactor(target,key)??1));
 }
 const api=Object.freeze({record,grade,resists,scale,keys:Object.freeze(keys),rows:Object.freeze(rows)});
 g.DQ3BattleResistance=api;if(typeof module!=='undefined')module.exports=api;

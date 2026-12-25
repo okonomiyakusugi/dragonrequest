@@ -799,7 +799,7 @@ const portrait=n=>allArt.find(m=>m.name===n)?.art;
 const draw=(ctx,art,x,y)=>{if(!art)return false;for(let j=0;j<art.h;j++)for(let i=0;i<art.w;i++){const p=parseInt(art.rows[j][i],16);if(p){ctx.fillStyle=art.pal[p];ctx.fillRect(x+i,y+j,1,1);}}return true;};
 const fieldSprite=(ctx,k,x,y)=>{const d=k.startsWith('rift-field-memory-')?memoryArt.find(m=>'rift-field-memory-'+m.id===k):k.startsWith('rift-field-mid-')?midArt.find(m=>'rift-field-mid-'+m.series===k):k==='rift-field-finis'?finis:defs.find(d=>'rift-field-'+d.n===k)?.boss;const a=d?.art;if(!a)return false;const scale=Math.min(28/a.w,30/a.h),w=Math.round(a.w*scale),h=Math.round(a.h*scale);for(let j=0;j<h;j++)for(let i=0;i<w;i++){const p=parseInt(a.rows[Math.min(a.h-1,Math.floor(j/scale))][Math.min(a.w-1,Math.floor(i/scale))],16);if(p){ctx.fillStyle=a.pal[p];ctx.fillRect(x+8-Math.floor(w/2)+i,y+12-h+j,1,1);}}return true;};
 const resistances={death:3,sacrifice:3,banish:3,sleep:3,paralysis:3,confuse:3,seal:2,blind:2,mpDrain:2,defenseDown:1,agilityDown:1,fire:1,ice:1,wind:1,blast:1,lightning:1,dark:2};
-const spellIds=m=>Array.from(new Set((m.attacks||[]).filter(a=>a?.type==='spell').map(a=>a.id)));
+const spellIds=m=>Array.from(new Set([...(m.attacks||[]),...(historicalMoves[m.key]||[]),signaturePatterns[m.key]?.attack,...(m.key==='rift-boss-5'?[{type:'spell',id:'mahocanta'}]:[])].filter(a=>a?.type==='spell').map(a=>a.id)));
 // Each era keeps its own foe tables. Different strengths reward exploiting
 // actual weaknesses instead of all ten bosses sharing one generic profile.
 const bossGrades=[
@@ -809,6 +809,29 @@ const bossGrades=[
  {fire:1,ice:1,wind:0,blast:2,dark:3},{fire:1,ice:2,lightning:0,wind:1},
  {fire:2,ice:1,dark:3,lightning:0},{fire:2,ice:0,dark:3,defenseDown:1}
 ];
+// Battle roles: armor bosses are intentionally poor targets for ordinary
+// attacks. Their spell weaknesses (or a defense-down vulnerability) are
+// authored properties of the enemy, not changes to the player's spell rules.
+const tacticalBosses=Object.freeze({
+ 'rift-boss-4':{hp:23500,defense:980,grades:{fire:3,ice:0,wind:3,blast:3,lightning:0,dark:3,light:3,defenseDown:3},weak:['ice','lightning'],hint:['からだを　かたい　よろいが','おおっている。','ひやす　ちからか　いなずまなら……。']},
+ 'rift-boss-6':{hp:24400,defense:1540,grades:{fire:2,ice:3,wind:1,blast:2,lightning:2,dark:3,defenseDown:0},weak:[],hint:['とてつもない　まもりのちから。','だが　まもりを　くずす　すきが','ありそうだ。']},
+ 'rift-boss-8':{hp:24200,defense:1080,grades:{fire:3,ice:3,wind:0,blast:3,lightning:3,dark:3,light:3,defenseDown:3},weak:['wind'],hint:['まりょくの　かべが','ラプソーンを　おおっている。','かぜだけが　すりぬけてゆく……。']}
+});
+const tacticalProfile=target=>tacticalBosses[(typeof target==='string'?target:target?.id||'').split(':')[0]];
+const weaknessFactor=(target,element)=>tacticalProfile(target)?.weak.includes(element)?1.6:1;
+const armored=target=>!!tacticalProfile(target)?.weak.length;
+function armorDamage(target,damage,turn){
+ if(!armored(target)||target.battleWeakUntil>=turn||damage<=0)return damage;
+ return Math.max(1,Math.floor(damage/10));
+}
+function strikeWeakness(target,element,turn,emit,actor){
+ if(weaknessFactor(target,element)===1||target.hp<=0)return false;
+ const open=(target.battleWeakUntil??0)>=turn;
+ target.battleWeakUntil=turn+1;
+ if(!open)emit?.('effect',{actor,target:target.id,lines:[target.name+'の　まもりのかべが','くずれた！']});
+ return true;
+}
+
 const ordinaryGrades=m=>{
  const n=m.name,dragon=/ドラゴン|レックス|フレイム/.test(n),undead=/デス|コープス|しにがみ/.test(n),
  machine=/マシン|メイル/.test(n);
@@ -824,18 +847,19 @@ function encounter(id,entries,boss=false,index=0){
  const n=entries.length;
  for(const {m,count} of byKey.values()){
   const k=m.key,isFinis=k===finalFight,variant=Number(k.split('-').at(-1))||0;
-  const hp=boss?(m.hp??(isFinis?65535:24000+index*2300)):1900+index*240+variant*180;
+  const role=tacticalProfile(k);
+  const hp=boss?(role?.hp??m.hp??(isFinis?56000:21000+index*1900)):1900+index*240+variant*180;
   const agi=boss?(m.agility??(isFinis?999:510+index*39)):370+index*29,y=boss?Math.max(32,142-m.art.h):136-m.art.h;
   sprites[k]={w:m.art.w,h:m.art.h,baseY:y};
-  const grade=boss?{...resistances,...(isFinis?{fire:2,ice:2,wind:1,lightning:0,dark:3}:bossGrades[index]),...m.grades}:ordinaryGrades(m);
+  const grade=boss?{...resistances,...(isFinis?{fire:2,ice:2,wind:1,lightning:0,dark:3}:bossGrades[index]),...m.grades,...role?.grades}:ordinaryGrades(m);
   const members=Array.from({length:count},(_,j)=>{
     const unit=k+':'+j;positions[unit]=[x,y];x+=m.art.w+8;
     return {id:unit,hp,maxHp:hp,mp:k==='rift-boss-2'?7:boss?999:72,maxMp:k==='rift-boss-2'?7:boss?999:72,
-     battleBoss:boss,thirdWorldUnlocked:true,spells:spellIds(m),resistances:{...grade}};
+     battleBoss:boss,thirdWorldUnlocked:true,...(k==='rift-boss-5'?{battleMirror:true}:{}),spells:spellIds(m),resistances:{...grade}};
   });
   groups.push({id:k,name:m.name,
    attack:boss?(m.attack??(isFinis?1680:930+index*57)):570+index*43+variant*35,
-   defense:boss?(m.defense??(isFinis?1150:590+index*46)):310+index*34+variant*30,agility:Math.min(999,agi),
+   defense:boss?(role?.defense??m.defense??(isFinis?1150:590+index*46)):310+index*34+variant*30,agility:Math.min(999,agi),
    experience:memoryFind(k)?0:boss?(isFinis?4000000:1450000+index*180000):Math.floor((440000+index*60000)/n),
    gold:memoryFind(k)?0:boss?18000+index*1200:Math.floor((5500+index*600)/n),members});
  }
@@ -858,11 +882,59 @@ function roll(s,rng=Math.random,forced=false){
  while(entries.length>1&&entries.reduce((sum,m)=>sum+m.art.w,0)+8*(entries.length-1)>248)entries.pop();
  return encounter('rift-encounter-'+d.n,entries,false,d.index);
 }
-const rules={enemyActionCount:(u,rng)=>u.id.startsWith('memory-guardian-')?(rng()<.45?3:2):u.id.startsWith(finalFight)?3:(u.id.startsWith('rift-boss-')||u.id.startsWith('mu-midboss-'))?2:1,enemyAction:({actor,rng})=>{
+// Late historical shadows only: each foe has a recognizable 4-turn rhythm.
+ // A visual/narrative tell precedes its dangerous signature by one round.
+ // The second move remains variable, so preparation matters without making
+ // the whole battle a deterministic script. FC original bosses and special
+ // memory guardians use their unchanged tables.
+// Source-aligned selections from the original final forms, compressed to
+// one opponent in this extra world. The warnings and HP thresholds are
+// adaptation rather than a claimed reproduction of later hardware AIs.
+const historicalMoves=Object.freeze({
+ 'rift-boss-2':[null,{type:'breath',name:'はげしいほのお',power:[470,630]},{type:'spell',id:'behoma'},null],
+ 'rift-boss-5':[null,{type:'spell',id:'merazoma'},{type:'spell',id:'ionazun'},{type:'breath',name:'しゃくねつほのお',power:[520,690]},{type:'dispel'},{type:'spell',id:'rukanan'}],
+ 'rift-boss-6':[null,{type:'spell',id:'merazoma'},{type:'breath',name:'こごえるふぶき',power:[520,690]},{type:'dispel'},{type:'sleep-glare'},{type:'sweep',lines:['デスタムーアは','おぞましいおたけびを　あげた！']}],
+ 'rift-boss-7':[null,{type:'status-attack',status:'paralyzed'},{type:'breath',name:'しゃくねつのほのお',power:[530,700]},{type:'dispel'},{type:'spell',id:'rariho'}],
+ 'rift-boss-10':[null,{type:'critical'},{type:'dispel'},{type:'sweep',lines:['ネルゲルは　うでを','なぎはらった！']},{type:'spell',id:'mahyado'},{type:'spell',id:'dolmoa'},{type:'breath',name:'れんごくのごうか',power:[520,680]}],
+ 'rift-boss-11':[null,{type:'critical'},{type:'dispel'},{type:'spell',id:'mahyado'},{type:'spell',id:'ionazun'},{type:'spell',id:'dolmoa'},{type:'spell',id:'merazoma'},{type:'breath',name:'しゃくねつのほのお',power:[480,680]},{type:'status-breath',status:'sleep'}]
+});
+const signaturePatterns=Object.freeze({
+ 'rift-boss-1':{tell:['りゅうおうは　くちのなかに','ほのおを　たくわえている。'],attack:{type:'breath',name:'しゃくねつのほのお',power:[460,620]}},
+ 'rift-boss-2':{tell:['シドーは　おおきく','いきを　すいこんだ。'],attack:{type:'breath',name:'はげしいほのお',power:[680,900]}},
+ 'rift-boss-4':{tell:['エビルプリーストの','れいきが　たかまっていく。'],attack:{type:'breath',name:'かがやくいき',power:[500,670]}},
+ 'rift-boss-5':{tell:['ミルドラースは　おおきく','いきを　すいこんだ。'],attack:{type:'breath',name:'しゃくねつほのお',power:[650,820]}},
+ 'rift-boss-6':{tell:['デスタムーアの　まわりに','つめたい　かぜが　ふく。'],attack:{type:'breath',name:'こごえるふぶき',power:[520,690]}},
+ 'rift-boss-7':{period:6,tell:['オルゴ・デミーラは','すべての　まりょくを　あつめた。'],attack:{type:'spell',id:'madante'}},
+ 'rift-boss-8':{tell:['ラプソーンは　てのひらに','まりょくを　あつめている。'],attack:{type:'spell',id:'ionazun'}},
+ 'rift-boss-9':{tell:['エルギオスは　くろい','つばさを　ひろげた。'],attack:{type:'status-breath',status:'paralyzed'}},
+ 'rift-boss-10':{tell:['ネルゲルの　からだを','れんごくの　ほのおが　つつむ。'],attack:{type:'breath',name:'れんごくのごうか',power:[620,820]}},
+ 'rift-boss-11':{tell:['ウルノーガの　まわりに','こおりが　まいはじめた。'],attack:{type:'breath',name:'かがやくいき',power:[480,680]}},
+ [finalFight]:{tell:['フィニスの　まわりの','ときが　ゆがみはじめた。'],attack:{type:'time-stop'}}
+});
+const sameAction=(a,b)=>a&&b&&a.type===b.type&&a.id===b.id&&a.name===b.name&&a.status===b.status&&(a.type!=='breath'||JSON.stringify(a.power)===JSON.stringify(b.power));
+function historicalAction(key,actor,turn,actionIndex,rng,list){
+ const p=signaturePatterns[key];if(!p)return undefined;
+ const beat=(Math.max(1,turn)-1)%(p.period??4);
+ if(key==='rift-boss-7'&&beat===3)return {type:'restore-mp',lines:['オルゴ・デミーラは　いのった。','まりょくが　もどってゆく……。']};
+ if(key==='rift-boss-5'&&actionIndex===0&&turn===1&&actor.battleMirror)return {type:'wait',lines:['ミルドラースは　すでに','マホカンタに　まもられている。']};
+ if(key==='rift-boss-5'&&actionIndex===1&&beat===3&&actor.hp<actor.maxHp*.5)return {type:'meditate',amount:700};
+ if(actionIndex===0&&beat===0&&turn===1&&tacticalBosses[key])return {type:'wait',lines:tacticalBosses[key].hint};
+ if(actionIndex===0&&beat===1)return {type:'wait',lines:p.tell};
+ if(actionIndex===0&&beat===2)return {...p.attack};
+ // One predicted signature per cycle. The other actions avoid surprise
+ // paralysis/time-stop and repeated criticals. Sido's single heal remains
+ // available as a conditional reaction when below half HP.
+ if(key==='rift-boss-2'&&actionIndex===1&&actor.hp<actor.maxHp*.5&&actor.mp>=7)return {type:'spell',id:'behoma'};
+ const candidates=list.filter(a=>!sameAction(a,p.attack)&&a?.type!=='time-stop'&&(a?.type!=='status-breath'||key==='rift-boss-11'&&a.status==='sleep')&&a?.id!=='behoma'&&(!(actionIndex>0)||a?.type!=='critical'));
+ // At low HP Finis uses the second-phase table, but time stop remains
+ // telegraphed and cannot occur twice in the same turn.
+ return candidates.length?candidates[Math.min(candidates.length-1,Math.floor(rng()*candidates.length))]:null;
+}
+const rules={enemyActionCount:(u,rng,turn=1)=>u.id.startsWith('rift-boss-7')&&[2,3].includes((turn-1)%6)?1:u.id.startsWith('memory-guardian-')?(rng()<.45?3:2):u.id.startsWith(finalFight)?3:(u.id.startsWith('rift-boss-')||u.id.startsWith('mu-midboss-'))?2:1,enemyAction:({actor,rng,turn=1,actionIndex=0})=>{
  const key=actor.id.split(':')[0],m=allArt.find(v=>v.key===key);if(!m?.attacks?.length)return null;
- const list=key===finalFight&&actor.hp<32768?[{type:'dispel'},{type:'critical'},{type:'sweep'},{type:'breath',name:'かがやくいき',power:[800,999]},{type:'time-stop'}]:key===finalFight?[...m.attacks,{type:'time-stop'}]:m.attacks;
- const a=list[Math.min(list.length-1,Math.floor(rng()*list.length))];
- if(key==='rift-boss-2'&&a?.id==='behoma'&&(actor.hp>actor.maxHp/2||actor.mp<7))return null;
+ const list=historicalMoves[key]??(key===finalFight&&actor.hp<actor.maxHp*.5?[{type:'dispel'},{type:'critical'},{type:'sweep'},{type:'breath',name:'かがやくいき',power:[800,999]},{type:'time-stop'}]:key===finalFight?[...m.attacks,{type:'time-stop'}]:m.attacks);
+ const h=historicalAction(key,actor,turn,actionIndex,rng,list);
+ const a=h===undefined?list[Math.min(list.length-1,Math.floor(rng()*list.length))]:h;
  const spell=a?.type==='spell'?globalThis.DQ3BattleSpells?.catalog?.[a.id]:null;
  if(spell?.effect?.includes('Damage')&&spell.effect!=='allMpDamage'&&!a.power){
   const tier=key===finalFight?2.8:key.startsWith('rift-boss-')?2.3:1.65;
@@ -871,5 +943,5 @@ const rules={enemyActionCount:(u,rng)=>u.id.startsWith('memory-guardian-')?(rng(
  return a;
 }};
 function finish(q,id,outcome,turn){if(!ready(q)||outcome!=='victory')return false;const d=findFight(id);if(d){q.riftWins=restore(q).riftWins|d.bit;return true;}if(id===finalFight&&all(q)&&Number.isInteger(turn)&&turn>0){q.finisBest=Math.min(65535,turn);return true;}return false;}
-globalThis.DQ3RiftRealms=Object.freeze({muTimeReady,bracelet,sueGate,sueLanding,arrivalSueGate,muRegister,muBraceletEquipped,muDestinations,muEraRoom,muTravelList,atlantisRaised,atlantisRaise,atlantisRura,atlantisSky,atlantisSkyStart,atlantisSkyExit,atlantisWitness,atlantisRamiaPark,islandCells,onAtlantis,atlantisLand,drawAtlantisSky,paintAtlantisRise,paintAtlantisFall,riseFrames,yamatoResearch,yamatoCave1,yamatoCave2,yamatoTown,yamatoBoss,yamatoPortalAt,yamatoWon,yamatoHearts,yamatoDew,yamatoWarrior,yamatoDewUsed,yamatoWarriorRejoined,installYamatoSprite,yamatoStonePixels,paintYamatoStone,relayRooms,relayFloor,relayBoundary,watchRooms,watchFloor,watchBoundary,watchGuards,watchDream,watchStone,watchBoss,muPlan,muState,muBit,muVisible,muCanFight,muVictory,muWitness,muReport,muHint,muFind,muSites,muSite,localVoices,localVoice,localArtifacts,localInspect,arrival,arrivalSpeaker,arrivalStart,ramiaPark,landSites,plain,defs,first,second,continent,city,castleFloor,capital,capitalKing,rewardDefs,pendingRewards,claimReward,timeChests,chestState,markChest,shrine,last,finalFight,ball,exitAt,upperStair,landStart,landShrine,shrineStart,keeper,wall,timeKey,timeGates,timeDoorMask,gateAt,gateOpen,openTimeDoor,lockedTimeDoor,drawTimeDoor,paintTimeDoor,finalGate,finalStart,finalActor,all,ready,restore,won,isRoom,get,findFight,install,transition,blockedGate,edits,facingWall,drawLand,names,portrait,fieldSprite,memoryFind,memoryArt,spawn,roll,rules,finish,supportsSpells:true,supportsItems:true,create:q=>globalThis.DQ3_NORMAL_BATTLE.create({...q,allowSpectacle:false})});
+globalThis.DQ3RiftRealms=Object.freeze({muTimeReady,bracelet,sueGate,sueLanding,arrivalSueGate,muRegister,muBraceletEquipped,muDestinations,muEraRoom,muTravelList,atlantisRaised,atlantisRaise,atlantisRura,atlantisSky,atlantisSkyStart,atlantisSkyExit,atlantisWitness,atlantisRamiaPark,islandCells,onAtlantis,atlantisLand,drawAtlantisSky,paintAtlantisRise,paintAtlantisFall,riseFrames,yamatoResearch,yamatoCave1,yamatoCave2,yamatoTown,yamatoBoss,yamatoPortalAt,yamatoWon,yamatoHearts,yamatoDew,yamatoWarrior,yamatoDewUsed,yamatoWarriorRejoined,installYamatoSprite,yamatoStonePixels,paintYamatoStone,relayRooms,relayFloor,relayBoundary,watchRooms,watchFloor,watchBoundary,watchGuards,watchDream,watchStone,watchBoss,muPlan,muState,muBit,muVisible,muCanFight,muVictory,muWitness,muReport,muHint,muFind,muSites,muSite,localVoices,localVoice,localArtifacts,localInspect,arrival,arrivalSpeaker,arrivalStart,ramiaPark,landSites,plain,defs,first,second,continent,city,castleFloor,capital,capitalKing,rewardDefs,pendingRewards,claimReward,timeChests,chestState,markChest,shrine,last,finalFight,ball,exitAt,upperStair,landStart,landShrine,shrineStart,keeper,wall,timeKey,timeGates,timeDoorMask,gateAt,gateOpen,openTimeDoor,lockedTimeDoor,drawTimeDoor,paintTimeDoor,finalGate,finalStart,finalActor,all,ready,restore,won,isRoom,get,findFight,install,transition,blockedGate,edits,facingWall,drawLand,names,portrait,fieldSprite,memoryFind,memoryArt,spawn,roll,rules,signaturePatterns,historicalMoves,tacticalBosses,weaknessFactor,armorDamage,strikeWeakness,armored,finish,supportsSpells:true,supportsItems:true,create:q=>globalThis.DQ3_NORMAL_BATTLE.create({...q,allowSpectacle:false})});
 })();

@@ -41,17 +41,39 @@ const restoreSecret=(saved,roster)=>secretMask(saved)|((roster||[]).reduce((m,x)
 const unlockSecret=(mask,series)=>secretMask(mask)|secretBit(series);
 const mask=n=>Number.isInteger(n)?n&1023:0;
 const isMember=id=>byId.has(id);
-const record=(x,level=1)=>{
- // Array.map may supply an array index. All other guests begin at level one.
- const researcher=x.id==='allstar-secret-12'&&level===99;level=researcher?99:1;
- const [str,agi,vit,int,luck,hp,mp]=g.DQ3Levels.sample(x.job,level);
- const equipment=['ぬののふく'],bonus=g.DQ3FieldInventory?.equipmentBonuses(equipment,x.job)||{attack:0,defense:4};
- return {id:x.id,name:x.name,job:x.job,sex:x.sex,level,stats:{str,agi,vit,int,luck,hp,mp,maxHp:hp,maxMp:mp,attack:str+bonus.attack,defense:(agi>>1)+bonus.defense,exp:researcher?9999999:0},...(researcher?{retainedSkills:['time-wall','time-bind','time-rewind','time-door-seal']}:{}),equipment,items:equipment.slice(),equippedSlots:[0]};
+// First adventure: newly met veterans should be usable without dozens of
+// low-level errands. They start below the active party, not above it, with
+// ordinary clothes and no mastery or rare equipment. Existing records and
+// subsequent adventure cycles keep their exact previous/reset levels.
+const entryLevel=(party,cycle=1,expanded=false)=>{
+ if(cycle!==1||!expanded)return 1;
+ const levels=(party||[]).filter(a=>a.hp>0).map(a=>Math.max(1,Math.min(255,Math.trunc(Number(a.level)||1)))).sort((a,b)=>a-b);
+ if(!levels.length)return 1;
+ const m=levels.length>>1,median=levels.length%2?levels[m]:(levels[m-1]+levels[m])/2;
+ return Math.max(1,Math.min(120,Math.floor(median*.78)));
 };
-const merge=(roster,unlocked,hidden=0)=>{
+function veteranStats(x,level){
+ const L=g.DQ3Levels,stats=L.sample(x.job,1);
+ // Stable identity-seeded growth through the same expanded rules as play.
+ // No randomized reroll on save/load, no stat seeds or mastery bonuses.
+ let seed=2166136261;for(const c of x.id)seed=Math.imul(seed^c.charCodeAt(0),16777619)>>>0;
+ const byte=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed>>>24;};
+ for(let lv=1;lv<level;lv++){
+  const delta=L.growthAmounts(x.job,stats,L.roll(x.job,lv,stats,byte,true),{expanded:true});
+  delta.forEach((v,i)=>stats[i]+=v);
+ }
+ return stats;
+}
+const record=(x,requested=1,researcher=false)=>{
+ const level=researcher?99:Math.max(1,Math.min(120,Math.trunc(Number(requested)||1)));
+ const [str,agi,vit,int,luck,hp,mp]=researcher?g.DQ3Levels.sample(x.job,99):level>1?veteranStats(x,level):g.DQ3Levels.sample(x.job,1);
+ const equipment=['ぬののふく'],bonus=g.DQ3FieldInventory?.equipmentBonuses(equipment,x.job)||{attack:0,defense:4};
+ return {id:x.id,name:x.name,job:x.job,sex:x.sex,level,stats:{str,agi,vit,int,luck,hp,mp,maxHp:hp,maxMp:mp,attack:str+bonus.attack,defense:(agi>>1)+bonus.defense,exp:researcher?9999999:g.DQ3Levels.experienceFor(x.job,level,level>1)},...(researcher?{retainedSkills:['time-wall','time-bind','time-rewind','time-door-seal']}:{}),equipment,items:equipment.slice(),equippedSlots:[0]};
+};
+const merge=(roster,unlocked,hidden=0,newLevel=1)=>{
  const out=[...(roster||[])].filter(x=>!bySecret.has(x.id)||(secretMask(hidden)&bySecret.get(x.id).bit)),seen=new Set(out.map(a=>a.id));
- for(const x of catalog)if((mask(unlocked)&x.bit)&&!seen.has(x.id)){out.push(record(x));seen.add(x.id);}
- for(const x of secretCatalog)if((secretMask(hidden)&x.bit)&&!seen.has(x.id)){out.push(record(x));seen.add(x.id);}
+ for(const x of catalog)if((mask(unlocked)&x.bit)&&!seen.has(x.id)){out.push(record(x,newLevel));seen.add(x.id);}
+ for(const x of secretCatalog)if((secretMask(hidden)&x.bit)&&!seen.has(x.id)){out.push(record(x,x.series===12?1:newLevel));seen.add(x.id);}
  return out;
 };
 // After the shadow of a series is defeated, a surviving echo remembers one
@@ -81,9 +103,9 @@ const secretMeetings=Object.freeze([
 ].map(([series,at,witness,witnessName,pages])=>Object.freeze({series,room:'riftRealm'+series,at,witness,witnessName,pages,guest:bySecret.get('allstar-secret-'+series)})));
 const secretMeet=(room,q,mask)=>secretMeetings.find(d=>d.room===room&&!(secretMask(mask)&d.guest.bit)&&g.DQ3RiftRealms?.won(q,g.DQ3RiftRealms.defs.find(r=>r.n===d.series)));
 const secretWitness=(d,party)=>!!d&&party.some(a=>a.id===d.witness&&a.hp>0);
-const freshCompanions=roster=>(roster||[]).filter(x=>!isMember(x.id)).map(x=>record(x));
-const researcherRecord=()=>record(bySecret.get('allstar-secret-12'),99);
+const freshCompanions=roster=>(roster||[]).filter(x=>!isMember(x.id)).map(x=>record(x,1));
+const researcherRecord=()=>record(bySecret.get('allstar-secret-12'),99,true);
 const cycle=n=>Number.isInteger(n)&&n>=1?Math.min(999,n):1;
 const ordinaryCount=roster=>(roster||[]).filter(x=>!isMember(x.id)).length;
-g.DQ3Allstars=Object.freeze({catalog,secretCatalog,secretMask,secretArt,secretBit,restoreSecret,unlockSecret,mask,isMember,merge,ordinaryCount,freshCompanions,researcherRecord,cycle,secretMeetings,secretMeet,secretWitness});
+g.DQ3Allstars=Object.freeze({catalog,secretCatalog,secretMask,secretArt,secretBit,restoreSecret,unlockSecret,mask,isMember,merge,ordinaryCount,freshCompanions,researcherRecord,entryLevel,cycle,secretMeetings,secretMeet,secretWitness});
 })(globalThis);

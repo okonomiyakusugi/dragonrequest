@@ -249,8 +249,14 @@ function cast(input={}){
    const powered=eff!=='allMpDamage'&&(caster.battleMagicBoostUntil??0)>=(args.round??1)?rolled*2:rolled;
    const turn=args.round??1,fieldBonus=(s.element==='fire'&&(u.battleFireLink?.until??0)>=turn||(u.battleElementField?.until??0)>=turn&&u.battleElementField.elements.includes(s.element))?1.25:1;
    const base=eff==='singlePierceDamage'?Math.max(0,Math.floor(support?.spellDamage(caster,powered,turn)??powered)):mitigateMagic(u,(eff==='allMpDamage'?powered:(support?.spellDamage(caster,powered,turn)??powered))*fieldBonus,turn,globalThis.DQ3MedalCombat?.spellElement(s.id,s.element));
-   const adjusted=args.guardedTargets?.has(u.id)?Math.floor(base/2):base;
-   const d=globalThis.DQ3_WAR_RESEARCH?.stanceDamage(u,adjusted,turn)??adjusted;u.hp=Math.max(0,hp(u)-d);
+   // An authored foe's elemental weakness is a target property. The common
+   // player spell formula above is identical in every world.
+   const factor=globalThis.DQ3RiftRealms?.weaknessFactor(u,s.element)??1;
+   const weak=factor>1?Math.floor(base*factor):globalThis.DQ3RiftRealms?.armorDamage(u,base,turn)??base;
+   const adjusted=args.guardedTargets?.has(u.id)?Math.floor(weak/2):weak;
+   const d=globalThis.DQ3_WAR_RESEARCH?.stanceDamage(u,adjusted,turn)??adjusted;
+   if(d>0)globalThis.DQ3RiftRealms?.strikeWeakness(u,s.element,turn,emit,caster.id);
+   u.hp=Math.max(0,hp(u)-d);
    notify('spell-damage',u,{damage:d,amount:d,remainingHp:u.hp});
    if(!u.hp){u.condition='dead';emit('knockout',{actor:u.id,spell:s.id});if(support?.onKnockout(u,turn))notify('spell-status',u,{condition:'revived',status:'revived',remainingHp:u.hp});}
    affected.push(u.id);continue;

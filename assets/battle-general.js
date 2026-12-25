@@ -418,7 +418,8 @@ function executeSkill(c,op,{party,foes,groups,allowSpectacle=false,groupWithTarg
     const linkedDamage=(a,t,raw,type='hd-hurt')=>{
      if(!t.hp)return 0;
      if(abyssLocked(t)){add('abyss-block',{actor:a.id,target:t.id});return 0;}
-     const damage=Math.min(t.hp,Math.max(0,Math.floor(raw)));t.hp-=damage;
+     const shielded=type==='spell-damage'?(g.DQ3RiftRealms?.armorDamage(t,raw,turn)??raw):raw;
+     const damage=Math.min(t.hp,Math.max(0,Math.floor(shielded)));t.hp-=damage;
      add(type,{actor:a.id,target:t.id,damage,remainingHp:t.hp});
      if(!t.hp){t.condition='dead';add('knockout',{actor:t.id});}
      return damage;
@@ -488,12 +489,25 @@ function executeSkill(c,op,{party,foes,groups,allowSpectacle=false,groupWithTarg
       if(ward?.blocked){add('spell-special',{actor:lead.id,target:ward.target?.id??original.id,kind:'iron-hit'});return;}
       const t=ward?.target??original,metal=metalLinkFoe(t);
       const elements=traits.alternate?[h.elements[index%h.elements.length]]:h.elements;
-      const scale=elements.length?Math.max(...elements.map(k=>[1,.8,.45,0][tier(t,k)])):1;
+      const scale=elements.length?Math.max(...elements.map(k=>[1,.8,.45,0][tier(t,k)]*(g.DQ3RiftRealms?.weaknessFactor(t,k)??1))):1;
       if(!scale||metal&&traits.magic){add('spell-fail',{actor:lead.id,target:t.id,reason:'resisted'});return;}
+      for(const k of elements)g.DQ3RiftRealms?.strikeWeakness(t,k,turn,add,lead.id);
       const sleep=traits.status==='sleepFirst'&&(Number.isInteger(t.battleSleep)||status(t,'sleepFirst'));
       if(traits.status==='paraFirst'&&index===0)status(t,'paralyze');
       const sum=(traits.summed?[c,...crew]:ordered?.slice(0,2)??[c,partner]).reduce((n,a)=>n+(a.level??1),0);
-      const base=traits.magic?amount(40,58)+Math.floor(sum*.85):traits.summedAttack?[c,...crew].reduce((n,a)=>n+(linkCombatStats(a,turn).attack??0),0)*.5:traits.critical?(rules.criticalDamage?.(snapshot(attacker),rnd())??attacker.attack):rules.damage(snapshot(attacker),snapshot(t),rnd());
+      let base=traits.magic?amount(40,58)+Math.floor(sum*.85):traits.summedAttack?[c,...crew].reduce((n,a)=>n+(linkCombatStats(a,turn).attack??0),0)*.5:traits.critical?(rules.criticalDamage?.(snapshot(attacker),rnd())??attacker.attack):rules.damage(snapshot(attacker),snapshot(t),rnd());
+      // Four members forfeit their individual turns and their one link per
+      // fight. In the expanded world, let these two ultimate links reflect
+      // all four careers' developed stats, not just their levels.
+      const expandedCrew=[c,...crew];
+      if(expandedCrew.length===4&&expandedCrew.every(a=>a.thirdWorldUnlocked===true)){
+       if(h.id==='minadein-link'){
+        const powerFor=a=>g.DQ3BattleSpells?.wisdomPower?.(75+Math.floor((a.level??1)*1.1),a.native07c??0)??75+Math.floor((a.level??1)*1.1);
+        base=Math.max(base,Math.min(3200,expandedCrew.reduce((n,a)=>n+powerFor(a),0)));
+       }else if(h.id==='giga-burst-link'){
+        base=Math.max(base,expandedCrew.reduce((n,a)=>n+(linkCombatStats(a,turn).attack??0),0)*.9);
+       }
+      }
       const power=base*h.ratio*scale*(traits.family&&familyMatch(t,traits.family)?traits.bonus:1)*(sleep?traits.asleepBonus:1);
       const raw=metal?Math.min(traits.metal??1,Math.floor(power)):Math.floor(power);
       const reduced=traits.magic?(g.DQ3BattleSpells?.mitigateMagic(t,raw,turn)??raw):raw;
@@ -517,7 +531,8 @@ function executeSkill(c,op,{party,foes,groups,allowSpectacle=false,groupWithTarg
      const tier=(t,key)=>Math.min(3,Math.max(0,Math.trunc((g.DQ3BattleResistance?.grade(t,key)??t.resistances?.[key]))||0));
      for(const t of living(foes)){
       if(special?.immune(t,turn)){add('spell-special',{actor:performer.id,target:t.id,kind:'iron-hit'});continue;}
-      const scale=metalLinkFoe(t)?0:[1,.8,.45,0][tier(t,'wind')];
+      const scale=metalLinkFoe(t)?0:[1,.8,.45,0][tier(t,'wind')]*(g.DQ3RiftRealms?.weaknessFactor(t,'wind')??1);
+      if(scale)g.DQ3RiftRealms?.strikeWeakness(t,'wind',turn,add,performer.id);
       if(!scale){add('spell-fail',{actor:performer.id,target:t.id,reason:'resisted'});continue;}
       const hit=linkedDamage(performer,t,stanceDamage(t,2*scale*rules.damage(snapshot(performer),snapshot(t),rnd()),turn));
       const boss=/^(?:zoma|baramos(?:-bros|-zombie)?|king-hydra|orochi|boss-troll)(?::|$)/.test(t.id);
@@ -531,7 +546,7 @@ function executeSkill(c,op,{party,foes,groups,allowSpectacle=false,groupWithTarg
      const caster=matchLegacyRoles(h.id,[c,...crew])?.[0]??c;
      const base=Math.min(170,22+Math.floor(((c.level??1)+(partner.level??1))*1.3));
      const tiers=[1,.8,.45,0];
-     const scale=(t,element)=>tiers[Math.min(3,Math.max(0,(g.DQ3BattleResistance?.grade(t,element)??t.resistances?.[element])??0))]??1;
+     const scale=(t,element)=>(tiers[Math.min(3,Math.max(0,(g.DQ3BattleResistance?.grade(t,element)??t.resistances?.[element])??0))]??1)*(g.DQ3RiftRealms?.weaknessFactor(t,element)??1);
      for(const original of groupTargets){
       if(!caster.hp)break;
       const ward=special?.ward({id:h.id,caster,target:original,round:turn});
@@ -540,6 +555,7 @@ function executeSkill(c,op,{party,foes,groups,allowSpectacle=false,groupWithTarg
       const t=ward?.target??original;
       const multiplier=metalLinkFoe(t)?0:Math.max(scale(t,'fire'),scale(t,'wind'));
       if(!multiplier){add('spell-fail',{actor:caster.id,target:t.id,reason:'resisted'});continue;}
+      for(const k of ['fire','wind'])g.DQ3RiftRealms?.strikeWeakness(t,k,turn,add,caster.id);
       const raw=Math.floor(amount(base-8,base+8)*multiplier);
       const reduced=g.DQ3BattleSpells?.mitigateMagic(t,raw,turn)??raw;
       linkedDamage(caster,t,stanceDamage(t,reduced,turn),'spell-damage');
@@ -739,6 +755,7 @@ function executeSkill(c,op,{party,foes,groups,allowSpectacle=false,groupWithTarg
     const immune=t=>special?.immune(t,turn)===true;
     const harm=(t,n,ignoreMetal=false)=>{
       if(abyssLocked(t)){add('abyss-block',{actor:c.id,target:t.id});return 0;}
+      if(['summon','howl','army','stones','zenithWrath','giga'].includes(h.mode))n=g.DQ3RiftRealms?.armorDamage(t,n,turn)??n;
       const dealt=Math.min(t.hp,Math.max(0,Math.floor(ignoreMetal||!metal(t)?n:Math.min(1,n))));
       t.hp-=dealt;add('hd-hurt',{actor:c.id,target:t.id,damage:dealt,remainingHp:t.hp});
       if(!t.hp)add('knockout',{actor:t.id});
@@ -900,12 +917,19 @@ function executeSkill(c,op,{party,foes,groups,allowSpectacle=false,groupWithTarg
       }else if(h.mode==='metal')harm(t,metal(t)?amount(1,2):impact(t),true);
       else if(h.mode==='sure')harm(t,impact(t));
       else if(h.mode==='stones')harm(t,amount(14,20));
-      else if(h.mode==='giga'){const raw=amount(225,275);harm(t,g.DQ3BattleResistance?.scale(t,'lightning',raw)??raw);}
+      else if(h.mode==='giga'){const raw=amount(225,275),n=g.DQ3BattleResistance?.scale(t,'lightning',raw)??raw;if(n)g.DQ3RiftRealms?.strikeWeakness(t,'lightning',turn,add,c.id);harm(t,n);}
       else if(h.mode==='lunar')hit(t,Math.max(.7,h.n-(targets.length-1)*.25));
       else if(h.mode==='hypnos')hit(t,(t.battleConfused||Number.isInteger(t.battleSleep)||/^(sleep|asleep|confused)$/.test(t.condition||''))?3:1);
       else if(h.mode==='confuseHit'){const before=t.hp;hit(t);if(t.hp>0&&t.hp<before){const ok=!(g.DQ3BattleResistance?.resists(t,'confuse',rnd)??false)&&rnd()<.33;if(ok)t.battleConfused=true;announce(t,'expanded-confuse',ok);}}
       else if(h.mode==='loveWhip')hit(t,humanoid(t)?1.6:1);
-      else if(h.mode==='power')hit(t);
+      else if(h.mode==='power'){
+       const e={'ember-cut':'fire','lightning-cut':'lightning','vacuum-cut':'wind'}[h.id];
+       if(e&&g.DQ3RiftRealms?.armored(t)){
+        if(g.DQ3BattleResistance?.grade(t,e)===3){announce(t,'miss',false);continue;}
+        g.DQ3RiftRealms?.strikeWeakness(t,e,turn,add,c.id);
+        harm(t,g.DQ3BattleResistance?.scale(t,e,impact(t))??impact(t));
+       }else hit(t);
+      }
     }
     return;
   }
@@ -986,7 +1010,12 @@ function executeSkill(c,op,{party,foes,groups,allowSpectacle=false,groupWithTarg
     }else if(h.kind==='breath'||h.kind==='rock'){
       if(h.kind==='rock'&&rnd()<.12){announce(t,'miss',false);continue;}
       const b=h.kind==='breath'?breathTarget(c,t,turn,{special},add):t;
-      if(b){const n=amount(h.min,h.max),raw=h.kind==='breath'?(g.DQ3JobMastery?.boosted(c,'breath',n)??n):n;hurt(b,h.kind==='breath'?(g.DQ3BattleSpells?.mitigateBreath(b,raw,h.id==='ice'?'ice':'fire',turn)??raw):raw);}
+      if(b){const n=amount(h.min,h.max),raw=h.kind==='breath'?(g.DQ3JobMastery?.boosted(c,'breath',n)??n):n;
+       const e=h.id==='ice'?'ice':'fire';
+       let dealt=h.kind==='breath'?(g.DQ3BattleSpells?.mitigateBreath(b,raw,e,turn)??raw):raw;
+       if(h.kind==='breath'&&dealt>0&&g.DQ3RiftRealms?.strikeWeakness(b,e,turn,add,c.id))dealt=Math.floor(dealt*(g.DQ3RiftRealms?.weaknessFactor(b,e)??1));
+       hurt(b,g.DQ3RiftRealms?.armorDamage(b,dealt,turn)??dealt);
+      }
     }else{
       const impact=Math.max(0,rules.damage(snapshot(c),snapshot(t),rnd()));
       hurt(t,impact);
@@ -1101,6 +1130,7 @@ function fighter(v,side,base,abilities,items){
    if(typeof v.condition==='string')o.condition=v.condition;
  }
  if(side==='enemy'&&v.battleBoss===true)o.battleBoss=true;
+ if(side==='enemy'&&v.battleMirror===true)o.battleMirror=true;
  if(side==='enemy'&&v.thirdWorldUnlocked===true)o.thirdWorldUnlocked=true;
  if(side==='enemy'&&(v.family??base?.family)==='machine')o.family='machine';
  if(side==='enemy'&&INT(v.nativeId??base?.nativeId,0,255))o.nativeId=v.nativeId??base.nativeId;
@@ -1285,6 +1315,11 @@ function createBattle(cfg={}){
  };
 
  let phase='command',turn=1,attempts=0,sequence=0,events=[],award=null,delivered=false;
+ // A few explicitly authored historical foes have a temporary elemental
+ // shell. All other foes preserve the preexisting physical damage rules.
+ const baseDamage=rules.damage;
+ rules.damage=(a,t,r)=>{const n=baseDamage.call(rules,a,t,r);return g.DQ3RiftRealms?.armorDamage(t,n,turn)??n;};
+
  const dropKnockouts=[];
  function state(){
    return {phase,turn,attempts,ruleProvenance:rules.source,party:clone(party),
@@ -1363,6 +1398,8 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>['ゆめみのけん','ゆめみ�
    let damage=rules.criticalDamage?.(snapshot(linkCombatStats(attacker,turn)),rnd())??g.DQ3_NATIVE_RULES?.criticalDamage(linkCombatStats(attacker,turn).attack,Math.floor(rnd()*256))??linkCombatStats(attacker,turn).attack;
    actor=deflectTarget(attacker,actor,party,foes,turn,special,rnd,add);
    damage=medal?.physical(attacker,actor,damage,rnd,true,magicSuppressed)??damage;
+   if(!magicSuppressed&&['ゆうしゃのつるぎ','ハイパーノヴァ'].includes(medal?.weapon(attacker)))g.DQ3RiftRealms?.strikeWeakness(actor,'lightning',turn,add,attacker.id);
+   damage=g.DQ3RiftRealms?.armorDamage(actor,damage,turn)??damage;
    const defended=guards.has(actor.id);
    if(defended)damage=rules.defend(damage);
    if(!magicSuppressed&&attacker.side==='enemy'&&medal?.has(actor,'なげきのたて'))damage=Math.floor(damage/2);
@@ -1442,6 +1479,7 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>['ゆめみのけん','ゆめみ�
    if(attacker.side==='party'&&(critOverride??((perkCrit>0&&rnd()<perkCrit/100)||(typeof rules.criticalDamage==='function'&&rules.playerCritical?.(snapshot(attacker),snapshot(actor),rnd))))){
      return landCritical(attacker,actor,guards);
    }
+   if(!magicSuppressed&&['ゆうしゃのつるぎ','ハイパーノヴァ'].includes(eq))g.DQ3RiftRealms?.strikeWeakness(actor,'lightning',turn,add,attacker.id);
    let amt=attacker.linkSupport||actor.linkSupport?rules.damage(snapshot(linkCombatStats(attacker,turn)),snapshot(linkCombatStats(actor,turn)),rnd()):estimate??rules.damage(snapshot(attacker),snapshot(actor),rnd());
    if(!magicSuppressed&&(eq==='じごくのまそう'||eq==='てんがいのつるぎ'))amt=rules.damage(snapshot(linkCombatStats(attacker,turn)),{...snapshot(actor),defense:eq==='じごくのまそう'?0:Math.floor(linkCombatStats(actor,turn).defense/2)},rnd());
    if(focus&&!/メタル/.test(actor.name))amt=Math.min(65535,amt*2);
@@ -1517,9 +1555,9 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>['ゆめみのけん','ゆめみ�
    add('effect',{actor:actor.id,target:target.id,condition:status,lines:[target.name+line]});
  }
  let lastTimeStop=-1;
- function enemyAction(actor,guards){
+ function enemyAction(actor,guards,actionIndex=0){
    {
-     const q={actor:snapshot(actor),party:clone(party),enemies:clone(foes),turn,rng:rnd,canCall:(species)=>!!summonInfo(species,actor)};
+     const q={actor:snapshot(actor),party:clone(party),enemies:clone(foes),turn,actionIndex,rng:rnd,canCall:(species)=>!!summonInfo(species,actor)};
      const traced=rules.enemyAction?.(q);
      if(nativeAI&&!traced)prepareEnemy(actor);
      const choice=traced??chooseNative?.(q);
@@ -1529,7 +1567,15 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>['ゆめみのけん','ゆめみ�
          add('effect',{actor:actor.id,target:target.id,lines:[actor.name+'は　ときを　とめた！',target.name+'の　ときが　とまった！']});return;}
      }
      if(choice?.type==='physical-only'){combat(actor,pickTarget(living(party),actor),guards);return;}
-     if(choice?.type==='wait'){add('effect',{actor:actor.id,lines:[actor.name+'は　ようすを　みている。']});return;}
+     if(choice?.type==='wait'){add('effect',{actor:actor.id,lines:choice.lines??[actor.name+'は　ようすを　みている。']});return;}
+     if(choice?.type==='restore-mp'){
+       actor.mp=actor.maxMp??actor.mp;add('effect',{actor:actor.id,lines:choice.lines??[actor.name+'の　まりょくが　もどった！'],remainingMp:actor.mp});return;
+     }
+     if(choice?.type==='meditate'){
+       const amount=Math.min(actor.maxHp-actor.hp,choice.amount??500);actor.hp+=amount;
+       add('effect',{actor:actor.id,lines:[actor.name+'は　めいそうした！']});
+       add('regenerate',{actor:actor.id,amount,remainingHp:actor.hp});return;
+     }
      if(choice?.type==='summon'){
        add('effect',{actor:actor.id,lines:[actor.name+'は　なかまを　よんだ！']});
        if((actor.battleDoorSealUntil??0)>=turn){add('effect',{actor:actor.id,lines:['とびらの　ちからで','だれも　こなかった！']});return;}
@@ -1565,7 +1611,7 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>['ゆめみのけん','ゆめみ�
      }
      if(choice?.type==='sweep'||choice?.type==='bite'){
        const bite=choice.type==='bite';
-       add('effect',{actor:actor.id,lines:[actor.name+(bite?'は　かみくだいた！':'は　のしかかってきた！')]});
+       add('effect',{actor:actor.id,lines:choice.lines??[actor.name+(bite?'は　かみくだいた！':'は　のしかかってきた！')]});
        const victims=bite?[pickTarget(living(party),actor)]:living(party);
        for(const u of victims){
         if(!u?.hp)continue;
@@ -1679,9 +1725,10 @@ const dreamWeapon=a=>a.equippedSlots?.some(i=>['ゆめみのけん','ゆめみ�
   .sort((a,b)=>b[3]-a[3]||b[1]-a[1]||(rules.laterInitiativeFirst?b[2]-a[2]:a[2]-b[2]));
  function repeatEnemy(actor,guards){
    if(actor.battleSpectacleAt===turn)return;
-   const n=rules.enemyActionCount?.(snapshot(actor),rnd)??(chooseNative?nativeAI?.count(actor,rnd):null)??1;
+   if(actor.battleWeakUntil===turn-1&&g.DQ3RiftRealms?.armored(actor))add('effect',{actor:actor.id,lines:['まりょくの　かべが','ふたたび　あらわれた！']});
+   const n=rules.enemyActionCount?.(snapshot(actor),rnd,turn)??(chooseNative?nativeAI?.count(actor,rnd):null)??1;
    if(!INT(n,1,3))throw new RangeError('Invalid enemy action count');
-   for(let i=0;i<n&&activeEnemy(actor)&&!['dead','paralyzed'].includes(actor.condition);i++)enemyAction(actor,guards);
+   for(let i=0;i<n&&activeEnemy(actor)&&!['dead','paralyzed'].includes(actor.condition);i++)enemyAction(actor,guards,i);
  }
  const activeEnemy=actor=>actor.hp>0&&living(party).length>0;
  function enemyTurn(guards){

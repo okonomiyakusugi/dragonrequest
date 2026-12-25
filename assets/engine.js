@@ -1351,14 +1351,27 @@
           const current=r.id==='hero'?heroCap().slice():growthFields.map((k,i)=>saved?.[k]??sample[i]);
           const before=current.slice();
           let known=knownAt(member,from);
+          // In the expanded world a newly transferred or recruited member
+          // may gain dozens of levels from one battle. Roll every level
+          // exactly as before, but summarize the repeated notifications.
+          const compact=expandedGrowth()&&to-from>=4&&!s.checkpoint&&!comparisonOnly;
+          const learned=[];
+          if(compact)growth.push({line:r.name+'は　レベル'+fullWidth(to)+'に　なった！',head:true,id:r.id,level:to});
           for(let n=from+1;n<=to;n++){
-           growth.push({line:r.name+'は　レべルが　あがった！',head:true,id:r.id,level:n});
+           if(!compact)growth.push({line:r.name+'は　レべルが　あがった！',head:true,id:r.id,level:n});
            const amounts=levelGrowthAmounts(member,n-1,current);
            amounts.forEach((x,i)=>{current[i]+=x;});
-           for(const [label,i] of stats)if(amounts[i]>0)growth.push({id:r.id,stat:growthFields[i],gain:amounts[i],line:label+'が　'+fullWidth(amounts[i])+'ポイント　あがった！'});
+           if(!compact)for(const [label,i] of stats)if(amounts[i]>0)growth.push({id:r.id,stat:growthFields[i],gain:amounts[i],line:label+'が　'+fullWidth(amounts[i])+'ポイント　あがった！'});
            const next=knownAt(member,n);
-           for(const spell of next)if(!known.has(spell))growth.push({line:spell+'を　おぼえた！',id:r.id,spell});
+           for(const spell of next)if(!known.has(spell)){
+            const notice={line:spell+'を　おぼえた！',id:r.id,spell};
+            if(compact)learned.push(notice);else growth.push(notice);
+           }
            known=next;
+          }
+          if(compact){
+           for(const [label,i] of stats){const gain=current[i]-before[i];if(gain>0)growth.push({id:r.id,stat:growthFields[i],gain,line:label+'が　'+fullWidth(gain)+'ポイント　あがった！'});}
+           growth.push(...learned);
           }
           records.set(r.id,{from,to,before,current});
          }
@@ -1498,7 +1511,7 @@
                 if(!debugSession&&!comparisonOnly&&!s.checkpoint){
                   s.allstarUnlocked=globalThis.DQ3Allstars.mask(s.allstarUnlocked)|d.bit;
                   if(!guild)setGuild();
-                  setGuild(guild.snapshot());
+                  setGuild(guild.snapshot(),gained?globalThis.DQ3Allstars.entryLevel(fieldParty(),s.allstarCycle,expandedGrowth()):1);
                 }
                 const prizes=!debugSession&&!comparisonOnly&&!s.checkpoint?claimRiftGear(d.n):[];
                 playHopeVision(d,'after',()=>say('rift-boss-win',null,[
@@ -2860,7 +2873,7 @@
       if(next===all.secretMask(s.allstarSecretUnlocked))return false;
       s.allstarSecretUnlocked=next;
       if(!guild)setGuild();
-      setGuild(guild.snapshot());
+      setGuild(guild.snapshot(),all.entryLevel(fieldParty(),s.allstarCycle,expandedGrowth()));
       return true;
     }
     function recruitSecretGuest(series){
@@ -2870,8 +2883,8 @@
       if(joined){snap.party.push(guest.id);setGuild(snap);fieldPartyVisual?.reorder?.(s,displayParty());}
       say('secret-guest-joined',null,joined?[[guest.name+'が','なかまに　くわわった！']]:[[guest.name+'は','ルイーダの　さかばで','まっていると　いった。']]);
     }
-    function setGuild(snapshot){
-      if(snapshot?.roster&&(s.allstarUnlocked||s.allstarSecretUnlocked))snapshot={...snapshot,roster:globalThis.DQ3Allstars.merge(snapshot.roster,s.allstarUnlocked,s.allstarSecretUnlocked)};
+    function setGuild(snapshot,newGuestLevel=1){
+      if(snapshot?.roster&&(s.allstarUnlocked||s.allstarSecretUnlocked))snapshot={...snapshot,roster:globalThis.DQ3Allstars.merge(snapshot.roster,s.allstarUnlocked,s.allstarSecretUnlocked,newGuestLevel)};
       guild=globalThis.DQ3Party.create({
         stepBack:opt.stepBack===true,
         ...(snapshot||{}),
