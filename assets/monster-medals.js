@@ -10,13 +10,41 @@ const prizes=Object.freeze([
  [50,'ドラゴンテイル'],[60,'しのびのふく'],[65,'ほのおのブーメラン'],[70,'しっぷうのバンダナ'],[75,'バスターウィップ'],
  [80,'ドラゴンクロウ'],[85,'せいぎのそろばん'],[90,'ドラゴンローブ'],[95,'しんぴのビキニ'],[100,'めがみのたて'],[105,'グリンガムのむち'],[110,'そうてんのトーガ']
 ].map(Object.freeze));
+// Stable species keys survive reordering and spelling corrections in old saves.
+const displayNames={
+ 'バりイドドッグ':'バリイドドッグ','アントべア':'アントベア','べホマスライム':'ベホマスライム',
+ 'べビーサタン':'ベビーサタン','エりミネーター':'エリミネーター','デッドぺッカー':'デッドペッカー',
+ 'マりンスライム':'マリンスライム','へルコンドル':'ヘルコンドル','グりズりー':'グリズリー',
+ 'スライムべス':'スライムベス','マクロべータ':'マクロベータ','ライオンへッド':'ライオンヘッド',
+ 'ダースりカント':'ダースリカント'
+};
+const storyOrder=['カンダタこぶん','カンダタ','やまたのおろち','ボストロール','バラモス','キングヒドラ','バラモスブロス','バラモスゾンビ','ゾーマ'];
+const muOrder=[1,6,7,10,4,5,9,2,8,11];
+const memories=['やぼうのきし','おごりのきし','かいこんのきし','ぼうきゃくのあくま','ぜつぼうのきし'];
 function catalog(){
- const found=new Map();
+ const found=new Map(),native=new Map(),R=g.DQ3RiftRealms;
+ const add=(name,section)=>{const k=key(name);if(!k||k==='おるてが'||found.has(k))return;
+   found.set(k,{...(native.get(k)||{key:k,name}),section});};
  for(const [id,r] of (g.DQ3DebugMonsterFacts||[]).entries()){
-   const name=r?.[0],k=key(name);if(!k||k==='おるてが'||found.has(k))continue;
-   found.set(k,{key:k,name,id});
+   const name=r?.[0],k=key(name);if(!k||k==='おるてが'||native.has(k))continue;
+   native.set(k,{key:k,name:displayNames[name]||name,id});
  }
- for(const name of [...(g.DQ3HiddenTower?.bookNames||[]),...(g.DQ3IceCave?.bookNames||[]),...(g.DQ3ZomaAbyss?.bookNames||[]),...(g.DQ3Nizelpha?.bookNames||[]),...(g.DQ3RiftRealms?.names||[]),...(g.DQ3TimeGuard?.names||[]),...(g.DQ3WorldTree?.guardianName?[g.DQ3WorldTree.guardianName]:[])]){const k=key(name);if(!found.has(k))found.set(k,{key:k,name});}
+ const story=new Set(storyOrder.map(key));
+ for(const r of native.values())if(!story.has(r.key))add(r.name,'fc');
+ for(const name of storyOrder)add(name,'story');
+ for(const name of g.DQ3HiddenTower?.bookNames||[])if(key(name)!==key('しんりゅう'))add(name,'tower');
+ add('しんりゅう','tower');
+ if(g.DQ3WorldTree?.guardianName)add(g.DQ3WorldTree.guardianName,'tower');
+ for(const name of g.DQ3IceCave?.bookNames||[])if(!['グランドラゴーン','ダークドレアム'].includes(name))add(name,'ice');
+ for(const name of ['グランドラゴーン','ダークドレアム',...(g.DQ3ZomaAbyss?.bookNames||[])])add(name,'ice');
+ for(const n of g.DQ3TimeGuard?.names||[])add(n,'primordial');
+ for(const n of g.DQ3Nizelpha?.bookNames||[])add(n,'primordial');
+ add('はじまりのかげ','mu');
+ for(const n of muOrder){const d=R?.muPlan.find(p=>p.series===n);if(d)add(d.boss+'のかげ','mu');}
+ for(const name of memories)add(name,'memory');
+ for(const d of R?.defs||[]){for(const f of d.foes)add(f.name,'history');add(d.boss.name,'history');}
+ for(const name of R?.names||[])if(name!=='フィニス')add(name,'history');
+ if(R?.names.includes('フィニス'))add('フィニス','final');
  return found;
 }
 function restore(src){
@@ -66,6 +94,16 @@ function recoverBossMedals(data,q,rotoTitle=false){
  // encounter flags revert to the last pre-ending normal save.
  if(rotoTitle===true)for(const [,name] of late)earned.push(name);
  else for(let i=0;i<=position;i++)earned.push(late[i][1]);
+ if(q?.shinryuWins>0)earned.push('しんりゅう');
+ if(q?.grandragonWon===true)earned.push('グランドラゴーン');
+ if(q?.dreamBest>0)earned.push('ダークドレアム');
+ for(const d of g.DQ3ThirdTrials?.defs||[])if(g.DQ3ThirdTrials.done(q,d))earned.push(d.boss);
+ const R=g.DQ3RiftRealms;
+ if(R){const m=R.muState(q);
+   for(const d of R.muPlan)if(m.muMidbossWins&R.muBit(d.series))earned.push(d.boss+'のかげ');
+   if(m.muWatchShadowWon)earned.push('はじまりのかげ');
+ }
+ for(const [i,d] of (g.DQ3TimeVaults?.memories||[]).entries())if(g.DQ3TimeVaults.memoryWon(q,d))earned.push(memories[i]);
  if(q?.abyssZomaBest>0)earned.push('しんゾーマ');
  if(q?.nizelphaBest>0&&g.DQ3Nizelpha?.ready(q))earned.push('にくしみのこころ');
  for(const d of g.DQ3RiftRealms?.defs||[])if(g.DQ3RiftRealms.won(q,d))earned.push(d.boss.name);
@@ -88,11 +126,16 @@ const PAGE=6;
 // Default FC-profile encounter regions derived from the current world and room tables.
 const bookLocations=Object.freeze({"0":["ちかつうろ",14],"1":["ナジミのとう",7],"2":["ちかつうろ",8],"3":["ナジミのとう",6],"4":["ナジミのとう",14],"5":["ナジミのとう",7],"6":["ナジミのとう",7],"7":["いざないのどうくつ",12],"8":["いざないのどうくつ",7],"9":["ガルナのとう",26],"10":["いざないのどうくつ",1],"11":["いざないのどうくつ",12],"12":["ロマリアのせきしょしゅうへん",5],"13":["いざないのどうくつ",9],"14":["シャンパーニのとう",8],"15":["カザーブしゅうへん",9],"16":["シャンパーニのとう",7],"17":["シャンパーニのとう",9],"18":["シャンパーニのとう",12],"19":["シャンパーニのとう",7],"20":["シャンパーニのとう",12],"21":["りゅうのじょおうのしろしゅうへん",9],"22":["ちていのみずうみ",16],"23":["ちていのみずうみ",6],"24":["ピラミッド",10],"25":["ちていのみずうみ",11],"26":["ちていのみずうみ",8],"27":["ちきゅうのへそ",18],"28":["ちきゅうのへそ",14],"29":["ピラミッド",5],"30":["アッサラームしゅうへん",7],"31":["ピラミッド",2],"32":["ピラミッド",8],"33":["ちきゅうのへそ",12],"34":["ポルトガしゅうへん",4],"35":["ピラミッド",9],"36":["ピラミッド",3],"37":["ちきゅうのへそ",11],"38":["ちきゅうのへそ",13],"39":["バハラタしゅうへん",10],"40":["バハラタのとうぞくのアジト",8],"41":["ノルドのどうくつしゅうへん",8],"42":["ちきゅうのへそ",7],"43":["サマンオサみなみのどうくつ",9],"44":["ガルナのとう",6],"45":["バハラタのとうぞくのアジト",3],"46":["バラモスのしろ",2],"47":["ちきゅうのへそ",6],"48":["ガルナのとう",6],"49":["ちきゅうのへそ",23],"50":["テドンしゅうへん",6],"51":["バハラタのとうぞくのアジト",6],"52":["ちきゅうのへそ",6],"53":["ジパングのどうくつ",9],"55":["アープのとう",1],"56":["ガルナのとう",1],"57":["ムオルしゅうへん",9],"58":["ガルナのとう",11],"59":["アープのとう",10],"60":["ちきゅうのへそ",8],"61":["ムオルしゅうへん",9],"62":["ちきゅうのへそ",12],"63":["うみ",6],"64":["ゆうれいせん",3],"65":["うみ",1],"66":["うみ",1],"67":["ゆうれいせん",6],"68":["ゆうれいせん",5],"69":["アープのとう",11],"70":["ジパングのどうくつ",9],"71":["やまたのおろちのすみか",15],"72":["アープのとう",8],"73":["ガルナのとう",19],"74":["アープのとう",7],"75":["アープのとう",11],"76":["アープのとう",11],"77":["りゅうのじょおうのしろしゅうへん",4],"78":["やまたのおろちのすみか",2],"79":["スーしゅうへん",12],"80":["りゅうのじょおうのしろしゅうへん",14],"81":["サマンオサのどうくつ",2],"82":["グリンラッドしゅうへん",5],"83":["ドムドーラしゅうへん",6],"84":["ラーのどうくつしゅうへん",4],"85":["サマンオサのどうくつ",5],"86":["ルビスのとう",11],"87":["りゅうのじょおうのしろしゅうへん",11],"88":["りゅうのじょおうのしろしゅうへん",10],"89":["サマンオサのどうくつ",4],"90":["いわやまのどうくつ",6],"91":["バラモスのしろ",7],"92":["ネクロゴンドのどうくつ",5],"93":["ネクロゴンドのどうくつ",7],"94":["いわやまのどうくつ",2],"95":["ネクロゴンドのどうくつ",10],"96":["ゆうれいせん",3],"97":["サマンオサのどうくつ",3],"99":["ネクロゴンドのどうくつ",11],"100":["ネクロゴンドのどうくつ",5],"102":["バラモスのしろ",8],"103":["ゾーマのしろ",11],"104":["ドムドーラしゅうへん",8],"105":["ルビスのとう",15],"106":["ルビスのとう",5],"107":["ゾーマのしろ",6],"108":["ルビスのとう",19],"109":["マイラしゅうへん",11],"110":["ネクロゴンドのどうくつ",3],"111":["ドムドーラしゅうへん",7],"112":["ゾーマのしろ",6],"113":["マイラしゅうへん",7],"114":["アレフガルドのうみ",1],"115":["アレフガルドのうみ",1],"116":["いわやまのどうくつ",7],"117":["ゾーマのしろ",1],"118":["ルビスのとう",1],"119":["ゾーマのしろ",7],"120":["ルビスのとう",4],"121":["ルビスのとう",6],"122":["ゾーマのしろ",4],"123":["ゾーマのしろ",4],"124":["ゾーマのしろ",4],"125":["ゾーマのしろ",1],"126":["ゾーマのしろ",1],"127":["ゾーマのしろ",1],"128":["ゾーマのしろ",1]});
 function bookArea(row){
- const bossAreas={'ひとくいばこ':'ピラミッドほか','ミミック':'ルビスのとうほか','カンダタこぶん':'シャンパーニのとうほか','やまたのおろち':'ジパング','バラモス':'バラモスのしろ','ゾーマ':'ゾーマのしろ','しんりゅう':'なぞのとう','グランドラゴーン':'こおりのどうくつ','カンダタ':'シャンパーニのとう','ボストロール':'サマンオサ','キングヒドラ':'ゾーマのしろ','バラモスブロス':'ゾーマのしろ','バラモスゾンビ':'ゾーマのしろ'};
- const a=bookLocations[row?.id];if(a)return a[0]+(a[1]>1?'ほか':'');
+ const bossAreas={'ひとくいばこ':'ピラミッドほか','ミミック':'ルビスのとうほか','カンダタこぶん':'シャンパーニのとうほか','やまたのおろち':'ジパング','バラモス':'バラモスのしろ','ゾーマ':'ゾーマのしろ','しんりゅう':'なぞのとう','グランドラゴーン':'こおりのどうくつ','カンダタ':'シャンパーニのとうほか','ボストロール':'サマンオサほか','キングヒドラ':'ゾーマのしろ','バラモスブロス':'ゾーマのしろ','バラモスゾンビ':'ゾーマのしろ'};
  if(bossAreas[row?.name])return bossAreas[row.name];
+ const a=bookLocations[row?.id];
  const k=key(row?.name),places=[];
  const add=p=>{if(p&&!places.includes(p))places.push(p);};
+ if(a)add(a[0]);
+ for(const d of g.DQ3HiddenCave?.sections||[])if(d.id?.startsWith('mystery')&&d.enemies?.some(n=>key(typeof n==='number'?g.DQ3DebugMonsterFacts?.[n]?.[0]:n)===k))add('なぞのどうくつ');
+ for(const d of g.DQ3ThirdTrials?.defs||[])if(key(d.boss)===k||d.monsters.some(n=>key(n)===k))add(d.name.replace(/　/g,''));
+ const R=g.DQ3RiftRealms,shadow=R?.muPlan.find(d=>key(d.boss+'のかげ')===k);
+ if(shadow)add(shadow.series===11?'ムーていこく':shadow.series===6?'ヤマトのどうくつ':shadow.series===2?'きたのほこら':R.muSites.find(d=>d.id===shadow.site)?.title.replace(/　/g,''));
  if(g.DQ3HiddenTower?.bookNames.some(n=>key(n)===k))add('なぞのとう');
  if(g.DQ3IceCave?.bookNames.some(n=>key(n)===k))add(k===key('ダークドレアム')?'むげんのさいだん':'こおりのどうくつ');
  for(const d of g.DQ3RiftRealms?.defs||[])if(key(d.boss.name)===k||d.foes.some(f=>key(f.name)===k))add(d.title);
@@ -104,7 +147,7 @@ function bookArea(row){
  if(k===key('はじまりのかげ'))add('みはりのとう');
  if(k===key('ときのもんばん')){add('こだいせかい');add('ときのはざま');}
  if(k===key(g.DQ3WorldTree?.guardianName))add('せかいじゅ');
- return places.length?places[0]+(places.length>1?'ほか':''):null;
+ return places.length?places[0]+((places.length>1||a?.[1]>1)?'ほか':''):null;
 }
 function bookDrop(row){
  const name=row?.name,k=key(name);
@@ -115,6 +158,9 @@ function bookDrop(row){
  if(!Number.isInteger(row?.id)||row.id>=129)return null;
  return g.DQ3NativeDrops?.describe(row.id)||null;
 }
+
+const dreamArt=r=>r?.key===key('ダークドレアム')?g.DQ3ArenaExArt?.['dark-dream']:r?.key===key('しんゾーマ')?g.DQ3ZomaAbyss?.portrait():r?.key===key('にくしみのこころ')?g.DQ3Nizelpha?.portrait():g.DQ3RiftRealms?.portrait(r?.name)??g.DQ3TimeGuard?.portrait(r?.name)??g.DQ3WorldTree?.guardianPortrait(r?.name)??null;
+const bookPortrait=r=>g.DQ3DebugMonsters?.portrait(r.id)??g.DQ3GbcMedalArt?.preview(r.key)??g.DQ3GbcMedalArt?.portrait(r.key)??dreamArt(r)??null;
 
 function panel({getData,onClose,onClaim,kind='book',onSound=()=>{}}){
  let row=0,note='',cache=null,last=null,detail=false,gold=false;
@@ -129,8 +175,7 @@ function panel({getData,onClose,onClaim,kind='book',onSound=()=>{}}){
    });
    return cache={rows,owned,total:book.length};
  };
- const dreamArt=r=>r?.key===key('ダークドレアム')?g.DQ3ArenaExArt?.['dark-dream']:r?.key===key('しんゾーマ')?g.DQ3ZomaAbyss?.portrait():r?.key===key('にくしみのこころ')?g.DQ3Nizelpha?.portrait():g.DQ3RiftRealms?.portrait(r?.name)??g.DQ3TimeGuard?.portrait(r?.name)??g.DQ3WorldTree?.guardianPortrait(r?.name)??null;
- const normalArt=r=>r?.seen?g.DQ3DebugMonsters?.portrait(r.id)??g.DQ3GbcMedalArt?.preview(r.key)??g.DQ3GbcMedalArt?.portrait(r.key)??dreamArt(r)??null:null;
+ const normalArt=r=>r?.seen?bookPortrait(r):null;
  // Unique species absent from the GBC source: derive a circular gold medal
  // from its actual campaign battle sprite, never label it original GBC art.
  const derived=new Map();
@@ -277,5 +322,5 @@ function smallTurnIn(party,bag){
  const stacks=reserve.restore(bag);const held=stacks.find(row=>row.item===smallName)?.count||0;
  count+=held;return {count,party:rows,bag:stacks.filter(row=>row.item!==smallName)};
 }
-g.DQ3MonsterMedals=Object.freeze({key,prizes,restore,plan,apply,recoverBossMedals,bookRows,bookDrop,bookArea,panel,smallName,smallRate,smallCount,rollSmall,smallTurnIn});
+g.DQ3MonsterMedals=Object.freeze({key,prizes,restore,plan,apply,recoverBossMedals,bookRows,bookDrop,bookArea,bookPortrait,panel,smallName,smallRate,smallCount,rollSmall,smallTurnIn});
 })(globalThis);

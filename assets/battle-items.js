@@ -15,7 +15,9 @@ const limited=new Set([skySword,skyShield,ramias,sfida,'あまぐものつえ','
 const eligible=(actor,name)=>!limited.has(name)||g.DQ3FieldInventory?.canEquip(name,actor.job,actor.sex,actor.id);
 const selfHeal='ちからのたて',SAGESTONE='けんじゃのいし';
 const LEAF='せかいじゅのは', ANTIDOTE='どくけしそう', MOON='まんげつそう', WING='キメラのつばさ', WATER='せいすい', WEB='まだらくもいと', POWDER='どくがのこな';
-const memberItems=new Set([LEAF,ANTIDOTE,MOON,'やくそう','ふっかつのつえ',healingStaff]);
+const MEDICINE='きずぐすり';
+const medicineAmount=maxHp=>Math.max(1,Math.floor((Number(maxHp)||1)*.40));
+const memberItems=new Set([LEAF,ANTIDOTE,MOON,'やくそう',MEDICINE,'ふっかつのつえ',healingStaff]);
 const oneUseGroup=new Set([WATER,WEB,POWDER]);
 const shard='ほしのかけら', SPIRIT='せいれいのしずく';
 const unrestrictedTarget=name=>name===ramias||name===skySword||rubiss(name)||Object.hasOwn(groupEffects,name);
@@ -335,14 +337,17 @@ function use(input={}){
  }
  const n=rng();
  if(!Number.isFinite(n)||n<0||n>=1)throw new RangeError('Battle RNG must be [0,1)');
+ // Mundane concentrated medicine is obtained in the primordial world.
+ // It does not restore MP, revive the fallen, or invoke magic.
+ if(item===MEDICINE&&target.hp>=target.maxHp){failed();return {ok:true,item,amount:0};}
  // One physical bag slot: duplicates remain and equipment indices shift.
  consume(actor,slot);
- const old=target.hp;target.hp=Math.min(target.maxHp,target.hp+amount(Math.floor(n*256)));
- const out={ok:true,actor:actor.id,target:target.id,item:HERB,slot,amount:target.hp-old,remainingHp:target.hp};
- emit('item',{actor:actor.id,target:target.id,name:HERB});
+ const old=target.hp;target.hp=Math.min(target.maxHp,target.hp+(item===MEDICINE?medicineAmount(target.maxHp):amount(Math.floor(n*256))));
+ const out={ok:true,actor:actor.id,target:target.id,item,slot,amount:target.hp-old,remainingHp:target.hp};
+ emit('item',{actor:actor.id,target:target.id,name:item});
  emit('effectHeal',{actor:actor.id,target:target.id,amount:out.amount,remainingHp:target.hp,lines:[(target.name||target.id)+'の　きずが　かいふくした！']});
  return out;
 }
-const api=Object.freeze({HERB,RING,REVIVAL,prayer,amount,list,targets,toolGroups,validate,use});
+const api=Object.freeze({HERB,MEDICINE,medicineAmount,RING,REVIVAL,prayer,amount,list,targets,toolGroups,validate,use});
 g.DQ3BattleItems=api;if(typeof module!=='undefined')module.exports=api;
 })(globalThis);

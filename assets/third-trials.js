@@ -112,7 +112,15 @@ function roll(s,rng=Math.random,forced=false){
      members:g.members.map(m=>({...m,hp,maxHp:hp,thirdWorldUnlocked:true}))};
   })};
 }
-const rulesFor=id=>{const d=fight(id);return d?{enemyActionCount:()=>2,enemyAction:({rng})=>d.attacks[Math.min(d.attacks.length-1,Math.floor(rng()*d.attacks.length))]}:{};};
+const rulesFor=id=>{const d=fight(id);return d?{enemyActionCount:()=>2,enemyAction:({rng,turn=1,actionIndex=0})=>{
+ const beat=(turn-1)%4;
+ if(d.code==='tree')return actionIndex===0?d.attacks[Math.floor(rng()*d.attacks.length)]:null;
+ if(actionIndex===0&&beat===1)return {type:'wait',lines:[d.boss+'は　おおきく','いきを　すいこんだ！']};
+ if(actionIndex===0&&beat===2)return {...d.attacks[1],element:d.code==='snow'?'ice':'fire',guardable:true};
+ // No second breath on the warning or signature turn.
+ const choices=d.attacks.filter(a=>a?.type!=='breath'&&a?.type!=='critical');
+ return actionIndex===0?choices[Math.floor(rng()*choices.length)]:null;
+}}:{};};
 const finish=(q,id,outcome)=>{const d=fight(id);if(!d||outcome!=='victory'||done(q,d))return null;q.ancientTrials=mask(q)|d.bit;return d;};
 globalThis.DQ3ThirdTrials=Object.freeze({defs,find,site,fight,isRoom,restore,mask,done,ready,install,transition,sealed,spawn,roll,rulesFor,finish,finalRoom,finalGate,finalSpawn,finalExit,finalOracle,supportsSpells:true,supportsItems:true,create:q=>globalThis.DQ3_NORMAL_BATTLE.create({...q,allowSpectacle:false})});
 })();

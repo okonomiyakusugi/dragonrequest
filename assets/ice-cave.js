@@ -92,13 +92,20 @@ const stats={
  'メタルハンド':[180,200,400,150,0,2000,90],'ダースギズモ':[240,195,170,105,0,3200,100],
  'はがねのきょぞう':[1000,380,195,80,0,6500,450],'キラークラブ':[280,200,220,85,0,2500,110]
 };
-const field=(label,count)=>stats[label]?globalThis.DQ3HiddenTower?.encounter(label,stats[label],count,'ice-'+late.indexOf(label)):null;
+const field=(label,count)=>{
+ const enc=stats[label]?globalThis.DQ3HiddenTower?.encounter(label,stats[label],count,'ice-'+late.indexOf(label)):null;
+ if(enc)for(const g of enc.groups)for(const m of g.members)m.spells=(actions[label]||[]).filter(a=>a?.type==='spell').map(a=>a.id);
+ return enc;
+};
 const spawn=id=>{
  if(id===dreamFightId)return spawnDream();
  if(id!==fightId&&id!==trialFightId)return null;
  const hard=id===trialFightId;
  const out=globalThis.DQ3HiddenTower?.encounter(name,hard?[16000,450,385,210,255,0,0]:[10000,420,360,150,255,0,0],1,id,true);
- if(hard&&out)out.groups[0].members[0].resistances.sleep=2;
+ if(out)for(const group of out.groups)for(const m of group.members){
+  m.spells=[...new Set((hard?[...stageOne,...stageTwo]:actions[name]).filter(a=>a?.type==='spell').map(a=>a.id))];
+  if(hard)m.resistances.sleep=2;
+ }
  return out;
 };
 const drawDream=(c,x,y,max=Infinity)=>{
@@ -110,7 +117,7 @@ function spawnDream(){
  const w=art.w*art.scale,h=art.h*art.scale,id=dreamFightId,unit=id+':0',maxHp=22000;
  const position=[Math.floor((256-w)/2),142-h];
  return {id,groups:[{id,name:dreamName,members:[{id:unit,hp:maxHp,maxHp,mp:999,maxMp:999,
-   resistances:{death:3,expel:3,sleep:2,seal:3,blind:2,confuse:3,drain:2,slow:2,paralysis:3}}],attack:500,defense:410,agility:230,experience:0,gold:0}],
+   spells:['gigadein','merazoma','baikiruto'],resistances:{death:3,banish:3,sleep:3,seal:3,blind:3,confuse:3,mpDrain:1,agilityDown:2,defenseDown:3,paralysis:3,fire:0,ice:1,wind:1,blast:0,lightning:0}}],attack:500,defense:410,agility:230,experience:0,gold:0}],
    positions:{[unit]:position},enemyArt:{art:{[id]:{w,h,baseY:position[1]}},drawEnemy:(c,key,x,y)=>key===id&&drawDream(c,x,y)}};
 }
 const duelPages=[
@@ -151,12 +158,27 @@ const frozen=fire('かがやくいき',165,195);
 const stageOne=[{type:'sweep'},inferno,{type:'bite'},{type:'dispel'},{type:'spell',id:'ionazun'},{type:'sleep-glare'}];
 const stageTwo=[frozen,{type:'sweep'},{type:'bite'},{type:'dispel'},{type:'spell',id:'merazoma'},{type:'sleep-glare'}];
 const final=a=>a.id?.startsWith(dreamFightId+':');
-const dreamActions=[{type:'sweep'},{type:'critical'},frozen,{type:'dispel'},{type:'spell',id:'gigadein'},{type:'bite'}];
+// Three recognizable SFC VI attack families, with a predictable
+// added-world rotation and a third ordinary action below half HP.
+const dreamSlash=(name,hits,ratio)=>({type:'multi-strike',hits,ratio,lines:['ダークドレアムは　'+name+'を','はなった！']});
+const dreamCross={type:'element-wave',name:'グランドクロス',element:'wind',power:[180,230],lines:['ダークドレアムは','グランドクロスを　はなった！']};
+const dreamWind={type:'element-wave',name:'かまいたち',element:'wind',single:true,power:[145,180],lines:['ダークドレアムは','かまいたちを　はなった！']};
+function dreamAction(turn,index,rng){
+ const beat=(turn-1)%7;
+ if(index===2)return null;
+ if(beat===0)return index===0?(rng()<.5?{type:'spell',id:'gigadein'}:frozen):(rng()<.5?dreamWind:dreamSlash('つきさし',1,1.25));
+ if(beat===1)return index===0?dreamCross:null;
+ if(beat===2)return index===0?{type:'dispel'}:{type:'spell',id:'merazoma'};
+ if(beat===3)return index===0?inferno:{type:'sweep',lines:['ダークドレアムは','おぞましいおたけびを　あげた！']};
+ if(beat===4)return index===0?dreamSlash('はやわざ',3,.5):{type:'wait',lines:['ダークドレアムは　けんを','ふりかざした。']};
+ const pool=[dreamSlash('はやぶさぎり',2,.75),{type:'sleep-glare'},{type:'spell',id:'baikiruto'},dreamSlash('ドラゴンぎり',1,1.2),null];
+ return pool[Math.floor(rng()*pool.length)];
+}
 const hard=a=>a.id?.startsWith(trialFightId+':');
 const danger=a=>a.hp<=Math.floor(a.maxHp/2);
 const rules={
  enemyActionCount:(a,rng)=>final(a)?(danger(a)?3:2):hard(a)?danger(a)?3:2:a.name===name&&rng()<.6?2:1,
- enemyAction:({actor,rng})=>{const row=final(actor)?(danger(actor)?dreamActions:[...stageTwo,{type:'critical'}]):hard(actor)?(danger(actor)?stageTwo:stageOne):actions[actor.name];return row?.[Math.floor(rng()*row.length)]??null;}
+ enemyAction:({actor,rng,turn=1,actionIndex=0})=>{if(final(actor))return dreamAction(turn,actionIndex,rng);const row=hard(actor)?(danger(actor)?stageTwo:stageOne):actions[actor.name];return row?.[Math.floor(rng()*row.length)]??null;}
 };
 const api={sections,trial,trialFightId,atTrialGate,dream,dreamFightId,dreamName,drawDream,drawDuel,duelPages,atDreamGate,atShrine,transition,entry,escape,back,shrine,gates,needed,count,layout,tilePortal,alternate,slide,palette,
  bookNames:[name,dreamName,...late],name,fightId,actor,sword,upgradedSword,restore,field,spawn,rules,

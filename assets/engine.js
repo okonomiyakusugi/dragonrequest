@@ -3848,7 +3848,7 @@
       const name=typeof payload.item==='string'?payload.item:payload.item?.name;
       if(!name)return false;
       if(globalThis.DQ3WorldMap?.region(name)&&ownsFieldItem(name))return openWorldMap(name);
-      if(primordialNoMagic()&&!['やくそう','どくけしそう','まんげつそう','みずでっぽう'].includes(name)&&!/(たね|きのみ)$/.test(name)){
+      if(primordialNoMagic()&&!['やくそう','きずぐすり','どくけしそう','まんげつそう','みずでっぽう'].includes(name)&&!/(たね|きのみ)$/.test(name)){
         fieldNotice(['しかし　なにも','おこらなかった。']);return 'submenu';
       }
       const fromReserve=owner==='reserve';
@@ -4058,14 +4058,14 @@
         }else {closeFieldPanel(false);fieldNotice([a.name+'は　ほしふるうでわを','すでに　みにつけています。']);}
         return true;
       }
-      if(name==='やくそう'&&a&&target){
+      if(['やくそう','きずぐすり'].includes(name)&&a&&target){
         // Protect a full-HP target in both pockets and bag, as requested.
         // Original FC consumed the herb even at maximum HP.
         if(target.hp<=0||target.hp>=target.maxHp){closeFieldPanel(false);fieldNotice(['しかし　こうかが　なかった。']);return true;}
-        const used=[a.name+'は　やくそうを','つかった！'];closeFieldPanel(false);
+        const used=[a.name+'は　'+name+'を','つかった！'];closeFieldPanel(false);
         say('fieldNotice',()=>{
           if(!useFromBag())return;
-          const heal=30+Math.floor((opt.battleRandom?.()??Math.random())*10);
+          const heal=name==='きずぐすり'?globalThis.DQ3BattleItems.medicineAmount(target.maxHp):30+Math.floor((opt.battleRandom?.()??Math.random())*10);
           target.hp=Math.min(target.maxHp,target.hp+heal);if(!applyUse())return;
           say('fieldNotice',null,[{lines:[...used,target.name+'の　きずが　かいふくした！'],carry:true,blink:true}]);
         },[{lines:used,blink:true,confirmClose:true}]);return true;
