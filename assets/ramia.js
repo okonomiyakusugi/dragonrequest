@@ -1,6 +1,8 @@
 /* FC Japanese Rev0A Ramia: pure actions; host owns inventory, dialogue, rendering and terrain. */
 (()=>{'use strict';
-const pads=[{"at":[7,4],"bit":1,"spriteAt":[7,2]},{"at":[3,6],"bit":2,"spriteAt":[3,4]},{"at":[11,6],"bit":4,"spriteAt":[11,4]},{"at":[3,10],"bit":8,"spriteAt":[3,8]},{"at":[11,10],"bit":16,"spriteAt":[11,8]},{"at":[7,12],"bit":32,"spriteAt":[7,10]}];
+// Use each crown's original standing tile. The brazier itself is the
+// archived map's chip 0 immediately north (not two squares north).
+const pads=[{"at":[7,4],"bit":1},{"at":[3,6],"bit":2},{"at":[11,6],"bit":4},{"at":[3,10],"bit":8},{"at":[11,10],"bit":16},{"at":[7,12],"bit":32}].map(p=>({...p,spriteAt:[p.at[0],p.at[1]-1]}));
 const colors=[{"id":119,"bit":1,"name":"シルバーオーブ"},{"id":120,"bit":2,"name":"レッドオーブ"},{"id":121,"bit":4,"name":"イエローオーブ"},{"id":122,"bit":8,"name":"パープルオーブ"},{"id":123,"bit":16,"name":"ブルーオーブ"},{"id":124,"bit":32,"name":"グリーンオーブ"}];
 const path=[[0,7,7],[169,8,7],[185,8,8],[201,7,8],[217,6,8],[233,6,7],[249,6,6],[265,6,5],[281,6,4],[297,7,4],[313,8,4],[329,9,4],[345,10,4],[361,11,4],[377,11,5],[393,11,6],[409,11,7],[425,11,8],[441,11,9],[457,11,10],[473,10,10],[489,9,10],[505,8,10],[521,7,10],[537,6,10],[553,5,10],[569,4,10],[585,3,10],[601,3,9],[617,3,8],[633,3,7],[649,3,6],[665,3,5],[681,3,4],[697,3,3],[713,3,2],[729,3,1],[745,3,0],[761,128,128]];
 const dirs=Object.freeze({up:[0,-1],right:[1,0],down:[0,1],left:[-1,0]});

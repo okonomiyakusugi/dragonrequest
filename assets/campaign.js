@@ -1,7 +1,7 @@
 /* Exact recovered local geometry; only selected verified entrances are enabled. */
 (() => {
  const data=globalThis.DQ3_CHAPTER_DATA||{rooms:{},portals:{}};
- const hidden=globalThis.DQ3HiddenCave,books=globalThis.DQ3Bookshop;hidden?.install(data);globalThis.DQ3ZomaAbyss?.install(data);globalThis.DQ3ThirdWorld?.install(data);globalThis.DQ3RiftRealms?.install(data);globalThis.DQ3TimeVaults?.install(data);books?.install(data);globalThis.DQ3WorldTree?.install(data);
+ const hidden=globalThis.DQ3HiddenCave,books=globalThis.DQ3Bookshop;hidden?.install(data);globalThis.DQ3ZomaAbyss?.install(data);globalThis.DQ3ThirdWorld?.install(data);globalThis.DQ3RiftRealms?.install(data);globalThis.DQ3TimeVaults?.install(data);books?.install(data);globalThis.DQ3WorldTree?.install(data);globalThis.DQ3SueWell?.install(data);
  // Optional HD-2D-inspired medal king extension, built with existing FC tiles.
  const medalWellId='medalWell',medalWellAt=[28,38],medalWellLadder=[3,3];
  if(data.rooms.r113){
@@ -337,6 +337,7 @@
    if(room==='r15'&&x===-1&&y===3&&!(s.quest?.f60ba&1))return null;
    const vaultLink=globalThis.DQ3TimeVaults?.transition(s);if(vaultLink)return vaultLink;
    const bookLink=books?.transition(s);if(bookLink)return bookLink;
+   const sueWellLink=globalThis.DQ3SueWell?.transition(s);if(sueWellLink)return sueWellLink;
    if(medalWellEntrance(s))return {room:medalWellId,pos:medalWellLadder,dir:'down',stair:true};
    if(room===medalWellId&&x===medalWellLadder[0]&&y===medalWellLadder[1])
      return {room:'town',pos:[28,37],dir:'up',stair:true};
@@ -487,8 +488,23 @@
    const x=actor.cellX??Math.round(actor.x),y=actor.cellY??Math.round(actor.y);
    return ((tile(r,x,y,q)^tile(r,source.x,source.y,q))&0xE0)===0;
  }
+ // Cosmetic floor inlay: 8x8 native atlas quadrants preserve the
+ // Last Key crest's full geometry. It never modifies the collision map.
+ function drawFloorCrest(ctx,atlas,r,camx,camy,q){
+   const crest=data.rooms[r]?.floorCrest;if(!crest)return;
+   const [ox,oy]=crest.at,n=crest.cell;
+   for(let y=0;y<crest.tiles.length;y++)for(let x=0;x<crest.tiles[y].length;x++){
+     const wx=ox+x*n,wy=oy+y*n,px=wx-camx,py=wy-camy;
+     if(px<=-n||py<=-n||px>=256||py>=240)continue;
+     // Do not cover furniture or a future wall/event tile in a cloned room.
+     const raw=tile(r,Math.floor(wx/16),Math.floor(wy/16),q);
+     if(![3,7,8].includes(raw&31))continue;
+     // Match the phase of the surrounding native 16px floor texture.
+     ctx.drawImage(atlas,wx%16,crest.tiles[y][x]*16+wy%16,8,8,px,py,n,n);
+   }
+ }
  function draw(ctx,atlas,r,camx,camy,q,source){
-   if(r===globalThis.DQ3RiftRealms?.atlantisSky){globalThis.DQ3RiftRealms.drawAtlantisSky(ctx,atlas,camx,camy,q,r,tile);return;}
+   if(r===globalThis.DQ3RiftRealms?.atlantisSky||r==='redMemory_atlantisPast'&&data.rooms[r]){globalThis.DQ3RiftRealms.drawAtlantisSky(ctx,atlas,camx,camy,q,r,tile);drawFloorCrest(ctx,atlas,r,camx,camy,q);return;}
    if(r===globalThis.DQ3RiftRealms?.continent){globalThis.DQ3RiftRealms.drawLand(ctx,atlas,camx,camy,q,r,tile);return;}
    if(r===globalThis.DQ3ThirdWorld?.field){globalThis.DQ3ThirdWorld.drawField(ctx,atlas,camx,camy);return;}
    const m=data.rooms[r];const left=Math.floor(camx/16), top=Math.floor(camy/16);
@@ -521,6 +537,7 @@
      if(a?.canEnter(q)&&source?.rotoTitle&&!source?.checkpoint&&(a.atGate({room:r,x,y})||r===a.village&&x===a.returnAt[0]&&y===a.returnAt[1]))a.drawLight(ctx,x*16-camx,y*16-camy);
      hidden?.drawRiddleGarden?.(ctx,r,x,y,x*16-camx,y*16-camy);
    }
+   drawFloorCrest(ctx,atlas,r,camx,camy,q);
  }
  globalThis.DQ3Campaign={data,rooms:data.rooms,transition,allows,draw,tile,actorOnDisplayPlane,usesPlayerDisplayPlane,medalWellEntrance};
 })();

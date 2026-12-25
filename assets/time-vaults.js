@@ -79,7 +79,9 @@ const pharaoBooks=[
 const shelves=[{room:'timeVault_edinbear',x:1,y:2,book:[
  [['「おうけの　つたえ」','われらの　そせんは','かつて　そらに　すんでいた。'],
  ['しまを　うしなった　ものたちは','このちへ　ながれついたという。'],
- ['あるものは　ちじょうの　たみと','てを　とりあった。　あるものは','みずからを　とくべつと　おもった。'],['このしろの　にしの　しまに','ふるき　とびらを　かくしたと','つたえられている。']]
+ ['あるものは　ちじょうの　たみと','てを　とりあった。　あるものは','みずからを　とくべつと　おもった。'],['このしろの　にしの　しまに','ふるき　とびらを　かくしたと','つたえられている。'],
+ ['にしの　うみを　わたった　ものが','ふるい　つぼを　もちかえった。'],
+ ['みずを　しりぞけ','しずんだ　ほこらへの　みちを','ひらく　つぼだと　いう。']]
 ].flat()}];
 for(const [d,books] of [[isis,upperBooks],[rad,lowerBooks]])for(let i=0;i<books.length;i++){
  const x=5+(i%3)*3,y=2+Math.floor(i/3)*3;
@@ -133,6 +135,30 @@ const memories=Object.freeze([
  ]}
 ].map(d=>({...d,room:'redMemory_'+d.id,portal:d.id==='atlantis'?[13,43]:d.id==='relay'?[8,4]:[4,3],back:d.id==='atlantis'?[13,44]:d.id==='relay'?[8,5]:[4,4],entry:d.id==='atlantis'?[14,27]:[8,12],exit:d.id==='atlantis'?[14,28]:[8,13],guardian:d.id==='atlantis'?[14,13]:[8,5]})));
 const memoryRoom=r=>memories.find(d=>d.room===r);
+// The sand opens a separate, earlier echo, never the live ancient kingdom.
+// It carries no story triggers, guardians, rewards or new history flags.
+const timeSand='ときのすな',atlantisPast='redMemory_atlantisPast',atlantisMemory=memories.find(d=>d.id==='atlantis');
+const memorySpace=r=>!!memoryRoom(r)||r===atlantisPast;
+const sandEligible=q=>memoryStage(q,atlantisMemory)===3;
+const sandHinted=q=>sandEligible(q)&&q?.atlantisSandHinted===true;
+function markSandHint(q){if(!sandEligible(q))return false;q.atlantisSandHinted=true;return true;}
+const sandReceived=q=>sandHinted(q)&&q?.atlantisSandReceived===true;
+function markSand(q){if(!sandHinted(q)||sandReceived(q))return false;q.atlantisSandReceived=true;return true;}
+const pastReturn=()=>({room:atlantisMemory.room,pos:atlantisMemory.entry.slice(),dir:'up',layer:'upper',aboard:false,cut:'heartDoor',mapEntry:true});
+function sandDestination(s){
+ if(s.checkpoint||s.aboard||s.airborne||s.quest?.ramia?.aboard)return null;
+ if(s.room===atlantisPast)return pastReturn();
+ if(s.room!==atlantisMemory.room||!sandReceived(s.quest)||!memoryAccess(s.quest,atlantisMemory)||memoryStage(s.quest,atlantisMemory)!==3)return null;
+ return {...pastReturn(),room:atlantisPast};
+}
+const pastActors=Object.freeze([
+ {id:'atlantis-past-king',at:[14,7],sprite:'kingActor4',pages:[['＊「こうして　われらのしまは','　　そらへと　うかびあがった。'],['　　もはや　ちじょうの　くにに','　　おそれるものなど　ない。'],['　　われらが　せかいを','　　したがえる　ときがくる！」']]},
+ {id:'atlantis-past-sage',at:[19,9],sprite:'r9actor4',pages:[['＊「めにみえぬ　ちいさなものが','　　このしまを　ささえておる。'],['　　ひとの　おもいに　こたえて','　　ふえると　いうのじゃが……。'],['　　しまは　いつまで　そらに','　　うかんで　いられるかのう。」']]},
+ {id:'atlantis-past-citizen',at:[9,18],sprite:'kingActor6',pages:[['＊「くもの　したの　うみが','　　きらきらして　きれいだわ。'],['　　どこの　くにのひとも','　　なかよく　くらせたら','　　どんなに　いいでしょう。」']]},
+ {id:'atlantis-past-child',at:[10,24],sprite:'r1actor9',pages:[['＊「ねえ　あのくもに','　　のってみたいな！'],['　　おかあさんにも','　　この　そらを　みせたいの。」']]},
+ {id:'atlantis-past-elder',at:[17,24],sprite:'r9actor4',pages:[['＊「まつりのひは　みなで','　　いのりを　ささげたものじゃ。'],['　　そらへ　のぼったからとて','　　だいちを　わすれては　ならぬ。」']]}
+]);
+const pastTalk=(r,x,y)=>r===atlantisPast?pastActors.find(a=>same(a.at,x,y))??null:null;
 const evacuees=Object.freeze([
  {id:'atlantis-child',sprite:'r1actor9',before:[10,24],after:[12,26],pages:[['＊「おかあさんは　どこ？','　そらが　くらいよ……。」']],safe:[['＊「あかい　とびらを　ぬけたら','　みんなと　また　あえるよね？」']]},
  {id:'atlantis-elder',sprite:'r9actor4',before:[17,24],after:[16,26],pages:[['＊「わしは　たたかいが','　いつか　おわると','　しんじていたのじゃが……。」']],safe:[['＊「みな　もう　すぐ　じゃ。','　ちじょうへの　とびらを','　くぐるぞ！」']]}
@@ -170,9 +196,10 @@ const guardianTalk=(r,x,y,q)=>{const d=memoryRoom(r);return d&&same(d.guardian,x
 const finishGuardian=(q,id,outcome)=>{const d=memories.find(v=>guardianId(v)===id);if(!memoryAccess(q,d)||memoryStage(q,d)!==2||outcome!=='victory')return false;q.redMemoryWins=[...new Set([...(Array.isArray(q.redMemoryWins)?q.redMemoryWins:[]),d.id])];return true;};
 const memoryStage=(q,d)=>ready(q)&&q?.riftTimeKeyGranted===true?Math.min(3,Math.max(0,Number.isInteger(q?.redMemoryProgress?.[d.id])?q.redMemoryProgress[d.id]:0)):0;
 const memoryAccess=(q,d)=>!!d&&keySeen(q)&&(['relay','atlantis'].includes(d.id)||opened(q,defs.find(v=>v.room===d.source)));
-function memoryPortal(r,q){const d=memories.find(d=>d.source===r);return memoryAccess(q,d)?d.portal:memoryRoom(r)?.exit||null;}
+function memoryPortal(r,q){if(r===atlantisPast)return atlantisMemory.exit;const d=memories.find(d=>d.source===r);return memoryAccess(q,d)?d.portal:memoryRoom(r)?.exit||null;}
 function memoryTransition(s){
  if(s.checkpoint)return null;
+ if(s.room===atlantisPast&&same(atlantisMemory.exit,s.x,s.y))return pastReturn();
  const inside=memoryRoom(s.room);
  if(inside&&same(inside.exit,s.x,s.y))return {room:inside.source,pos:inside.back.slice(),dir:'down',layer:inside.id==='relay'?'lower':'upper',cut:'heartDoor',mapEntry:true};
  const d=memories.find(d=>d.source===s.room&&same(d.portal,s.x,s.y));
@@ -188,6 +215,10 @@ function memoryTalk(r,x,y,q){
  if(!d||i<0)return null;
  if(i===2&&!memoryWon(q,d))return {memory:d.id,step:i,id:'memory-guarded',advance:false,pages:[['きおくが　やみに　とざされている。'],memoryHints[d.id]]};
  const stage=memoryStage(q,d),a=d.actors[i];
+ if(d.id==='atlantis'&&stage===3&&!sandReceived(q)&&(i===1||i===2))return {memory:d.id,step:i,id:'atlantis-sand-hint',advance:false,hintSand:true,pages:[...(i===2?memoryAfter.atlantis:[['＊「ありがとう。　どうか','　わたしの　おもいを　とどけて。」']]),
+ ['＊「かぎもりの　いちぞくは','　　さいごのかぎとともに','　　ときのすなを　もちさった。'],
+ ['　　そのすなは　いまも　どこかに','　　ねむっている　はずじゃ。」']
+ ]};
  return {memory:d.id,step:i,id:'red-memory-'+d.id+'-'+i+'-'+stage,advance:stage===i&&memoryAccess(q,d),
    pages:stage<i?[['＊「まだ　あなたに　つたえたい','　ことが　あるものが　いる。」']]:stage>i?(i===2?memoryAfter[d.id]:[['＊「ありがとう。　どうか','　わたしの　おもいを　とどけて。」']]):stage===i&&i===1?[...a.pages,memoryHints[d.id]]:stage===i&&i===2?[...a.pages,['かつての　ものたちの　おもいが','こころに　きざまれた。']]:a.pages};
 }
@@ -211,6 +242,8 @@ function installMemories(data){
    // The lost palace is the same place, a different moment. Preserve its
    // entire architecture, use the night palette for the darkness.
    data.rooms[d.room]={...palace,id:d.room,name:d.title,outer:false,pad:0,image:'./assets/r113-atlas-night.png',properties:palace.properties.slice(),tileIDs:palace.tileIDs.slice()};
+   data.rooms[atlantisPast]={...palace,id:atlantisPast,name:'しずむまえの　アトランチス',outer:false,pad:0,properties:palace.properties.slice(),tileIDs:palace.tileIDs.slice()};
+   data.actors[atlantisPast]=pastActors.map(a=>({id:a.id,sprite:a.sprite,x:a.at[0],y:a.at[1],dir:'down',turn:true,wander:false,interval:128,zone:'chapter'}));
    data.actors[d.room]=d.actors.map((a,i)=>({id:'red-memory-'+d.id+'-'+i,sprite:a.sprite,x:a.at[0],y:a.at[1],dir:'down',turn:false,wander:false,interval:128,zone:'chapter'}));
    data.actors[d.room].push({id:guardianId(d),sprite:'rift-field-memory-'+d.id,x:d.guardian[0],y:d.guardian[1],dir:'down',turn:false,wander:false,interval:128,zone:'chapter'});
    for(const e of evacuees)data.actors[d.room].push({id:e.id,sprite:e.sprite,x:e.before[0],y:e.before[1],dir:'down',turn:true,wander:false,zone:'chapter'});
@@ -231,7 +264,7 @@ function installMemories(data){
 const restore=q=>{
  const claimed=ready(q)?validSet(q?.timeVaultClaims):[];
  const opened=ready(q)?[...new Set([...validSet(q?.timeVaultDoors),...claimed])]:[];
- return {redMemoryWins:memories.filter(d=>ready(q)&&q?.riftTimeKeyGranted===true&&(Array.isArray(q?.redMemoryWins)&&q.redMemoryWins.includes(d.id)||memoryStage(q,d)===3)).map(d=>d.id),redMemoryProgress:Object.fromEntries(memories.map(d=>[d.id,memoryStage(q,d)])),timeVaultDoors:opened,timeVaultClaims:claimed,timeVaultSecondary:ready(q)?validSet(q?.timeVaultSecondary).filter(id=>opened.includes(id)):[],radatomeArchiveFound:ready(q)&&(q?.radatomeArchiveFound===true||opened.includes('radatomeCastle'))};
+ return {atlantisSandHinted:sandHinted(q),atlantisSandReceived:sandReceived(q),redMemoryWins:memories.filter(d=>ready(q)&&q?.riftTimeKeyGranted===true&&(Array.isArray(q?.redMemoryWins)&&q.redMemoryWins.includes(d.id)||memoryStage(q,d)===3)).map(d=>d.id),redMemoryProgress:Object.fromEntries(memories.map(d=>[d.id,memoryStage(q,d)])),timeVaultDoors:opened,timeVaultClaims:claimed,timeVaultSecondary:ready(q)?validSet(q?.timeVaultSecondary).filter(id=>opened.includes(id)):[],radatomeArchiveFound:ready(q)&&(q?.radatomeArchiveFound===true||opened.includes('radatomeCastle'))};
 };
 const opened=(q,d)=>!!d&&restore(q).timeVaultDoors.includes(d.id);
 const claimed=(q,d)=>!!d&&restore(q).timeVaultClaims.includes(d.id);
@@ -250,7 +283,7 @@ function claimSecondary(q,d){
 }
 const gateAt=(r,x,y)=>defs.find(d=>d.approach===r&&same(d.gate,x,y))??null;
 const locked=(r,x,y,q)=>{const d=gateAt(r,x,y);return !!d&&!opened(q,d);};
-const isRoom=r=>!!memoryRoom(r)||defs.some(d=>d.room===r||d.passage===r);
+const isRoom=r=>memorySpace(r)||defs.some(d=>d.room===r||d.passage===r);
 const nightRoom=r=>defs.some(d=>!d.lower&&(d.room===r||d.passage===r));
 const direction={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]};
 function chestAt(s){
@@ -354,5 +387,5 @@ function install(data){
  installMemories(data);
  const edin=defs.find(d=>d.id==='edinbear'),g2=decode(data.rooms[edin.room]);g2[2][1]=0x2b;data.rooms[edin.room].tileIDs=encode(g2);
 }
-globalThis.DQ3TimeVaults=Object.freeze({defs,memories,evacuationRows,stoneAt,paintStone,memoryRoom,memoryWon,guardianTalk,finishGuardian,memoryPortal,memoryTransition,memoryTalk,advanceMemory,memoryStage,restore,ready,opened,claimed,open,claim,secondaryClaimed,claimSecondary,secondaryAt,gateAt,locked,isRoom,nightRoom,chestAt,transition,drawDoor,edits,install,keySeen,visibleGate,archiveSearch,revealArchive,shelves});
+globalThis.DQ3TimeVaults=Object.freeze({defs,memories,evacuationRows,stoneAt,paintStone,memoryRoom,memorySpace,timeSand,atlantisPast,sandEligible,sandHinted,markSandHint,sandReceived,markSand,sandDestination,pastTalk,memoryWon,guardianTalk,finishGuardian,memoryPortal,memoryTransition,memoryTalk,advanceMemory,memoryStage,restore,ready,opened,claimed,open,claim,secondaryClaimed,claimSecondary,secondaryAt,gateAt,locked,isRoom,nightRoom,chestAt,transition,drawDoor,edits,install,keySeen,visibleGate,archiveSearch,revealArchive,shelves});
 })();

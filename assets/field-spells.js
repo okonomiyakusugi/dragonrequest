@@ -40,7 +40,9 @@ function list(member){
  // Native learned list can include carried spells; class ordering controls the normal window.
  const ids=(order[job]||'').split(' ').filter(Boolean);
  if(supplied){for(const id of Object.keys(catalog))if(!ids.includes(id)&&supplied.some(x=>knownName(catalog[id],x)))ids.push(id);}
- return ids.map(id=>catalog[id]).filter(m=>supplied?supplied.some(x=>knownName(m,x)):(m.levels[job]??Infinity)<=Math.max(1,member.level||1));
+ const rows=ids.map(id=>catalog[id]).filter(m=>supplied?supplied.some(x=>knownName(m,x)):(m.levels[job]??Infinity)<=Math.max(1,member.level||1));
+ const battle=globalThis.DQ3BattleSpells;
+ return battle?.heroBookActor?.(member)?battle.sortBook(rows,member):rows;
 }
 const mpCost=(spell,context={},member)=>{const shared=globalThis.DQ3BattleSpells?.catalog?.[spell?.id];const n=spell?.id==='rura'&&context.freeRura===true?0:shared?.mp??spell?.mp??0;return globalThis.DQ3MedalCombat?.mpCost(member,n)??globalThis.DQ3JobMastery?.discount(member,n)??n;};
 const name=m=>m?.name||'';

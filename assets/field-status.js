@@ -155,7 +155,11 @@ function create(cfg={}){
    job:x.job,label:x.label||jobLabel(x.job),unknown:x.unknown===true,rank:Math.max(0,Math.min(8,Math.trunc(Number(x.rank)||0))),
    wins:Math.max(0,Math.trunc(Number(x.wins)||0)),nextWins:Number.isFinite(x.nextWins)?Math.max(0,Math.trunc(x.nextWins)):null
  })): [];
- const commands=()=>[...labels,...(cfg.onBagSort?[g.DQ3ReserveBag?.sortLabel||'ふくろせいり']:[]),...(cfg.onAutoHeal?['まんたん']:[]),...(cfg.onMonsterBook?['ずかん']:[])];
+ const allCommands=()=>[...labels,...(cfg.onBagSort?[g.DQ3ReserveBag?.sortLabel||'ふくろせいり']:[]),...(cfg.onAutoHeal?['まんたん']:[]),...(cfg.onMonsterBook?['ずかん']:[])];
+ // Keep the original three-row window until the cursor goes past its last
+ // row. Up collapses the extension again; no extra button or hint is drawn.
+ const commands=()=>cursor<labels.length?labels.slice():allCommands();
+ const collapseCommands=()=>{cursor=Math.min(cursor,labels.length-1);};
  function get(){return members(cfg.getParty?.()||[]);}
  function view(){const shown=noticePage();return {phase,mode:phase,cursor,member,party:get(),commands:commands(),
   ...(shown?{detailPage:{...shown,rows:shown.rows.map(r=>typeof r==='string'?r:{...r})}}:{}),
@@ -174,18 +178,18 @@ function create(cfg={}){
   const p=get(),n=p.length;
   if(phase==='closed')return view();
   if(phase==='notice'||phase==='orderComplete'){
-   if(k==='b'&&cfg.stepBack){phase='menu';chosen=[];error='';return changed();}
+   if(k==='b'&&cfg.stepBack){phase='menu';collapseCommands();chosen=[];error='';return changed();}
    if(k==='a'||k==='b'){if(k==='a')confirm();return close();}
    return view();
   }
   if(phase==='menu'){
    if(k==='b')return close(cfg.stepBack===true);
    if(k==='right'&&typeof cfg.onSettings==='function'){cfg.onSettings();return view();}
-   if(k==='up'||k==='down'){cursor=Math.max(0,Math.min(commands().length-1,cursor+(k==='up'?-1:1)));return changed();}
+   if(k==='up'||k==='down'){cursor=Math.max(0,Math.min(allCommands().length-1,cursor+(k==='up'?-1:1)));return changed();}
    if(k!=='a'||!n)return view();
    confirm();member=0;
    const commanded=commands()[cursor];
-   if(commanded==='ずかん'){cfg.onMonsterBook();return view();}
+   if(commanded==='ずかん'){const from=cursor;collapseCommands();if(cfg.onMonsterBook()===false)cursor=from;return view();}
    if(commanded==='ふくろせいり'||commanded==='まんたん'){
     const lines=(commanded==='ふくろせいり'?cfg.onBagSort?.():cfg.onAutoHeal?.())||['なにも　おこらなかった。'];
     error=lines;phase='notice';return changed();

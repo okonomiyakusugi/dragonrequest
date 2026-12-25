@@ -1,7 +1,7 @@
 // Optional SFC-inspired field reserve. This is not part of the FC original.
 (function(g){'use strict';
 const capacity=8,maxStack=99;
-const blocked=new Set(['ふしぎなちず','ようせいのちず','ゆめみのしずく','ルビスのしんけん','ゆめみのしんけん','ときのすいしょう','ときのかぎ','ときのうでわ','とうぞくのかぎ','まほうのかぎ','さいごのかぎ','まほうのたま','おうのてがみ','くろこしょう','かわきのつぼ','ラーのかがみ','へんげのつえ','ふなのりのほね','あいのおもいで','ひかりのたま','やみのランプ','ガイアのつるぎ','あまぐものつえ','せいなるまもり','たいようのいし','にじのしずく','にじのしづく','ようせいのふえ','やまびこのふえ','おうごんのつめ','ゆめみるルビー','めざめのこな','オリハルコン','きんのかんむり','さとりのしょ','ルビスのけん','ルビスのけん＋','ゆめのしずく','ゆめみのけん','ちいさなメダル','しのオルゴール','みずでっぽう','てんくうのさとり']);
+const blocked=new Set(['ときのすな','ふしぎなちず','ようせいのちず','ゆめみのしずく','ルビスのしんけん','ゆめみのしんけん','ときのすいしょう','ときのかぎ','ときのうでわ','とうぞくのかぎ','まほうのかぎ','さいごのかぎ','まほうのたま','おうのてがみ','くろこしょう','かわきのつぼ','ラーのかがみ','へんげのつえ','ふなのりのほね','あいのおもいで','ひかりのたま','やみのランプ','ガイアのつるぎ','あまぐものつえ','せいなるまもり','たいようのいし','にじのしずく','にじのしづく','ようせいのふえ','やまびこのふえ','おうごんのつめ','ゆめみるルビー','めざめのこな','オリハルコン','きんのかんむり','さとりのしょ','ルビスのけん','ルビスのけん＋','ゆめのしずく','ゆめみのけん','ちいさなメダル','しのオルゴール','みずでっぽう','てんくうのさとり']);
 const norm=s=>typeof s==='string'&&s.length>0&&s.length<=24?s.normalize('NFC'):null;
 const isProtected=item=>{const s=norm(item);return !!s&&(blocked.has(s.replace(/カギ/g,'かぎ'))||s.endsWith('オーブ'));};
 function restore(raw){const stacks=new Map();if(!Array.isArray(raw))return [];for(const row of raw){const item=norm(row?.item),n=row?.count;if(!item||!Number.isSafeInteger(n)||n<=0)continue;stacks.set(item,Math.min(maxStack,(stacks.get(item)||0)+n));}return [...stacks].map(([item,count])=>({item,count}));}
@@ -36,6 +36,25 @@ const questKeep=new Set(['きえさりそう']);
 const battleKeep=new Set(['てんくうのつるぎ','てんくうのたて','ラミアスのつるぎ','スフィーダのたて','せいれいのしずく','やくそう','きずぐすり','どくけしそう','せかいじゅのは','まんげつそう','けんじゃのいし','ひかりのたま','いのりのゆびわ',
  'ちからのたて','あまぐものつえ','ふぶきのつるぎ','いなずまのけん','いなづまのけん','まふうじのつえ','ねむりのつえ','けんじゃのつえ','ゆうわくのけん','いのちのいし','どくがのこな','まだらくもいと','せいすい','まどうしのつえ','さばきのつえ','いかづちのつえ',
  'さざなみのつえ','らいじんのけん','ふぶきのつるぎ','ゆうわくのけん','おうじゃのけん','くさなぎのけん','いなずまのけん','いなづまのけん','ちからのたて']);
+// Sort by the live equipment metadata, so newly introduced equipment also
+// belongs to its actual type rather than a guessed suffix. Within each type
+// use Japanese name order, with a code-unit tie-break for aliases.
+const recovery=new Set(['やくそう','きずぐすり','どくけしそう','まんげつそう','せかいじゅのは','せかいじゅのしずく','まほうのせいすい','けんじゃのいし','せいれいのしずく','いのりのゆびわ','いのちのいし']);
+const support=new Set(['キメラのつばさ','せいすい','きえさりそう','どくがのこな','まだらくもいと','すごろくけん','ふくびきけん','ぎんのたてごと']);
+const collator=new Intl.Collator('ja');
+function sortCategory(item){
+ const inventory=g.DQ3FieldInventory,kind=inventory?.iteminfo(item)?.[0];
+ if(Number.isInteger(kind)&&kind>=0&&kind<=4)return kind; // ぶき・よろい・たて・かぶと・アクセサリ
+ if(recovery.has(item))return 5;
+ if(support.has(item))return 6;
+ if(g.DQ3FieldStatItems?.lookup(item))return 7;
+ if(g.DQ3GrowthBooks?.lookup(item))return 8;
+ if(isProtected(item)||inventory?.isNeverDiscard(item))return 10;
+ return 9;
+}
+function sortStacks(bag){
+ return restore(bag).sort((a,b)=>sortCategory(a.item)-sortCategory(b.item)||collator.compare(a.item,b.item)||(a.item<b.item?-1:a.item>b.item?1:0));
+}
 function organize({party=[],bag}={}){
  let rows=Array.isArray(party)?party.slice():[],stacks=restore(bag),moved=0,full=0;
  for(let i=0;i<rows.length;i++){
@@ -47,7 +66,8 @@ function organize({party=[],bag}={}){
    rows=r.party;stacks=r.bag;moved++;
   }
  }
- return {party:rows,bag:stacks,moved,full};
+ const sorted=sortStacks(stacks),reordered=sorted.some((r,i)=>r.item!==stacks[i].item);
+ return {party:rows,bag:sorted,moved,full,reordered};
 }
-const api=Object.freeze({capacity,maxStack,restore,isProtected,receive,take,move,organize,sortLabel});g.DQ3ReserveBag=api;if(typeof module!=='undefined')module.exports=api;
+const api=Object.freeze({capacity,maxStack,restore,isProtected,receive,take,move,organize,sortCategory,sortStacks,sortLabel});g.DQ3ReserveBag=api;if(typeof module!=='undefined')module.exports=api;
 })(globalThis);

@@ -490,6 +490,17 @@ function install(data){
    const g=grid(29,30,22);rect(g,6,4,22,28,11);rect(g,7,5,21,27,8);g[28][14]=9;
    room(atlantisSky,'てんくうの　アトランチス',g,[8,9],'./assets/rift-r113-atlas.png',22);
  }
+ // Atlantis's crest is the exact 13x13 floor motif surrounding the
+ // Last Key chest in r4, with its center restored to plain red carpet.
+ // Use 8px native subtiles to fit the existing hall without removing a
+ // single wall, object, or route. The descriptor is inherited by palace clones.
+ const crestSource=data.rooms.r4;
+ if(crestSource){
+   const tiles=crestSource.tileIDs.slice(6,19).map((row,y)=>
+     row.match(/../g).slice(3,16).map((n,x)=>x===6&&y===6?3:parseInt(n,16)&31));
+   if(tiles.length===13&&tiles.every(row=>row.length===13&&row.every(t=>[3,7,8].includes(t))))
+     data.rooms[atlantisSky].floorCrest={at:[13*16,19*16],cell:8,tiles};
+ }
  data.actors[atlantisSky]=[actor('atlantis-sky-king','kingActor4',atlantisWitness),actor('atlantis-sky-sage','r9actor4',[19,9]),actor('atlantis-sky-citizen','kingActor6',[9,18])];
  // The island has exactly the same palace before ascent, in the sky, and
  // in the later memory of its fall. Only population, lighting and exit vary.
@@ -807,7 +818,19 @@ const fc3TileEnemyArt={
 for(const m of allArt){const authored=fc3TileEnemyArt[m.key];if(authored)Object.assign(m.art,authored);}
 
 
-const artOf=k=>allArt.find(m=>m.key===k)?.art;
+// Summoned shadows are separate tactical groups, not additional bestiary species.
+// Dhoulmagus uses his own established art; the gold golem shadow borrows the
+// existing native Goldman's silhouette as an FC-style visual stand-in.
+const shadowSummonData=Object.freeze({
+ 'mu-midboss-8':{group:'rift-shadow-copy',name:'ドルマゲスぶんしん',groupName:'ぶんしん',preferred:[16,176],count:2,bossWidth:64,hp:2400,attack:520,defense:320,agility:440,spells:[],size:[64,88]},
+ 'mu-midboss-11':{group:'rift-shadow-golem',name:'ゴールデンゴーレム',groupName:'きんのゴーレム',preferred:[178],count:1,bossWidth:76,hp:3500,attack:710,defense:440,agility:370,spells:[],size:[56,38]}
+});
+const shadowSummonArt=k=>{
+ if(k==='rift-shadow-copy')return midArt.find(m=>m.key==='mu-midboss-8')?.art;
+ if(k==='rift-shadow-golem')return globalThis.DQ3DebugMonsters?.portrait(112);
+ return null;
+};
+const artOf=k=>shadowSummonArt(k)||allArt.find(m=>m.key===k)?.art;
 const names=allArt.filter(m=>!m.key.startsWith('mu-midboss-')).map(m=>m.name);
 const portrait=n=>allArt.find(m=>m.name===n)?.art;
 const draw=(ctx,art,x,y)=>{if(!art)return false;for(let j=0;j<art.h;j++)for(let i=0;i<art.w;i++){const p=parseInt(art.rows[j][i],16);if(p){ctx.fillStyle=art.pal[p];ctx.fillRect(x+i,y+j,1,1);}}return true;};
@@ -880,6 +903,8 @@ function encounter(id,entries,boss=false,index=0){
    experience:memoryFind(k)?0:boss?(isFinis?2000000:Math.floor((1450000+index*180000)*0.5)):Math.floor((440000+index*60000)*0.55/n),
    gold:memoryFind(k)?0:boss?18000+index*1200:Math.floor((5500+index*600)/n),members});
  }
+ const shadow=shadowSummonData[id],summonArt=shadow&&shadowSummonArt(shadow.group);
+ if(summonArt)sprites[shadow.group]={w:summonArt.w,h:summonArt.h,baseY:142-summonArt.h};
  return {id,groups,positions,enemyArt:{art:sprites,drawEnemy:(c,k,x,y)=>draw(c,artOf(k),x,y)},canEscape:!boss,areaLevel:Math.min(255,185+index*7)};
 }
 const spawn=id=>memoryFind(id)?encounter(id,[memoryFind(id)],true,0):muFind(id)?encounter(id,[midArt.find(m=>m.key===id)],true,muPlan.findIndex(m=>'mu-midboss-'+m.series===id)):id===finalFight?encounter(id,[{...finis,key:id}],true,10):findFight(id)?encounter(id,[{...findFight(id).boss,key:id}],true,findFight(id).index):null;
@@ -990,8 +1015,13 @@ function shadowAction(key,actor,turn,index,rng,list){
   if(index===0&&beat===3)return list[2];
   return null;
  }
- if(n===7)return index===0&&beat===0?list[2]:index===0&&beat===2?list[1]:index===0?list[0]:null;
+ if(n===7){
+  if(index===0&&turn===2)return {type:'shadow-rewind-tell'};
+  if(index===0&&turn===3&&actor.shadowRewindAt===turn)return {type:'shadow-rewind'};
+  return index===0&&beat===0?list[2]:index===0&&beat===2?list[1]:index===0?list[0]:null;
+ }
  if(n===8){
+  if(index===0&&turn===1)return {type:'shadow-summon'};
   if(index===0&&beat===1)return {type:'wait',lines:['ドルマゲスのかげは','まりょくを　あつめている。']};
   if(index===0&&beat===2)return list[2];
   return (index===0?[list[0],list[1],list[3],null]:[list[1],null])[Math.floor(rng()*(index===0?4:2))];
@@ -999,13 +1029,17 @@ function shadowAction(key,actor,turn,index,rng,list){
  if(n===9)return index===0&&beat===2?list[0]:index===0&&beat===1?{type:'wait',lines:['ギュメイしょうぐんのかげは','けんを　かまえた！']}:index===0?list[1]:null;
  if(n===10)return index===0&&beat===2?list[1]:index===0&&beat===1?{type:'wait',lines:['まぐんしイッドのかげは','まほうの　じゅんびをした！']}:list[Math.floor(rng()*list.length)];
  if(n===11){
+  if(index===1&&turn===1)return {type:'shadow-summon'};
   const pair=[ [list[0],null], [list[1],null], [list[2],list[3]] ][(turn-1)%3];
   return pair[index]??null;
  }
  return list[Math.floor(rng()*list.length)];
 }
-const rules={enemyActionCount:(u,rng,turn=1)=>u.id.startsWith('rift-boss-7')&&[2,3].includes((turn-1)%6)?1:u.id.startsWith('memory-guardian-')?(rng()<.45?3:2):u.id.startsWith(finalFight)?3:(u.id.startsWith('rift-boss-')||u.id.startsWith('mu-midboss-'))?2:1,enemyAction:({actor,rng,turn=1,actionIndex=0})=>{
- const key=actor.id.split(':')[0],m=allArt.find(v=>v.key===key);if(!m?.attacks?.length)return null;
+const rules={shadowSummonProfile:actor=>shadowSummonData[actor.id.split(':')[0]],enemyActionCount:(u,rng,turn=1)=>u.id.startsWith('rift-boss-7')&&[2,3].includes((turn-1)%6)?1:u.id.startsWith('memory-guardian-')?(rng()<.45?3:2):u.id.startsWith(finalFight)?3:(u.id.startsWith('rift-boss-')||u.id.startsWith('mu-midboss-'))?2:1,enemyAction:({actor,rng,turn=1,actionIndex=0})=>{
+ const key=actor.id.split(':')[0];
+ if(key==='rift-shadow-copy')return rng()<.45?{type:'physical-only'}:{type:'wait',lines:['ぶんしんは　わらっている。']};
+ if(key==='rift-shadow-golem')return rng()<.45?{type:'multi-strike',hits:2,ratio:.5,lines:['ゴーレムは　うでを','ふりまわした！']}:{type:'physical-only'};
+ const m=allArt.find(v=>v.key===key);if(!m?.attacks?.length)return null;
  const list=historicalMoves[key]??(key===finalFight&&actor.hp<actor.maxHp*.5?[{type:'dispel'},{type:'critical'},{type:'sweep'},{type:'breath',name:'かがやくいき',power:[800,999]},{type:'time-stop'}]:key===finalFight?[...m.attacks,{type:'time-stop'}]:m.attacks);
  let h=historicalAction(key,actor,turn,actionIndex,rng,list);
  if(h===undefined)h=shadowAction(key,actor,turn,actionIndex,rng,list);

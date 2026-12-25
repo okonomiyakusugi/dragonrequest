@@ -60,7 +60,12 @@
     note=enhanced?'えんしゅつ　あり。':'FCの　あたりかた。';
     cue('confirm');return;
    }
-   if(key==='b'&&!stake){cue('confirm');leave();return;}
+   if(key==='b'){
+    // Cancel before a spin: return coins inserted but not yet wagered.
+    // The result/spin phases above cannot refund a completed wager.
+    if(stake){setGold(Math.min(MAX,getGold()+stake));stake=0;}
+    cue('confirm');leave();return;
+   }
    if(key==='up'){
     const gold=getGold();
     if(!gold){note='コインが　たりない。';return;}

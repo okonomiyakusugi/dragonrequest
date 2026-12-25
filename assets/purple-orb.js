@@ -93,7 +93,9 @@ function action(q,e){
  return null;
 }
 function edits(room,q){const f=restore(q);
- if(room==='r187'&&f.orochiCaveWon)return [[35,12,0xac],[...locations.swordChest,f.orochiSwordClaimed?0xbf:0xaf]];
+ // Cave atlas r187: tile 0x1c is the closed chest, 0x1f its open form.
+ // 0x0f is a stair-like cave terrain tile, unlike the town atlas.
+ if(room==='r187'&&f.orochiCaveWon)return [[35,12,0xac],[...locations.swordChest,f.orochiSwordClaimed?0xbf:0xbc]];
  if(room==='r23'&&f.orochiRevealed)return [[...locations.orbChest,f.orochiOrbTaken?0x1f:0x0f]];
  return [];
 }
