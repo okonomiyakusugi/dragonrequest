@@ -1402,7 +1402,7 @@
         return true;
       }};
       let rules={...(usesNativePhysical?globalThis.DQ3_NATIVE_RULES?.create()||{}:{}),...(spells?{spells}:{}),...(useHerbs?{items:globalThis.DQ3BattleItems}:{}),...observedHunterFly?.rules,...observedNajimi?.rules,...observedForest,...observedAnt,...mage,
-        ...(observedHunterFly&&observedAnt?{enemyAction:q=>observedAnt.enemyAction(q)??observedHunterFly.rules.enemyAction(q)}:{}),...zomaMimic?.rules,...observedVampire,...observedHoimiSlime,...(story===abyss?.fightId?abyss.rules:{}),...(trials?.rulesFor(story)||{}),...(story===nizelpha?.id?nizelpha.rules:{}),...(story===rift?.finalFight||rift?.findFight(story)||rift?.muFind(story)||rift?.memoryFind(story)||encounter?.id?.startsWith('rift-encounter-')?rift.rules:{}),...((story===ice?.fightId||story===ice?.trialFightId||story===ice?.dreamFightId||encounter?.id?.startsWith('ice-'))?ice.rules:story===tower?.fightId||encounter?.id?.startsWith('tower-')?tower.rules:{}),...(story?opt.storyBattleRules:{}),...(guardianBattle?tree.guardianRules:{})};
+        ...(observedHunterFly&&observedAnt?{enemyAction:q=>observedAnt.enemyAction(q)??observedHunterFly.rules.enemyAction(q)}:{}),...zomaMimic?.rules,...observedVampire,...observedHoimiSlime,...(story===abyss?.fightId?abyss.rules:{}),...(trials?.rulesFor(story)||{}),...(story===nizelpha?.id?nizelpha.rules:{}),...(story===rift?.finalFight||rift?.findFight(story)||rift?.muFind(story)||rift?.memoryFind(story)||encounter?.id?.startsWith('rift-encounter-')?rift.rules:{}),...((story===ice?.fightId||story===ice?.trialFightId||story===ice?.dreamFightId||encounter?.id?.startsWith('ice-'))?ice.rules:story===tower?.fightId||encounter?.id?.startsWith('tower-')?tower.rules:{}),...(encounter?.id?.startsWith('ancient-foes-')?globalThis.DQ3AncientFoes?.rules:{}),...(story?opt.storyBattleRules:{}),...(guardianBattle?tree.guardianRules:{})};
       if(primordialNoMagic()){
         rules={...rules,commandSeal:'primordial'};
       }
@@ -4703,17 +4703,12 @@
         if(origin){fieldPanel=origin;s.mode='fieldPanel';emit();}
         else closeFieldPanel(false);
       },onClaim:(n,item)=>{
-        const record=medals.restore(s.monsterMedals);
-        if(record.claimed.includes(n)||Object.keys(record.owned).length<n||!medals.prizes.some(row=>row[0]===n&&row[1]===item))return false;
-        const party=fieldParty(),owner=party.find(a=>a.items.length<8);
-        if(owner){
-          owner.items.push(item);if(!applyFieldParty(party))return false;
-        }else{
-          const stash=addonBag&&reserve?.receive(s.reserveBag,item,{allowImportant:true});
-          if(!stash?.ok)return false;
-          s.reserveBag=stash.bag;
-        }
-        record.claimed.push(n);s.monsterMedals=record;return true;
+        const record=medals.claim(s.monsterMedals,n,item);
+        if(!record)return false;
+        // Permanent collection perks/title need no inventory slot; equipment
+        // is committed only after a successful party or reserve-bag award.
+        if(medals.requiresItem(n)&&awardPachisi(item)!==true)return false;
+        s.monsterMedals=record;emit();return true;
       }});
       fieldPanel={kind:'monsterMedals',api};s.mode='fieldPanel';emit();return true;
     }
@@ -6875,7 +6870,7 @@
         },[{lines:['＊「おお　それは　ちいさなメダル！','　　わしに　ゆずってくれぬか？'],choice:true}]);return;
       }
       if(n?.id==='medal-king'&&s.room==='medalWell'&&medals&&!comparisonOnly&&!s.checkpoint&&!debugSession){
-        const count=Object.keys(medals.restore(s.monsterMedals).owned).length;
+        const count=medals.progress(s.monsterMedals).owned;
         say('medal-king-greeting',yes=>{if(yes===true)openMedalPanel('king');},[
           {lines:['＊「わしは　メダルおう。','　　メダルを　あつめた　ものに','　　けいひんを　さずけよう。'],blink:true},
           {lines:[count?'＊「メダルは　'+fullWidth(count)+'まい　じゃな。':'＊「まだ　メダルは　ないようじゃ。','　　けいひんを　みていくかね？'],choice:true}

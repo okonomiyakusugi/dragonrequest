@@ -27,7 +27,8 @@
    const e=events[i];if(e.type!=='knockout')continue;
    const a=indexed.get(e.actor);if(!a||a.fled||a.battleNoReward||a.hp>0)continue;
    if(a.battleSpectacle)return null;
-   const out=roll(a.monsterRecordId??a.nativeId??fromName(a.name),draw);
+   const added=g.DQ3AncientFoes?.get(a.name);
+   const out=added?g.DQ3AncientFoes.drop(a.name,draw):roll(a.monsterRecordId??a.nativeId??fromName(a.name),draw);
    return out?{...out,monsterName:a.name,multiple:foes.filter(a=>!a.fled&&!a.battleNoReward).length>1}:null;
   }
   return null;
