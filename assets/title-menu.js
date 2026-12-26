@@ -13,7 +13,8 @@
   const X = [48,64,80,96,112,136,152,168,184,200];
   const CELLS = KANA.flatMap((r,y)=>r.flatMap((label,x)=>label?
     [{label,x,y,span:y===5&&x>=6?2:1}]:[]));
-  const NUM = '０１２３４５６７';
+  const NUM = '０１２３４５６７８';
+  const DEFAULT_SPEED=4;
   // Same seven-dot star as the mastery/growth status pages.
   const STAR=['0001000','0001000','1111111','0111110','0011100','0110110','0100010'];
   const COMMANDS = [['resume','ぼうけんをする'],['new','ぼうけんのしょをつくる'],['copy','ぼうけんのしょをうつす'],['newPlus','つぎのぼうけんへ'],['debug','デバッグ']];
@@ -24,7 +25,7 @@
     if(!ctx||!gfx?.drawTile||!gfx?.drawWindow)throw new TypeError('DQ3BookScreen requires native glyphs and a 2D canvas');
     ctx.imageSmoothingEnabled=false;
     let phase='closed', rows=[], commands=[], options=[], kind=null;
-    let top=0, choice=0, cell=0, confirmation=0, picked=null, copyCommit=null, copySlots=[], copyCursor=0, chars=[], edit=0, error='';
+    let top=0, choice=0, cell=0, confirmation=0, picked=null, copyCommit=null, copySlots=[], copyCursor=0, chars=[], edit=0, displaySpeed=DEFAULT_SPEED, gender=0, error='';
     const active=()=>Number.isInteger(cfg.activeBook?.());
     const phaseName=()=>phase==='top'?'commands':phase;
     const acquireRows=()=>{
@@ -75,18 +76,31 @@
       copySlots.forEach((b,i)=>text('ぼうけんのしょ　'+NUM[b.slot],128,144+i*16));
       if(copySlots.length)cursorAt(120,144+copyCursor*16);
     }
-    function nameScreen(){
+    function nameScreen(placeCursor=true){
       win(80,32,96,48,'なまえ');
       ctx.fillStyle='#000';ctx.fillRect(111,33,1,2);
       text(chars.join('')+'＊'.repeat(4-chars.length),112,48);
       // The underline points at the next character, not the box cursor.
-      if(edit<4){ctx.fillStyle='#fff';ctx.fillRect(112+edit*8,57,8,2);}
+      if(placeCursor&&edit<4){ctx.fillStyle='#fff';ctx.fillRect(112+edit*8,57,8,2);}
       win(32,64,192,112);
       CELLS.forEach(c=>{
         const x=X[c.x], y=80+16*c.y;
         text(c.label,x,y);
       });
-      const c=CELLS[cell];cursorAt(X[c.x]-8,80+16*c.y);
+      if(placeCursor){const c=CELLS[cell];cursorAt(X[c.x]-8,80+16*c.y);}
+    }
+    function genderScreen(){
+      nameScreen(false);
+      win(160,96,48,48);
+      text('おとこ',176,112);text('おんな',176,128);
+      cursorAt(168,112+gender*16);
+    }
+    function speedScreen(){
+      win(40,64,176,64);
+      text('おこのみの　ひょうじそくどは？',56,80);
+      text('はやい',56,96);text('おそい',176,96);
+      for(let i=1;i<=8;i++)text(NUM[i],64+(i-1)*16,112);
+      cursorAt(56+(displaySpeed-1)*16,112);
     }
     function askScreen(){
       win(32,32,192,48);
@@ -99,10 +113,12 @@
     function draw(){
       if(phase==='closed')return false;
       clear();
-      if(phase!=='name')topScreen();
+      if(!['name','gender','speed'].includes(phase))topScreen();
       if(['slots','confirm','copyTo'].includes(phase))slotScreen();
       if(phase==='copyTo')copyScreen();
       if(phase==='name')nameScreen();
+      if(phase==='gender')genderScreen();
+      if(phase==='speed')speedScreen();
       if(phase==='confirm')askScreen();
       if(error){win(32,192,192,32);text(error,40,208);}
       return true;
@@ -116,7 +132,7 @@
       if(kind){options=rows.filter(b=>kind==='newPlus'?b.status==='ready'&&b.nextCycle:b.status===(kind==='new'?'empty':'ready'));choice=Math.min(choice,Math.max(options.length-1,0));}
     }
     function open(){
-      resetCopy();top=choice=cell=0;chars=[];edit=0;error='';refresh();draw();
+      resetCopy();top=choice=cell=0;chars=[];edit=0;displaySpeed=DEFAULT_SPEED;gender=0;error='';refresh();draw();
     }
     function close(){
       phase='closed';cfg.close?.();
@@ -130,7 +146,7 @@
     function activate(){
       const name=kind==='new'?chars.join('').normalize('NFC'):undefined;
       let ok=false;
-      if(picked)try{ok=cfg.select?.(picked.slot,kind,name)===true;}catch{}
+      if(picked)try{ok=cfg.select?.(picked.slot,kind,name,undefined,kind==='new'?displaySpeed:undefined,kind==='new'?(gender===1?'female':'male'):undefined)===true;}catch{}
       if(ok){close();return;}
       phase='slots';chars=[];edit=0;picked=null;error='このしょは　つかえません';refresh();
     }
@@ -140,7 +156,7 @@
       else activate();
     }
     function finishBack(){
-      if(kind==='new'){phase='name';if(edit===4)edit=3;}
+      if(kind==='new')phase='speed';
       else phase='slots';
     }
     function gridMove(key){
@@ -160,9 +176,9 @@
     function enterKana(){
       const k=CELLS[cell].label;
       if(k==='もどる'){edit=Math.max(0,edit-1);}
-      else if(k==='おわり')finish();
+      else if(k==='おわり'){if(edit){phase='gender';gender=0;}}
       else{
-        chars[edit++]=k;if(edit===4)finish();
+        chars[edit++]=k;if(edit===4){phase='gender';gender=0;}
       }
     }
     function input(key){
@@ -208,6 +224,14 @@
         if(key==='a'){if(CELLS[cell].label!=='おわり'||edit>0)cfg.onConfirm?.();enterKana();}
         else if(key==='b'){phase='slots';picked=null;cell=edit=0;chars=[];refresh();}
         else gridMove(key);
+      }else if(phase==='gender'){
+        if(dy)gender=Math.max(0,Math.min(1,gender+dy));
+        else if(key==='b'){phase='name';if(edit===4)edit=3;}
+        else if(key==='a'){cfg.onConfirm?.();phase='speed';displaySpeed=DEFAULT_SPEED;}
+      }else if(phase==='speed'){
+        if(key==='left'||key==='right')displaySpeed=Math.max(1,Math.min(8,displaySpeed+(key==='left'?-1:1)));
+        else if(key==='b')phase='gender';
+        else if(key==='a'){cfg.onConfirm?.();finish();}
       }else if(phase==='confirm'){
         if(dy)confirmation=dy===-1?0:1;
         else if(key==='b'||key==='a'&&confirmation===1)finishBack();
@@ -217,9 +241,9 @@
     }
     const getState=()=>({
       phase:phaseName(),mode:kind,slot:phase==='copyTo'?copySlots[copyCursor]?.slot??null:picked?.slot??options[choice]?.slot??null,
-      cursor:phase==='top'?top:phase==='slots'?choice:phase==='confirm'?confirmation:phase==='copyTo'?copyCursor:cell,
-      name:chars.join(''),edit,error,
-      choices:(phase==='top'?commands.map(([,s])=>s):phase==='slots'?options.map(b=>'ぼうけんのしょ '+b.slot):[]),
+      cursor:phase==='top'?top:phase==='slots'?choice:phase==='confirm'?confirmation:phase==='copyTo'?copyCursor:phase==='speed'?displaySpeed-1:phase==='gender'?gender:cell,
+      name:chars.join(''),edit,error,...(phase==='speed'?{displaySpeed}:{}),...(['gender','speed'].includes(phase)?{sex:gender?'female':'male'}:{}),
+      choices:(phase==='top'?commands.map(([,s])=>s):phase==='slots'?options.map(b=>'ぼうけんのしょ '+b.slot):phase==='gender'?['おとこ','おんな']:phase==='speed'?Array.from({length:8},(_,i)=>NUM[i+1]):[]),
     });
     return Object.freeze({open,input,draw,isOpen:()=>phase!=='closed',getState});
   }

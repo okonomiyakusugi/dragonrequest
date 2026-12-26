@@ -47,18 +47,28 @@
     const volume=v=>Number.isInteger(v)?Math.min(10,Math.max(0,v)):10;
     const preferences={bgm:volume(opt.fieldSettings?.bgm),se:volume(opt.fieldSettings?.se),travelers:canSettings&&opt.fieldSettings?.travelers===true,mastery:masteryAvailable,textSpeed:canSettings?speed(opt.fieldSettings?.textSpeed):3,battleSpeed:canSettings?speed(opt.fieldSettings?.battleSpeed):3,
       bag:addonBag,equip:opt.equipmentExtras===true,mantan:canSettings?opt.fieldSettings?.mantan!==false:addonBag};
+    const defaultBattleSpeed=preferences.battleSpeed;
+    const validDisplaySpeed=v=>Number.isInteger(v)&&v>=1&&v<=8;
+    function setBookSpeed(value){
+      preferences.battleSpeed=validDisplaySpeed(value)?value:defaultBattleSpeed;
+      credits.delete('battle');
+    }
     function updateSettings(patch){
+      const prevBattleSpeed=preferences.battleSpeed;
       for(const k of Object.keys(preferences)){
         if(!Object.hasOwn(patch,k)||lockedKeys.includes(k))continue;
         if(k==='textSpeed'||k==='battleSpeed'){if(Number.isInteger(patch[k]))preferences[k]=speed(patch[k]);}
         else if(k==='bgm'||k==='se'){if(Number.isInteger(patch[k]))preferences[k]=volume(patch[k]);}
         else if(typeof patch[k]==='boolean')preferences[k]=patch[k];
       }
-      addonBag=preferences.bag&&!!reserve;if(!preferences.travelers)travelerOffer=null;opt.onSettingsChange?.({...preferences});
+      addonBag=preferences.bag&&!!reserve;if(!preferences.travelers)travelerOffer=null;
+      if(preferences.battleSpeed!==prevBattleSpeed){credits.delete('battle');persistBookSpeed();}
+      // A book-specific speed is never written over the older global fallback.
+      opt.onSettingsChange?.({...preferences,...(strictBook&&slot!==null?{battleSpeed:defaultBattleSpeed}:{})});
     }
     const rates=[160,130,100,82,68,55,45,35];const credits=new Map();
     function scaledFrames(channel,setting){
-      if(preferences[setting]===3){credits.delete(channel);return 1;}
+      if(preferences[setting]===3||channel==='battle'&&preferences[setting]===8&&!comparisonOnly&&!s.checkpoint){credits.delete(channel);return 1;}
       const count=(credits.get(channel)||0)+rates[preferences[setting]-1],steps=Math.floor(count/100);
       credits.set(channel,count%100);return steps;
     }
@@ -1531,6 +1541,7 @@
         rules={...rules,commandSeal:'primordial'};
       }
       battle=controller.create({
+        manualMessages:()=>!comparisonOnly&&!s.checkpoint&&preferences.battleSpeed===8,
         treasury,id:story,encounter,party:formation,cycleBoss:story&&!comparisonOnly&&!debugSession&&!s.checkpoint?globalThis.DQ3CycleBosses?.assess(story,formation,s.allstarCycle):null,onSound:sound,allowDebugSkills:!!debugSession,fighterSkills:!!debugSession||masteryLive()&&!zomaMimic,hdJobs:!!debugSession||opt.hdJobs===true&&!comparisonOnly&&!s.checkpoint&&!zomaMimic,skillsEnabled:opt.skillsEnabled===true&&!comparisonOnly&&!s.checkpoint&&!zomaMimic,nativeVictoryAudio:!story||!comparisonOnly,nativeAllFled:!story,nativeDrops:!story&&!debugSession&&!zomaMimic&&!comparisonOnly&&!s.checkpoint,dropRng:opt.dropRandom,smallMedalDrops:!story&&!debugSession&&!comparisonOnly&&!s.checkpoint,smallMedalRng:opt.smallMedalRandom,nativeDefeatAudio:!story&&!comparisonOnly&&!s.checkpoint,rng:opt.battleRandom,
         nativeEnemyAI:!story&&(!!debugSession||!comparisonOnly&&!s.checkpoint),nativeEnemyPrepare:!!story&&[abyss?.fightId,tower?.fightId,ice?.fightId,ice?.trialFightId,ice?.dreamFightId].includes(story),
         nativeCrowCadence:!story&&!comparisonOnly&&!s.checkpoint&&s.room==='surface'&&encounter.id==='crows-788'&&
@@ -3053,6 +3064,13 @@
       if(q.shinryuWins>0)return 2;
       return data?.rotoTitle===true||(q.f60c5&128)?1:0;
     };
+    function persistBookSpeed(){
+      if(!strictBook||!mayWriteBook())return;
+      const old=bookStore.inspect(slot);
+      if(old.state!=='ready'||old.raw!==expectedBookRaw)return;
+      const updated={...JSON.parse(old.raw),battleSpeed:preferences.battleSpeed};
+      if(bookStore.write(slot,updated,old.raw))expectedBookRaw=JSON.stringify(updated);
+    }
     const books=()=>comparisonOnly?[]:bookStore.list().map(({slot,state,data})=>({slot,status:state,state,
       ...(state==='ready'?{name:data.party.hero?.name||'ああああ',rank:bookRank(data),nextCycle:quest?.restore(data.quest)?.finisWish===true}:{})}));
 
@@ -3111,7 +3129,7 @@
         if(trialActive(s.quest))snapshot={...snapshot,party:originalTrialParty(snapshot,s.quest,s.rotoTitle===true)};
         const savedHero=inv?.canonicalBag({id:'hero',job:s.heroCareer?.job||'hero',sex:snapshot?.hero?.sex||'male',items:s.items,equipment:s.equipment,equippedSlots:s.equippedSlots})??s;
         if(inv&&Array.isArray(snapshot?.roster))snapshot={...snapshot,roster:snapshot.roster.map(a=>inv.canonicalBag(a))};
-        const data={version:1,origin,revivalOrigin:validRevivalOrigin(s.revivalOrigin)?s.revivalOrigin:'king',...(s.allstarCycle>1?{allstarCycle:globalThis.DQ3Allstars.cycle(s.allstarCycle)}:{}),...(s.allstarUnlocked?{allstarUnlocked:globalThis.DQ3Allstars.mask(s.allstarUnlocked)}:{}),...(s.allstarSecretUnlocked?{allstarSecretUnlocked:globalThis.DQ3Allstars.secretMask(s.allstarSecretUnlocked)}:{}),...(Object.keys(s.growthBooks||{}).length?{growthBooks:s.growthBooks}:{}),pachisiClaims:globalThis.DQ3Pachisi?.claims(s.pachisiClaims),monsterMedals:medals?.restore(s.monsterMedals),casinoCoins:counters?.normalize(s.casinoCoins)??0,discoveredJobs:[...discoveredJobs],...(s.heroCareer?{heroCareer:s.heroCareer}:{}),...(Object.keys(masteryRecord).length?{masteryRecord}:{}),...(s.fieldRescue?.length?{fieldRescue:globalThis.DQ3FieldRescue.restore(s.fieldRescue),fieldRescueClaims:globalThis.DQ3FieldRescue.restoreClaims(s.fieldRescueClaims,s.fieldRescue)}:{}),...(s.sneakSteps>0?{sneakSteps:boundedSneak(s.sneakSteps)}:{}),...(s.rotoTitle?{rotoTitle:true}:{}),quest:saveQuest,party:snapshot,reserveBag:reserve?.restore(s.reserveBag)||[],vault:globalThis.DQ3FieldVault?.normalize(s.vault),vaultMerchantMigrated:s.vaultMerchantMigrated===true,vaultPending:s.vaultPending?.slice(),hero:{
+        const data={version:1,origin,battleSpeed:preferences.battleSpeed,revivalOrigin:validRevivalOrigin(s.revivalOrigin)?s.revivalOrigin:'king',...(s.allstarCycle>1?{allstarCycle:globalThis.DQ3Allstars.cycle(s.allstarCycle)}:{}),...(s.allstarUnlocked?{allstarUnlocked:globalThis.DQ3Allstars.mask(s.allstarUnlocked)}:{}),...(s.allstarSecretUnlocked?{allstarSecretUnlocked:globalThis.DQ3Allstars.secretMask(s.allstarSecretUnlocked)}:{}),...(Object.keys(s.growthBooks||{}).length?{growthBooks:s.growthBooks}:{}),pachisiClaims:globalThis.DQ3Pachisi?.claims(s.pachisiClaims),monsterMedals:medals?.restore(s.monsterMedals),casinoCoins:counters?.normalize(s.casinoCoins)??0,discoveredJobs:[...discoveredJobs],...(s.heroCareer?{heroCareer:s.heroCareer}:{}),...(Object.keys(masteryRecord).length?{masteryRecord}:{}),...(s.fieldRescue?.length?{fieldRescue:globalThis.DQ3FieldRescue.restore(s.fieldRescue),fieldRescueClaims:globalThis.DQ3FieldRescue.restoreClaims(s.fieldRescueClaims,s.fieldRescue)}:{}),...(s.sneakSteps>0?{sneakSteps:boundedSneak(s.sneakSteps)}:{}),...(s.rotoTitle?{rotoTitle:true}:{}),quest:saveQuest,party:snapshot,reserveBag:reserve?.restore(s.reserveBag)||[],vault:globalThis.DQ3FieldVault?.normalize(s.vault),vaultMerchantMigrated:s.vaultMerchantMigrated===true,vaultPending:s.vaultPending?.slice(),hero:{
           gold:s.gold,hp:s.hp,mp:s.mp,experience:s.experience,items:[...savedHero.items],equipment:[...savedHero.equipment],equippedSlots:savedHero.equippedSlots,condition:s.condition,seedMods:globalThis.DQ3FieldStatItems?.restore(s.heroSeedMods),growthStats:validGrowthStats(s.heroGrowthStats)?s.heroGrowthStats.slice():undefined,visited:s.visited?.slice(),crowTrace:s.flags.crowTrace===true
         }};
         if(!bookStore.write(slot,data,expectedBookRaw))return false;
@@ -3217,7 +3235,7 @@
         s.rotoTitle=true;emit();
       };
     }
-    function selectBook(target,kind,heroName,sourceSlot){
+    function selectBook(target,kind,heroName,sourceSlot,displaySpeed,heroSex){
       if(comparisonOnly||s.checkpoint)return false;
       const book=bookStore.inspect(target);
       if(kind==='resume'&&book.state==='ready'){
@@ -3229,14 +3247,15 @@
         if(src.state!=='ready'||quest?.restore(src.data.quest)?.finisWish!==true)return false;
         const all=globalThis.DQ3Allstars,unlocked=all.mask(src.data.allstarUnlocked)|all.mask(quest.restore(src.data.quest).riftWins);
         const name=src.data.party.hero?.name||'ああああ';
-        slot=target;expectedBookRaw=null;reset(name,all.freshCompanions(src.data.party.roster),unlocked,all.cycle(all.cycle(src.data.allstarCycle)+1),all.restoreSecret(src.data.allstarSecretUnlocked,src.data.party.roster));return true;
+        slot=target;expectedBookRaw=null;setBookSpeed(src.data.battleSpeed);reset(name,all.freshCompanions(src.data.party.roster),unlocked,all.cycle(all.cycle(src.data.allstarCycle)+1),all.restoreSecret(src.data.allstarSecretUnlocked,src.data.party.roster),src.data.party.hero?.sex);return true;
       }
       if(kind!=='new'||book.state!=='empty')return false;
       if(heroName!=null&&typeof heroName!=='string')return false;
+      if(heroSex!==undefined&&!['male','female'].includes(heroSex))return false;
       const name=(heroName??'ああああ').normalize('NFC').trim();
       if(!/^[ぁ-ゖァ-ヺー゛゜]{1,4}$/u.test(name))return false;
       const starters=globalThis.DQ3Party.starterRoster(opt.starterNameRandom);
-      slot=target;expectedBookRaw=null;reset(name,starters);return true;
+      slot=target;expectedBookRaw=null;setBookSpeed(displaySpeed);reset(name,starters,0,1,0,heroSex);return true;
     }
     function resume(){
       if(!mayWriteBook())return false;
@@ -3266,7 +3285,7 @@
     function loadBook(book,fromTitle=false){
       clearFieldInvisibility();
       abyssEpilogueScene=null;hopeVision=null;splitHeroDir='down';staffForm=null;assaram=null;arenaVisit=null;innWallet=false;
-      const d=book.data;fieldGlow=null;s.heroCareer=cleanHeroCareer(d.heroCareer);s.sneakSteps=boundedSneak(d.sneakSteps);s.fieldRescue=globalThis.DQ3FieldRescue?.restore(d.fieldRescue)||[];s.fieldRescueClaims=globalThis.DQ3FieldRescue?.restoreClaims(d.fieldRescueClaims,s.fieldRescue)||[];
+      const d=book.data;setBookSpeed(d.battleSpeed);fieldGlow=null;s.heroCareer=cleanHeroCareer(d.heroCareer);s.sneakSteps=boundedSneak(d.sneakSteps);s.fieldRescue=globalThis.DQ3FieldRescue?.restore(d.fieldRescue)||[];s.fieldRescueClaims=globalThis.DQ3FieldRescue?.restoreClaims(d.fieldRescueClaims,s.fieldRescue)||[];
       expectedBookRaw=book.raw;++bookSession;
       if(d.rotoTitle===true)s.rotoTitle=true;
       else delete s.rotoTitle;
@@ -8143,11 +8162,15 @@
     }
     function message(){
       const p=dlg.pages[s.page],show=visibleChars();
-      windowBox(48,144,160,80);
+      // Opening mother call is centered on the black screen (FC reference).
+      // The next page and ordinary field dialogue keep the bottom window.
+      const messageY=s.event==='wake'&&s.page===0?80:144;
+      const textY=messageY+16;
+      windowBox(48,messageY,160,80);
       if(s.event==='story'&&dlg.nativeStory){
         for(const w of dlg.nativeStory.writes){
           if(!opt.fastText&&dlg.age<w.age)break;
-          const x=56+w.x*8,y=160+w.row*16;
+          const x=56+w.x*8,y=textY+w.row*16;
           if(w.accent)drawTile(w.accent==='\u3099'?106:107,x,y-8);
           else if(w.ch==='゛'||w.ch==='゜')drawTile(w.ch==='゛'?108:109,x,y);
           else nativeText(w.ch,x,y);
@@ -8159,13 +8182,13 @@
           for(let x=0;x<18;x++){
             if(row*18+x>=show)continue;
             const a=parseInt(hex.slice(x*2,x*2+2),16),b=parseInt(hex.slice(36+x*2,38+x*2),16);
-            if(Number.isFinite(a))drawTile(a,56+x*8,152+row*16);
-            if(Number.isFinite(b)&&b!==115)drawTile(b,56+x*8,160+row*16);
+            if(Number.isFinite(a))drawTile(a,56+x*8,textY-8+row*16);
+            if(Number.isFinite(b)&&b!==115)drawTile(b,56+x*8,textY+row*16);
           }
         }
       } else {
         const visible=mainReveal?.lines()??(p.lines||[]).map((line,i)=>Array.from(line).slice(0,Math.max(0,show-i*18)).join(''));
-        visible.forEach((line,i)=>nativeText(line,56,160+i*16));
+        visible.forEach((line,i)=>nativeText(line,56,textY+i*16));
       }
       if(p.choice&&(mainReveal?.done()??show>=maxChars(p))){
         windowBox(160,48,48,48);
@@ -8174,7 +8197,7 @@
       }
       const marker=p.blink??s.page+1<dlg.pages.length;
       if(!restCut&&readyDialogue()&&marker&&manualDialogue(p)&&(opt.fastText?p.nextMark:Math.floor((dlg.age-(dlg.readyAge??dlg.age))/16)%2===0)){
-        const y=Math.min(216,160+16*(p.lines?.length||3));
+        const y=Math.min(messageY+72,textY+16*(p.lines?.length||3));
         if(gfx.drawTile)drawTile(115,128,y);else tri(128,y+2,'down');
       }
     }
@@ -8561,7 +8584,7 @@
       }
       clock=now;loop=requestAnimationFrame(update);
     }
-    function reset(heroName='ああああ',starters=null,allstarUnlocked=0,allstarCycle=1,allstarSecretUnlocked=0){
+    function reset(heroName='ああああ',starters=null,allstarUnlocked=0,allstarCycle=1,allstarSecretUnlocked=0,heroSex='male'){
       digs=0;shoutReuse=0;staffForm=null;
       assaram=null;arenaVisit=null;fieldGlow=null;debugSession=null;masteryRecord=Object.create(null);discoveredJobs=new Set();noteJobs(['hero']);travelerOffer=null;travelerVisit=0;
       ++bookSession;
@@ -8571,7 +8594,7 @@
       dlg=walk=sequence=townCut=battle=guild=registration=shop=stairsCut=restCut=sealCut=itemPanel=fieldPanel=chapterCut=rescuePose=rockMove=innCut=lateCut=olivia=boatTransit=null;mainReveal?.clear();panelReveal?.clear();
       abyssEpilogueScene=null;hopeVision=null;splitHeroDir='down';clearInputs();encounterSampler?.reset();midSampler?.reset();sfcAreaSampler?.reset();frame=menu=elderAge=elderStep=0;elderX=112;elderY=80;elderTarget=null;elderDir='left';
       s={prisonOrtegaKeyOpened:false,revivalOrigin:'king',allstarCycle:globalThis.DQ3Allstars.cycle(allstarCycle),allstarUnlocked:globalThis.DQ3Allstars.mask(allstarUnlocked),allstarSecretUnlocked:globalThis.DQ3Allstars.secretMask(allstarSecretUnlocked),monsterMedals:medals?.restore(),goldenClawsResearch:opt.goldenClawsResearch===true,room:'upstairs',x:4,y:6,dir:'down',mode:'walk',event:null,page:-1,goal:'おかあさんの　はなしをきく',quest:quest?.restore()||{},complete:false,aboard:false,checkpoint:false,visited:['aliahan'],gold:0,casinoCoins:0,hp:15,mp:6,experience:0,items:initialEquipment.slice(),equipment:initialEquipment.slice(),reserveBag:[],vault:{gold:0,items:[]},vaultPending:[],vaultMerchantMigrated:false,condition:null,flags:{},referenceFrame:null};
-      if(heroName!=='ああああ'||starters)setGuild({hero:{name:heroName},...(starters?{roster:starters}:{})});
+      if(heroName!=='ああああ'||starters||heroSex==='female')setGuild({hero:{name:heroName,sex:heroSex==='female'?'female':'male'},...(starters?{roster:starters}:{})});
       setScene(maps.upstairs?'upstairs':Object.keys(maps)[0],[4,6],'left');
       if(!opt.skipIntro){
         say('story',()=>say('wake',()=>{

@@ -693,7 +693,8 @@ function create(cfg={}){
      if(k==='up'||k==='down')target=Math.max(0,Math.min(rows.length-1,target+(k==='up'?-1:1)));
      if(k==='a'&&rows[target])record('item',undefined,choiceItems[itemRow].id,rows[target].id);
    }else if(phase==='action'){
-     if((k==='a'||k==='b')&&!box?.hold&&box?.spellFx!=='cast'&&age>=Math.max(14,box?.noSkipUntil??0))advance();
+     const manual=cfg.manualMessages?.()===true;
+     if((k==='a'||k==='b')&&(manual?age>=box.frames:!box?.hold&&box?.spellFx!=='cast'&&age>=Math.max(14,box?.noSkipUntil??0)))advance();
    }else if(phase==='not-yet'||phase==='no-usable-item'){
      if(k==='a'||k==='b'){phase='command';age=0;}
    }else if(phase==='rewardText'){
@@ -724,7 +725,7 @@ function create(cfg={}){
    if(phase==='action'&&box?.impactCue&&previousAge<box.hold&&age>=box.hold)announce(box.impactCue);
    if(phase==='action'&&box?.timedCue&&previousAge<box.timedCueAt&&age>=box.timedCueAt)announce(box.timedCue);
    if(phase==='appearance'&&age>=(aff?180:112))choose();
-   if(phase==='action'&&age>=box.frames)advance();
+   if(phase==='action'&&age>=box.frames&&cfg.manualMessages?.()!==true)advance();
    if(phase==='rewardText'&&age>=16){
      const ledger=ledgerFor(model.state());
      if(ledger?.growth?.length){phase='growthPrompt';age=0;}
