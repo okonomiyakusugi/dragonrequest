@@ -3989,9 +3989,12 @@
       if(!r||reserveDecision?.item&&r.reserveAwarded!==reserveDecision.item)return false;
       if(kind==='samanaoMirrorReveal'&&r.mirrorReveal&&fxEnabled){
         draw();
+        // Carry the selected reserve item through both asynchronous callbacks.
+        // Without it the reserve owner has an empty input bag at transformation.
+        const args=owner==='reserve'?{owner,reserveStoryItem:bagItem}:{owner};
         beginScreenCut('samanaoMirror',
-          ()=>doQuest('samanaoMirrorTransform',{owner,mirrorAnimating:true}),
-          ()=>doQuest('samanaoMirrorSpeak',{owner}));
+          ()=>doQuest('samanaoMirrorTransform',{...args,mirrorAnimating:true}),
+          ()=>doQuest('samanaoMirrorSpeak',args));
         return true;
       }
       if(input.quickKey&&(r.denied||!(r.open===true||shortcutDoorAfter.has(r.after))))return false;
