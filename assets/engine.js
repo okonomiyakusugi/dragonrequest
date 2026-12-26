@@ -8185,9 +8185,9 @@
     }
     function message(){
       const p=dlg.pages[s.page],show=visibleChars();
-      // Opening mother call is centered on the black screen (FC reference).
-      // The next page and ordinary field dialogue keep the bottom window.
-      const messageY=s.event==='wake'&&s.page===0?80:144;
+      // Both opening black-screen messages share the centered FC window.
+      // Once the room is revealed, ordinary dialogue uses the bottom window.
+      const messageY=(s.event==='story'||s.event==='wake'&&s.page===0)?80:144;
       const textY=messageY+16;
       windowBox(48,messageY,160,80);
       if(s.event==='story'&&dlg.nativeStory){
