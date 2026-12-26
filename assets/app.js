@@ -22,10 +22,10 @@ const refs=window.DQ3_REFERENCES||[];
 refs.forEach((r,i)=>{let o=document.createElement('option');o.value=i;o.textContent=r.name;pick.append(o)});
 function setRef(){let r=refs[Number(pick.value)];if(r){pic.src=r.url;pic.alt=r.name}}
 pick.addEventListener('change',()=>{setRef();canvas.focus({preventScroll:true});});
-get('compare').addEventListener('click',e=>{const on=e.currentTarget.getAttribute('aria-pressed')!=='true';e.currentTarget.setAttribute('aria-pressed',on);get('reference').hidden=!on;get('frame').classList.toggle('compare',on);if(on){const s=game?.state();const ii=refs.findIndex(r=>r.room&&r.room===s?.room);const i=ii>=0?ii:s?.complete?6:s?.event==='king'?5:s?.event==='wake'&&s.page===0?7:s?.event==='wake'?0:s?.event==='story'?8:({upstairs:1,town:2,castle:3,king:4})[s?.room];if(i!==undefined)pick.value=String(i);setRef();}canvas.focus({preventScroll:true});});
-let game, audio, soundOn=false, scene=null;
+let game, audio, soundOn=true, scene=null;
 const options=new URLSearchParams(window.location.search), settingsKey='aliahan-options-v2:preferences';
 const standardPlay=!comparisonRun&&!compareEncounter&&!compareDungeon;
+document.body.classList.toggle('research',!standardPlay||debug.enabled);
 const readSettings=()=>{try{return JSON.parse(window.localStorage.getItem(settingsKey)||'{}')||{};}catch{return {};}};
 const userSettings=standardPlay?readSettings():{};
 if(standardPlay&&userSettings.mastery!==true){
@@ -44,28 +44,6 @@ const equipRequested=standardPlay;
 const hdJobsRequested=standardPlay;
 const seedsRequested=standardPlay;
 const travelersRequested=standardPlay;
-let assistEnabled=false, assistDir=null;
-const directions=new Set(['up','down','left','right']);
-function stopAssist(){
- if(!assistDir)return;
- game?.release(assistDir,'walk-assist');
- assistDir=null;get('stopWalk').hidden=true;
- for(const b of document.querySelectorAll('[data-key]'))b.dataset.running='false';
-}
-function assistInput(k){
- if(launchPhase!=='play'||!assistEnabled||!directions.has(k)||game?.state().mode!=='walk')return false;
- const same=assistDir===k;stopAssist();
- if(!same){assistDir=k;game.press(k,'walk-assist');get('stopWalk').hidden=false;
-  for(const b of document.querySelectorAll('[data-key]'))b.dataset.running=String(b.dataset.key===k);}
- return true;
-}
-get('walkAssist').addEventListener('click',e=>{
- releasePad();assistEnabled=!assistEnabled;if(!assistEnabled)stopAssist();
- e.currentTarget.textContent='連続歩き補助：'+(assistEnabled?'オン':'オフ');e.currentTarget.setAttribute('aria-pressed',assistEnabled);
-});
-get('stopWalk').addEventListener('click',stopAssist);
-window.addEventListener('blur',stopAssist);
-document.addEventListener('visibilitychange',()=>{if(document.hidden)stopAssist()});
 const hint=s=>s.room==='king'&&s.mode==='walk'&&s.flags?.audience&&s.flags?.kingFarewell?'王さまとの話は済みました。階段から城を出られます。':s.room==='upstairs'&&s.mode==='walk'&&s.x===4&&s.y===6?'移動できます。ベッド脇からは上に進めます。':s.room==='upstairs'&&s.mode==='sequence'?'お母さんが歩いている間はその場で待ちます。':s.hint||s.goal||'';
 const names={upstairs:'自宅（2階）',downstairs:'自宅（1階）',home:'自宅',home2:'自宅',home_up:'自宅',home_down:'自宅',town:'アリアハンの町',castle:'アリアハン城',castle1:'アリアハン城',castle2:'玉座の間',throne:'玉座の間',king:'玉座の間',surface:'フィールド',registration:'ルイーダの酒場（2階）'};
 function launchLabels(){
@@ -76,7 +54,7 @@ function launchLabels(){
  else status.textContent='タイトル';
  return true;
 }
-function show(s){if(launchLabels()||!s)return;if(s.mode!=='walk')stopAssist();const place=String(s.room||s.scene||'');location.textContent=s.encounter?.encounter==='debug-monsters'?'試験戦闘':s.roomName||names[place]||'アリアハン';
+function show(s){if(launchLabels()||!s)return;const place=String(s.room||s.scene||'');location.textContent=s.encounter?.encounter==='debug-monsters'?'試験戦闘':s.roomName||names[place]||'アリアハン';
 status.textContent=mapAssetState==='loading'?'場面の画像を読み込んでいます…':mapAssetState==='failed'?'場面の画像を読み込めませんでした。進行はそのままで再試行できます。':hint(s);
 const arena=s.menu?.panel;
 const watching=arena?.kind==='arena'&&(
@@ -133,7 +111,7 @@ function describeBooks(){
 }
 function openBooks(){
  if(comparisonRun||!game||!bookScreen||launchPhase==='books')return;
- ++titleEpoch;stopAssist();releasePad();game.pause(true);
+ ++titleEpoch;releasePad();game.pause(true);
  showLaunch('books');bookScreen.open();bookScreen.draw?.();describeBooks();canvas.focus({preventScroll:true});
 }
 function enterDebugFromTitle(){
@@ -155,6 +133,7 @@ function launchInput(key){
 }
 window.addEventListener('keydown',e=>{
  if(!defaultPhase()||e.isComposing||e.ctrlKey||e.metaKey||e.altKey)return;
+ if(e.target?.closest?.('[data-utility]')&&(e.key==='Enter'||e.key===' '))return;
  const key={arrowup:'up',arrowdown:'down',arrowleft:'left',arrowright:'right',z:'a',enter:'a',' ':'a',x:'b',escape:'b'}[e.key.toLowerCase()];
  if(key){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat){resumeOnGesture(e);launchInput(key);}}
 },true);
@@ -162,12 +141,12 @@ get('resume').addEventListener('click',openBooks);
 get('restart').addEventListener('click',()=>{
  if(!game)return;
  if(!comparisonRun){openBooks();return;}
- stopAssist();releasePad();
+ releasePad();
  if(debugPanel)debugPanel.restart();else game.startResearchCheckpoint?.(comparisonId);
  show(game.state());canvas.focus({preventScroll:true});
 });
 const soundButton=get('audio');
-let soundAttempt=0,soundStatus='off',lastSoundTry=-Infinity,bookConfirmPending=null;
+let soundAttempt=0,soundStatus='ready',lastSoundTry=-Infinity,bookConfirmPending=null;
 function bookConfirm(){
  if(!soundOn||!audio)return;
  if(audio.state?.()==='running'){bookConfirmPending=null;useSound(()=>audio.play('confirm'));}
@@ -179,8 +158,8 @@ function flushBookConfirm(){
 }
 function paintSound(phase){
  soundStatus=phase;
- soundButton.setAttribute('aria-pressed',phase==='on'?'true':'false');
- soundButton.textContent=phase==='on'?'音声オン':phase==='starting'?'音声を開始中':phase==='retry'?'音声を再開':'音声オフ';
+ soundButton.setAttribute('aria-pressed',['on','ready','starting'].includes(phase)?'true':'false');
+ soundButton.textContent=phase==='on'||phase==='ready'?'音声オン':phase==='starting'?'音声を開始中':phase==='retry'?'音声を再開':'音声オフ';
 }
 let changedAudioSession=null;
 function gameMediaSession(on){
@@ -206,14 +185,14 @@ function resumeSound(force=false){
  const timer=setTimeout(()=>{if(attempt===soundAttempt&&soundOn&&soundStatus==='starting')paintSound('retry');},650);
  Promise.resolve(pending).then(ok=>{
   clearTimeout(timer);
-  if(attempt===soundAttempt&&soundOn){paintSound(ok?'on':'retry');if(ok)flushBookConfirm();}
+  if(attempt===soundAttempt&&soundOn){paintSound(ok?'on':'retry');if(ok){game?.setEndingMuted?.(false);flushBookConfirm();}}
  },()=>{
   clearTimeout(timer);
   if(attempt===soundAttempt&&soundOn)paintSound('retry');
  });
 }
 soundButton.addEventListener('click',()=>{
- if(soundOn&&soundStatus==='on'){
+ if(soundOn&&['on','ready','starting'].includes(soundStatus)){
   soundOn=false;bookConfirmPending=null;++soundAttempt;paintSound('off');game?.setEndingMuted?.(true);
   useSound(()=>audio?.mute(true));gameMediaSession(false);
  }else{
@@ -228,10 +207,9 @@ window.addEventListener('pointerup',resumeOnGesture,{capture:true,passive:true})
 window.addEventListener('touchend',resumeOnGesture,{capture:true,passive:true});
 window.addEventListener('keydown',resumeOnGesture,{capture:true});
 document.addEventListener('visibilitychange',()=>{
- if(!document.hidden&&soundOn&&audio?.state?.()!=='running')paintSound('retry');
+ if(!document.hidden&&soundOn&&soundStatus!=='ready'&&audio?.state?.()!=='running')paintSound('retry');
 });
 const padSources=new Map();
-const padDashHeld=()=>[...padSources.values()].some(source=>source.k==='b'&&!source.launch);
 const lastPadGesture=new WeakMap();
 const recentlyHandled=b=>performance.now()-(lastPadGesture.get(b)??-Infinity)<650;
 function beginPad(id,b,kind){
@@ -263,8 +241,6 @@ for(const b of document.querySelectorAll('[data-key]')){
  // On Windows native Enter auto-repeat must not generate repeated click edges.
  b.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.repeat)e.preventDefault();});
  b.addEventListener('pointerdown',e=>{
-  if(launchPhase==='play'&&assistEnabled&&!padDashHeld()&&directions.has(k)&&game?.state().mode==='walk')return;
-  if(!directions.has(k))stopAssist();
   const touch=e.pointerType==='touch';
   if(!touch&&e.button!==0)return;
   if(!beginPad('pointer:'+e.pointerId,b,touch?'touch-pointer':'pointer'))return;
@@ -273,8 +249,7 @@ for(const b of document.querySelectorAll('[data-key]')){
   if(!touch){e.preventDefault();try{b.setPointerCapture?.(e.pointerId)}catch{}}
  });
  b.addEventListener('touchstart',e=>{
-  if(!game||(launchPhase==='play'&&assistEnabled&&!padDashHeld()&&directions.has(k)&&game.state().mode==='walk'))return;
-  if(!directions.has(k))stopAssist();
+  if(!game)return;
   for(const t of e.changedTouches)beginPad('touch:'+t.identifier,b,'touch');
   if(e.cancelable)e.preventDefault();
  },{passive:false});
@@ -287,10 +262,20 @@ for(const b of document.querySelectorAll('[data-key]')){
  // emit only click. Suppress only pointer events that the pad just handled.
  b.addEventListener('click',e=>{
   if((e.detail!==0&&recentlyHandled(b))||(e.detail===0&&!e.isTrusted&&recentlyHandled(b)))return;
-  if(!padDashHeld()&&assistInput(k))return;
-  if(!directions.has(k))stopAssist();
   if(!launchInput(k))game?.tap(k);
  });
+}
+// FC reserved buttons: tactile feedback only. Keep taps from bubbling into
+// browser double-tap zoom or the six gameplay controls.
+const controller=document.querySelector('.pad');
+controller.addEventListener('dblclick',e=>e.preventDefault());
+controller.addEventListener('contextmenu',e=>e.preventDefault());
+for(const b of controller.querySelectorAll('[data-utility]')){
+ const clear=()=>{b.dataset.held='false';};
+ b.addEventListener('pointerdown',e=>{if(e.button!==0&&e.pointerType!=='touch')return;b.dataset.held='true';try{b.setPointerCapture?.(e.pointerId);}catch{}});
+ for(const event of ['pointerup','pointercancel','lostpointercapture','blur'])b.addEventListener(event,clear);
+ b.addEventListener('touchstart',e=>{b.dataset.held='true';if(e.cancelable)e.preventDefault();},{passive:false});
+ for(const event of ['touchend','touchcancel'])b.addEventListener(event,e=>{clear();if(e.cancelable)e.preventDefault();},{passive:false});
 }
 for(const event of ['pointerup','pointercancel']){
  window.addEventListener(event,e=>endPad('pointer:'+e.pointerId),true);
@@ -355,15 +340,15 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)releasePad(
      (compareEncounter||compareDungeon)?Promise.resolve(true):loadEncounterScript('encounters-noaniels-observed','DQ3NoanielsDungeonObserved')
     ]).then(flags=>{if(!flags.every(Boolean))lowerLoad=null;});
   }
-  game=await window.DQ3.create(canvas,{goldenClawsResearch:standardPlay||compareDungeon,reserveBag:bagRequested,hdJobs:hdJobsRequested,registrationSeeds:seedsRequested,equipmentExtras:equipRequested,settingsEnabled:standardPlay,lockGameplayFeatures:standardPlay,masteryAvailable:standardPlay,fieldSettings:{bgm:volume(audioPreference.bgm),se:volume(audioPreference.se),travelers:travelersRequested,mastery:standardPlay,textSpeed:userSettings.textSpeed,battleSpeed:userSettings.battleSpeed,bag:bagRequested,equip:equipRequested,mantan:standardPlay},onSettingsChange:settings=>{updateVolumes(settings);if(standardPlay)try{window.localStorage.setItem(settingsKey,JSON.stringify(settings));}catch{}},stepBack:true,bDash:standardPlay,skillsEnabled:standardPlay,dangerRed:options.get('red')==='1',nativeEncounters:compareEncounter&&nativeReady,upperDungeonEncounters:dungeonReady,nativeLowerField:!comparisonRun,najimiLive:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeHoimiSlime:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeHunterFly:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeBaharataAnt:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeNoanielsEntrances:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeForestBasement:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeCapeCave:!comparisonRun&&!compareEncounter&&!compareDungeon,measuredBattle:!standardPlay&&!(compareEncounter&&nativeReady),requireBookSelection:!comparisonRun,startPaused:!comparisonRun,sfcEncounterAreas,nativeEncountersPrecise,worldEncounters:standardPlay,comparisonOnly:comparisonRun,debugMode:debug.enabled,onChange:show,onReturnTitle:()=>{stopAssist();releasePad();get('activeBookLabel').hidden=true;title();},onStairLanding:stopAssist,onAssetState:k=>{
+  game=await window.DQ3.create(canvas,{goldenClawsResearch:standardPlay||compareDungeon,reserveBag:bagRequested,hdJobs:hdJobsRequested,registrationSeeds:seedsRequested,equipmentExtras:equipRequested,settingsEnabled:standardPlay,lockGameplayFeatures:standardPlay,masteryAvailable:standardPlay,fieldSettings:{bgm:volume(audioPreference.bgm),se:volume(audioPreference.se),travelers:travelersRequested,mastery:standardPlay,textSpeed:userSettings.textSpeed,battleSpeed:userSettings.battleSpeed,bag:bagRequested,equip:equipRequested,mantan:standardPlay},onSettingsChange:settings=>{updateVolumes(settings);if(standardPlay)try{window.localStorage.setItem(settingsKey,JSON.stringify(settings));}catch{}},stepBack:true,bDash:standardPlay,skillsEnabled:standardPlay,dangerRed:options.get('red')==='1',nativeEncounters:compareEncounter&&nativeReady,upperDungeonEncounters:dungeonReady,nativeLowerField:!comparisonRun,najimiLive:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeHoimiSlime:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeHunterFly:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeBaharataAnt:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeNoanielsEntrances:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeForestBasement:!comparisonRun&&!compareEncounter&&!compareDungeon,nativeCapeCave:!comparisonRun&&!compareEncounter&&!compareDungeon,measuredBattle:!standardPlay&&!(compareEncounter&&nativeReady),requireBookSelection:!comparisonRun,startPaused:!comparisonRun,sfcEncounterAreas,nativeEncountersPrecise,worldEncounters:standardPlay,comparisonOnly:comparisonRun,debugMode:debug.enabled,onChange:show,onReturnTitle:()=>{releasePad();get('activeBookLabel').hidden=true;title();},onAssetState:k=>{
     mapAssetState=k;
     if(game)show(game.state());
-  },onBlocked:()=>stopAssist(),onSound:k=>{if(soundOn)return useSound(()=>['olivia-song','olivia-reunion','yamabiko-flute','yamabiko-echo','silver-harp'].includes(k)?audio?.fieldCue(k):audio?.play(k));},onScene:k=>{if(['lower','r46','r163','r60','r214','r215','r151','r159','r45'].includes(k))prepareLowerField();scene=({upstairs:'home',downstairs:'home',home_up:'home',home_down:'home',king:'castle',throne:'castle',registration:'town'})[k]||k;},onFinish:show});
+  },onSound:k=>{if(soundOn)return useSound(()=>['olivia-song','olivia-reunion','yamabiko-flute','yamabiko-echo','silver-harp'].includes(k)?audio?.fieldCue(k):audio?.play(k));},onScene:k=>{if(['lower','r46','r163','r60','r214','r215','r151','r159','r45'].includes(k))prepareLowerField();scene=({upstairs:'home',downstairs:'home',home_up:'home',home_down:'home',king:'castle',throne:'castle',registration:'town'})[k]||k;},onFinish:show});
   get('restart').disabled=false;
   if(comparisonRun){
    const launcher=get('restart');launcher.textContent='イベントをやり直す';launcher.removeAttribute('aria-haspopup');launcher.removeAttribute('aria-controls');
    if(debug.enabled){
-    debugPanel=window.DQ3DebugMenu.mount({game,canvas,initial:comparisonId,onPause:()=>{stopAssist();releasePad();},onChange:(state,id,label)=>{
+    debugPanel=window.DQ3DebugMenu.mount({game,canvas,initial:comparisonId,onPause:()=>{releasePad();},onChange:(state,id,label)=>{
      get('research-banner').textContent='比較専用・保存なし｜'+label+'　'+(eventChecks[id]||'');show(state);
     }});
     if(!debugPanel||!debugPanel.start(comparisonId))throw new Error('デバッグ用チェックポイントを読み込めませんでした');
@@ -380,7 +365,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)releasePad(
   s.onload=()=>{
    audio=window.DQ3Audio;
    if(audio){
-    updateVolumes(audioPreference);soundButton.disabled=false;
+    updateVolumes(audioPreference);soundButton.disabled=false;paintSound(soundOn?'ready':'off');
     if(launchPhase==='books')describeBooks();
     audio.onState?.(state=>{
      if(soundOn&&soundStatus==='on'&&state!=='running')paintSound('retry');
@@ -390,5 +375,5 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)releasePad(
   s.onerror=()=>{get('audio').textContent='音声を利用できません';};
   document.head.appendChild(s);
   prepareLowerField();
-}catch(e){status.textContent='起動できませんでした。Safariでページを再読み込みしてください。';console.error(e)}})();
+}catch(e){document.body.classList.add('game-failed');status.textContent='起動できませんでした。Safariでページを再読み込みしてください。';console.error(e)}})();
 })();

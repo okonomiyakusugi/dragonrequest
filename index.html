@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>アリアハンの朝 | FC版再現 v1.0.410</title>
+<title>アリアハンの朝 | FC版再現</title>
+<script>(()=>{try{const u=new URL(location.href);if(u.searchParams.has('v')){u.searchParams.delete('v');history.replaceState(history.state,'',u.pathname+u.search+u.hash);}}catch{}})();</script>
 <style>
 :root{color-scheme:dark;--bg:#0f1216;--panel:#151a20;--ink:#f4f0e5;--dim:#b7b9b7;--line:#373e45;--accent:#ffc979;font:16px/1.55 system-ui,sans-serif}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink)}
@@ -22,9 +23,7 @@ canvas:focus-visible{outline:2px solid var(--accent)}[hidden]{display:none!impor
 .ab{display:flex;gap:10px}.ab button{border-radius:50%;width:53px;height:53px;background:#452b35;border-color:#9a535e}
 details{margin:14px 0;color:var(--dim);font-size:.875rem}summary{cursor:pointer;color:var(--ink)}code{font-size:.875rem}
 @media(max-width:630px){.frame.compare{grid-template-columns:1fr}.frame.compare .box:nth-child(2){margin-top:2px}.tools{gap:5px}.tools button{font-size:.875rem;padding:5px 9px}h1{width:100%}}
-.pad-options{display:flex;gap:8px;justify-content:center;margin:8px auto 4px;flex-wrap:wrap}
-.pad-options button{min-height:40px;font-size:.875rem}.pad button[data-held=true]{border-color:var(--accent);background:#464758}.pad button[data-running=true]{outline:2px solid var(--accent);outline-offset:1px}
-#stopWalk:not([hidden]){border-color:var(--accent)}
+.pad button[data-held=true]{border-color:var(--accent);background:#464758}
 /* Keep native callouts/selection off the controller for a long finger press. */
 .pad,.pad button{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;touch-action:none}
 #activeBookLabel{align-self:center}
@@ -42,18 +41,39 @@ details{margin:14px 0;color:var(--dim);font-size:.875rem}summary{cursor:pointer;
 #debugMonsters label small{display:block;color:#dad9de}
 #debugDialog .debug-actions{display:flex;gap:.6rem;flex-wrap:wrap}
 #debugDialog a{color:#b6d6ff}
+/* The normal player sees only the emulated display and the controller.
+   Comparison/debug controls remain available only via their explicit URLs. */
+body:not(.research){background:#000}
+body:not(.research) main{padding:max(0px,env(safe-area-inset-top)) max(0px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(0px,env(safe-area-inset-left));max-width:512px}
+body:not(.research) header,body:not(.research) .box>.row,body:not(.research) #reference{display:none!important}
+body:not(.research) .box{background:none;border:0;border-radius:0;padding:0}
+body:not(.research):not(.game-failed) #status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;margin:0}
+#retryMap:not([hidden]){display:block;margin:8px auto}
+.screen{touch-action:auto} /* Keep pinch/double-tap zoom on the game display. */
+.pad{width:calc(100% - 12px);max-width:500px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:clamp(4px,1.5vw,12px);padding:clamp(7px,2vw,14px);background:#b98a52;border:4px solid #672531;border-radius:9px;box-shadow:inset 0 0 0 2px #d8ad71;touch-action:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:contain}
+.pad .cross{grid-template-columns:repeat(3,clamp(30px,10vw,44px));grid-template-rows:repeat(3,clamp(34px,10vw,44px));gap:0}
+.pad .cross button{border-radius:2px;border-color:#141414;background:#29282a;color:#ddd;font-weight:700}
+.pad .cross button:active,.pad .cross button[data-held=true]{background:#4b4647}
+.pad .cross::before{content:"";grid-column:2;grid-row:2;background:#262527;pointer-events:none}
+.pad .ab{gap:clamp(4px,1.5vw,10px)}.pad .ab button{width:clamp(37px,12vw,53px);height:clamp(37px,12vw,53px);font-weight:700;color:#f4d4be;background:#872e40;border:2px solid #391b23;box-shadow:0 2px #391b23}
+.pad .ab button:active,.pad .ab button[data-held=true]{transform:translateY(2px);background:#ad4856;box-shadow:none}
+.utility{display:flex;justify-content:center;align-items:center;gap:3px;min-width:0}
+.utility button{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:5px;min-width:31px;min-height:44px;padding:0;font:bold clamp(8px,2.2vw,10px)/1 system-ui,sans-serif;color:#662431;background:transparent;border:0;touch-action:none}
+.utility button::after{content:"";display:block;width:clamp(26px,8vw,38px);height:13px;border-radius:12px;background:#252326;border:1px solid #141313;box-shadow:0 2px #503b28}
+.utility button:active::after,.utility button[data-held=true]::after{background:#474144;transform:translateY(2px);box-shadow:none}
+@media(max-width:340px){.pad{padding:6px;gap:3px;border-width:3px}.utility{gap:2px}.utility button{min-width:29px}}
 </style>
 </head>
 <body><main>
-<header><div><h1>アリアハンの朝</h1><small>FC版 Rev 0A・ブラウザ版 v1.0.410</small></div>
-<div class="tools"><button id="debugOpen" type="button" hidden aria-controls="debugPanel" aria-expanded="false">デバッグ（F2）</button><button id="compare" aria-controls="reference" aria-pressed="false">原作と比較</button><button id="audio" aria-pressed="false" disabled>音声オフ</button><button id="restart" type="button" disabled aria-controls="bootScreen">冒険の書</button><button id="resume" type="button" hidden>開発記録から再開</button><small id="activeBookLabel" hidden></small><button id="retryMap" hidden>画像を再読み込み</button></div></header>
+<header><div><h1>アリアハンの朝</h1><small>FC版・ブラウザ版</small></div>
+<div class="tools"><button id="debugOpen" type="button" hidden aria-controls="debugPanel" aria-expanded="false">デバッグ（F2）</button><button id="audio" aria-pressed="true" disabled>音声オン</button><button id="restart" type="button" disabled aria-controls="bootScreen">冒険の書</button><button id="resume" type="button" hidden>開発記録から再開</button><small id="activeBookLabel" hidden></small></div></header>
 <div id="frame" class="frame">
 <section class="box"><div class="row"><b>プレイ画面</b><small id="location">読み込み中</small></div>
-<div class="screen"><canvas id="play" width="256" height="240" tabindex="0" aria-label="アリアハンの朝 ゲーム画面"></canvas><canvas id="bootScreen" width="256" height="240" aria-label="タイトル・冒険の書" hidden></canvas></div>
+<div class="screen"><canvas id="play" width="256" height="240" tabindex="0" aria-label="アリアハンの朝 ゲーム画面"></canvas><canvas id="bootScreen" width="256" height="240" aria-label="タイトル・冒険の書" hidden></canvas></div><button id="retryMap" hidden>画像を再読み込み</button>
 <div class="pad" aria-label="画面コントローラー"><div class="cross">
-<button data-key="up" aria-label="上">↑</button><button data-key="left" aria-label="左">←</button><button data-key="right" aria-label="右">→</button><button data-key="down" aria-label="下">↓</button></div><div class="ab">
+<button data-key="up" aria-label="上">↑</button><button data-key="left" aria-label="左">←</button><button data-key="right" aria-label="右">→</button><button data-key="down" aria-label="下">↓</button></div><div class="utility" aria-label="補助ボタン"><button type="button" data-utility="select" aria-label="SELECT セレクト">SELECT</button><button type="button" data-utility="start" aria-label="START スタート">START</button></div><div class="ab">
 <button data-key="b" aria-label="B 戻る">B</button><button data-key="a" aria-label="A 決定">A</button></div></div>
-<div class="pad-options"><button id="walkAssist" aria-pressed="false">連続歩き補助：オフ</button><button id="stopWalk" hidden>止まる</button></div>
+
 </section>
 <section class="box" id="reference" hidden><div class="row"><b>原作の実測画面</b><small>保存したフレーム・静止画</small></div>
 <div class="screen"><img id="refpic" width="256" height="240" alt="原作の確認画面"></div>
@@ -72,165 +92,160 @@ details{margin:14px 0;color:var(--dim);font-size:.875rem}summary{cursor:pointer;
 <div class="debug-actions"><button id="debugLaunch" type="button">この条件で開始</button><button id="debugClear" type="button">初期値に戻す</button><button id="debugClose" type="button">閉じる</button><a href="./">通常版に戻る</a></div>
 </div></section>
 <p id="status" role="status">起動準備中。表示が変わらない場合は、Safariでこのリンクを開き直してください。</p><noscript><p>ゲームの実行にはJavaScriptが必要です。</p></noscript>
-<p id="keys">矢印キー：移動　Z / Enter：A　X / Esc：B　スマホは画面のボタン。Aでコマンド、Bで戻ります。</p>
-<p><small>再読み込み前に、王さまに話して「ぼうけんのしょ」に記録してください。</small></p><details><summary>この版の範囲と操作</summary><p>フィールドでは、B（キーボードは X）を押しながら方向を入力するとダッシュできます。</p><p><a href="?debug=1">保存しない比較・デバッグを開く</a></p><p>長押しが伝わらない画面では「連続歩き補助」をオンにし、画面の矢印を一度押すと歩き続けます。「止まる」か、同じ矢印をもう一度押すと止まります。</p><p>FC版 Rev 0A の地図・台詞・ドット絵をもとに、アリアハンの出発から、6色のオーブ、ラーミア、バラモス、アレフガルド、ゾーマ戦と終幕まで遊べるブラウザ版です。冒険の書は3枠あり、このブラウザに保存されます。従来の記録は1枠目から続けられます。照合用パーティーが通常の記録を上書きすることはありません。</p><p>原作と完全に同じではありません。ロマリアとメルキドの闘技場では、原作照合済みの18種で、券売・観戦・精算を遊べます。対戦は自動で進み、結果表示はAで閉じます。全モンスターの出場や一部演出、夜間イベント、洞窟・塔での通常遭遇には未再現の部分があります。原作ROMやエミュレーターは含みません。</p><p><a href="?encounters=native">照合済みの原作遭遇を試す（4人生存時・難しめ）</a>。切り替える前に冒険の記録を保存してください。</p></details>
-<p><a href="?compare=baharata" target="_blank" rel="noopener">バハラタから出港・オーブまで試す（照合用）</a> ／ <a href="?compare=zoma" target="_blank" rel="noopener">ゾーマ戦とエンディングを試す（照合用）</a></p>
-<p><a href="./arena-special.html">ゾーマの特別試合を見る</a>（しんりゅう・ダークドレアム・グランドラゴーン／掛け金・セーブなし）</p>
-<details><summary>新しい区間の進み方</summary><p>町の外から岬の洞窟や森のほこらを経てナジミの塔に向かいます。4階の老人から鍵を受け取ったら、レーベ北東の家の扉の前で「どうぐ」から鍵を使います。魔法の玉は、いざないの洞窟の封印の前で使えます。</p><p>アリアハンやロマリア、ランシールなどの店で仲間別の売買ができます。宿屋では人数分の料金で生きている仲間が回復します。通常戦闘とバハラタの救出戦では「どうぐ」からやくそうを使えます。救出戦では、覚えたマヌーサやラリホーで子分の攻撃を抑えられます。アリアハンとロマリアの教会では、倒れた仲間を生き返らせられます。オーブは6色とも用意しました。ラーミアの台座の上で「どうぐ」からオーブを使います。終盤の照合では上に1マスで1戦目に入り、ゾーマ戦では「どうぐ」で「ひかりのたま」を使えます。体力が減ったら「けんじゃのいし」で仲間全員を回復できます。最後まで進めると原作のスタッフロールを再生します。音を聞くには「音声オン」を選びます。</p><p>グリンラッドで杖を交換して得た骨を「つかう」と、幽霊船のおおよその方角が分かります。オリビアで船が押し戻され始めたら、Aで止めて「どうぐ」から「あいのおもいで」を使います。</p><p>いざないの洞窟を抜けたほこらには、ロマリア側から戻れます。イシスの南入口から城の宝物庫を探すと、ほしふるうでわが手に入ります。持ち物から「つかう」で装着します。洞窟の奥では左の扉を進みます。ピラミッドの3階では外側のボタンを東、西の順に押します。奥で宝箱を「しらべる」と魔法の鍵が手に入り、関所からポルトガへ行けます。持ち物がいっぱいなら、不要な装備を1つ手放してから王に話してください。</p></details>
 </main>
 <script defer src="./assets/maps.js"></script>
-<script defer src="./assets/gfx.js?v=1.0.410"></script>
+<script defer src="./assets/gfx.js?v=1.0.411"></script>
 <script defer src="./assets/city-gfx.js"></script>
 <script defer src="./assets/text.js"></script>
 <script defer src="./assets/refs.js"></script>
 <script defer src="./assets/surface-grid.js"></script>
 <script defer src="./assets/lower-grid.js"></script>
-<script defer src="./assets/world.js?v=1.0.410"></script>
+<script defer src="./assets/world.js?v=1.0.411"></script>
 <script defer src="./assets/extension.js"></script>
-<script defer src="./assets/battle.js?v=1.0.410"></script>
+<script defer src="./assets/battle.js?v=1.0.411"></script>
 <script defer src="./assets/encounter-native-stats.js"></script>
-<script defer src="./assets/battle-link-support.js?v=1.0.410"></script>
-<script defer src="./assets/battle-spectacle.js?v=1.0.410"></script>
-<script defer src="./assets/battle-drops.js?v=1.0.410"></script>
-<script defer src="./assets/battle-resistance.js?v=1.0.410"></script>
-<script defer src="./assets/medal-combat.js?v=1.0.410"></script>
-<script defer src="./assets/battle-dual-cast.js?v=1.0.410"></script>
-<script defer src="./assets/enemy-actions.js?v=1.0.410"></script>
-<script defer src="./assets/battle-general.js?v=1.0.410"></script>
+<script defer src="./assets/battle-link-support.js?v=1.0.411"></script>
+<script defer src="./assets/battle-spectacle.js?v=1.0.411"></script>
+<script defer src="./assets/battle-drops.js?v=1.0.411"></script>
+<script defer src="./assets/battle-resistance.js?v=1.0.411"></script>
+<script defer src="./assets/medal-combat.js?v=1.0.411"></script>
+<script defer src="./assets/battle-dual-cast.js?v=1.0.411"></script>
+<script defer src="./assets/enemy-actions.js?v=1.0.411"></script>
+<script defer src="./assets/battle-general.js?v=1.0.411"></script>
 <script defer src="./assets/encounters.js"></script>
 <script defer src="./assets/encounters-mid.js"></script>
-<script defer src="./assets/battle-spell-extra.js?v=1.0.410"></script>
-<script defer src="./assets/battle-spell-special.js?v=1.0.410"></script>
-<script defer src="./assets/battle-spells.js?v=1.0.410"></script>
+<script defer src="./assets/battle-spell-extra.js?v=1.0.411"></script>
+<script defer src="./assets/battle-spell-special.js?v=1.0.411"></script>
+<script defer src="./assets/battle-spells.js?v=1.0.411"></script>
 <script defer src="./assets/battle-status-tactics.js"></script>
-<script defer src="./assets/battle-items.js?v=1.0.410"></script>
-<script defer src="./assets/battle-status.js?v=1.0.410"></script>
-<script defer src="./assets/battle-normal-ui.js?v=1.0.410"></script>
-<script defer src="./assets/battle-native-rules.js?v=1.0.410"></script>
-<script defer src="./assets/battle-baharata.js?v=1.0.410"></script>
-<script defer src="./assets/first-kandata.js?v=1.0.410"></script>
+<script defer src="./assets/battle-items.js?v=1.0.411"></script>
+<script defer src="./assets/battle-status.js?v=1.0.411"></script>
+<script defer src="./assets/battle-normal-ui.js?v=1.0.411"></script>
+<script defer src="./assets/battle-native-rules.js?v=1.0.411"></script>
+<script defer src="./assets/battle-baharata.js?v=1.0.411"></script>
+<script defer src="./assets/first-kandata.js?v=1.0.411"></script>
 <script defer src="./assets/first-kandata-art.js"></script>
-<script defer src="./assets/first-kandata-battle.js?v=1.0.410"></script>
-<script defer src="./assets/battle-orochi.js?v=1.0.410"></script>
+<script defer src="./assets/first-kandata-battle.js?v=1.0.411"></script>
+<script defer src="./assets/battle-orochi.js?v=1.0.411"></script>
 <script defer src="./assets/battle-boss-troll.js"></script>
-<script defer src="./assets/baramos.js?v=1.0.410"></script>
-<script defer src="./assets/green-silver.js?v=1.0.410"></script>
-<script defer src="./assets/samanao-quest.js?v=1.0.410"></script>
+<script defer src="./assets/baramos.js?v=1.0.411"></script>
+<script defer src="./assets/green-silver.js?v=1.0.411"></script>
+<script defer src="./assets/samanao-quest.js?v=1.0.411"></script>
 <script defer src="./assets/ghost-field.js"></script>
-<script defer src="./assets/lower-route.js?v=1.0.410"></script>
-<script defer src="./assets/endgame.js?v=1.0.410"></script>
+<script defer src="./assets/lower-route.js?v=1.0.411"></script>
+<script defer src="./assets/endgame.js?v=1.0.411"></script>
 <script defer src="./assets/endgame-art.js"></script>
-<script defer src="./assets/endgame-battle.js?v=1.0.410"></script>
+<script defer src="./assets/endgame-battle.js?v=1.0.411"></script>
 <script defer src="./assets/zoma-statue-battle.js"></script>
 <script defer src="./assets/ending-credits.js"></script>
-<script defer src="./assets/purple-orb.js?v=1.0.410"></script>
-<script defer src="./assets/merchant-quest.js?v=1.0.410"></script>
+<script defer src="./assets/purple-orb.js?v=1.0.411"></script>
+<script defer src="./assets/merchant-quest.js?v=1.0.411"></script>
 <script defer src="./assets/level-data.js"></script>
-<script defer src="./assets/levels.js?v=1.0.410"></script>
-<script defer src="./assets/gbc-medal-art.js?v=1.0.410"></script>
-<script defer src="./assets/time-guard.js?v=1.0.410"></script>
-<script defer src="./assets/ancient-foes-art.js?v=1.0.410"></script>
-<script defer src="./assets/ancient-foes.js?v=1.0.410"></script>
-<script defer src="./assets/monster-medals.js?v=1.0.410"></script>
-<script defer src="./assets/medal-vendor.js?v=1.0.410"></script>
-<script defer src="./assets/growth-books.js?v=1.0.410"></script>
-<script defer src="./assets/field-status.js?v=1.0.410"></script>
-<script defer src="./assets/field-stat-items.js?v=1.0.410"></script>
-<script defer src="./assets/kazave-seed-merchant.js?v=1.0.410"></script>
-<script defer src="./assets/field-inventory.js?v=1.0.410"></script>
-<script defer src="./assets/reserve-bag.js?v=1.0.410"></script>
-<script defer src="./assets/field-shop.js?v=1.0.410"></script>
-<script defer src="./assets/field-vault.js?v=1.0.410"></script>
-<script defer src="./assets/dama.js?v=1.0.410"></script>
-<script defer src="./assets/church.js?v=1.0.410"></script>
-<script defer src="./assets/field-keys.js?v=1.0.410"></script>
-<script defer src="./assets/field-spells.js?v=1.0.410"></script>
+<script defer src="./assets/levels.js?v=1.0.411"></script>
+<script defer src="./assets/gbc-medal-art.js?v=1.0.411"></script>
+<script defer src="./assets/time-guard.js?v=1.0.411"></script>
+<script defer src="./assets/ancient-foes-art.js?v=1.0.411"></script>
+<script defer src="./assets/ancient-foes.js?v=1.0.411"></script>
+<script defer src="./assets/monster-medals.js?v=1.0.411"></script>
+<script defer src="./assets/medal-vendor.js?v=1.0.411"></script>
+<script defer src="./assets/growth-books.js?v=1.0.411"></script>
+<script defer src="./assets/field-status.js?v=1.0.411"></script>
+<script defer src="./assets/field-stat-items.js?v=1.0.411"></script>
+<script defer src="./assets/kazave-seed-merchant.js?v=1.0.411"></script>
+<script defer src="./assets/field-inventory.js?v=1.0.411"></script>
+<script defer src="./assets/reserve-bag.js?v=1.0.411"></script>
+<script defer src="./assets/field-shop.js?v=1.0.411"></script>
+<script defer src="./assets/field-vault.js?v=1.0.411"></script>
+<script defer src="./assets/dama.js?v=1.0.411"></script>
+<script defer src="./assets/church.js?v=1.0.411"></script>
+<script defer src="./assets/field-keys.js?v=1.0.411"></script>
+<script defer src="./assets/field-spells.js?v=1.0.411"></script>
 <script defer src="./assets/field-heal.js"></script>
-<script defer src="./assets/party-field.js?v=1.0.410"></script>
-<script defer src="./assets/job-mastery.js?v=1.0.410"></script>
-<script defer src="./assets/mastery-spells.js?v=1.0.410"></script>
-<script defer src="./assets/luida-traveler.js?v=1.0.410"></script>
-<script defer src="./assets/allstars.js?v=1.0.410"></script>
-<script defer src="./assets/cycle-bosses.js?v=1.0.410"></script>
-<script defer src="./assets/party.js?v=1.0.410"></script>
-<script defer src="./assets/registration.js?v=1.0.410"></script>
-<script defer src="./assets/weapon-shop.js?v=1.0.410"></script>
-<script defer src="./assets/residents.js?v=1.0.410"></script>
-<script defer src="./assets/dialogue-timing.js?v=1.0.410"></script>
-<script defer src="./assets/interiors.js?v=1.0.410"></script>
+<script defer src="./assets/party-field.js?v=1.0.411"></script>
+<script defer src="./assets/job-mastery.js?v=1.0.411"></script>
+<script defer src="./assets/mastery-spells.js?v=1.0.411"></script>
+<script defer src="./assets/luida-traveler.js?v=1.0.411"></script>
+<script defer src="./assets/allstars.js?v=1.0.411"></script>
+<script defer src="./assets/cycle-bosses.js?v=1.0.411"></script>
+<script defer src="./assets/party.js?v=1.0.411"></script>
+<script defer src="./assets/registration.js?v=1.0.411"></script>
+<script defer src="./assets/weapon-shop.js?v=1.0.411"></script>
+<script defer src="./assets/residents.js?v=1.0.411"></script>
+<script defer src="./assets/dialogue-timing.js?v=1.0.411"></script>
+<script defer src="./assets/interiors.js?v=1.0.411"></script>
 <script defer src="./assets/npc-data.js"></script>
 <script defer src="./assets/npc-gfx.js"></script>
-<script defer src="./assets/campaign-data.js?v=1.0.410"></script>
-<script defer src="./assets/campaign-gfx.js?v=1.0.410"></script>
-<script defer src="./assets/luida-upstairs-art.js?v=1.0.410"></script>
+<script defer src="./assets/campaign-data.js?v=1.0.411"></script>
+<script defer src="./assets/campaign-gfx.js?v=1.0.411"></script>
+<script defer src="./assets/luida-upstairs-art.js?v=1.0.411"></script>
 <script defer src="./assets/boat.js"></script>
 <script defer src="./assets/ship-quest.js"></script>
 <script defer src="./assets/orb-quest.js"></script>
 <script defer src="./assets/last-key.js"></script>
-<script defer src="./assets/ramia.js?v=1.0.410"></script>
+<script defer src="./assets/ramia.js?v=1.0.411"></script>
 <script defer src="./assets/ramia-art.js"></script>
 <script defer src="./assets/golden-claw-route.js"></script>
 <script defer src="./assets/reeve.js"></script>
-<script defer src="./assets/open-perimeter.js?v=1.0.410"></script>
-<script defer src="./assets/treasure.js?v=1.0.410"></script>
-<script defer src="./assets/thief-field.js?v=1.0.410"></script>
-<script defer src="./assets/field-rescue.js?v=1.0.410"></script>
-<script defer src="./assets/bookshop.js?v=1.0.410"></script>
-<script defer src="./assets/zoma-abyss.js?v=1.0.410"></script>
-<script defer src="./assets/nizelpha.js?v=1.0.410"></script>
-<script defer src="./assets/third-trials.js?v=1.0.410"></script>
-<script defer src="./assets/third-world.js?v=1.0.410"></script>
-<script defer src="./assets/rift-early.js?v=1.0.410"></script>
-<script defer src="./assets/rift-middle.js?v=1.0.410"></script>
-<script defer src="./assets/rift-late.js?v=1.0.410"></script>
-<script defer src="./assets/hope-early.js?v=1.0.410"></script>
-<script defer src="./assets/hope-middle.js?v=1.0.410"></script>
-<script defer src="./assets/hope-late.js?v=1.0.410"></script>
-<script defer src="./assets/hope-core.js?v=1.0.410"></script>
-<script defer src="./assets/ancient-mu-world.js?v=1.0.410"></script>
-<script defer src="./assets/rift-realms.js?v=1.0.410"></script>
-<script defer src="./assets/time-vaults.js?v=1.0.410"></script>
-<script defer src="./assets/quest-progression.js?v=1.0.410"></script>
-<script defer src="./assets/hidden-tower.js?v=1.0.410"></script>
-<script defer src="./assets/arena-ex-art.js?v=1.0.410"></script>
-<script defer src="./assets/ice-cave.js?v=1.0.410"></script>
-<script defer src="./assets/hidden-cave.js?v=1.0.410"></script>
-<script defer src="./assets/world-tree.js?v=1.0.410"></script>
-<script defer src="./assets/sue-well.js?v=1.0.410"></script>
-<script defer src="./assets/campaign.js?v=1.0.410"></script>
-<script defer src="./assets/gaia-eruption.js?v=1.0.410"></script>
-<script defer src="./assets/transition-fx.js?v=1.0.410"></script>
+<script defer src="./assets/open-perimeter.js?v=1.0.411"></script>
+<script defer src="./assets/treasure.js?v=1.0.411"></script>
+<script defer src="./assets/thief-field.js?v=1.0.411"></script>
+<script defer src="./assets/field-rescue.js?v=1.0.411"></script>
+<script defer src="./assets/bookshop.js?v=1.0.411"></script>
+<script defer src="./assets/zoma-abyss.js?v=1.0.411"></script>
+<script defer src="./assets/nizelpha.js?v=1.0.411"></script>
+<script defer src="./assets/third-trials.js?v=1.0.411"></script>
+<script defer src="./assets/third-world.js?v=1.0.411"></script>
+<script defer src="./assets/rift-early.js?v=1.0.411"></script>
+<script defer src="./assets/rift-middle.js?v=1.0.411"></script>
+<script defer src="./assets/rift-late.js?v=1.0.411"></script>
+<script defer src="./assets/hope-early.js?v=1.0.411"></script>
+<script defer src="./assets/hope-middle.js?v=1.0.411"></script>
+<script defer src="./assets/hope-late.js?v=1.0.411"></script>
+<script defer src="./assets/hope-core.js?v=1.0.411"></script>
+<script defer src="./assets/ancient-mu-world.js?v=1.0.411"></script>
+<script defer src="./assets/rift-realms.js?v=1.0.411"></script>
+<script defer src="./assets/time-vaults.js?v=1.0.411"></script>
+<script defer src="./assets/quest-progression.js?v=1.0.411"></script>
+<script defer src="./assets/hidden-tower.js?v=1.0.411"></script>
+<script defer src="./assets/arena-ex-art.js?v=1.0.411"></script>
+<script defer src="./assets/ice-cave.js?v=1.0.411"></script>
+<script defer src="./assets/hidden-cave.js?v=1.0.411"></script>
+<script defer src="./assets/world-tree.js?v=1.0.411"></script>
+<script defer src="./assets/sue-well.js?v=1.0.411"></script>
+<script defer src="./assets/campaign.js?v=1.0.411"></script>
+<script defer src="./assets/gaia-eruption.js?v=1.0.411"></script>
+<script defer src="./assets/transition-fx.js?v=1.0.411"></script>
 <script defer src="./assets/adventure-books-storage.js"></script>
 <script defer src="./assets/arp-trap.js"></script>
-<script defer src="./assets/arena-board.js?v=1.0.410"></script>
-<script defer src="./assets/arena-art.js?v=1.0.410"></script>
-<script defer src="./assets/arena-ui.js?v=1.0.410"></script>
+<script defer src="./assets/arena-board.js?v=1.0.411"></script>
+<script defer src="./assets/arena-art.js?v=1.0.411"></script>
+<script defer src="./assets/arena-ui.js?v=1.0.411"></script>
 <script defer src="./assets/ordinary-hunter-fly.js"></script>
-<script defer src="./assets/ordinary-mage.js?v=1.0.410"></script>
-<script defer src="./assets/zoma-mimic.js?v=1.0.410"></script>
+<script defer src="./assets/ordinary-mage.js?v=1.0.411"></script>
+<script defer src="./assets/zoma-mimic.js?v=1.0.411"></script>
 <script defer src="./assets/dungeon-vampire.js"></script>
 <script defer src="./assets/ordinary-hoimi-slime.js"></script>
-<script defer src="./assets/encounters-sfc-areas.js?v=1.0.410"></script>
-<script defer src="./assets/native-npc-dialogue.js?v=1.0.410"></script>
-<script defer src="./assets/native-resident-phases.js?v=1.0.410"></script>
-<script defer src="./assets/dq4-fc-slot.js?v=1.0.410"></script>
-<script defer src="./assets/romaria-slot.js?v=1.0.410"></script>
-<script defer src="./assets/endor-casino.js?v=1.0.410"></script>
-<script defer src="./assets/endor-counters.js?v=1.0.410"></script>
-<script defer src="./assets/dq4-endor-poker.js?v=1.0.410"></script>
-<script defer src="./assets/endor-poker-ui.js?v=1.0.410"></script>
-<script defer src="./assets/road-shrine.js?v=1.0.410"></script>
-<script defer src="./assets/pachisi-courses.js?v=1.0.410"></script>
-<script defer src="./assets/pachisi-events-data.js?v=1.0.410"></script>
-<script defer src="./assets/pachisi-formation.js?v=1.0.410"></script>
-<script defer src="./assets/pachisi-routes.js?v=1.0.410"></script>
-<script defer src="./assets/pachisi.js?v=1.0.410"></script>
-<script defer src="./assets/engine.js?v=1.0.410"></script>
-<script defer src="./assets/encounters-najimi-observed.js?v=1.0.410"></script>
-<script defer src="./assets/encounters-forest-observed.js?v=1.0.410"></script>
-<script defer src="./assets/encounters-cape-observed.js?v=1.0.410"></script>
-<script defer src="./assets/encounters-ant-observed.js?v=1.0.410"></script>
-<script defer src="./assets/title-menu.js?v=1.0.410"></script>
-<script defer src="./assets/field-settings.js?v=1.0.410"></script><script defer src="./assets/debug-sandbox.js?v=1.0.410"></script><script defer src="./assets/debug-menu.js?v=1.0.410"></script><script defer src="./assets/defeat-cue.js?v=1.0.410"></script><script defer src="./assets/debug-monster-facts.js"></script>
-<script defer src="./assets/debug-monsters.js?v=1.0.410"></script>
-<script defer src="./assets/app.js?v=1.0.410"></script><script src="./assets/watch.js"></script></body></html>
+<script defer src="./assets/encounters-sfc-areas.js?v=1.0.411"></script>
+<script defer src="./assets/native-npc-dialogue.js?v=1.0.411"></script>
+<script defer src="./assets/native-resident-phases.js?v=1.0.411"></script>
+<script defer src="./assets/dq4-fc-slot.js?v=1.0.411"></script>
+<script defer src="./assets/romaria-slot.js?v=1.0.411"></script>
+<script defer src="./assets/endor-casino.js?v=1.0.411"></script>
+<script defer src="./assets/endor-counters.js?v=1.0.411"></script>
+<script defer src="./assets/dq4-endor-poker.js?v=1.0.411"></script>
+<script defer src="./assets/endor-poker-ui.js?v=1.0.411"></script>
+<script defer src="./assets/road-shrine.js?v=1.0.411"></script>
+<script defer src="./assets/pachisi-courses.js?v=1.0.411"></script>
+<script defer src="./assets/pachisi-events-data.js?v=1.0.411"></script>
+<script defer src="./assets/pachisi-formation.js?v=1.0.411"></script>
+<script defer src="./assets/pachisi-routes.js?v=1.0.411"></script>
+<script defer src="./assets/pachisi.js?v=1.0.411"></script>
+<script defer src="./assets/engine.js?v=1.0.411"></script>
+<script defer src="./assets/encounters-najimi-observed.js?v=1.0.411"></script>
+<script defer src="./assets/encounters-forest-observed.js?v=1.0.411"></script>
+<script defer src="./assets/encounters-cape-observed.js?v=1.0.411"></script>
+<script defer src="./assets/encounters-ant-observed.js?v=1.0.411"></script>
+<script defer src="./assets/title-menu.js?v=1.0.411"></script>
+<script defer src="./assets/field-settings.js?v=1.0.411"></script><script defer src="./assets/debug-sandbox.js?v=1.0.411"></script><script defer src="./assets/debug-menu.js?v=1.0.411"></script><script defer src="./assets/defeat-cue.js?v=1.0.411"></script><script defer src="./assets/debug-monster-facts.js"></script>
+<script defer src="./assets/debug-monsters.js?v=1.0.411"></script>
+<script defer src="./assets/app.js?v=1.0.411"></script><script src="./assets/watch.js"></script></body></html>
