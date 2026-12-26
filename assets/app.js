@@ -258,32 +258,29 @@ for(const b of document.querySelectorAll('[data-key]')){
   if(!launchInput(k))game?.tap(k);
  });
 }
-// Floating cardinal stick. The first contact is the neutral origin; only
-// displacement decides a direction. One source per pointer permits B + stick
-// multi-touch without stealing or releasing the other player's button.
+// Fixed cardinal pad: tapping a direction sends an immediate input edge.
+// Dragging a held thumb around the same fixed center changes directions.
+// Independent pointer sources preserve simultaneous B + movement.
 const stickZone=get('moveStick');
 let stickContact=null;
-const stickDead=12,stickRelease=8,stickRadius=34;
-function drawStick(x,y,dx=0,dy=0){
- const rect=stickZone.getBoundingClientRect(),d=Math.hypot(dx,dy),scale=d>stickRadius?stickRadius/d:1;
- stickZone.style.setProperty('--sx',(x-rect.left)+'px');stickZone.style.setProperty('--sy',(y-rect.top)+'px');
- stickZone.style.setProperty('--dx',(dx*scale)+'px');stickZone.style.setProperty('--dy',(dy*scale)+'px');
-}
+const stickDead=12,stickRelease=8;
 function releaseStickDir(q){if(q?.dir&&!q.launch)game?.release(q.dir,q.source);if(q)q.dir=null;}
 function resetStick(id){
  const q=stickContact;if(!q||(id!==undefined&&q.id!==id))return false;
- stickContact=null;releaseStickDir(q);stickZone.dataset.active='false';
- for(const k of ['--sx','--sy','--dx','--dy'])stickZone.style.removeProperty(k);
+ stickContact=null;releaseStickDir(q);stickZone.dataset.active='false';stickZone.dataset.dir='';
  return true;
 }
 function beginStick(id,x,y){
  if(!game||stickContact||!Number.isFinite(x)||!Number.isFinite(y))return false;
- stickContact={id,source:'stick:'+id,x,y,dir:null,launch:launchPhase!=='play'};
- stickZone.dataset.active='true';drawStick(x,y);return true;
+ const rect=stickZone.getBoundingClientRect();
+ stickContact={id,source:'stick:'+id,startX:x,startY:y,cx:rect.left+rect.width/2,cy:rect.top+rect.height/2,dir:null,launch:launchPhase!=='play'};
+ stickZone.dataset.active='true';
+ // The initial touch is itself a direction selection, not the origin.
+ return moveStick(id,x,y);
 }
 function moveStick(id,x,y){
  const q=stickContact;if(!q||q.id!==id||!Number.isFinite(x)||!Number.isFinite(y))return false;
- const dx=x-q.x,dy=y-q.y,ax=Math.abs(dx),ay=Math.abs(dy);drawStick(q.x,q.y,dx,dy);
+ const dx=x-q.cx,dy=y-q.cy,ax=Math.abs(dx),ay=Math.abs(dy);
  const distance=Math.hypot(dx,dy),horizontal=q.dir==='left'||q.dir==='right';
  let next=null;
  if(distance>=(q.dir?stickRelease:stickDead)){
@@ -292,7 +289,7 @@ function moveStick(id,x,y){
   next=useX?(dx<0?'left':'right'):(dy<0?'up':'down');
  }
  if(next===q.dir)return true;
- releaseStickDir(q);q.dir=next;
+ releaseStickDir(q);q.dir=next;stickZone.dataset.dir=next||'';
  if(next){if(q.launch){if(launchPhase!=='play')launchInput(next);}else game?.press(next,q.source);}
  return true;
 }
@@ -307,7 +304,7 @@ if('PointerEvent' in window){
  stickZone.addEventListener('touchstart',e=>{
    for(const t of e.changedTouches){
     if(!stickContact){if(beginStick('t'+t.identifier,t.clientX,t.clientY)){stickContact.touchId=t.identifier;break;}}
-    else if(stickContact.touchId===undefined&&Math.hypot(t.clientX-stickContact.x,t.clientY-stickContact.y)<24){stickContact.touchId=t.identifier;break;}
+    else if(stickContact.touchId===undefined&&Math.hypot(t.clientX-stickContact.startX,t.clientY-stickContact.startY)<24){stickContact.touchId=t.identifier;break;}
    }
    if(e.cancelable)e.preventDefault();
  },{passive:false});
