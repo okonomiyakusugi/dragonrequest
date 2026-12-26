@@ -1231,10 +1231,13 @@
       else if(!comparisonOnly&&!s.checkpoint&&globalThis.DQ3DebugMonsters&&
          (useSfc&&sfc?.scope(spot,{sfc:useSfc,precise})||fullWorld&&sfc?.worldScope(spot))){
         sfcAreaSampler??=sfc.create({rng:opt.encounterRandom??opt.battleRandom,sfc:useSfc,precise});
-        // The original ending suppresses encounters. Only the awakened Shin
-        // Zoma's lower overworld reopens the original formation tables.
+        // Preserve the original ending's peace, then restore the ordinary
+        // upper-world and dungeon decks once the postgame is awakened. A
+        // player must be able to finish collecting earlier monster medals.
         const awakenedLower=spot.room==='lower'&&s.quest.shinryuWins>0;
-        const result=sfcAreaSampler.step({...spot,storyLate:awakenedLower?0:s.quest.f60c5,storyBaramos:awakenedLower?0:s.quest.f60cb},{forced});
+        const restoredUpper=s.rotoTitle===true&&s.quest.shinryuWins>0&&spot.room!=='lower';
+        const reopened=awakenedLower||restoredUpper;
+        const result=sfcAreaSampler.step({...spot,storyLate:reopened?0:s.quest.f60c5,storyBaramos:reopened?0:s.quest.f60cb},{forced});
         if(result.kind==='battle')encounter=result.encounter;
       }else if(s.aboard)return;
       else if(forced){
@@ -1271,6 +1274,7 @@
         if(Number.isInteger(strength)&&heroLevel()>=strength+5)return;
       }
       if(!forced&&encounter&&extraFieldOn()&&s.sneakSteps>0&&stealthRandom()<.5)return;
+      if(!forced&&!comparisonOnly&&!s.checkpoint&&encounter&&worldLayer(s.room)&&globalThis.DQ3WorldMap?.rewardReduces(fieldParty(),stealthRandom))return;
       if(encounter){if(!forced&&!comparisonOnly&&worldLayer(s.room))fieldEncounterGrace=3;beginScreenCut('battle',()=>startBattle(encounter,null));return true;}
       return false;
     }
@@ -4074,7 +4078,22 @@
         },
         draw:()=>api.draw(c,fieldPaint(),key,s.quest,...anchor.pos,frame,select())
       }};
-      clearInputs();s.mode='fieldPanel';emit();return 'submenu';
+      clearInputs();s.mode='fieldPanel';emit();
+      const chartComplete=key==='surface'&&api.complete(s.quest,key);
+      // Map exploration and visiting all named locations both earn the same
+      // trophy. The latter uses the fixed registry, not temporary Rura rows.
+      const chartAllPlaces=key==='surface'&&returnCatalog.filter(d=>d.room===key).every(d=>s.visited.includes(d.id));
+      if(key==='surface'&&!comparisonOnly&&!s.checkpoint&&ownsFieldItem(name)&&(chartComplete||chartAllPlaces)&&!s.quest.mapSurveyReward){
+        const already=eventInventory().some(row=>row.counts.has(api.reward));
+        if(already){s.quest.mapSurveyReward=true;}
+        else{
+          const first=chartComplete?'ふしぎなちずが　かんせいした！':'すべての　ばしょを　たずねた！';
+          const receipt=grantEventAward(api.reward);
+          if(receipt){s.quest.mapSurveyReward=true;fieldNotice([[first,'ちずが　ふしぎなひかりを','はなち　はじめた。'],receipt.lines??receipt]);}
+          else fieldNotice([first,'もちものを　あけてから','もういちど　ちずを　ひらこう。']);
+        }
+      }
+      return 'submenu';
     }
     function worldMapChest(){
       const api=globalThis.DQ3WorldMap,d=D[s.dir];if(comparisonOnly||s.checkpoint||!api||!api.chest(s.room,s.x,s.y)&&!api.chest(s.room,s.x+(d?.[0]||0),s.y+(d?.[1]||0)))return false;

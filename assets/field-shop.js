@@ -24,7 +24,7 @@ for(const [index,rows] of Object.entries(remakeStock))for(const [item,price] of 
  stockIds[index].push(row.id);
 }
 // Treasure-only items use a notional valuation; never put them into shop stock.
-for(const [item,price] of [['にげにげリング',100],['おしゃぶり',410],['ルーズソックス',2200],['いしのかつら',200],['うさぎのしっぽ',270],['モヒカンのけ',60],['ぎんのロザリオ',880],['うさみみバンド',520],['シルクハット',1200],['きのぼうし',140],['はがねのはりせん',1300],['パーティドレス',11800],['アサシンダガー',5500],['まじゅうのツメ',550],['やみのころも',16500]])if(!catalog.some(x=>x.item===item))catalog.push({id:catalog.length,item,price});
+for(const [item,price] of [['にげにげリング',100],['おしゃぶり',410],['ルーズソックス',2200],['いしのかつら',200],['うさぎのしっぽ',270],['モヒカンのけ',60],['ぎんのロザリオ',880],['うさみみバンド',520],['シルクハット',1200],['きのぼうし',140],['はがねのはりせん',1300],['パーティドレス',11800],['アサシンダガー',5500],['まじゅうのツメ',550],['やみのころも',16500],['くじけぬこころ',250],['ヘビメタリング',680],['きんのクチバシ',7700],['けがわのフード',250],['ステテコパンツ',120],['かわのこしまき',800],['くろずきん',1200],['おしゃれなスーツ',13200]])if(!catalog.some(x=>x.item===item))catalog.push({id:catalog.length,item,price});
 for(const [item,price] of [['ほほえみのつえ',120],['まほうのせいすい',0],['ふしぎなきのみ',0],['ぎんのかみかざり',760],['ふうじんのたて',770],['カメのこうら',330],['ルーンスタッフ',6800],['くろしょうぞく',2400],['まほうのまえかけ',9900],['すごろくけん',0]])if(!catalog.some(v=>v.item===item))catalog.push({id:catalog.length,item,price});
 // Ancient stock is supplied by service-specific shops. Register resale
 // values only; do not insert these into FC stock indexes.

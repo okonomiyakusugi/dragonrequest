@@ -70,6 +70,13 @@
     return [k,[...new Set((Array.isArray(q?.[k])?q[k]:[]).filter(v=>Number.isInteger(v)&&v>=0&&v<n))]];
   }));
   const region=item=>Object.keys(names).find(k=>names[k]===item);
+  const reward='せかいのしるべ';
+  function complete(q,key='surface'){
+    const m=globalThis.DQ3World[key];if(!m||!Object.hasOwn(names,key))return false;
+    return surveyRestore(q?.mapSurvey)[key].length===Math.ceil(m.w/block)*Math.ceil(m.h/block);
+  }
+  // One living equipped member is enough; copies do not stack.
+  const rewardReduces=(party,rng=Math.random)=>party.some(a=>a.hp>0&&a.equipment?.includes(reward))&&rng()<.25;
   function survey(q,key,x,y){
     const m=globalThis.DQ3World[key];if(!m||!Number.isInteger(x)||!Number.isInteger(y))return;
     const width=Math.ceil(m.w/block),height=Math.ceil(m.h/block),base=surveyRestore(q.mapSurvey);
@@ -141,5 +148,5 @@
   }
   const chest=(r,x,y)=>r==='r160'&&x===11&&y===19;
   const tile=(r,x,y,q)=>chest(r,x,y)?q?.mapUpperClaimed?31:18:null;
-  globalThis.DQ3WorldMap=Object.freeze({names,region,surveyRestore,survey,draw:drawMap,nearestLandmark,moveLandmark,chest,tile});
+  globalThis.DQ3WorldMap=Object.freeze({names,region,surveyRestore,survey,complete,reward,rewardReduces,draw:drawMap,nearestLandmark,moveLandmark,chest,tile});
 })();

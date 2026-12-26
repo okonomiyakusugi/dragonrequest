@@ -766,6 +766,10 @@ function create(cfg={}){
    const tint=red?'#f84c48':hasDeath?'#f7b400':'#2bf403';
    const uiCtx=danger?{fillRect:(...r)=>ctx.fillRect(...r),set fillStyle(v){ctx.fillStyle=v==='#fff'?tint:v;}}:ctx;
    const f=(str,x,y)=>line(uiCtx,gfx,str,x,y);
+   // FC pale gold distinguishes cooperative skills without changing the
+   // normal UI tint (including danger), glyph masks, or cursor.
+   const linkCtx={fillRect:(...r)=>ctx.fillRect(...r),set fillStyle(v){ctx.fillStyle=v==='#fff'?'#f8d878':v;}};
+   const linkText=(str,x,y)=>line(linkCtx,gfx,str,x,y);
    const win=(x,y,w,h,title)=>gfx.drawWindow(uiCtx,x,y,w,h,title?{title}:undefined);
    const sceneMembers=v.groups.flatMap(r=>r.members);
    const summonPortrait=u=>g.DQ3DebugMonsters?.portrait(u.nativeId);
@@ -847,7 +851,7 @@ function create(cfg={}){
      if(phase==='target')drawGroups(groups,true);
      if(phase==='runMenu'){win(96,144,80,32);f('にげる',112,160);if(age%32<16)gfx.drawTile(uiCtx,114,104,160);return v;}
      // Spells and skills share identical one-line cells, cursor, and page tab.
-     function drawAbilityList(rows,selected,header,showTarget=false){
+     function drawAbilityList(rows,selected,header,showTarget=false,isLinkRow=null){
        const first=pageStart(selected), local=selected-first;
        const colX=i=>72+Math.floor(i/SPELL_ROWS)*88,rowY=i=>160+(i%SPELL_ROWS)*16;
        const cost=v.abilityCost;
@@ -865,7 +869,7 @@ function create(cfg={}){
          const room=Math.floor((x-80)/8);
          if(cost.hint&&Array.from(cost.hint).length<=room)f(cost.hint,72,224);
        }
-       rows.slice(first,first+SPELL_PAGE).forEach((label,i)=>f(cellName(label),colX(i),rowY(i)));
+       rows.slice(first,first+SPELL_PAGE).forEach((label,i)=>(isLinkRow?.(first+i)?linkText:f)(cellName(label),colX(i),rowY(i)));
        if(!header&&(age%32<16||showTarget)&&rows[selected]!=null)gfx.drawTile(uiCtx,114,colX(local)-8,rowY(local));
        if(rows.length>SPELL_PAGE){
          // FC III manual p.32/photo14: the list-header arrow is the
@@ -876,7 +880,8 @@ function create(cfg={}){
        }
      }
      if(skillView()){
-       drawAbilityList(skillRows().map(r=>r.label),skillRow,skillHeader,phase==='hdTarget'||phase==='coverTarget'||phase==='linkPartner');
+       const rows=skillRows();
+       drawAbilityList(rows.map(r=>r.label),skillRow,skillHeader,phase==='hdTarget'||phase==='coverTarget'||phase==='linkPartner',i=>isLinkSkill(rows[i].id));
        if(phase==='hdNoMp'){win(104,192,120,32);f('MPが　たりない！',112,208);}
        if(phase==='hdNoGold'){win(64,176,176,48);f('ゴールドが　たりない！',72,192);f(japaneseDigits(chosenSkill.gold)+'ゴールド　ひつよう',72,208);}
        if(phase==='hdTarget'||phase==='coverTarget'||phase==='linkPartner'){
