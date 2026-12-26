@@ -114,13 +114,6 @@ function openBooks(){
  ++titleEpoch;releasePad();game.pause(true);
  showLaunch('books');bookScreen.open();bookScreen.draw?.();describeBooks();canvas.focus({preventScroll:true});
 }
-function enterDebugFromTitle(){
- if(launchPhase!=='books'||comparisonRun||Number.isInteger(game?.activeBook?.()))return false;
- const url=new URL(window.location.href);
- url.search='?debug=1&compare=monster-test';url.hash='';
- window.location.assign(url.href);
- return true;
-}
 function closeBooks(){
  if(Number.isInteger(game?.activeBook?.())){showLaunch('play');game.pause(false);canvas.focus({preventScroll:true});}
  // Native B does not leave the initial main menu.
@@ -356,7 +349,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)releasePad(
    }else if(!game.startResearchCheckpoint(comparisonId))throw new Error('確認用イベントのロードに失敗');
   }
   else {
-   bookScreen=window.DQ3BookScreen?.create(bootCanvas,{books:()=>game.books(),prepareCopy:game.prepareBookCopy,activeBook:()=>game.activeBook(),select:chooseBook,close:closeBooks,onConfirm:bookConfirm,onDebug:enterDebugFromTitle});
+   bookScreen=window.DQ3BookScreen?.create(bootCanvas,{books:()=>game.books(),prepareCopy:game.prepareBookCopy,activeBook:()=>game.activeBook(),select:chooseBook,close:closeBooks,onConfirm:bookConfirm});
    if(!bookScreen)throw new Error('冒険の書の画面が読み込めませんでした。');
    title();
   }
