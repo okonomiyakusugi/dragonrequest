@@ -1698,7 +1698,7 @@
                   ...(gained&&!debugSession&&!comparisonOnly&&!s.checkpoint?[
                     ['そのひかりに　３つの　こころが','しずかに　こたえた。'],
                     ['３にんの　なまえが','ルイーダの　めいぼに　うかんだ！']
-                  ]:[]),...prizes,rift.all(s.quest)?['１０のときに　ひかりが　ともった。','さいはてへの　みちが　ひらく！']:['つぎの　ときへ　すすもう。']
+                  ]:[]),...prizes,rift.all(s.quest)?['１０のときに　ひかりが　ともった。','さいはてへの　みちが　ひらく！']:d.n===2&&rift.raStage(s.quest)<5?['ローレシアの　おうじが','ゆうしゃを　まっている。']:['つぎの　ときへ　すすもう。']
                 ]));
               }
             }
@@ -1914,7 +1914,7 @@
     function riftTalk(x,y){
       const here=p=>p&&x===p[0]&&y===p[1],q=s.quest;
       if(!rift.ready(q))return false;
-      const mu=rift.muState(q),seriesCount=rift.defs.filter(d=>rift.muVisible(q,d)).length;
+      const mu=rift.muState(q),seriesCount=rift.defs.filter(d=>rift.realmAccessible(q,d)).length;
       const pages=lines=>Array.from({length:Math.ceil(lines.length/3)},(_,i)=>lines.slice(i*3,i*3+3));
       const challengeMid=d=>say('mu-midboss-challenge',yes=>{if(yes&&rift.muCanFight(q,d.series))beginScreenCut('battle',()=>startStoryBattle('mu-midboss-'+d.series));},[[d.boss+'の　かげが','ゆうしゃたちを　にらんでいる。'],{lines:['たたかいますか？'],choice:true}]);
       if(s.room===rift.capital&&here(rift.capitalKing)){
@@ -2074,6 +2074,50 @@
       }
       const lookout=rift.watchGuards?.find(g=>g.room===s.room&&here(g.at));
       if(lookout){say(lookout.id,null,lookout.pages);return true;}
+      // Antique obsidian is an ordinary carried quest object; no modern
+      // mirror, boss or chest flag is consulted for this historical loop.
+      if(s.room==='muSite-anatolia'&&here([4,11])){
+        if(rift.raStage(q)>0){say('ra-obsidian-miner',null,[['＊「くろい　いしは　ひに　やけた','　　やまから　とれたものだ。'],['　　かがみを　つくるなら','　　まんなかの　しょくにんに','　　たのんでみるがよい。」']]);return true;}
+        say('ra-obsidian-gift',()=>{
+          if(rift.raStage(q)!==0)return;
+          const receipt=grantEventAward(rift.raObsidian);
+          if(!receipt){say('ra-obsidian-full',null,[['もちものが　いっぱいだ。','あきを　つくって　おいで。']]);return;}
+          rift.raAdvance(q,0);say('ra-obsidian-received',null,[receipt]);
+        },[['＊「このちの　くろいいしを','　　こくようせきと　いうのじゃ。'],['　　かたいが　よくみがけば','　　かおが　うつるほどになる。'],['　　ひとつ　さしあげよう。」']]);return true;
+      }
+      if(s.room==='muSite-anatolia'&&here([5,8])){
+        if(rift.raStage(q)===0){say('ra-artisan-hint',null,[['＊「わたしは　いしを　みがいて','　　かがみを　つくっている。'],['　　あちらの　ろうじんから','　　こくようせきを　もらうといい。」']]);return true;}
+        if(rift.raStage(q)===1){
+          if(!hasFieldItem(rift.raObsidian)){say('ra-obsidian-missing',null,[['＊「こくようせきを　もって','　　また　きておくれ。」']]);return true;}
+          say('ra-polish',yes=>{
+            if(!yes||rift.raStage(q)!==1)return;
+            if(!itemExchange(rift.raObsidian,rift.raBlank)){say('ra-polish-full',null,[['かがみを　うけとれなかった。']]);return;}
+            rift.raAdvance(q,1);
+            say('ra-polished',null,[['しょくにんは　いしを　みがいた！'],{lines:[rift.raBlank+'を','てにいれた！'],cue:'chest-open',blink:true},['＊「ファラオのくにでは','　　まことをうつす　かがみを','　　おうが　さがしているという。」']]);
+          },[['＊「これは　よい　いしだ。','　　かがみに　してあげよう。」'],{lines:['かがみに　してもらいますか？'],choice:true}]);return true;
+        }
+        say('ra-artisan-done',null,[['＊「あの　かがみが','　　ひとの　ために　なるなら','　　つくった　かいが　あるよ。」']]);return true;
+      }
+      if(s.room==='muSite-pharao'&&here([5,8])&&(mu.muMidbossWins&rift.muBit(10))){
+        const stage=rift.raStage(q),report=()=>rift.muWitness(q,10);
+        if(stage===2&&hasFieldItem(rift.raBlank)){
+          say('ra-pharaoh-offer',yes=>{
+            report();if(!yes||rift.raStage(q)!==2)return;
+            if(!itemExchange(rift.raBlank,null)){say('ra-pharaoh-missing',null,[['かがみを　もってきておくれ。']]);return;}
+            rift.raAdvance(q,2);say('ra-pharaoh-blessing',null,[
+              ['ファラオは　かがみを　かかげた。','たいようの　ひかりが','かがみに　やどってゆく。'],
+              ['＊「これを　ラーのかがみと　よぼう。','　　まことの　すがたを　うつす','　　かがみと　なるじゃろう。'],
+              ['　　わしは　これを　まつり','　　のちのよまで　つたえよう。'],
+              ['かがみの　ひかりが','ときのほこらへ　とどいた！'],
+              ...(!(mu.muMidbossWins&rift.muBit(2))?[['＊「きたの　りくのはしに　ある','　　ほこらの　やみも　はらえば','　　ひかりは　みちを　ひらこう。」']]:[])
+            ]);
+          },[['＊「おお　みごとな　かがみじゃ。','　　わしは　まことの　すがたを','　　うつす　ものを　もとめておる。'],{lines:['かがみを　ささげますか？'],choice:true}]);return true;
+        }
+        say('ra-pharaoh-hint',report,stage<3?[
+          ['＊「やみは　はらわれた。','　　そなたの　たすけに　かんしゃする。'],
+          ['　　アナトリアの　しょくにんに','　　かがみを　つくってもらい','　　わしのもとへ　もってきてくれ。']
+        ]:[['＊「あの　かがみが　とおい　よで','　　ひとを　すくう　ことを','　　わしは　ねがっておる。」']]);return true;
+      }
       const voice=rift.localVoice?.(s.room,x,y,q);
       if(voice){residents?.face(voice.id,s.dir);say(voice.id,null,voice.pages);return true;}
       if(s.room==='muSite-atlantis'){
@@ -2107,7 +2151,7 @@
             7:['＊「きょうも　きのうと','　　おなじひが　はじまった……。'],
             8:['＊「ムーに　まけぬ　ちからを','　　もとめた　けっかが　これか。'],
             9:['＊「ひとびとの　いのりを','　　やみが　うばってゆく！'],
-            10:['＊「おうの　すがたを　うつす','　　かがみに　やみが　さした。']
+            10:['＊「おうは　まことを　うつす','　　かがみを　もとめておる。']
           },after={
             1:['＊「きしは　かつて　たからを','　　まもると　ちかったそうじゃ。','　　あらそいは　もう　ごめんだ。'],
             2:['＊「まつりの　ぞうは　もとは','　　とびらを　ひらくためのもの。','　　へいきでは　なかったのじゃ。'],
@@ -2256,6 +2300,24 @@
       const d=rift.get(s.room);
       if(d&&here(d.bossAt)){
         if(!rift.gateOpen(q,d)){say('time-gate-sealed',null,[['ときの　とびらを　ひらかねば','このやみには　たどりつけない。']]);return true;}
+        if(d.n===2&&rift.won(q,d)){
+          const stage=rift.raStage(q);
+          if(stage<3){say('ra-prince-pharaoh',null,[['ローレシアのおうじ「かがみの','　　はじまりを　たずねてごらん。」']]);return true;}
+          if(stage===3){
+            say('ra-prince-gift',()=>{
+              if(rift.raStage(q)!==3)return;
+              const receipt=grantEventAward(rift.raMirror);
+              if(!receipt){say('ra-prince-full',null,[['もちものが　いっぱいだ。','あきを　つくって　また　こよう。']]);return;}
+              rift.raAdvance(q,3);say('ra-prince-received',null,[receipt,
+                ['おうじ「このかがみの　おかげで','　　ぼくたちは　なかまを','　　とりもどすことが　できた。'],
+                ['　　こんどは　きみの　ときへ','　　このかがみを　とどけてくれ。」'],
+                ['ゆうしゃは　かつて　かがみを','てにいれた　どうくつを','おもいだした……。'],
+                ['サマンオサの　みなみの','あの　どうくつへ……。']]);
+            },[['ローレシアのおうじ「ありがとう。','　　ぼくたちは　もうだいじょうぶ。'],['　　ラーのかがみを','　　きみに　たくそう。」']]);return true;
+          }
+          say('ra-prince-repeat',null,[stage===4?['おうじ「かがみを　きみの　ときへ','　　とどけてくれ。」']:['おうじ「きぼうは　ときを','　　こえて　つながるんだね。」']]);return true;
+        }
+        if(!rift.realmAccessible(q,d)){say('ra-realm-sealed',null,[['かがみを　あるべき　ときに','とどけなければ……。']]);return true;}
         if(rift.won(q,d)){say('rift-boss-peace',null,[['このときの　やみは　きえた。','あとは　ときの　ながれを','もとに　もどすだけだ。']]);return true;}
         playHopeVision(d,'before',()=>say('rift-boss-challenge',yes=>{if(yes)beginScreenCut('battle',()=>startStoryBattle(d.fight));},[
           [d.boss.name+'の　かげが','きぼうの　ひかりを　さえぎる。'],
@@ -2651,7 +2713,8 @@
       if(id==='r8'&&globalThis.DQ3Endgame?.statueAdvance)s.quest.f60c4=globalThis.DQ3Endgame.statueAdvance(s.quest,s);
       if(id==='r56'&&x===5&&y===2&&s.quest.f60c5===128&&!s.quest.lateEscaped&&doQuest('escapeCave'))return;
       const chapter=chapterTransition(s);
-      if(rift?.blockedGate(s)&&!chapter){say('rift-sealed',null,[['とびらは　まだ　ひらかない。','１０のせかいの　ひかりが　ひつようだ。']]);return;}
+      if(rift?.raBlocked(s)&&!chapter){say('ra-door-sealed',null,rift.raStage(s.quest)<3?[['とびらは　ひかりを　もとめている。'],['ファラオの　くにに','かがみを　とどけよう。']]:[['ラーのかがみを','あるべき　ときに　とどけよう。']]);return;}
+      if(rift?.blockedGate(s)&&!chapter){say('rift-sealed',null,rift.raStage(s.quest)<5&&(s.quest.riftWins&rift.muBit(2))?[['ラーのかがみを','あるべき　ときに　とどけよう。']]:[['とびらは　まだ　ひらかない。','１０のせかいの　ひかりが　ひつようだ。']]);return;}
       if(trials?.sealed(s)&&!chapter){
         const left=trials.defs.filter(d=>!trials.done(s.quest,d)).length;
         say('ancient-trials-sealed',null,[['とびらは　ひかりを　もとめている。','あと　'+fullWidth(left)+'つの　ひかりが　ひつようだ。']]);return;
@@ -2856,7 +2919,7 @@
       return snap.party.includes('allstar-secret-3')?'party':'reserve';
     }
     function npcs(){
-      const known=((chapterCut?.actor==='kandata'&&chapterCut.scene.room===s.room)?[]:residents?.view(residentVisible)||[]).map(n=>(n.id==='ancient-final-oracle'&&s.quest.nizelphaBest||rift?.findFight(n.id)&&rift.won(s.quest,rift.findFight(n.id))||rift?.muFind(n.id)&&(rift.muState(s.quest).muMidbossWins&rift.muBit(rift.muFind(n.id).series))||n.id==='finis'&&s.quest.finisWish)?{...n,sprite:'r9actor4',key:'r9actor4'}:n);
+      const known=((chapterCut?.actor==='kandata'&&chapterCut.scene.room===s.room)?[]:residents?.view(residentVisible)||[]).map(n=>(n.id==='ancient-final-oracle'&&s.quest.nizelphaBest||rift?.findFight(n.id)&&rift.won(s.quest,rift.findFight(n.id))||rift?.muFind(n.id)&&(rift.muState(s.quest).muMidbossWins&rift.muBit(rift.muFind(n.id).series))||n.id==='finis'&&s.quest.finisWish)?{...n,sprite:rift?.findFight(n.id)?.n===2?'allstar:allstar-2-0':'r9actor4',key:rift?.findFight(n.id)?.n===2?'allstar:allstar-2-0':'r9actor4'}:n);
       const fixed=[...legacyNpcs(),...assaramActors(),...earthTrialWaiters()];
       const wt=globalThis.DQ3WorldTree;
       if(!comparisonOnly&&!s.checkpoint&&wt?.guardianAt(s.room,wt.zenithGuardianSite.x,wt.zenithGuardianSite.y,s.quest)&&wt.guardianVisible(s.quest))
@@ -4227,6 +4290,10 @@
           beginScreenCut('heartDoor',()=>setScene(dest.room,dest.pos,dest.dir));
         });
         return true;
+      }
+      if(name===rift?.raMirror&&!comparisonOnly&&!s.checkpoint&&rift.ready(s.quest)&&rift.raCaveSearch(s)){
+        if(!hasFieldItem(name))return false;
+        closeFieldPanel(false);return raCavePlace();
       }
       if(name===rift?.timeKey){
         if(!hasFieldItem(name))return false;
@@ -6202,7 +6269,29 @@
         ['そのおもいを　わすれることなく','つぎの　よへ　つたえてゆこう。']
       ]);return true;
     }
+    function raCavePlace(){
+      if(!comparisonOnly&&!s.checkpoint&&rift?.ready(s.quest)&&rift.raCaveSearch(s)){
+        const q=s.quest,stage=rift.raStage(q);
+        if(stage===5){say('ra-cave-complete',null,[['たからばこの　なかには','ラーのかがみが　おさめられている。']]);return true;}
+        if(stage!==4||!hasFieldItem(rift.raMirror)){
+          say('ra-cave-empty',null,[['たからばこは　からっぽだ。'],['ここには　まだ','なにも　はいっていない。']]);return true;
+        }
+        say('ra-cave-place',yes=>{
+          if(!yes||rift.raStage(q)!==4)return;
+          if(!itemExchange(rift.raMirror,null))return;
+          rift.raAdvance(q,4);
+          say('ra-cave-placed',null,[
+            ['ラーのかがみを','たからばこに　おさめた。'],
+            ['ゆうしゃは　かつて　このどうくつで','かがみを　てにしたことを','おもいだした……。'],
+            ['あのとき　じぶんを　すくったのは','ときを　こえた　じぶんだったのだ。'],
+            ['ときの　ながれが　つながった！']
+          ]);emit();
+        },[['ここには　かつて','ラーのかがみが　あった……。'],{lines:['かがみを　おさめますか？'],choice:true}]);return true;
+      }
+      return false;
+    }
     function hiddenSearch(){
+      if(raCavePlace())return true;
       if(ortegaFamilyArchive())return true;
       const ticketSpot=!comparisonOnly&&!s.checkpoint&&!debugSession?globalThis.DQ3Pachisi?.ticketFind(s):null;
       if(ticketSpot){
