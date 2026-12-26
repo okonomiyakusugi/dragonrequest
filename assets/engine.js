@@ -4045,7 +4045,7 @@
         s.prisonOrtegaKeyOpened=true;
       if(openedDoor)sound('door-open');
       if(Number.isInteger(r.goldFound)&&r.goldFound>0){s.gold=Math.min(9999999,s.gold+r.goldFound);s.goal=fullWidth(r.goldFound)+'ゴールドを　てにいれた';}
-      if(r.ghostShipUnlocked){staffForm=null;s.quest.ghost={at:[64,108],age:0};}
+      if(r.ghostShipUnlocked){staffForm=null;s.quest.ghost={at:[64,108],age:0,dir:'down'};}
       if(r.stopOliviaPush){olivia=null;if(walk?.olivia)walk=null;clearInputs();}
       if(r.oliviaPush){olivia={...r.oliviaPush,i:0};clearInputs();s.goal='おしもどされる！ Aでどうぐを　えらぶ';emit();}
       if(r.oliviaCleared)s.goal='オリビアの　のろいが　とけた';
@@ -8896,8 +8896,12 @@
         // The native resident slot is already the egg; keep its collision
         // before birth and never paint a duplicate dynamic egg sprite.
         if(s.room==='r37'||s.room==='surface')for(const a of ramia?.actors(s.quest.ramia,s.room)||[])if(!['priestess','egg'].includes(a.kind))people.push({...a,key:'ramia:'+a.kind});
-        const haunted=s.room==='surface'?ghost?.at(s.quest):null;
-        if(haunted)people.push({key:'ghostShip',x:haunted[0],y:haunted[1],dir:'down'});
+        // The ghost patrol advances on the completed sailing tile. Preview
+        // that exact move while the player's ship scrolls, using its direction.
+        const ghostPlan=s.room==='surface'&&s.aboard&&walk&&!walk.forced&&!walk.flight&&!walk.olivia&&!walk.boatExit&&waterAt('surface',walk.x,walk.y)
+          ?ghost?.next({...s,x:walk.x,y:walk.y},(x,y)=>waterAt('surface',x,y)):null;
+        const haunted=s.room==='surface'?ghost?.pose(s.quest,ghostPlan,(walk?.n||0)/16):null;
+        if(haunted)people.push({key:'ghostShip',...haunted});
         const boat=liveBoat();
         if((!s.aboard||walk?.boatExit)&&boat?.room===s.room)people.push({key:'ship',x:boat.x,y:boat.y,dir:boat.dir});
         const roster=globalThis.DQ3PartyField?.order(frameParty)||frameParty,lead=roster[0];
@@ -8941,7 +8945,7 @@
             else if(n.key==='grandragon-field')tower?.drawArt(c,globalThis.DQ3GbcMedalArt?.preview(ice.name),x-6,y-7,28);
             else if(n.key.startsWith('field-rescue-'))globalThis.DQ3FieldRescue.draw(c,x,y,n.key==='field-rescue-slime'?undefined:n.id);
             else if(n.key.startsWith('ramia:'))globalThis.DQ3RamiaArt?.draw(c,n.key.slice(6),n.dir||'down',n.phase??phase,x,y);
-            else if(n.key==='ghostShip')globalThis.DQ3Boat?.draw(c,'down',phase,x,y,['','#d8dcfa','#f6f6ff','#6a5293']);
+            else if(n.key==='ghostShip')globalThis.DQ3Boat?.draw(c,n.dir||'down',phase,Math.round(x),Math.round(y),['','#d8dcfa','#f6f6ff','#6a5293']);
             else sprite(n.key,n.dir||'down',n.sleeping?0:n.phase??phase,x,y);
           }
         }
