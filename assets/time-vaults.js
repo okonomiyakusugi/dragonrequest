@@ -43,7 +43,21 @@ const placements=[
 const regionHeirlooms=Object.freeze({
  pirates:'いのりのゆびわ',aliahanTown:'いのちのきのみ',aliahanCastle:'ごうけつのうでわ',reeve:'ラックのたね',romariaTown:'しあわせのくつ',kazave:'ちからのたね',noaniel:'めざましリング',dharma:'さとりのしょ',muor:'スタミナのたね',edinbear:'ルビーのうでわ',samanaoTown:'まよけのすず',samanaoCastle:'ドラゴンシールド',merchantTown:'すばやさのたね',luzami:'かしこさのたね',dragonQueen:'ひかりのドレス',radatomeTown:'いのちのきのみ',radatomeCastle:'けんじゃのいし',mercado:'ごうけつのうでわ',domdora:'ドラゴンメイル'
 });
-const defs=Object.freeze([isis,...placements.map(([id,r,x,y,name,reward,lower])=>Object.freeze({id,approach:'r'+r,gate:[x,y],passage:'timePassage_'+id,room:'timeVault_'+id,entry:[2,5],chest:[3,2],name:name+'　ときのたからべや',reward:'ほしのかけら',secondary:regionHeirlooms[id]||reward,secondaryAt:id==='edinbear'?[1,3]:[1,2],lower:!!lower}))]);
+// A handful of historic vaults reuse compact native FC III room geometry
+// recovered from the user's ROM. Each record identifies its original room
+// and a one-tile-bordered crop. Keep the connected indoor region containing
+// the stair, replacing only the existing atlas chips, rewards and stair art.
+// The remaining 25 vaults retain their earlier short rooms.
+const specialVaults=Object.freeze({
+  portogaCastle:{source:'r104',crop:[0,0,11,12],chest:[9,11],secondary:[2,3]}, // ラダトームのへや: outer ring
+  lancel:{source:'r143',crop:[0,0,8,8],chest:[7,3],secondary:[3,1]}, // ほこらのへや
+  jipang:{source:'r67',crop:[0,0,11,11],chest:[7,10],secondary:[7,1]}, // アリアハンの地下: two branches
+  pirates:{source:'r69',crop:[0,5,11,13],chest:[10,1],secondary:[4,7]}, // アリアハン城地下 connected lower section
+  elves:{source:'r237',crop:[1,1,10,10],chest:[8,1],secondary:[1,8]}, // ナジミの塔の宿屋 section
+  dragonQueen:{source:'r131',crop:[0,0,9,9],chest:[8,1],secondary:[8,8]}, // カザーブのへや
+});
+const specialPoint=(id,ch,fallback)=>specialVaults[id]?.[ch==='P'?'chest':'secondary']??fallback;
+const defs=Object.freeze([isis,...placements.map(([id,r,x,y,name,reward,lower])=>Object.freeze({id,approach:'r'+r,gate:[x,y],passage:'timePassage_'+id,room:'timeVault_'+id,entry:[2,5],chest:specialPoint(id,'P',[3,2]),name:name+'　ときのたからべや',reward:'ほしのかけら',secondary:regionHeirlooms[id]||reward,secondaryAt:specialPoint(id,'S',id==='edinbear'?[1,3]:[1,2]),lower:!!lower}))]);
 const gateFloor=new Map();
 const rad=defs.find(d=>d.id==='radatomeCastle');
 const keySeen=q=>ready(q)&&q?.riftTimeKeyGranted===true;
@@ -226,8 +240,10 @@ function memoryTalk(r,x,y,q){
  if(i===2&&!memoryWon(q,d))return {memory:d.id,step:i,id:'memory-guarded',advance:false,pages:[['きおくが　やみに　とざされている。'],memoryHints[d.id]]};
  const stage=memoryStage(q,d),a=d.actors[i];
  if(d.id==='atlantis'&&stage===3&&!sandReceived(q)&&(i===1||i===2))return {memory:d.id,step:i,id:'atlantis-sand-hint',advance:false,hintSand:true,pages:[...(i===2?memoryAfter.atlantis:[['＊「ありがとう。　どうか','　わたしの　おもいを　とどけて。」']]),
- ['＊「かぎもりの　いちぞくは','　　さいごのかぎとともに','　　ときのすなを　もちさった。'],
- ['　　そのすなは　いまも　どこかに','　　ねむっている　はずじゃ。」']
+ ['＊「しまが　おちた　あのひ。','　　かぎもりの　いちぞくは','　　ひなんの　みちを　まもった。'],
+ ['　　さいごのかぎは　とじた','　　みちを　ひらくため。'],
+ ['　　ときのすなは　しまの　きおくを','　　たどり　みちを　さがすため。','　　ふたつとも　たくされたのじゃ。'],
+ ['　　かぎもりは　かぎと　すなを','　　もちさり　ちじょうへ　にげた。','　　いまも　どこかに　ねむるはず。」']
  ]};
  return {memory:d.id,step:i,id:'red-memory-'+d.id+'-'+i+'-'+stage,advance:stage===i&&memoryAccess(q,d),
    pages:stage<i?[['＊「まだ　あなたに　つたえたい','　ことが　あるものが　いる。」']]:stage>i?(i===2?memoryAfter[d.id]:[['＊「ありがとう。　どうか','　わたしの　おもいを　とどけて。」']]):stage===i&&i===1?[...a.pages,memoryHints[d.id]]:stage===i&&i===2?[...a.pages,['かつての　ものたちの　おもいが','こころに　きざまれた。']]:a.pages};
@@ -355,6 +371,30 @@ function archiveRoom(m,r){
  for(const b of shelves.filter(b=>b.room===r))g[b.y][b.x]=0x2b;
  return {...m,w:15,h:11,tileIDs:encode(g)};
 }
+function specialRoom(m,d,data){
+ const spec=specialVaults[d.id];if(!spec)return m;
+ const source=data.rooms[spec.source],[x0,y0,x1,y1]=spec.crop,w=x1-x0+1,h=y1-y0+1;
+ if(!source||x0<0||y0<0||x1>=source.w||y1>=source.h)throw new Error('Vault source crop '+d.id);
+ const original=decode(source),connected=new Set(),key=(x,y)=>x+','+y;
+ const pass=(x,y)=>x>0&&y>0&&x<w-1&&y<h-1&&!(source.properties[original[y0+y][x0+x]&31]&128);
+ // Native actor/door/roof flags do not accompany the vault. Preserve the
+ // connected indoor geometry; exclude disconnected decorative/exterior tiles.
+ const queue=[d.entry];for(let i=0;i<queue.length;i++){
+   const [x,y]=queue[i],k=key(x,y);
+   if(connected.has(k)||!pass(x,y))continue;
+   connected.add(k);
+   for(const [dx,dy] of Object.values(direction))queue.push([x+dx,y+dy]);
+ }
+ for(const p of [d.entry,d.chest,d.secondaryAt])if(!connected.has(key(...p)))throw new Error('Vault source marker '+d.id+' '+p);
+ const wall=(x,y)=>!connected.has(key(x,y));
+ const g=Array.from({length:h},(_,y)=>Array.from({length:w},(_,x)=>{
+   if(same(d.entry,x,y))return 0x2a;
+   if(same(d.chest,x,y))return 0x2f;
+   if(!wall(x,y))return 0x28; // S placed by common secondary-claim loop.
+   return x>0&&x<w-1&&wall(x-1,y)&&wall(x+1,y)?0x3b:0x2b;
+ }));
+ return {...m,w,h,tileIDs:encode(g)};
+}
 function install(data){
  const ancient=data.rooms['muSite-pharao'];if(ancient){const a=decode(ancient);for(const b of shelves.filter(b=>b.room==='muSite-pharao'))a[b.y][b.x]=0x0b;ancient.tileIDs=encode(a);}
  const approach=data.rooms[isis.approach],base=data.rooms.r83;
@@ -395,6 +435,7 @@ function install(data){
    tileIDs:['2b3b3b3b2b','2b282a282b','2b2828282b','2b2828282b','3b3b3b3b3b']};
   data.rooms[d.room]={...base,id:d.room,name:d.name,type:19,outer:false,pad:0,outside:0x16,properties:properties.slice(),tileIDs:base.tileIDs.slice()};
   if(d===rad)data.rooms[d.room]=archiveRoom(data.rooms[d.room],d.room);
+  else if(specialVaults[d.id])data.rooms[d.room]=specialRoom(data.rooms[d.room],d,data);
   data.actors[d.passage]=[];data.actors[d.room]=[];
  }
  for(const d of defs){const m=data.rooms[d.room],rows=decode(m),[x,y]=d.secondaryAt;if((rows[y][x]&31)!==8)throw new Error('Secondary vault placement '+d.id);rows[y][x]=0x2f;m.tileIDs=encode(rows);}

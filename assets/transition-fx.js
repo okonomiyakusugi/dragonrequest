@@ -35,8 +35,8 @@ const ranarutaFieldPhase=(start,age)=>ranarutaPalettes[(start+Math.floor(Math.ma
 // progression, conceal the map reload, then gradually reveal the new map.
 // The exact reload latency depends on the room; use a short black hold.
 
-const arrival=(kind,reduced)=>kind==='samanaoMirror'?(reduced?1:68):kind==='ranarutaTown'?(reduced?5:90):kind==='ranarutaField'?123:kind==='shoalRise'?(reduced?5:32):kind==='orochiDawn'?(reduced?5:24):kind==='heartDoor'?(reduced?5:40):['atlantisRise','atlantisFall'].includes(kind)?(reduced?5:150):kind==='noanielsWake'?(reduced?5:24):kind==='gaiaEruption'?gaiaEnd():reduced?5:kind==='travelDoor'?386:kind==='all-fled'?62:kind==='defeat'?91:kind==='aliahan-castle'?104:kind==='najimi-fall'?116:mapCues[kind]?.[0]??(kind==='giagaDrop'?43:kind==='battle'?115:kind==='map-in'?93:76);
-const frames=(kind,reduced)=>kind==='samanaoMirror'?(reduced?2:136):kind==='ranarutaTown'?(reduced?8:171):kind==='ranarutaField'?123:kind==='shoalRise'?(reduced?7:48):kind==='orochiDawn'?(reduced?8:45):kind==='heartDoor'?(reduced?7:82):['atlantisRise','atlantisFall'].includes(kind)?(reduced?7:152):localMap[kind]&&!reduced?localMap[kind][4]:kind==='noanielsWake'?(reduced?7:48):kind==='gaiaEruption'?gaiaEnd():kind==='travelDoor'&&!reduced?810:kind==='all-fled'&&!reduced?71:kind==='defeat'&&!reduced?107:kind==='najimi-fall'&&!reduced?130:kind==='aliahan-castle'&&!reduced?104:kind==='giagaDrop'&&!reduced?103:arrival(kind,reduced)+(reduced?1:9);
+const arrival=(kind,reduced)=>kind==='raMirrorLight'?(reduced?4:40):kind==='samanaoMirror'?(reduced?1:68):kind==='ranarutaTown'?(reduced?5:90):kind==='ranarutaField'?123:kind==='shoalRise'?(reduced?5:32):kind==='orochiDawn'?(reduced?5:24):kind==='heartDoor'?(reduced?5:40):['atlantisRise','atlantisFall'].includes(kind)?(reduced?5:150):kind==='noanielsWake'?(reduced?5:24):kind==='gaiaEruption'?gaiaEnd():reduced?5:kind==='travelDoor'?386:kind==='all-fled'?62:kind==='defeat'?91:kind==='aliahan-castle'?104:kind==='najimi-fall'?116:mapCues[kind]?.[0]??(kind==='giagaDrop'?43:kind==='battle'?115:kind==='map-in'?93:76);
+const frames=(kind,reduced)=>kind==='raMirrorLight'?(reduced?8:64):kind==='samanaoMirror'?(reduced?2:136):kind==='ranarutaTown'?(reduced?8:171):kind==='ranarutaField'?123:kind==='shoalRise'?(reduced?7:48):kind==='orochiDawn'?(reduced?8:45):kind==='heartDoor'?(reduced?7:82):['atlantisRise','atlantisFall'].includes(kind)?(reduced?7:152):localMap[kind]&&!reduced?localMap[kind][4]:kind==='noanielsWake'?(reduced?7:48):kind==='gaiaEruption'?gaiaEnd():kind==='travelDoor'&&!reduced?810:kind==='all-fled'&&!reduced?71:kind==='defeat'&&!reduced?107:kind==='najimi-fall'&&!reduced?130:kind==='aliahan-castle'&&!reduced?104:kind==='giagaDrop'&&!reduced?103:arrival(kind,reduced)+(reduced?1:9);
 // Native bank C $A784: old sprite show four frames, hide 1..8;
 // then new sprite hide four frames, show 1..8. Map never flashes.
 function samanaoMirrorVisible(age,reduced=false){
@@ -52,6 +52,7 @@ function plan(kind,t,reduced=false){
  // short presentation is an authored transition, not a captured raster trace.
  // The ancient heart door does not use the long native ripple: a single
  // steady red wash gives way to darkness, then fades at the destination.
+ if(kind==='raMirrorLight')return {scene:'new',dark:0,flash:reduced?0:.35*Math.max(0,1-Math.abs(a-40)/24),done:a>=frames(kind,reduced)};
  if(kind==='samanaoMirror')return {scene:'new',dark:0,done:a>=frames(kind,reduced)};
  if(kind==='ranarutaField')return {scene:'new',dark:0};
  if(kind==='ranarutaTown'){

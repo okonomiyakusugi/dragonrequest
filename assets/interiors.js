@@ -2,7 +2,7 @@
 (()=>{'use strict';
  const cache=new WeakMap();
  // Native outside roof swatches plus inside black-surround probes.
- const verifiedShrineRoofs=new Set(['r33','r36','r89','muRelayBasement','r116','r117','r148','r151']);
+ const verifiedShrineRoofs=new Set(['r97','r33','r36','r89','muRelayBasement','r116','r117','r148','r151']);
  const roofs=map=>!!map&&(map.outer===true||map.id==='town'||map.id==='castle');
  function eligible(map,room){
    return !!map&&(room==='town'||room==='castle'||verifiedShrineRoofs.has(room)||roofs(map));

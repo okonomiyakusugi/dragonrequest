@@ -64,21 +64,72 @@
   const delta=(room,dx,dy)=>{const m=period(room);return m?
     [mask(dx+m.w/2,m.w)-m.w/2,mask(dy+m.h/2,m.h)-m.h/2]:[dx,dy];};
   globalThis.DQ3World={open,surface,lower,iconFootprint,period,position,delta};
-  const names={surface:'ふしぎなちず',lower:'ようせいのちず'},block=8;
+  const names={surface:'ふしぎなちず',lower:'ようせいのちず',riftAliahan:'ふしぎなちず',ancientField:'ふしぎなちず'},block=8;
+  const extra=k=>k==='riftAliahan'||k==='ancientField';
+  const mapFor=k=>extra(k)?globalThis.DQ3Campaign?.rooms?.[k]:globalThis.DQ3World[k];
+  // These coordinates are derived from the actual entrance table, not a second
+  // hand-transcribed world diagram. No marker is shown until its room is visited.
+  function landmarks(key){
+    const R=globalThis.DQ3RiftRealms,T=globalThis.DQ3ThirdWorld,P=globalThis.DQ3ThirdTrials;
+    if(key==='riftAliahan'&&R){
+      const base=[
+        {id:'ancient-mu-arrival',name:'ときのほこら',room:R.arrival,marker:R.landSites?.find(d=>d.id==='mu-arrival')?.anchor??[R.landStart[0],R.landStart[1]-1],maps:[R.arrival]},
+        {id:'ancient-mu-capital',name:'ムーていこく',room:R.city,marker:[172,219],maps:[R.city,R.castleFloor,R.capital]},
+        {id:'ancient-mu-time',name:'ときのさいし',room:R.shrine,marker:R.landShrine,maps:[R.shrine,...R.defs.map(d=>d.room),R.last]}
+      ];
+      return [...base,...R.muSites.map(t=>({id:'ancient-'+t.id,name:t.title,room:t.room,marker:t.anchor,
+        maps:[t.room,...(t.id==='ra-cave'?Object.values(R.raCaveRooms):t.id==='watchtower'?Object.values(R.watchRooms):t.id==='necro-relay'?Object.values(R.relayRooms):t.id==='yamato'?[R.yamatoResearch,R.yamatoCave1,R.yamatoCave2]:t.id==='atlantis'?[R.atlantisSky,'muArenaAtlantis']:[])]}))].filter(d=>Array.isArray(d.marker));
+    }
+    if(key==='ancientField'&&T){
+      return [
+        {id:'primordial-village',name:'はじまりのむら',room:T.village,marker:T.villageMarker,pos:T.spawn,maps:[T.village]},
+        {id:'primordial-castle',name:'せいれいのしろ',room:T.castle,marker:T.royalMarkers[0],pos:T.castleArrival,maps:[T.castle,T.castleHall,T.spiritRoom,...T.castleWingRooms]},
+        {id:'primordial-peace',name:'プロトンのしろ',room:T.peaceCastle,marker:T.peaceMarker,pos:T.peaceSpawn,maps:[T.peaceCastle,T.peaceMarket]},
+        {id:'primordial-shrine',name:'いのちのほこら',room:T.shrine,marker:T.shrineMarker,pos:[7,12],maps:[T.shrine,P?.finalRoom]},
+        ...T.landmarks.map(t=>({id:'primordial-'+t.id,name:t.name,room:t.id,marker:t.marker,pos:t.spawn,maps:[t.id,...(P?.site(t.id)?[P.site(t.id).level1,P.site(t.id).level2]:[])]}))
+      ].filter(d=>Array.isArray(d.marker)&&Array.isArray(d.pos));
+    }
+    return [];
+  }
+  const landmarkRestore=q=>Object.fromEntries(['riftAliahan','ancientField'].map(k=>{
+    const allowed=new Set(landmarks(k).map(d=>d.id));
+    return [k,[...new Set((Array.isArray(q?.[k])?q[k]:[]).filter(v=>allowed.has(v)))]];
+  }));
+  function knownLandmarks(q,key){
+    const saved=landmarkRestore(q?.mapLandmarks)[key]||[];
+    // Existing saves tracked fast-travel visits in Mu; recognize those too.
+    const old=key==='riftAliahan'?(q?.muRuraVisited||[]):key==='ancientField'&&q?.thirdWorldUnlocked?['primordial-village',...(globalThis.DQ3ThirdTrials?.defs||[]).filter(d=>q.ancientTrials&d.bit).map(d=>'primordial-'+d.site)]:[];
+    return landmarks(key).filter(d=>saved.includes(d.id)||old.includes(d.id));
+  }
+  function location(room){
+    if(extra(room))return {key:room};
+    for(const key of ['riftAliahan','ancientField']){
+      const d=landmarks(key).find(v=>v.maps.includes(room));
+      if(d)return {key,d};
+    }
+    return null;
+  }
+  function visit(q,room){
+    const a=location(room);if(!a?.d)return;
+    const v=landmarkRestore(q.mapLandmarks),before=v[a.key].length;
+    if(!v[a.key].includes(a.d.id))v[a.key].push(a.d.id);
+    if(v[a.key].length!==before)q.mapLandmarks=v;
+    survey(q,a.key,...a.d.marker);
+  }
   const surveyRestore=q=>Object.fromEntries(Object.keys(names).map(k=>{
-    const m=globalThis.DQ3World[k],n=m?Math.ceil(m.w/block)*Math.ceil(m.h/block):0;
+    const m=mapFor(k),n=m?Math.ceil(m.w/block)*Math.ceil(m.h/block):0;
     return [k,[...new Set((Array.isArray(q?.[k])?q[k]:[]).filter(v=>Number.isInteger(v)&&v>=0&&v<n))]];
   }));
   const region=item=>Object.keys(names).find(k=>names[k]===item);
   const reward='せかいのしるべ';
   function complete(q,key='surface'){
-    const m=globalThis.DQ3World[key];if(!m||!Object.hasOwn(names,key))return false;
+    const m=mapFor(key);if(!m||!Object.hasOwn(names,key))return false;
     return surveyRestore(q?.mapSurvey)[key].length===Math.ceil(m.w/block)*Math.ceil(m.h/block);
   }
   // One living equipped member is enough; copies do not stack.
   const rewardReduces=(party,rng=Math.random)=>party.some(a=>a.hp>0&&a.equipment?.includes(reward))&&rng()<.25;
   function survey(q,key,x,y){
-    const m=globalThis.DQ3World[key];if(!m||!Number.isInteger(x)||!Number.isInteger(y))return;
+    const m=mapFor(key);if(!m||!Number.isInteger(x)||!Number.isInteger(y))return;
     const width=Math.ceil(m.w/block),height=Math.ceil(m.h/block),base=surveyRestore(q.mapSurvey);
     const seen=new Set(base[key]);const cx=Math.floor(x/block),cy=Math.floor(y/block);
     const prev=seen.size;
@@ -108,10 +159,21 @@
     return best;
   }
   function drawMap(ctx,h,key,q,x,y,frame=0,selection=null){
-    const m=globalThis.DQ3World[key];if(!m)return false;
+    const m=mapFor(key);if(!m)return false;
     const scale=Math.min(192/m.w,176/m.h),w=Math.round(m.w*scale),ht=Math.round(m.h*scale),ox=Math.floor((256-w)/2),oy=32+Math.floor((176-ht)/2);
-    const ref=q?.mapSurvey?.[key],shoalRaised=key==='surface'&&!!(q?.f60b6&4),read=(a,b)=>key==='surface'?(globalThis.DQ3LastKey?.worldTile(a,b,m.get(a,b),q)??m.get(a,b)):m.get(a,b);let cached=mapCache.get(key);
-    if(!cached||cached.ref!==ref||cached.shoalRaised!==shoalRaised){
+    const ref=q?.mapSurvey?.[key],shoalRaised=key==='surface'&&!!(q?.f60b6&4),raised=key==='riftAliahan'&&globalThis.DQ3RiftRealms?.atlantisRaised(q),visited=extra(key)?knownLandmarks(q,key):[],landmarkKey=visited.map(d=>d.id).join(',');
+    const visitedCells=new Set(visited.flatMap(d=>{const site=globalThis.DQ3RiftRealms?.landSites?.find(t=>'ancient-'+t.id===d.id);return (site?.cells??[d.marker]).map(p=>p.join(','));}));
+    const read=(a,b)=>{
+      if(extra(key)){
+        if(raised&&globalThis.DQ3RiftRealms?.onAtlantis(a,b))return visitedCells.has(a+','+b)?15:0;
+        const t=parseInt(m.tileIDs[b]?.slice(a*2,a*2+2),16)&31;
+        // Unknown icons appear as terrain, never as a town or a revealed landmark.
+        if([8,9,10,11,12,13,14,15,17,18,21].includes(t)&&!visitedCells.has(a+','+b))return 2;
+        return t;
+      }
+      return key==='surface'?(globalThis.DQ3LastKey?.worldTile(a,b,m.get(a,b),q)??m.get(a,b)):m.get(a,b);
+    };let cached=mapCache.get(key);
+    if(!cached||cached.ref!==ref||cached.shoalRaised!==shoalRaised||cached.raised!==raised||cached.landmarkKey!==landmarkKey){
       const visible=new Set(surveyRestore(q.mapSurvey)[key]),bw=Math.ceil(m.w/block),img=ctx.createImageData(w,ht);
       const pixel=(px,py,c)=>{if(px>=0&&py>=0&&px<w&&py<ht)img.data.set(rgb(c),(py*w+px)*4);};
       for(let py=0;py<ht;py++)for(let px=0;px<w;px++){
@@ -121,11 +183,11 @@
       // Make town/castle and cave symbols legible even when downsampled.
       for(let wy=0;wy<m.h;wy++)for(let wx=0;wx<m.w;wx++){
         if(!visible.has(Math.floor(wy/block)*bw+Math.floor(wx/block)))continue;
-        const t=read(wx,wy);if(![8,10,15,18].includes(t)&&!(shoalRaised&&wx===162&&wy===58&&t===21))continue;
+        const t=read(wx,wy);if(extra(key)?!visited.some(d=>d.marker[0]===wx&&d.marker[1]===wy):![8,10,15,18].includes(t)&&!(shoalRaised&&wx===162&&wy===58&&t===21))continue;
         const c=t===15?'#fc78d8':'#f8b800',a=Math.floor(wx*w/m.w),b=Math.floor(wy*ht/m.h);
         for(let dy=0;dy<2;dy++)for(let dx=0;dx<2;dx++)pixel(a+dx,b+dy,c);
       }
-      cached={ref,img,shoalRaised};mapCache.set(key,cached);
+      cached={ref,img,shoalRaised,raised,landmarkKey};mapCache.set(key,cached);
     }
     // Only one cached bitmap and the current-location cursor per frame.
     ctx.fillStyle='#000';ctx.fillRect(0,0,256,240);h.windowBox(8,8,240,224,names[key]);
@@ -148,5 +210,5 @@
   }
   const chest=(r,x,y)=>r==='r160'&&x===11&&y===19;
   const tile=(r,x,y,q)=>chest(r,x,y)?q?.mapUpperClaimed?31:18:null;
-  globalThis.DQ3WorldMap=Object.freeze({names,region,surveyRestore,survey,complete,reward,rewardReduces,draw:drawMap,nearestLandmark,moveLandmark,chest,tile});
+  globalThis.DQ3WorldMap=Object.freeze({names,region,surveyRestore,survey,complete,extra,landmarks,knownLandmarks,landmarkRestore,location,visit,reward,rewardReduces,draw:drawMap,nearestLandmark,moveLandmark,chest,tile});
 })();

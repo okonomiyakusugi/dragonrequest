@@ -506,7 +506,7 @@
      ctx.drawImage(atlas,wx%16,crest.tiles[y][x]*16+wy%16,8,8,px,py,n,n);
    }
  }
- function draw(ctx,atlas,r,camx,camy,q,source){
+ function draw(ctx,atlas,r,camx,camy,q,source,explorationAtlas=null){
    if(r===globalThis.DQ3RiftRealms?.atlantisSky||r==='redMemory_atlantisPast'&&data.rooms[r]){globalThis.DQ3RiftRealms.drawAtlantisSky(ctx,atlas,camx,camy,q,r,tile);drawFloorCrest(ctx,atlas,r,camx,camy,q);return;}
    if(r===globalThis.DQ3RiftRealms?.continent){globalThis.DQ3RiftRealms.drawLand(ctx,atlas,camx,camy,q,r,tile);return;}
    if(r===globalThis.DQ3ThirdWorld?.field){globalThis.DQ3ThirdWorld.drawField(ctx,atlas,camx,camy);return;}
@@ -531,6 +531,7 @@
        inter?inter.tile(view,raw,x,y):(m.outer&&raw&32?32:raw&31);
      if(i==null)continue;
      ctx.drawImage(atlas,0,i*16,16,16,x*16-camx,y*16-camy,16,16);
+     globalThis.DQ3ExplorationLoot?.draw(ctx,r,x,y,q,x*16-camx,y*16-camy,explorationAtlas);
      if(globalThis.DQ3ZomaAbyss?.unlocked(q)&&source?.rotoTitle&&!source?.checkpoint&&globalThis.DQ3ZomaAbyss.atGate({room:r,x,y}))globalThis.DQ3ZomaAbyss.drawHole(ctx,x*16-camx,y*16-camy);
      const rift=globalThis.DQ3RiftRealms;
      rift?.drawTimeDoor(ctx,r,x,y,q,x*16-camx,y*16-camy);
