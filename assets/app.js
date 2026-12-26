@@ -93,8 +93,8 @@ function title(){
  }
  requestAnimationFrame(tick);
 }
-function chooseBook(slot,kind,name,source){
- if(!game.selectBook(slot,kind,name,source))return false;
+function chooseBook(slot,kind,name,source,displaySpeed,heroSex){
+ if(!game.selectBook(slot,kind,name,source,displaySpeed,heroSex))return false;
  const label=get('activeBookLabel');label.textContent='使用中：冒険の書 '+slot;label.hidden=false;
  showLaunch('play');game.pause(false);show(game.state());canvas.focus({preventScroll:true});
  return true;
@@ -105,7 +105,7 @@ function describeBooks(){
  const music=options.get('bookBgm')!=='0'&&['commands','slots','copyTo','confirm'].includes(state?.phase);
  useSound(()=>audio?.scene(music?'bookSelect':'silent'));
  if(!state){status.textContent='十字キーで選ぶ　Aで決定　Bで戻る';return;}
- const page=state.phase==='name'||state.mode==='name'?'なまえを　いれてください':Number.isInteger(state.slot)?'ぼうけんのしょ '+state.slot:'ぼうけんのしょ';
+ const page=state.phase==='speed'?'おこのみの　ひょうじそくどは？':state.phase==='gender'?'せいべつを　えらんでください':state.phase==='name'||state.mode==='name'?'なまえを　いれてください':Number.isInteger(state.slot)?'ぼうけんのしょ '+state.slot:'ぼうけんのしょ';
  const msg=page+(state.phase==='name'?'。十字キーで選ぶ、Aで決定、Bで冒険の書へ戻る。「もどる」で下線を戻す。':'。十字キーで選ぶ、Aで決定、Bで戻る。');
  if(status.textContent!==msg)status.textContent=msg;
 }
@@ -228,7 +228,7 @@ function endPad(id){
  if(!held.launch)game?.release(held.k,id);
  return true;
 }
-function releasePad(){for(const id of padSources.keys())endPad(id);}
+function releasePad(){for(const id of padSources.keys())endPad(id);resetStick();}
 for(const b of document.querySelectorAll('[data-key]')){
  const k=b.dataset.key;
  // On Windows native Enter auto-repeat must not generate repeated click edges.
@@ -257,6 +257,68 @@ for(const b of document.querySelectorAll('[data-key]')){
   if((e.detail!==0&&recentlyHandled(b))||(e.detail===0&&!e.isTrusted&&recentlyHandled(b)))return;
   if(!launchInput(k))game?.tap(k);
  });
+}
+// Floating cardinal stick. The first contact is the neutral origin; only
+// displacement decides a direction. One source per pointer permits B + stick
+// multi-touch without stealing or releasing the other player's button.
+const stickZone=get('moveStick');
+let stickContact=null;
+const stickDead=12,stickRelease=8,stickRadius=34;
+function drawStick(x,y,dx=0,dy=0){
+ const rect=stickZone.getBoundingClientRect(),d=Math.hypot(dx,dy),scale=d>stickRadius?stickRadius/d:1;
+ stickZone.style.setProperty('--sx',(x-rect.left)+'px');stickZone.style.setProperty('--sy',(y-rect.top)+'px');
+ stickZone.style.setProperty('--dx',(dx*scale)+'px');stickZone.style.setProperty('--dy',(dy*scale)+'px');
+}
+function releaseStickDir(q){if(q?.dir&&!q.launch)game?.release(q.dir,q.source);if(q)q.dir=null;}
+function resetStick(id){
+ const q=stickContact;if(!q||(id!==undefined&&q.id!==id))return false;
+ stickContact=null;releaseStickDir(q);stickZone.dataset.active='false';
+ for(const k of ['--sx','--sy','--dx','--dy'])stickZone.style.removeProperty(k);
+ return true;
+}
+function beginStick(id,x,y){
+ if(!game||stickContact||!Number.isFinite(x)||!Number.isFinite(y))return false;
+ stickContact={id,source:'stick:'+id,x,y,dir:null,launch:launchPhase!=='play'};
+ stickZone.dataset.active='true';drawStick(x,y);return true;
+}
+function moveStick(id,x,y){
+ const q=stickContact;if(!q||q.id!==id||!Number.isFinite(x)||!Number.isFinite(y))return false;
+ const dx=x-q.x,dy=y-q.y,ax=Math.abs(dx),ay=Math.abs(dy);drawStick(q.x,q.y,dx,dy);
+ const distance=Math.hypot(dx,dy),horizontal=q.dir==='left'||q.dir==='right';
+ let next=null;
+ if(distance>=(q.dir?stickRelease:stickDead)){
+  // Hysteresis keeps a nearly diagonal thumb from alternating two directions.
+  const useX=q.dir?(horizontal?ax*1.18>=ay:ax>ay*1.18):ax>=ay;
+  next=useX?(dx<0?'left':'right'):(dy<0?'up':'down');
+ }
+ if(next===q.dir)return true;
+ releaseStickDir(q);q.dir=next;
+ if(next){if(q.launch){if(launchPhase!=='play')launchInput(next);}else game?.press(next,q.source);}
+ return true;
+}
+if('PointerEvent' in window){
+ stickZone.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch'&&e.button!==0)return;if(beginStick('p'+e.pointerId,e.clientX,e.clientY)){e.preventDefault();try{stickZone.setPointerCapture?.(e.pointerId);}catch{}}});
+ stickZone.addEventListener('pointermove',e=>{if(moveStick('p'+e.pointerId,e.clientX,e.clientY)&&e.cancelable)e.preventDefault();});
+ for(const event of ['pointerup','pointercancel'])window.addEventListener(event,e=>{if(resetStick('p'+e.pointerId)&&e.cancelable)e.preventDefault();},true);
+ stickZone.addEventListener('lostpointercapture',e=>resetStick('p'+e.pointerId));
+ // Pair the parallel TouchEvent stream with the captured pointer when
+ // available, so older iOS WebViews cannot leave the direction held when
+ // the joystick finger lifts but an A/B finger is still down.
+ stickZone.addEventListener('touchstart',e=>{
+   for(const t of e.changedTouches){
+    if(!stickContact){if(beginStick('t'+t.identifier,t.clientX,t.clientY)){stickContact.touchId=t.identifier;break;}}
+    else if(stickContact.touchId===undefined&&Math.hypot(t.clientX-stickContact.x,t.clientY-stickContact.y)<24){stickContact.touchId=t.identifier;break;}
+   }
+   if(e.cancelable)e.preventDefault();
+ },{passive:false});
+ window.addEventListener('touchmove',e=>{for(const t of e.changedTouches)if(stickContact?.touchId===t.identifier&&moveStick(stickContact.id,t.clientX,t.clientY)&&e.cancelable)e.preventDefault();},{capture:true,passive:false});
+ for(const event of ['touchend','touchcancel'])window.addEventListener(event,e=>{
+   for(const t of e.changedTouches)if(stickContact?.touchId===t.identifier){resetStick(stickContact.id);if(e.cancelable)e.preventDefault();break;}
+ },{capture:true,passive:false});
+}else{
+ stickZone.addEventListener('touchstart',e=>{for(const t of e.changedTouches)if(beginStick('t'+t.identifier,t.clientX,t.clientY))break;if(e.cancelable)e.preventDefault();},{passive:false});
+ window.addEventListener('touchmove',e=>{for(const t of e.changedTouches)if(moveStick('t'+t.identifier,t.clientX,t.clientY)&&e.cancelable)e.preventDefault();},{capture:true,passive:false});
+ for(const event of ['touchend','touchcancel'])window.addEventListener(event,e=>{for(const t of e.changedTouches)if(resetStick('t'+t.identifier)&&e.cancelable)e.preventDefault();},{capture:true,passive:false});
 }
 // FC reserved buttons: tactile feedback only. Keep taps from bubbling into
 // browser double-tap zoom or the six gameplay controls.
