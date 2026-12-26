@@ -267,6 +267,7 @@
     let lateCut=null,olivia=null,endingPlayer=null,endingMuted=true,boatTransit=null;
     let innWallet=false;
     let baharataNorthRetry=false;
+    let ghostDemonDefeated=false; // FC: temporary until a floor change or another encounter.
     let residents=null, stairsCut=null, restCut=null, sealCut=null, itemPanel=null, fieldPanel=null, chapterCut=null, rescuePose=null, rockMove=null, innCut=null;
     const timing=globalThis.DQ3DialogueTiming;
     const mainReveal=timing?.create({instant:opt.fastText}), panelReveal=timing?.create({instant:opt.fastText});
@@ -353,6 +354,7 @@
       // are placed inside the current map by its event.
       const bounds=campaign?.rooms?.[s.room];
       if(bounds&&(n.x<0||n.y<0||n.x>=bounds.w||n.y>=bounds.h))return false;
+      if(s.room==='r156'&&n.id==='r156actor1'&&ghostDemonDefeated)return false;
       if(n.id?.startsWith('memory-guardian-'))return !globalThis.DQ3TimeVaults?.memoryWon(s.quest,globalThis.DQ3TimeVaults?.memoryRoom(s.room));
       if(n.warriorEcho)return rift?.yamatoWon(s.quest)&&!rift.yamatoWarriorRejoined(s.quest);
       if(n.heartEcho&&rift?.yamatoWon(s.quest))return false;
@@ -409,8 +411,9 @@
       return retained.concat(aliahanNightResidents[id].map(([key,x,y,type,dir,message])=>
         ({id:id+'-night-'+key,sprite:id+'Actor'+type,x,y,dir,message,zone:'outside'})));
     };
-    // These original dialogue records identify sleeping/sleep-talking residents.
-    const sleepingResidentLines=new Set([770,775,782,814,831,832,834,836,837,851,856,857,859,860,889,909,975,1268,1596]);
+    // These original dialogue records identify sleeping or motionless residents.
+    // Record 866 is a corpse: it retains its native pose and direction.
+    const sleepingResidentLines=new Set([770,775,782,814,831,832,834,836,837,851,856,857,859,860,866,889,909,975,1268,1596]);
     function sleepingResident(n,id=s.room,q=s.quest){
       // The powder restores Noaniels' active daytime and nighttime dialogue.
       // Before it, the sleeping villagers use their original sleeping poses.
@@ -982,6 +985,7 @@
         // Magic persists neither through arrival nor on a saved primordial map.
         clearFieldInvisibility(true);s.tramana=null;s.repelSteps=0;
       }
+      if(id!==s.room){ghostDemonDefeated=false;olivia=null;}
       s.room=id;[s.x,s.y]=pair(pos||room().spawn||room().start,[8,7]);s.dir=dir;
       if((worldLayer(id)||globalThis.DQ3WorldMap?.extra(id))&&!comparisonOnly&&!s.checkpoint&&!abyssEpilogueScene)globalThis.DQ3WorldMap?.survey(s.quest,id,s.x,s.y);
       if(id!=='registration')travelerOffer=null;
@@ -1023,6 +1027,8 @@
       const name=guild?.snapshot().hero?.name;
       // The opening narration waits for the player's confirmation before the mother speaks.
       if(id==='story')pages=pages.map(p=>({...p,wait:true,auto:false,blink:true,nextMark:true,confirmClose:true}));
+      // Native record 1195 contains a literal scream, not a name token.
+      if(id==='npc:1195')pages=pages.map(p=>({...p,exactName:true}));
       if(name&&name!=='ああああ')pages=pages.map(p=>!p.exactName&&p.lines?.some(row=>row.includes('ああああ'))?{...p,rows:undefined,lines:p.lines.map(row=>row.replaceAll('ああああ',name))}:p);
       const introName=name||'ああああ';
       const introCarry=id==='wake'?storyPlan((text.events.story[0].lines||[]).map(line=>line.replaceAll('ああああ',introName)),introName):null;
@@ -1453,6 +1459,7 @@
       },defeatMusic);
     }
     function startBattle(encounter,story,fieldAfter=null,soloId=null){
+      if(s.room==='r156'&&encounter?.id!=='ghost-ship-mini-demon')ghostDemonDefeated=false;
       staffForm=null;
       const team=guild?.snapshot();
       const currentParty=fieldParty().filter(a=>!soloId||a.id===soloId);
@@ -4047,7 +4054,7 @@
       if(Number.isInteger(r.goldFound)&&r.goldFound>0){s.gold=Math.min(9999999,s.gold+r.goldFound);s.goal=fullWidth(r.goldFound)+'ゴールドを　てにいれた';}
       if(r.ghostShipUnlocked){staffForm=null;s.quest.ghost={at:[64,108],age:0,dir:'down'};}
       if(r.stopOliviaPush){olivia=null;if(walk?.olivia)walk=null;clearInputs();}
-      if(r.oliviaPush){olivia={...r.oliviaPush,i:0};clearInputs();s.goal='おしもどされる！ Aでどうぐを　えらぶ';emit();}
+      if(r.oliviaPush){olivia={...r.oliviaPush,i:0};clearInputs();s.goal='ふねは　おしもどされる';emit();}
       if(r.oliviaCleared)s.goal='オリビアの　のろいが　とけた';
       if(r.fieldCue)sound(r.fieldCue);
       if(r.got){const acquired=globalThis.DQ3MerchantQuest?.action(s.quest,{kind:'acquire',item:r.got});if(acquired)s.quest={...s.quest,...acquired.flags};}
@@ -4619,7 +4626,7 @@
       ['underground-lake','ちていのみずうみ','r46',32,28],['assaram','アッサラーム','r12',86,111],
       ['nord-cave','ノルドのどうくつ','r47 r48',93,104],['desert-shrine','さばくのほこら','r30',56,147],
       ['isis','イシス','r150 r80 r85 r86 r87',36,139],['pyramid','ピラミッド','r59',34,117],
-      ['olivia','オリビアのみさき','r33',88,75],['baharata','バハラタ','r14',113,154,118,158],
+      ['olivia','オリビアのみさき','r33',88,75,89,72],['baharata','バハラタ','r14',113,154,118,158],
       ['kandata-hideout','ひとさらいのアジト','r52',120,146],['dharma','ダーマ','r51',122,129],
       ['garuna','ガルナのとう','r61',128,112],['muor','ムオル','r22',158,99],
       ['portoga','ポルトガ','r10',26,98,24,98],['edinbear','エジンベア','r2',18,43],
@@ -4848,6 +4855,8 @@
     }
     function applyFieldWarp(d,type,withFlightSound=false){
       if(!d?.room||!Array.isArray(d.pos))return;
+      // A queued warp must never carry forced sea movement into a new map.
+      if(olivia){olivia=null;if(walk?.olivia)walk=null;clearInputs();}
       if(type==='return'){
         // Return magic carries the party to land and relocates an owned vessel.
         s.aboard=false;
@@ -7757,6 +7766,18 @@
       const n=speakers.find(n=>(n.cellX??n.x)===x&&(n.cellY??n.y)===y)
         ||speakers.find(n=>n.walk?.x===x&&n.walk?.y===y&&Math.abs(n.x-x)+Math.abs(n.y-y)<=0.55)
         ||(counter||prisonBars||samanaoBars?speakers.find(n=>(n.cellX??n.x)===x+dx&&(n.cellY??n.y)===y+dy&&(!prisonBars||n.slot===0||n.slot===2)):null);
+      // The native upper-deck devil (message 1603) is a fixed, repeatable
+      // single minidemon encounter, not a passive resident or story boss.
+      if(s.room==='r156'&&n?.id==='r156actor1'){
+        residents?.face(n.id,s.dir);
+        const pages=globalThis.DQ3NativeNpcDialogue?.lines(1603);
+        const enemy=globalThis.DQ3DebugMonsters?.field([95]);
+        if(pages?.length&&enemy){
+          say('npc:1603',()=>beginScreenCut('battle',()=>startBattle({...enemy,id:'ghost-ship-mini-demon'},null,outcome=>{
+            if(outcome==='victory'&&s.room==='r156')ghostDemonDefeated=true;
+          })),pages);return;
+        }
+      }
       if(n?.nativeRole==='samanaoGateGuard'){
         residents?.face(n.id,s.dir);
         say('npc:1599',openSamanaoGate,globalThis.DQ3SamanaoQuest.nativeSpeech[1599]);return;
@@ -8211,10 +8232,9 @@
       if(airborne()&&btn==='a'&&walk){walk.land=true;return;}
       if(s.mode==='ending'){if(btn==='a')endingPlayer?.start();return;}
       if(assaram?.locked)return;
-      if(olivia&&s.mode==='walk'){
-        if(btn==='a'&&s.x>=olivia.choiceStart&&s.x<=olivia.choiceEnd){menu=0;s.mode='menu';sound('confirm');emit();}
-        return;
-      }
+      // The forced drift is a locked event, not ordinary navigation.
+      // The pendant is usable on the immediate approach before it begins.
+      if(olivia&&s.mode==='walk')return;
       if(walk&&!(walk.olivia&&s.mode!=='walk')||sequence||chapterCut||innCut||lateCut||s.mode==='ending')return;
       if(s.mode==='menu'){
         if(btn==='b'){s.mode='walk';sound('cancel');emit();return;}
