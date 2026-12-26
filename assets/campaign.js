@@ -472,7 +472,7 @@
  const mixedDisplayPlanes=new Set([
    'r29','r95','r52','r54','r161','r46','r163','r164','r47','r48',medalWellId,
    'r69','r78','r160','r162','r167','r178','r189','r191','r53','r57',
-   'r88','r89','muRelayChamber','muRelayBasement','r168','r169','r170','r187','r188','r190','r200','r202','r204'
+   'r88','r89','muRelayChamber','muRelayBasement','r168','r169','r170','r187','r188','r190','muRaCave1','muRaCave2','r200','r202','r204'
  ]);
  // Tower types 25–27 retain sky/drop metatiles on any plane. Other
  // mismatched metatiles become the tower facade: in these verified
@@ -535,7 +535,7 @@
      const rift=globalThis.DQ3RiftRealms;
      rift?.drawTimeDoor(ctx,r,x,y,q,x*16-camx,y*16-camy);
      globalThis.DQ3TimeVaults?.drawDoor(ctx,r,x,y,q,x*16-camx,y*16-camy,!!q?.overworldNight&&!r.startsWith("muSite")&&!r.includes("radatome"));
-     if(r===rift?.shrine&&q?.riftWall&&rift.defs.some(d=>d.at[0]===x&&d.at[1]===y&&rift.muVisible(q,d)))globalThis.DQ3ThirdWorld?.drawLight(ctx,x*16-camx,y*16-camy);
+     if(r===rift?.shrine&&q?.riftWall&&rift.defs.some(d=>d.at[0]===x&&d.at[1]===y&&rift.realmAccessible(q,d)))globalThis.DQ3ThirdWorld?.drawLight(ctx,x*16-camx,y*16-camy);
      const a=globalThis.DQ3ThirdWorld;
      if(a?.canEnter(q)&&source?.rotoTitle&&!source?.checkpoint&&(a.atGate({room:r,x,y})||r===a.village&&x===a.returnAt[0]&&y===a.returnAt[1]))a.drawLight(ctx,x*16-camx,y*16-camy);
      hidden?.drawRiddleGarden?.(ctx,r,x,y,x*16-camx,y*16-camy);
