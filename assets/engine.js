@@ -1119,6 +1119,15 @@
       const dx=Math.sign(p[0]-s.x),dy=dx?0:Math.sign(p[1]-s.y);
       requestStep(getDir(dx,dy),true);
     }
+    function motherTurnBack(){
+      if(comparisonOnly||s.checkpoint||debugSession){say('reminder');return;}
+      s.quest.motherReturnCount=Math.min(3,(s.quest.motherReturnCount||0)+1);
+      if(s.quest.motherReturnCount<3){say('reminder');return;}
+      say('mother-stubborn-reminder',null,[
+        ['＊「そんな　がんこな　ところは','　　おとうさんゆずり　なのかもね。'],
+        ['　　それでも　きょうは','　　たいせつなひ。','　　おうさまに　ごあいさつ　なさい。']
+      ]);
+    }
     function startTown(){
       s.flags.departed=true;s.goal='おかあさんについていく';
       if(!setScene('town',[6,39],'left'))return;
@@ -2686,8 +2695,8 @@
       }
       if(id==='upstairs'&&x===7&&(y===8||y===9)&&!s.flags.stairs){askStairs();return;}
       if(id==='town'&&x===15&&(y===23||y===24)&&s.flags.escorted&&!s.complete){
-        if(y===24)auto([[15,23]],()=>{s.dir='down';say('reminder');});
-        else{s.dir='down';say('reminder');}return;
+        if(y===24)auto([[15,23]],()=>{s.dir='down';motherTurnBack();});
+        else{s.dir='down';motherTurnBack();}return;
       }
       if(id==='town'&&(x===15||x===16)&&y===9){
         if(!fxEnabled)sound('stairs');
@@ -3350,8 +3359,18 @@
       else pages.push(['　　さあ　やすんでいきなさい。']);
       say('ortega-family-mother:'+status,canBless?ortegaHome:()=>beginMotherRest(night),pages);return true;
     }
+    function motherStubbornGift(night=false){
+      if(comparisonOnly||s.checkpoint||debugSession||!s.flags.audience||!s.complete||(s.quest.motherReturnCount||0)<3||s.quest.motherStubbornBookClaimed)return false;
+      const book='がんこもののしょ',receipt=grantEventAward(book);
+      if(!receipt){say('mother-stubborn-book-full',()=>beginMotherRest(night),[['＊「あなたに　わたしたい　ほんが','　　あるの。でも　もちものが','　　いっぱいね。'],['　　また　とりに　いらっしゃい。']]);return true;}
+      s.quest.motherStubbornBookClaimed=true;
+      say('mother-stubborn-book',()=>{if(night){if(motherRevival(true))return;say('npc:1466',()=>beginMotherRest(true),aliahanNightText[1466].map(lines=>({lines,blink:true})));}else motherVisit();},[
+        ['＊「おとうさんも　がんこな','　　ひとだったわ。'],['　　これは　おとうさんが','　　たいせつに　していた　ほんよ。','　　あなたに　あげましょう。'],receipt
+      ]);return true;
+    }
     function motherVisit(){
       if(!s.flags.audience){say('reminder');return;}
+      if(motherStubbornGift(false))return;
       if(motherRevival(false))return;
       if(s.quest.abyssSplitHero){
         say('abyss-split-mother',()=>beginMotherRest(false),[
@@ -7566,6 +7585,7 @@
       if(n?.id==='town-night-watch'&&aliahanNight()){
         residents?.face(n.id,s.dir);
         bitmap(source('upstairs'));
+        if(motherStubbornGift(true))return;
         if(motherRevival(true))return;
         say('npc:1466',()=>beginMotherRest(true),aliahanNightText[1466].map(lines=>({lines,blink:true})));
         return;

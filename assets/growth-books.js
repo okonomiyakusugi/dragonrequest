@@ -23,6 +23,8 @@ const remakeBooks=Object.freeze({
  'ユーモアのほん':Object.freeze([0,10,-3,8,5,0,0]),
  'おてんばじてん':Object.freeze([5,5,-10,-5,-5,0,0]),
  'まけたらあかん':Object.freeze([-3,3,3,-3,-3,0,0]),
+ // A one-time gift from the hero’s mother; never included in the lottery.
+ 'がんこもののしょ':Object.freeze([0,-5,10,-5,0,5,0]),
  'かいうんのほん':Object.freeze([-5,0,-5,0,15,0,0]),
  'あまえんぼうじてん':Object.freeze([-3,0,-5,3,0,0,0]),
  'やさしくなれるほん':Object.freeze([3,-3,3,5,-3,0,0]),
