@@ -258,18 +258,34 @@ function create(cfg={}){
      const teams=phase==='skills'?linkCombinations(s,row.id,[]):null;
      const fixedPartner=teams?.length===1?teams[0][0]:phase==='hdTarget'?chosenPartners[0]:null;
      const second=phase==='linkPartner'?currentLinkPartners(s)[target]?.mp:s.party.find(v=>v.id===fixedPartner)?.mp;
-     return {mp:[first,second].filter(Number.isInteger),all:true,linked:true,hint:skillHints[row.id]};
+     return {mp:[first,second].filter(Number.isInteger),all:true,linked:true,linkTechnique:true,hint:skillHints[row.id]};
    }
    if(row?.id==='cover')return {mp:[0],all:false,hint:skillHints.cover};
    if(!Number.isInteger(row?.mp)||row.mp<0)return null;
    const all=row.id==='madante'||row.id==='sacrifice-dance';
    const current=active(s)[actor]?.mp;
    const hint=(spell?spellHints:skillHints)[row.id];
-   return {mp:[all&&Number.isInteger(current)?current:dualMode?(dualFirst?.mp??0)+row.mp:row.mp],all,...(spell&&dualMode?{hint:'れんぞく'+(dualFirst?'２':'１')}:(hint?{hint}:{}))};
+   return {mp:[all&&Number.isInteger(current)?current:dualMode?(dualFirst?.mp??0)+row.mp:row.mp],all,...(skill&&isLinkSkill(row.id)?{linkTechnique:true}:{}),...(spell&&dualMode?{hint:'れんぞく'+(dualFirst?'２':'１')}:(hint?{hint}:{}))};
  };
+ function shownLinkPartners(s){
+   if(!['command','target','skills','linkPartner','hdTarget','coverTarget','hdNoMp','hdNoGold','spells','spellTarget','items','itemAction','itemTarget','itemGroup','runMenu'].includes(phase))return [];
+   const ids=new Set(pending.flatMap(q=>g.DQ3_WAR_RESEARCH.linkIds(q)));
+   let teams=[];
+   if(phase==='skills'&&!skillHeader){
+     const row=skillRows(s)[skillRow];
+     if(isLinkSkill(row?.id))teams=linkCombinations(s,row.id);
+   }else if(phase==='linkPartner'){
+     const option=currentLinkPartners(s)[target];
+     if(option)teams=linkCombinations(s,chosenSkill.id,[...chosenPartners,option.id]);
+   }else if(phase==='hdTarget'&&isLinkSkill(chosenSkill?.id))teams=[chosenPartners];
+   // Mark only partners certain in every possible team; moving a partner
+   // cursor previews the concrete team, not every mutually exclusive choice.
+   if(teams.length)for(const id of teams[0])if(teams.every(team=>team.includes(id)))ids.add(id);
+   return [...ids];
+ }
  function state(){
    const s=model.state(),ledger=ledgerFor(s),abilityCost=mpCostView(s);return {...s,party:showGrowth(HUD?.enrich(s.party,p)??s.party),modelPhase:s.phase,phase,age,cursor,target,actor,
-     shownPlayer:active(s)[actor]?.id??null,...(abilityCost?{abilityCost}:{}),...(itemView()?{itemChoices:choiceItems.map(v=>({...v})),itemRow,itemAction}:{}),
+     shownPlayer:active(s)[actor]?.id??null,linkHud:shownLinkPartners(s),...(abilityCost?{abilityCost}:{}),...(itemView()?{itemChoices:choiceItems.map(v=>({...v})),itemRow,itemAction}:{}),
      ...(phase==='itemGroup'?{itemTargets:weaponGroups(s).map(v=>({id:v.id,label:v.name}))}:{}),
      ...(phase==='itemTarget'?{itemTargets:itemTargets(s).map(v=>({id:v.id,label:v.name}))}:{}),
      ...((skills||hd)&&phase==='runMenu'?{runOptions:['にげる']}:{}),
@@ -760,7 +776,9 @@ function create(cfg={}){
      let k=lookup(c);
      const b=c.normalize('NFD'), base=lookup(b[0]);
      if(base>=0&&(b[1]==='\u3099'||b[1]==='\u309a')){k=base;gfx.drawTile(ctx,b[1]==='\u3099'?106:107,x,y-8);}
-     if(k>0)gfx.drawTile(ctx,k,x,y);x+=8;
+     if(k>0)gfx.drawTile(ctx,k,x,y);
+     else if(c==='）'){ctx.fillStyle='#fff';[2,3,4,4,4,3,2].forEach((dx,dy)=>ctx.fillRect(x+dx,y+dy,1,1));}
+     x+=8;
    }
  }
  const reducedMotion=()=>(typeof cfg.reducedMotion==='function'?cfg.reducedMotion():cfg.reducedMotion)??g.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches??false;
@@ -788,10 +806,6 @@ function create(cfg={}){
    const tint=red?'#f84c48':hasDeath?'#f7b400':'#2bf403';
    const uiCtx=danger?{fillRect:(...r)=>ctx.fillRect(...r),set fillStyle(v){ctx.fillStyle=v==='#fff'?tint:v;}}:ctx;
    const f=(str,x,y)=>line(uiCtx,gfx,str,x,y);
-   // FC pale gold distinguishes cooperative skills without changing the
-   // normal UI tint (including danger), glyph masks, or cursor.
-   const linkCtx={fillRect:(...r)=>ctx.fillRect(...r),set fillStyle(v){ctx.fillStyle=v==='#fff'?'#f8d878':v;}};
-   const linkText=(str,x,y)=>line(linkCtx,gfx,str,x,y);
    const win=(x,y,w,h,title)=>gfx.drawWindow(uiCtx,x,y,w,h,title?{title}:undefined);
    const sceneMembers=v.groups.flatMap(r=>r.members);
    const summonPortrait=u=>g.DQ3DebugMonsters?.portrait(u.nativeId);
@@ -822,7 +836,7 @@ function create(cfg={}){
      });
    };
    const castContext=shade(castMix,true),hitContext=shade(struckMix,false);
-   const showHud=()=>{if(phase!=='appearance'&&HUD)HUD.draw(ctx,{window:win,text:f,separator:(x,y)=>gfx.drawTile(uiCtx,120,x,y)},shown);};
+   const showHud=()=>{if(phase!=='appearance'&&HUD)HUD.draw(ctx,{window:win,text:f,separator:(x,y)=>gfx.drawTile(uiCtx,120,x,y),linkMarked:id=>v.linkHud.includes(id)&&(reduced||age%32<16),linkMarker:(x,y)=>gfx.drawTile(uiCtx,114,x,y)},shown);};
    if(e.id==='zoma')showHud();
    for(const u of sceneMembers){
      if(!drawSlots[u.id])continue;
@@ -884,14 +898,15 @@ function create(cfg={}){
          cost.all?'ぜんぶ　'+amounts[0]:amounts[0];
        const text='MP　'+detail,x=224-Array.from(text).length*8;
        f(text,x,232);
-       if(cost.hint&&Array.from(cost.hint).length<=Math.floor((x-40)/8))f(cost.hint,32,232);
+       const hint=cost.linkTechnique?'れ）'+(cost.hint||'れんけいわざ'):cost.hint;
+       if(hint&&Array.from(hint).length<=Math.floor((x-40)/8))f(hint,32,232);
      }
-     function drawAbilityList(rows,selected,header,showTarget=false,isLinkRow=null){
+     function drawAbilityList(rows,selected,header,showTarget=false){
        const first=pageStart(selected), local=selected-first;
        const colX=i=>72+Math.floor(i/SPELL_ROWS)*88,rowY=i=>160+(i%SPELL_ROWS)*16;
        win(56,144,184,80);
        drawAbilityCost(v.abilityCost);
-       rows.slice(first,first+SPELL_PAGE).forEach((label,i)=>(isLinkRow?.(first+i)?linkText:f)(cellName(label),colX(i),rowY(i)));
+       rows.slice(first,first+SPELL_PAGE).forEach((label,i)=>f(cellName(label),colX(i),rowY(i)));
        if(!header&&(age%32<16||showTarget)&&rows[selected]!=null)gfx.drawTile(uiCtx,114,colX(local)-8,rowY(local));
        if(rows.length>SPELL_PAGE){
          // FC III manual p.32/photo14: the list-header arrow is the
@@ -903,7 +918,7 @@ function create(cfg={}){
      }
      if(skillView()){
        const rows=skillRows();
-       drawAbilityList(rows.map(r=>r.label),skillRow,skillHeader,phase==='hdTarget'||phase==='coverTarget'||phase==='linkPartner',i=>isLinkSkill(rows[i].id));
+       drawAbilityList(rows.map(r=>r.label),skillRow,skillHeader,phase==='hdTarget'||phase==='coverTarget'||phase==='linkPartner');
        if(phase==='hdNoMp'){win(104,192,120,32);f('MPが　たりない！',112,208);}
        if(phase==='hdNoGold'){win(64,176,176,48);f('ゴールドが　たりない！',72,192);f(japaneseDigits(chosenSkill.gold)+'ゴールド　ひつよう',72,208);}
        if(phase==='hdTarget'||phase==='coverTarget'||phase==='linkPartner'){
