@@ -3850,6 +3850,13 @@
         ||globalThis.DQ3Baramos?.action(s.quest,input)
         ||globalThis.DQ3OrbQuest?.action(s.quest,input)||globalThis.DQ3LastKey?.action(s.quest,input)||shipQuest?.action(s.quest,input)||globalThis.DQ3Reeve?.action(s.quest,input)||(s.goldenClawsResearch&&globalThis.DQ3GoldenClawRoute?.action(s.quest,input))||globalThis.DQ3Treasure?.action(s.quest,input)||quest.action(s.quest,input)||globalThis.DQ3FieldKeys?.action(s.quest,input);
       if(!r||reserveDecision?.item&&r.reserveAwarded!==reserveDecision.item)return false;
+      if(kind==='samanaoMirrorReveal'&&r.mirrorReveal&&fxEnabled){
+        draw();
+        beginScreenCut('samanaoMirror',
+          ()=>doQuest('samanaoMirrorTransform',{owner,mirrorAnimating:true}),
+          ()=>doQuest('samanaoMirrorSpeak',{owner}));
+        return true;
+      }
       if(input.quickKey&&(r.denied||!(r.open===true||shortcutDoorAfter.has(r.after))))return false;
       const reserveRemoval=r.removeBagSlot?.id==='reserve'?r.removeBagSlot.index:null;
       const reserveChanged=owner==='reserve'||Array.isArray(r.bagUpdates?.reserve);
@@ -3874,7 +3881,7 @@
       }
       // Complete the dawn scene while fully black: never remove Himiko,
       // the attendant, or expose the new chest on the visible old frame.
-      if(kind==='orochiDawn'&&!extra.dawnAnimated&&fxEnabled&&r.daybreak){
+      if(['orochiDawn','samanaoDawn'].includes(kind)&&!extra.dawnAnimated&&fxEnabled&&(r.daybreak||r.dawn)){
         const args={...extra,dawnAnimated:true};
         draw();
         beginScreenCut('orochiDawn',()=>doQuest(kind,args));
@@ -3910,7 +3917,7 @@
         if(remove)applyFieldParty(fieldParty().map(row=>row.id===id?remove(row,index):row));
       }else if(owner==='hero'){if(!s.items.every((item,i)=>item===r.items[i]))s.equippedSlots=undefined;s.items=r.items;}else if(owner!=='reserve'&&JSON.stringify(r.items)!==JSON.stringify(bag))bagRows(owner,r.items);
       if(r.night)s.quest.fieldClock=151;
-      if(r.daybreak||r.dawn){s.quest.fieldClock=0;s.quest.overworldNight=false;resetResidents();}
+      if(r.daybreak||r.dawn){s.quest.fieldClock=Number.isInteger(r.fieldClock)?r.fieldClock:0;s.quest.overworldNight=false;resetResidents();}
       if(r.bagUpdates)for(const [id,items] of Object.entries(r.bagUpdates))if(id!==owner&&id!=='reserve')bagRows(id,items);
       if(r.releaseMerchant&&guild){
         const team=guild.snapshot();
@@ -7074,6 +7081,22 @@
     // Native FC Rev0A message records 362 and 363: the fake king arrests
     // visitors one square in front of the throne, even when invisible.
     // Also handle existing saved positions that predate the step trigger.
+    // Rev0A post-rescue front gate dialogue 1599 runs the native
+    // paired actor step outward once per room visit (slots 0 and 1).
+    function openSamanaoGate(){
+      if(s.room!=='r97'||!(s.quest.f60cd&32))return;
+      const guards=(residents?.view(residentVisible)||[]).filter(n=>n.nativeRole==='samanaoGateGuard').sort((a,b)=>a.slot-b.slot);
+      if(guards.length!==2||guards[0].cellX!==15||guards[1].cellX!==13)return;
+      const done=()=>{
+        residents?.relocate(guards[0].id,16,27,'down');
+        residents?.relocate(guards[1].id,12,27,'down');
+        samanaoEscort=null;emit();
+      };
+      if(opt.fastTransitions||reducedMotion){done();return;}
+      samanaoEscort={room:'r97',actors:guards.map(n=>({id:n.id,slot:n.slot,x:n.cellX,y:n.cellY,sprite:n.sprite,dir:n.dir,dx:0,dy:0}))};
+      sequence={tag:'samanao-gate',escort:true,index:0,hero:[null,null],guards:[['right','@down'],['left','@down']],length:2,after:done};
+      s.mode='sequence';clearInputs();emit();
+    }
     function samanaoArrest(talking){
       const rule=globalThis.DQ3SamanaoQuest;
       if(!rule?.arrest(s.quest,s,talking))return false;
@@ -7522,6 +7545,10 @@
       const n=speakers.find(n=>(n.cellX??n.x)===x&&(n.cellY??n.y)===y)
         ||speakers.find(n=>n.walk?.x===x&&n.walk?.y===y&&Math.abs(n.x-x)+Math.abs(n.y-y)<=0.55)
         ||(counter||prisonBars||samanaoBars?speakers.find(n=>(n.cellX??n.x)===x+dx&&(n.cellY??n.y)===y+dy&&(!prisonBars||n.slot===0||n.slot===2)):null);
+      if(n?.nativeRole==='samanaoGateGuard'){
+        residents?.face(n.id,s.dir);
+        say('npc:1599',openSamanaoGate,globalThis.DQ3SamanaoQuest.nativeSpeech[1599]);return;
+      }
       if(n?.nativeRole==='samanaoPrisonGuard'){
         const id=(samanaoBars||s.dir==='up'&&s.x===2&&s.y===4)?1596:867;
         say('npc:'+id,null,globalThis.DQ3SamanaoQuest.nativeSpeech[id]);return;
@@ -8640,7 +8667,8 @@
           }
           c.putImageData(image,0,0);
         }
-        const people=npcs().filter(n=>campaign?.actorOnDisplayPlane?.(s.room,n,s.quest,s)!==false).map(n=>({...n,key:n.sprite||n.id||n.type}));
+        const people=npcs().filter(n=>campaign?.actorOnDisplayPlane?.(s.room,n,s.quest,s)!==false&&
+          !(screenCut?.kind==='samanaoMirror'&&s.room==='r98'&&n.slot===1&&!transitionFx.samanaoMirrorVisible(screenCut.age,reducedMotion))).map(n=>({...n,key:n.sprite||n.id||n.type}));
         // The future is glimpsed through original-size sprites, not a close-up of a hand.
         if(abyssEpilogueScene==='ishi'&&s.page>=1)people.push({key:'allstar:allstar-11-0',x:7,y:7,dir:'down',phase:0});
 
