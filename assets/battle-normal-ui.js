@@ -12,16 +12,16 @@ const spellHints=Object.freeze({
  zao:'なかまをいきかえす',zaoral:'なかまをいきかえす',zaorik:'いきかえしてぜんかい',
  kiary:'どくをけす',kiarik:'まひをなおす',mahori:'ふうじをとく',magicbarrier:'じゅもんにそなえる',
  mera:'てき１たいにほのお',merami:'てき１たいにほのお',merazoma:'てき１たいにほのお',meragaia:'てき１たいにほのお',
- gira:'てきのくみにほのお',begirama:'てきのくみにほのお',begiragon:'てきのくみにほのお',
+ gira:'てきのグループにほのお',begirama:'てきのグループにほのお',begiragon:'てきのグループにほのお',
  io:'てきぜんたいにばくは',iora:'てきぜんたいにばくは',ionazun:'てきぜんたいにばくは',iogrande:'てきぜんたいにばくは',
- hyado:'てき１たいにこおり',hyadaruko:'てきのくみにこおり',mahyado:'てきのくみにこおり',
+ hyado:'てき１たいにこおり',hyadaruko:'てきのグループにこおり',mahyado:'てきのグループにこおり',
  hyadain:'てきぜんたいにこおり',mahyadedos:'てきぜんたいにこおり',
- bagi:'てきのくみにかぜ',bagima:'てきのくみにかぜ',bagicross:'てきのくみにかぜ',bagimucho:'てきのくみにかぜ',
+ bagi:'てきのグループにかぜ',bagima:'てきのグループにかぜ',bagicross:'てきのグループにかぜ',bagimucho:'てきのグループにかぜ',
  dein:'てき１たいにいなずま',raidein:'てき１たいにいなずま',gigadein:'てきぜんたいにいなずま',
  dolma:'てき１たいにやみ',dolcuma:'てき１たいにやみ',dolmoa:'てき１たいにやみ',dolmadon:'てき１たいにやみ',
  sukara:'なかまのしゅびアップ',sukuruto:'ぜんいんしゅびアップ',rukani:'てきのしゅびをさげる',rukanan:'てきのしゅびをさげる',
  piorimu:'なかまをすばやく',bomios:'てきをおそくする',baikiruto:'なかまのこうげきアップ',fubahha:'いきのダメージをへらす',
- nifram:'てきをおいはらう',bashirura:'てきをふきとばす',zaki:'てき１たいをたおす',zaraki:'てきのくみをたおす',
+ nifram:'てきをおいはらう',bashirura:'てきをふきとばす',zaki:'てき１たいをたおす',zaraki:'てきのグループをたおす',
  rariho:'てきをねむらせる',rarihoma:'てきをふかくねむらす',zameha:'なかまをおこす',medapani:'てきをこんらんさせる',
  manusa:'てきにまぼろし',mahotone:'じゅもんをふうじる',mahoutora:'てきのMPをうばう',
  megante:'いのちとひきかえ',astron:'なかまをてつにする',mahocanta:'じゅもんをはねかえす',
@@ -30,12 +30,12 @@ const spellHints=Object.freeze({
 const skillHints=Object.freeze({
  'time-wall':'１ターンぜんいんをまもる','time-bind':'てきのうごきをとめる','time-rewind':'ターンはじめのＨＰにもどす','time-door-seal':'３ターンなかまよびをふうじる',
  'zenith-slash':'ぜんたいをきりつける','zenith-wave':'てきのほじょをうちけす','zenith-protect':'１ターンぜんいんをまもる','zenith-wrath':'ぜんたい しゅびむし',
- ...(g.DQ3_WAR_RESEARCH?.extraLinkHints??{}),
+ ...Object.fromEntries(Object.entries(g.DQ3_WAR_RESEARCH?.extraLinkHints??{}).map(([id,hint])=>[id,hint.replaceAll('てきのくみ','てきのグループ').replaceAll('１くみ','１グループ')])),
  cover:'なかまをかばう',lick:'てきをひるませる',song:'ぜんいんかいふく',groom:'なかまをかいふく',
  blade:'こうげきりょくをさげる',yell:'てきをひるませる',biglick:'しゅびをさげてひるます',
  fire:'てきぜんたいにほのお',rock:'ぜんたいにいわをおとす',parabreath:'てきをまひさせる',ice:'てきぜんたいにこおり',
  sand:'てきにまぼろし',sleep:'きるとねむることがある',wind:'かぜでついげき',para:'きるとまひすることがある',assassin:'いちげきでたおすことも',
- 'fighter-sweep':'てきをひるませる','fighter-roundhouse':'てきのくみをける','fighter-gale':'かぜでてき１たいをきる',
+ 'fighter-sweep':'てきをひるませる','fighter-roundhouse':'てきのグループをける','fighter-gale':'かぜでてき１たいをきる',
  'fighter-evade':'こうげきをかわしやすい','fighter-straight':'あたればおおダメージ',
  'fighter-vital':'いちげきでたおすことも','fighter-throw':'てきをなげとばす','fighter-flurry':'てきに４かいこうげき',
  'warrior-focus':'つぎのこうげきがつよい','warrior-recoil':'じぶんもダメージ',
@@ -46,7 +46,7 @@ const skillHints=Object.freeze({
  'sword-dance':'てきに４かいこうげき','metal-cut':'メタルにダメージ',
  'sweeping-sword':'てきぜんたいをきる','heavy-cut':'つよくきりつける','flying-knee':'てきにとびひざげり',
  'sure-fist':'てきにひっちゅう','sure-critical':'かいしんのいちげき',
- 'stone-shot':'ぜんたいにいしをなげる','spin-cut':'てきのくみをなぎはらう',
+ 'stone-shot':'ぜんたいにいしをなげる','spin-cut':'てきのグループをなぎはらう',
  'lunar-sault':'てきぜんたいをける',hustle:'ぜんいんかいふく',
  'twisted-lash':'ムチでこんらんさせる',hypnos:'ねむりとこんらんにきく','wake-up':'まひやねむりをなおす',
  'store-strength':'じぶんのちからをためる','cheer-on':'なかまのちからをためる',
@@ -65,7 +65,7 @@ const skillHints=Object.freeze({
  'gospel-sword':'きってHPとMPをすう','cross-burst':'ぜんたい',
  'lullaby-link':'ぜんたいをふかくねむらす','swift-link':'ふたりで４かいきる',
  'hero-dance':'ぜんいんこうげきアップ','super-roulette':'けいけんちとGが２ばい',
- 'fairy-polka':'ぜんいんきょうかかいふく','shadow-link':'ひきつけてふいうち','mera-hurricane':'ほのおとかぜで１くみ','rose-hurricane':'ぜんたいにかぜとこんらん','holy-prayer':'しゅびとかいふくアップ','lambda-prayer':'ぜんいんをじどうかいふく'
+ 'fairy-polka':'ぜんいんきょうかかいふく','shadow-link':'ひきつけてふいうち','mera-hurricane':'ほのおとかぜで１グループ','rose-hurricane':'ぜんたいにかぜとこんらん','holy-prayer':'しゅびとかいふくアップ','lambda-prayer':'ぜんいんをじどうかいふく'
 });
 function create(cfg={}){
  const HUD=g.DQ3_BATTLE_STATUS??(typeof module!=='undefined'?require('./battle-status.js'):null);
@@ -127,22 +127,30 @@ function create(cfg={}){
  const canCover=s=>g.DQ3_WAR_RESEARCH.knowsCover(active(s)[actor],fighterEnabled)&&coverTargets(s).length>0;
  const isLinkSkill=id=>g.DQ3_WAR_RESEARCH.isLinkSkill(id);
  const reserved=id=>pending.some(x=>g.DQ3_WAR_RESEARCH.linkIds(x).includes(id));
- const linkPartners=(s=model.state(),id=chosenSkill?.id,selected=[])=>{
-   const api=g.DQ3_WAR_RESEARCH, list=active(s), lead=list[actor];
+ // Enumerate distinct valid teams rather than permutations of the same
+ // members. A uniquely determined team can be confirmed with the skill.
+ const linkCombinations=(s=model.state(),id=chosenSkill?.id,selected=[])=>{
+   const api=g.DQ3_WAR_RESEARCH,list=active(s),lead=list[actor];
    const pool=list.slice(actor+1).filter(v=>api.canLinkPartner(v,id,lead)&&api.linkAffordable(v,id)&&!reserved(v.id)&&!cfg.rules?.spells?.special?.immune(v,s.turn));
-   const crew=selected.map(v=>pool.find(a=>a.id===v));
-   const needed=api.linkCrewSize(id)-1;
-   if(crew.some(v=>!v)||crew.length>=needed)return [];
-   function complete(picked,rest){
-     if(picked.length===needed)return api.distinctLinkRoles(id,[lead,...picked]);
-     return rest.some(v=>complete([...picked,v],rest.filter(w=>w!==v)));
+   const crew=selected.map(v=>pool.find(a=>a.id===v)),needed=api.linkCrewSize(id)-1;
+   if(crew.some(v=>!v)||new Set(selected).size!==selected.length||crew.length>needed)return [];
+   const remaining=pool.filter(v=>!selected.includes(v.id)),result=[];
+   function complete(picked,at){
+     if(picked.length===needed){
+       if(api.distinctLinkRoles(id,[lead,...picked]))result.push(picked.map(v=>v.id));
+       return;
+     }
+     for(let i=at;i<remaining.length;i++)complete([...picked,remaining[i]],i+1);
    }
-   const remaining=pool.filter(v=>!selected.includes(v.id));
-   return remaining.filter(v=>complete([...crew,v],remaining.filter(w=>w!==v)));
+   complete(crew,0);return result;
+ };
+ const linkPartners=(s=model.state(),id=chosenSkill?.id,selected=[])=>{
+   const ids=new Set(linkCombinations(s,id,selected).flat().filter(v=>!selected.includes(v)));
+   return active(s).filter(v=>ids.has(v.id));
  };
  const hdBook=(s=model.state())=>(hd||fighterEnabled)?g.DQ3_WAR_RESEARCH.hdSkills(active(s)[actor],{hd,fighter:fighterEnabled}).filter(v=>commandOK({type:'skill',skill:v.id})&&(!cfg.allowedSkills||cfg.allowedSkills.includes(v.id))&&(v.id!=='spectacle-show'||cfg.allowSpectacle!==false&&!cfg.createModel&&!s.groups.some(gr=>gr.members.some(m=>m.battleSpectacle||[101,111].some(id=>id===m.nativeId||id===m.monsterRecordId)||Math.max(m.nativeId??0,m.monsterRecordId??0)>=129)))&&(!isLinkSkill(v.id)||g.DQ3_WAR_RESEARCH.aliveToRepeat(active(s)[actor])&&g.DQ3_WAR_RESEARCH.linkAffordable(active(s)[actor],v.id)&&linkPartners(s,v.id).length>0)):[];
  const skillRows=(s=model.state())=>[...(skills&&canCover(s)&&commandOK({type:'cover'})?[{id:'cover',label:'かばう'}]:[]),...hdBook(s)];
- let chosenSkill=null,skillRow=0,skillHeader=false,chosenPartners=[];
+ let chosenSkill=null,skillRow=0,skillHeader=false,chosenPartners=[],manualLinkCount=0;
  const currentLinkPartners=(s=model.state())=>linkPartners(s,chosenSkill?.id,chosenPartners);
  const hdTargets=(s=model.state())=>chosenSkill?.target==='ally'?s.party.filter(v=>v.hp>0):chosenSkill?.target==='group'?visibleGroups(s):visibleGroups(s).flatMap(gr=>gr.members.filter(v=>v.hp>0)).map(v=>({...v,name:who(v.id)}));
  const canRun=()=>(skills||hdBook().length>0)&&actor===0&&cfg.canEscape!==false;
@@ -247,7 +255,9 @@ function create(cfg={}){
    const row=spell?choiceSpells[spellRow]:phase==='skills'?skillRows(s)[skillRow]:chosenSkill;
    if(row?.id==='cross-burst'){
      const first=active(s)[actor]?.mp;
-     const second=phase==='linkPartner'?currentLinkPartners(s)[target]?.mp:undefined;
+     const teams=phase==='skills'?linkCombinations(s,row.id,[]):null;
+     const fixedPartner=teams?.length===1?teams[0][0]:phase==='hdTarget'?chosenPartners[0]:null;
+     const second=phase==='linkPartner'?currentLinkPartners(s)[target]?.mp:s.party.find(v=>v.id===fixedPartner)?.mp;
      return {mp:[first,second].filter(Number.isInteger),all:true,linked:true,hint:skillHints[row.id]};
    }
    if(row?.id==='cover')return {mp:[0],all:false,hint:skillHints.cover};
@@ -531,6 +541,25 @@ function create(cfg={}){
    const completed=cfg.rules?.spells?.special?.completeCommands?.(commands,before.party.filter(q=>q.hp>0),before.turn,[...before.party,...before.groups.flatMap(gr=>gr.members)])??commands;
    model.round(completed);messages=renderingViews(before);action=-1;phase='action';advance();
  }
+ // Finish immediately when only one legal combination remains; only
+ // real choices create a partner-selection screen. Remember manual steps
+ // separately so B never lands on a screen that was automatically skipped.
+ function advanceLinkSelection(){
+   const combinations=linkCombinations(model.state(),chosenSkill?.id,chosenPartners);
+   if(!combinations.length){chosenPartners=[];manualLinkCount=0;phase='skills';target=skillRow;age=0;return;}
+   if(combinations.length>1){phase='linkPartner';target=age=0;return;}
+   chosenPartners=combinations[0];
+   if(['party','all','self'].includes(chosenSkill.target))record('skill',undefined,chosenSkill.id,undefined,false,...chosenPartners);
+   else{phase='hdTarget';target=age=0;}
+ }
+ function backLinkSelection(){
+   if(manualLinkCount>0){
+     chosenPartners=chosenPartners.slice(0,manualLinkCount);
+     const previous=chosenPartners.pop();manualLinkCount--;
+     phase='linkPartner';target=Math.max(0,currentLinkPartners().findIndex(v=>v.id===previous));
+   }else{chosenPartners=[];phase='skills';target=skillRow;}
+   age=0;
+ }
  function input(k){
    if(k==='a'){
     const accepted=
@@ -602,7 +631,7 @@ function create(cfg={}){
      if(k==='a'&&rows[skillRow]){
        chosenSkill=rows[skillRow];
        if(chosenSkill.id==='cover'){phase='coverTarget';target=age=0;}
-       else if(isLinkSkill(chosenSkill.id)){phase='linkPartner';chosenPartners=[];target=age=0;}
+       else if(isLinkSkill(chosenSkill.id)){chosenPartners=[];manualLinkCount=0;advanceLinkSelection();}
        else if(active()[actor].mp<chosenSkill.mp){phase='hdNoMp';age=0;}
        else if(chosenSkill.gold&&(cfg.treasury?.balance()??0)<chosenSkill.gold){phase='hdNoGold';age=0;}
        else if(['party','all','self'].includes(chosenSkill.target))record('skill',undefined,chosenSkill.id);
@@ -611,24 +640,16 @@ function create(cfg={}){
    }else if(phase==='hdNoMp'||phase==='hdNoGold'){
      if(k==='a'||k==='b'){phase='skills';target=skillRow;age=0;}
    }else if(phase==='linkPartner'){
-     if(k==='b'){
-       if(chosenPartners.length){const previous=chosenPartners.pop();target=Math.max(0,currentLinkPartners().findIndex(v=>v.id===previous));age=0;return state();}
-       phase='skills';target=skillRow;age=0;return state();
-     }
+     if(k==='b'){backLinkSelection();return state();}
      const rows=currentLinkPartners();
      if(k==='up'||k==='down')target=Math.max(0,Math.min(rows.length-1,target+(k==='up'?-1:1)));
      if(k==='a'&&rows[target]){
-       chosenPartners.push(rows[target].id);
-       if(chosenPartners.length+1<g.DQ3_WAR_RESEARCH.linkCrewSize(chosenSkill.id)){target=age=0;return state();}
-       if(['party','all','self'].includes(chosenSkill.target))record('skill',undefined,chosenSkill.id,undefined,false,...chosenPartners);
-       else{phase='hdTarget';target=age=0;}
+       chosenPartners.push(rows[target].id);manualLinkCount++;advanceLinkSelection();
      }
    }else if(phase==='hdTarget'||phase==='coverTarget'){
      if(k==='b'){
-       if(isLinkSkill(chosenSkill?.id)){
-         phase='linkPartner';const previous=chosenPartners.pop();
-         target=Math.max(0,currentLinkPartners().findIndex(v=>v.id===previous));
-       }else{phase='skills';target=skillRow;}
+       if(isLinkSkill(chosenSkill?.id))backLinkSelection();
+       else{phase='skills';target=skillRow;}
        age=0;return state();
      }
      const rows=phase==='coverTarget'?coverTargets():hdTargets();
@@ -853,26 +874,23 @@ function create(cfg={}){
      // The FC spell book overlays, rather than replaces, these two frames.
      if(spellView())drawGroups(groups);
      if(phase==='runMenu'){win(96,144,80,32);f('にげる',112,160);if(age%32<16)gfx.drawTile(uiCtx,114,104,160);return v;}
-     // Skills retain the expanded MP/partner layout. Spells use the native
-     // overlapping frame, including the same selectable page tab.
+     // Spells and techniques share a single footer in the unused bottom
+     // margin. Keep the technique list's wide labels, but free the footer
+     // row rather than enclosing it inside a taller window.
+     function drawAbilityCost(cost){
+       if(!cost)return;
+       const amounts=cost.mp.map(japaneseDigits);
+       const detail=cost.linked?(amounts.length===2?amounts.join('と'):'ふたりともぜんぶ'):
+         cost.all?'ぜんぶ　'+amounts[0]:amounts[0];
+       const text='MP　'+detail,x=224-Array.from(text).length*8;
+       f(text,x,232);
+       if(cost.hint&&Array.from(cost.hint).length<=Math.floor((x-40)/8))f(cost.hint,32,232);
+     }
      function drawAbilityList(rows,selected,header,showTarget=false,isLinkRow=null){
        const first=pageStart(selected), local=selected-first;
        const colX=i=>72+Math.floor(i/SPELL_ROWS)*88,rowY=i=>160+(i%SPELL_ROWS)*16;
-       const cost=v.abilityCost;
-       // Extend the list down by one row, keeping its two columns and the
-       // page tab exactly where they were. The quote follows the cursor.
-       // The original battle ability list has no character-name title.
-       win(56,144,184,96);
-       if(cost){
-         const amounts=cost.mp.map(japaneseDigits);
-         const detail=cost.linked?(amounts.length===2?amounts.join('と'):'ふたりともぜんぶ'):
-           cost.all?'ぜんぶ　'+amounts[0]:amounts[0];
-         const text='MP　'+detail;
-         const x=224-Array.from(text).length*8;
-         f(text,x,224);
-         const room=Math.floor((x-80)/8);
-         if(cost.hint&&Array.from(cost.hint).length<=room)f(cost.hint,72,224);
-       }
+       win(56,144,184,80);
+       drawAbilityCost(v.abilityCost);
        rows.slice(first,first+SPELL_PAGE).forEach((label,i)=>(isLinkRow?.(first+i)?linkText:f)(cellName(label),colX(i),rowY(i)));
        if(!header&&(age%32<16||showTarget)&&rows[selected]!=null)gfx.drawTile(uiCtx,114,colX(local)-8,rowY(local));
        if(rows.length>SPELL_PAGE){
@@ -920,13 +938,7 @@ function create(cfg={}){
        // Keep the added cost independently of the native frame in the
        // unused bottom margin. Comparison mode has no added text here.
        const cost=v.abilityCost;
-       if(cost&&(skills||hd||fighterEnabled)){
-         const amount=japaneseDigits(cost.mp[0]);
-         const detail='MP　'+(cost.all?'ぜんぶ　':'')+amount;
-         const x=224-Array.from(detail).length*8;
-         f(detail,x,232);
-         if(cost.hint&&Array.from(cost.hint).length<=Math.floor((x-40)/8))f(cost.hint,32,232);
-       }
+       if(skills||hd||fighterEnabled)drawAbilityCost(cost);
        if(noSpellMp){win(104,192,120,32);f('MPが　たりない！',112,208);}
        if(phase==='spellTarget'){
          const rows=spellTargets(v);
