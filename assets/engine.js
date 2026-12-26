@@ -2873,6 +2873,7 @@
     function walkable(x,y){
       if(s.room===rift?.watchRooms?.r216&&x===rift.watchStone[0]&&y===rift.watchStone[1])return false;
       [x,y]=wrapPosition(s.room,x,y);
+      if(ortegaArchiveVisible()&&ortegaArchiveCell(x,y))return false;
       if(s.room==='r15'&&x===-1&&y===3&&!soloEarthTrial(s.quest))return false;
       if(romariaSlotAt(x,y))return false;
       if(ice?.atShrine({...s,x,y}))return true;
@@ -6099,13 +6100,15 @@
       if(x!==4||![4,7].includes(y))return false;
       say('tedon-coffin',null,[[fieldParty()[0].name+'は　ひつぎを　しらべた。'],['ふたは　かたく　とざされ','あけることは　できなかった。']]);return true;
     }
-    // An unmarked family record, readable only once the Time Key has been
-    // obtained. Its shelf occupies existing impassable wall tiles.
+    // The family record is revealed after the Time Key is obtained. Its two
+    // tiles sit on the floor below the wall; match display, collision and search.
+    function ortegaArchiveVisible(){
+      return s.room==='upstairs'&&!comparisonOnly&&!s.checkpoint&&!debugSession&&s.quest.riftTimeKeyGranted===true&&!!rift?.ready(s.quest)&&ownsTimeKeyAnywhere();
+    }
+    function ortegaArchiveCell(x,y){return y===1&&(x===4||x===5);}
     function ortegaFamilyArchive(){
-      if(s.room!=='upstairs'||comparisonOnly||s.checkpoint||debugSession||s.dir!=='up'||s.y!==1||![4,5].includes(s.x))return false;
-      if(!s.quest.riftTimeKeyGranted||!rift?.ready(s.quest)||!ownsTimeKeyAnywhere()){
-        say('ortega-family-archive-faded',null,[['ふるい　ほんが　ならんでいる。','もじは　かすれて　よめない。']]);return true;
-      }
+      const d=D[s.dir];
+      if(!ortegaArchiveVisible()||!d||!ortegaArchiveCell(s.x+d[0],s.y+d[1]))return false;
       say('ortega-family-archive',null,[
         ['ときのかぎが　ほのかに　ひかった。','かすれた　もじが　うかびあがる。'],
         ['「いちぞくの　きろく」','むかし　われらの　そせんは','ムーの　ひとりの　せんしだった。'],
@@ -8386,8 +8389,8 @@
         if(s.quest.muSueGateOpened&&(s.room==='r25'||s.room===rift?.arrival)){const p=s.room==='r25'?rift.sueGate:rift.arrivalSueGate;globalThis.DQ3ThirdWorld?.drawLight(c,p[0]*16-camx,p[1]*16-camy);}
         roadShrine?.drawEntrance?.(c,camx,camy,s);
         if(bookshop?.id===s.room)bookshop.drawShelves(c,camx,camy,nativeColorNight());
-        if(s.room==='upstairs'&&!comparisonOnly&&!s.checkpoint&&!debugSession)
-          for(const x of [4,5])bookshop?.paintShelf(c,x*16-camx,-camy,nativeColorNight());
+        if(ortegaArchiveVisible())
+          for(const x of [4,5])bookshop?.paintShelf(c,x*16-camx,16-camy,nativeColorNight());
         if(!campaign?.rooms[s.room]){
          const changes=[...(rift?.edits(s.room,s.quest)||[]),...(globalThis.DQ3FieldKeys?.edits(s.room,s.quest)||[]),...(globalThis.DQ3Treasure?.edits(s.room,s.quest)||[])];
          if(changes.length){
