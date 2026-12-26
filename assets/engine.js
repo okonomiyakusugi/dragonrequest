@@ -19,7 +19,8 @@
     const lockedGameplay=opt.lockGameplayFeatures===true&&opt.comparisonOnly!==true;
     // Enforce at the runtime boundary as well as the browser launcher.
     if(lockedGameplay)opt={...opt,reserveBag:true,hdJobs:true,registrationSeeds:true,equipmentExtras:true,settingsEnabled:true,skillsEnabled:true,masteryEnabled:true,fieldSettings:{...opt.fieldSettings,mastery:true,travelers:true,bag:true,equip:true,mantan:true}};
-    const lockedKeys=lockedGameplay?['bag','equip','mantan','mastery','travelers']:[];
+    const lockedKeys=lockedGameplay?['bag','equip','mantan','mastery','travelers']:['mastery'];
+    const masteryAvailable=opt.comparisonOnly!==true&&opt.masteryAvailable!==false;
     const transitionFx=globalThis.DQ3TransitionFX;
     const fxEnabled=!!transitionFx&&(opt.presentationEffects??!opt.manualTick)&&!opt.fastTransitions;
     const reducedMotion=opt.reducedMotion??globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches??false;
@@ -30,7 +31,7 @@
     const speed=v=>Number.isInteger(v)?Math.min(8,Math.max(1,v)):3;
     const jobMastery=globalThis.DQ3JobMastery;
     let masteryRecord=Object.create(null),discoveredJobs=new Set(),travelerVisit=0,travelerOffer=null;
-    const masteryLive=()=>preferences.mastery===true&&!comparisonOnly&&!s.checkpoint;
+    const masteryLive=()=>masteryAvailable&&!comparisonOnly&&!s.checkpoint;
     function noteJobs(jobs){
       for(const job of jobs)if(typeof job==='string'&&Object.hasOwn(jobMastery?.config||{},job))discoveredJobs.add(job);
     }
@@ -44,7 +45,7 @@
     }
     const masterySkillBook=actor=>globalThis.DQ3_WAR_RESEARCH?.masterySkills?.(actor)||[];
     const volume=v=>Number.isInteger(v)?Math.min(10,Math.max(0,v)):10;
-    const preferences={bgm:volume(opt.fieldSettings?.bgm),se:volume(opt.fieldSettings?.se),travelers:canSettings&&opt.fieldSettings?.travelers===true,mastery:canSettings&&(opt.masteryEnabled===true||opt.fieldSettings?.mastery===true),textSpeed:canSettings?speed(opt.fieldSettings?.textSpeed):3,battleSpeed:canSettings?speed(opt.fieldSettings?.battleSpeed):3,
+    const preferences={bgm:volume(opt.fieldSettings?.bgm),se:volume(opt.fieldSettings?.se),travelers:canSettings&&opt.fieldSettings?.travelers===true,mastery:masteryAvailable,textSpeed:canSettings?speed(opt.fieldSettings?.textSpeed):3,battleSpeed:canSettings?speed(opt.fieldSettings?.battleSpeed):3,
       bag:addonBag,equip:opt.equipmentExtras===true,mantan:canSettings?opt.fieldSettings?.mantan!==false:addonBag};
     function updateSettings(patch){
       for(const k of Object.keys(preferences)){
@@ -752,7 +753,7 @@
     }
     function fieldParty(){
       const v=guild?.snapshot(),h=v?.hero,c=heroCap();
-      // Disabling mastery stops mastery features, not an already chosen vocation.
+      // Research/checkpoint views retain the original vocation restrictions.
       const career=!comparisonOnly&&!s.checkpoint?s.heroCareer:null;
       const inv=globalThis.DQ3FieldInventory,calc=inv?.equipmentBonuses,heroJob=debugActor('hero')?.job||career?.job||'hero';
       const rawHand={id:'hero',job:heroJob,sex:h?.sex||'male',items:s.items,equipment:(s.equipment||initialEquipment).slice(),equippedSlots:s.equippedSlots};
@@ -1512,6 +1513,16 @@
       }};
       let rules={...(usesNativePhysical?globalThis.DQ3_NATIVE_RULES?.create()||{}:{}),...(spells?{spells}:{}),...(useHerbs?{items:globalThis.DQ3BattleItems}:{}),...observedHunterFly?.rules,...observedNajimi?.rules,...observedForest,...observedAnt,...mage,
         ...(observedHunterFly&&observedAnt?{enemyAction:q=>observedAnt.enemyAction(q)??observedHunterFly.rules.enemyAction(q)}:{}),...zomaMimic?.rules,...observedVampire,...observedHoimiSlime,...(story===abyss?.fightId?abyss.rules:{}),...(trials?.rulesFor(story)||{}),...(story===nizelpha?.id?nizelpha.rules:{}),...(story===rift?.finalFight||rift?.findFight(story)||rift?.muFind(story)||rift?.memoryFind(story)||encounter?.id?.startsWith('rift-encounter-')?rift.rules:{}),...((story===ice?.fightId||story===ice?.trialFightId||story===ice?.dreamFightId||encounter?.id?.startsWith('ice-'))?ice.rules:story===tower?.fightId||encounter?.id?.startsWith('tower-')?tower.rules:{}),...(encounter?.id?.startsWith('ancient-foes-')?globalThis.DQ3AncientFoes?.rules:{}),...(story?opt.storyBattleRules:{}),...(guardianBattle?tree.guardianRules:{})};
+      // The first post-clear trial must be approachable with equipment available
+      // before any wishes are granted. Keep the full original rules for rematches.
+      if(story===tower?.fightId&&!s.quest.shinryuWins&&!comparisonOnly&&!s.checkpoint&&!debugSession){
+        rules={...rules,
+          enemyActionCount:(actor,rng,turn)=>turn<=2?1:tower.rules.enemyActionCount(actor,rng),
+          enemyAction:q=>{
+            const action=tower.rules.enemyAction(q);
+            return q.actionIndex>0&&['sleep-glare','breath','critical','sweep','bite','spell'].includes(action?.type)?null:action;
+          }};
+      }
       if(primordialNoMagic()){
         rules={...rules,commandSeal:'primordial'};
       }
@@ -1677,12 +1688,15 @@
             }
           }else if(story===tower?.fightId){
             if(r.outcome==='victory'){
-              const allowed=tower.limit(s.quest);
+              const allowed=tower.limit(s.quest),first=!s.quest.shinryuWins;
               const met=tower.finish(s.quest,r.outcome,r.turn);
               say('shinryu-result',met?openShinryuWishes:null,[[
                 fullWidth(r.turn)+'ターンで　たおした！',
                 met?'＊「ねがいを　ひとつ　かなえよう。':'＊「'+fullWidth(allowed)+'ターンいないに　たおせ。'
-              ]]);
+              ],...(first&&!comparisonOnly&&!s.checkpoint&&!debugSession?[
+                ['　　せかいじゅの　こずえに','　　あらたな　ちからが　めぶいた。'],
+                ['　　いのちの　ひかりを','　　たずねてみるが　よい。']
+              ]:[])]);
             }
           }else if(story)doQuest('battleFinish',{battleId:story,outcome:r.outcome});
           if(r.outcome==='defeated'&&!soloId)returnFromDefeat(priorBattleCue==='defeat');
@@ -1696,6 +1710,13 @@
           emit();
         }
       });
+      // A real entered battle counts even if the player later flees.
+      // Leave medal/defeat-based bestiary registration untouched.
+      if(battle&&!debugSession&&!comparisonOnly&&!s.checkpoint&&medals?.key){
+        const keys=(encounter?.groups||[]).flatMap(gr=>gr?.name?[medals.key(gr.name)]:[])
+          .filter(k=>/^[ぁ-ゖーa-z0-9-]{1,36}$/u.test(k)&&k!=='おるてが');
+        s.quest.encounteredSpecies=[...new Set([...(s.quest.encounteredSpecies||[]),...keys])].slice(0,512);
+      }
       clearInputs();credits.delete('battle');priorBattleCue=null;s.mode='battle';s.goal=story?'たたかい':s.room==='lower'?'アレフガルドで　せんとう':'たたかい';emit();return true;
     }
     // The postgame tale shows the second body, not a return of the player party.
@@ -2940,7 +2961,7 @@
       if((next.room==='surface'&&next.x===102&&next.y===216||next.room==='r15'&&next.x===-1&&next.y===3)&&!soloEarthTrial(next.quest))return null;
       const worldTreeEntry=!comparisonOnly&&globalThis.DQ3WorldTree?.transition(next);if(worldTreeEntry)return worldTreeEntry;
       const memoryEntry=globalThis.DQ3TimeVaults?.memoryTransition(next);if(memoryEntry)return memoryEntry;
-      const riftEntry=rift?.transition(next);if(riftEntry)return riftEntry;
+      const riftEntry=rift?.transition(next);if(riftEntry&&!(comparisonOnly&&riftEntry.room==='muArenaAtlantis'))return riftEntry;
       const ancientEntry=ancient?.transition(next);if(ancientEntry)return ancientEntry;
       const abyssEntry=abyss?.transition(next);if(abyssEntry)return abyssEntry;
       const iceEntry=ice?.transition(next);if(iceEntry)return iceEntry;
@@ -4983,7 +5004,7 @@
     function openSettings(){
       if(!canSettings||s.checkpoint||fieldPanel?.kind!=='status')return false;
       const from=fieldPanel;
-      const api=globalThis.DQ3FieldSettings?.create({getSettings:()=>({...preferences}),setSettings:updateSettings,lockedKeys,features:[{key:'bgm',label:'BGMの おんりょう',type:'volume'},{key:'se',label:'こうかおんの おんりょう',type:'volume'},{key:'mastery',label:'じゅくれんど',default:true},{key:'travelers',label:'ルイーダの たびびと',default:false}],onChange:emit,onBack:()=>{fieldPanel=from;openFieldPanel('status');}});
+      const api=globalThis.DQ3FieldSettings?.create({getSettings:()=>({...preferences}),setSettings:updateSettings,lockedKeys,features:[{key:'bgm',label:'BGMの おんりょう',type:'volume'},{key:'se',label:'こうかおんの おんりょう',type:'volume'},{key:'travelers',label:'ルイーダの たびびと',default:false}],onChange:emit,onBack:()=>{fieldPanel=from;openFieldPanel('status');}});
       if(!api)return false;
       fieldPanel={kind:'settings',api};s.mode='fieldPanel';api.open();return true;
     }
@@ -5635,8 +5656,9 @@
     }
     function openArena(kind){
       const board=globalThis.DQ3ArenaBoard,ui=globalThis.DQ3ArenaUI,venue=s.room;
-      if(!['r72','r154','r135','r153'].includes(venue)||typeof board?.create!=='function'||typeof ui?.draw!=='function')return false;
-      const baseline=s.gold,book=bookSession;
+      if(venue==='muArenaAtlantis'&&(comparisonOnly||s.checkpoint||debugSession))return false;
+      if(!['r72','r154','r135','r153','muArenaAtlantis'].includes(venue)||typeof board?.create!=='function'||typeof ui?.draw!=='function')return false;
+      let baseline=s.gold;const book=bookSession;
       let seated=false,transfer=null,lastCue=0;
       const current=()=>s.room===venue&&bookSession===book&&arenaVisit?.venue===venue;
       const notice=()=>say('arenaUnavailable',null,[{lines:['この　しあいは','いまは　かいさいできない。'],blink:true}]);
@@ -5647,7 +5669,15 @@
       };
       try{
         if(arenaVisit?.venue!==venue){
-          const flow=board.create({venue,readGold:()=>s.gold,exposedLevel:()=>fieldParty()[0]?.level??heroLevel(),textInstant:!!opt.fastText,heroName:()=>guild?.snapshot()?.hero?.name,
+          const bit=board.venueBits?.[venue]||0;
+          const flow=board.create({venue,comparisonOnly:comparisonOnly||s.checkpoint,
+            specialEnabled:!debugSession&&!comparisonOnly&&!s.checkpoint,
+            readEncountered:()=>{const seen=new Set(s.quest.encounteredSpecies||[]);return (medals?.bookRows(s.monsterMedals)||[]).filter(r=>Number.isInteger(r.id)&&(r.seen||seen.has(r.key))).map(r=>r.id);},
+            canSpecial:()=>!!(((s.quest.arenaSpecialReady||0)|(s.quest.arenaSpecialTitles||0))&bit),
+            onSpecialReady:()=>{s.quest.arenaSpecialReady=(s.quest.arenaSpecialReady||0)|bit;},
+            onSpecialPlay:()=>{s.quest.arenaSpecialReady=(s.quest.arenaSpecialReady||0)&~bit;},
+            onSpecialWin:()=>{if((s.quest.arenaSpecialTitles||0)&bit)return false;s.quest.arenaSpecialTitles=(s.quest.arenaSpecialTitles||0)|bit;return true;},
+            readGold:()=>s.gold,exposedLevel:()=>fieldParty()[0]?.level??heroLevel(),textInstant:!!opt.fastText,heroName:()=>guild?.snapshot()?.hero?.name,
             clock:()=>s.quest.fieldClock??(s.quest.overworldNight?151:0),
             onDialogueVoice:()=>{if(((s.quest.f60b7||0)&32)===0)sound('dialogue-voice');},
             rngByte:()=>Math.floor((opt.arenaRandom?.()??Math.random())*256),
@@ -5666,7 +5696,15 @@
           return transfer?{...v,phase:transfer.age<102?'arenaWalk':'transition',frame:transfer.age}:v;
         };
         const sync=()=>{
-          const next=flow.state();
+          let next=flow.state();
+          // A completed round is a new rollback boundary. For carried
+          // wagers the player is already seated; start the next appearance
+          // without replaying the walk from the counter.
+          if(next.phase==='carryChoice'||next.phase==='titleNotice'||next.phase==='result'&&next.id===206&&next.extendedStake)baseline=s.gold;
+          if(next.phase==='arrival'&&seated&&next.ticket?.carry&&!transfer){
+            if(typeof flow.arrivalDone==='function')flow.arrivalDone();else flow.handle('a');
+            next=flow.state();
+          }
           if(next.phase==='battle'&&next.combatCue?.seq>lastCue){lastCue=next.combatCue.seq;sound(next.combatCue.name);}
           if(next.phase==='arrival'&&!seated&&!transfer){
             if(next.seat?.[0]!==7||next.seat?.[1]!==11){fail();return false;}
@@ -5698,7 +5736,7 @@
             }
             emit();
           }else if([102,138,201,253,262,268,273].includes(age))emit();
-          if(age===({r72:294,r154:291,r135:295,r153:294})[venue]){
+          if(age===({r72:294,r154:291,r135:295,r153:294,muArenaAtlantis:295})[venue]){
             const expected=transfer.side?[1,12]:[7,11];
             if(s.x!==expected[0]||s.y!==expected[1]){fail();return;}
             seated=true;transfer=null;walk=null;
@@ -6023,7 +6061,25 @@
       if(x!==4||![4,7].includes(y))return false;
       say('tedon-coffin',null,[[fieldParty()[0].name+'は　ひつぎを　しらべた。'],['ふたは　かたく　とざされ','あけることは　できなかった。']]);return true;
     }
+    // An unmarked family record, readable only once the Time Key has been
+    // obtained. Its shelf occupies existing impassable wall tiles.
+    function ortegaFamilyArchive(){
+      if(s.room!=='upstairs'||comparisonOnly||s.checkpoint||debugSession||s.dir!=='up'||s.y!==1||![4,5].includes(s.x))return false;
+      if(!s.quest.riftTimeKeyGranted||!rift?.ready(s.quest)||!ownsTimeKeyAnywhere()){
+        say('ortega-family-archive-faded',null,[['ふるい　ほんが　ならんでいる。','もじは　かすれて　よめない。']]);return true;
+      }
+      say('ortega-family-archive',null,[
+        ['ときのかぎが　ほのかに　ひかった。','かすれた　もじが　うかびあがる。'],
+        ['「いちぞくの　きろく」','むかし　われらの　そせんは','ムーの　ひとりの　せんしだった。'],
+        ['そらの　アトランチスの　ぐんから','にげる　ひとびとを　まもった。'],
+        ['ルビスに　みちびかれた　ものは','やがて　アレフガルドへ　わたった。'],
+        ['だが　われらの　そせんは','このちに　のこったという。'],
+        ['まだ　ここに','まもるべき　ひとが　いると。'],
+        ['そのおもいを　わすれることなく','つぎの　よへ　つたえてゆこう。']
+      ]);return true;
+    }
     function hiddenSearch(){
+      if(ortegaFamilyArchive())return true;
       const ticketSpot=!comparisonOnly&&!s.checkpoint&&!debugSession?globalThis.DQ3Pachisi?.ticketFind(s):null;
       if(ticketSpot){
         const game=globalThis.DQ3Pachisi;
@@ -6031,6 +6087,18 @@
         const receipt=grantEventAward(game.ticket,ticketSpot.id);
         if(!receipt){say('pachisi-ticket-full',null,[['もちものが　いっぱいだ。']]);return true;}
         say('pachisi-ticket-found',null,[[fieldParty()[0].name+'は　あしもとを','しらべた。'],receipt]);return true;
+      }
+      const loot=globalThis.DQ3Treasure,ground=!comparisonOnly&&!s.checkpoint&&!debugSession?loot?.fieldAt(s):null;
+      if(ground&&!loot.restore(s.quest).treasureClaims.includes(ground.id)){
+        if(Number.isInteger(ground.gold)){
+          if(s.gold+ground.gold>9999999){say('remake-floor-full',null,[['これいじょう　ゴールドを','もてない！']]);return true;}
+          s.gold+=ground.gold;loot.fieldClaim(s.quest,ground);
+          say('remake-floor-found',null,[[fieldParty()[0].name+'は　あしもとを','しらべた。'],[fullWidth(ground.gold)+'ゴールドを','てにいれた！']]);return true;
+        }
+        const receipt=grantEventAward(ground.item);
+        if(!receipt){say('remake-floor-full',null,[['もちものが　いっぱいだ。']]);return true;}
+        loot.fieldClaim(s.quest,ground);
+        say('remake-floor-found',null,[[fieldParty()[0].name+'は　あしもとを','しらべた。'],receipt]);return true;
       }
       const well=globalThis.DQ3SueWell,inspection=!comparisonOnly&&!s.checkpoint&&!debugSession?well?.inspect(s):null;
       if(inspection){
@@ -7022,6 +7090,24 @@
           ]));
         }
       },remembered.pages);return;}
+      if(s.room==='muArenaAtlantis'&&!comparisonOnly&&!s.checkpoint&&!debugSession){
+        if(s.x===3&&s.y===12&&s.dir==='left'&&openArena('ticket'))return;
+        if(s.x===12&&s.y===12&&s.dir==='right'&&openArena('prediction'))return;
+        const researcher=npcs().find(n=>n.x===x&&n.y===y);
+        if(researcher){
+          const board=globalThis.DQ3ArenaBoard,champ=!!(s.quest.arenaSpecialTitles&16);
+          const lines=researcher.slot===0||researcher.slot===1?[
+            ['＊「ここは　まものを　たたかわせ','　　ちからを　しらべる　しせつだ。'],
+            ['　　のうりょくや　せいしつ　そして','　　あいてとの　あいしょうを','　　けんきゅうしている。'],
+            ['　　みものとして　かつものを','　　よそうする　ひとも　いてね。'],
+            ['　　いつか　このしくみが','　　よそのくににも　ひろまるかも','　　しれないね。']
+          ]:researcher.slot===2?[['＊「たたかいが　おわったら','　　まものを　やすませるのだ。'],
+            ['　　けんきゅうひが　かさむからね。','　　おかねを　あつめなくては','　　ならないのさ。']]:
+          [['＊「まものの　うごきを','　　しっかり　きろくしておこう。']];
+          if(champ)lines.unshift(['＊「きみは　'+board.titleNames[s.room]+'！'],['　　また　けんきゅうに','　　きょうりょくしておくれ。']);
+          residents?.face(researcher.id,s.dir);say('atlantis-arena-research',null,lines);return;
+        }
+      }
       if(rift?.isRoom(s.room)&&riftTalk(x,y))return;
       if(ancient?.isRoom(s.room)&&ancientTalk(x,y))return;
       if(pachisiCounter(x,y)||tryKazaveSeedMerchant(x,y)||tryFieldRescue(x,y))return;
@@ -7202,7 +7288,11 @@
       }
       if(s.room==='zenithKeep'&&x===14&&y===7){
         if(offerZenithianSatori())return;
-        say('zenith-welcome',restoreHiddenSpring,[['＊「よくぞ　まいった。','　　ここは　てんかいのしろ。'],['　　きたひがしの　かいだんから','　　なぞのとうへ　ゆけるぞ。']]);return;
+        say('zenith-welcome',restoreHiddenSpring,[['＊「よくぞ　まいった。','　　ここは　てんかいのしろ。'],['　　きたひがしの　かいだんから','　　なぞのとうへ　ゆけるぞ。'],...(!comparisonOnly&&!s.checkpoint&&!s.quest.shinryuWins?[
+          ['　　このさきは　ちからだけでは','　　どうにも　ならぬこともある。'],
+          ['　　いきや　じゅもんから　みをまもる','　　そうびを　ととのえるのじゃ。'],
+          ['　　ダーマで　みがいた　わざも','　　きっと　やくにたつであろう。']
+        ]:[])]);return;
       }
       if(s.room==='r51'&&x===15&&y===36){kingLater('dama');return;}
       if(openDama()||openVault()||openChurch())return;
@@ -7399,6 +7489,20 @@
       if(Number.isInteger(royalLine)&&dialogue(royalLine))return;
       if(Array.isArray(royalLine)){
         residents?.face(n.id,s.dir);say('romariaRoyal:'+n.id,null,[royalLine]);return;
+      }
+      if(n&&n.slot>=0&&n.slot<=5&&!comparisonOnly&&!s.checkpoint&&['r72','r135','r153','r154'].includes(s.room)){
+        const board=globalThis.DQ3ArenaBoard,bit=board?.venueBits?.[s.room]||0,champ=!!((s.quest.arenaSpecialTitles||0)&bit);
+        const ready=!!((s.quest.arenaSpecialReady||0)&bit);
+        if(champ||ready){
+          const lines=champ?[
+            ['＊「おお！　あんたは','　　'+board.titleNames[s.room]+'！'],
+            ['　　きょうも　めずらしい　まものが','　　あつまっているぞ！']
+          ]:[
+            ['＊「３れんしょうだって！？','　　たいしたもんだ！'],
+            ['　　とくべつしあいが','　　おまえさんを　まっているぜ！']
+          ];
+          residents?.face(n.id,s.dir);say('arena-special-spectator',null,lines);return;
+        }
       }
       // Rev0A: traced venue rosters share the arena service slot numbers.
       if(['r72','r154','r135','r153'].includes(s.room)&&n&&[s.room+'actor'+n.slot,...(['r135','r153'].includes(s.room)?[s.room+'actor'+n.slot+'night']:[])].includes(n.id)&&(n.slot===6||n.slot===7)){
@@ -8240,6 +8344,8 @@
         if(s.quest.muSueGateOpened&&(s.room==='r25'||s.room===rift?.arrival)){const p=s.room==='r25'?rift.sueGate:rift.arrivalSueGate;globalThis.DQ3ThirdWorld?.drawLight(c,p[0]*16-camx,p[1]*16-camy);}
         roadShrine?.drawEntrance?.(c,camx,camy,s);
         if(bookshop?.id===s.room)bookshop.drawShelves(c,camx,camy,nativeColorNight());
+        if(s.room==='upstairs'&&!comparisonOnly&&!s.checkpoint&&!debugSession)
+          for(const x of [4,5])bookshop?.paintShelf(c,x*16-camx,-camy,nativeColorNight());
         if(!campaign?.rooms[s.room]){
          const changes=[...(rift?.edits(s.room,s.quest)||[]),...(globalThis.DQ3FieldKeys?.edits(s.room,s.quest)||[]),...(globalThis.DQ3Treasure?.edits(s.room,s.quest)||[])];
          if(changes.length){

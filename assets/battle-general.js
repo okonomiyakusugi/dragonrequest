@@ -38,7 +38,7 @@ const warriorCatalog=Object.freeze(Object.fromEntries([
  ['warrior-double','はやぶさぎり',7,115,'enemy'],
  ['warrior-critical','まじんぎり',8,150,'enemy']
 ].map(([id,label,rank,baseWins,target])=>[id,Object.freeze({id,label,rank,baseWins,target,job:'warrior',mp:0,kind:id})])));
-// Existing HD-style vocations use star ranks in mastery mode only.
+// Existing HD-style vocations learn by either level or star rank.
 const hdRanks=Object.freeze({lick:1,song:2,groom:3,blade:4,yell:4,biglick:5,fire:5,rock:6,parabreath:7,ice:8,
  sand:1,sleep:2,wind:3,para:4,assassin:5});
 const expanded=Object.freeze(Object.fromEntries([
@@ -239,7 +239,7 @@ const hdSkills=(a,{hd=true,fighter=hd}={})=>a?Object.values(catalog).filter(s=>{
  if(Array.isArray(a.debugSkills))return a.debugSkills.includes(s.id);
  if(!fighter)return !ranked&&(a.retainedSkills?.includes(s.id)||s.job===a.job&&(a.level??1)>=s.lv);
  if(isLinkSkill(s.id))return learnedRole(a,s);
- return a.retainedSkills?.includes(s.id)||learnedRole(a,s);
+ return a.retainedSkills?.includes(s.id)||(!ranked&&s.job===a.job&&(a.level??1)>=s.lv)||learnedRole(a,s);
 }).map(s=>skillFor(s,a)):[];
 const masterySkills=a=>hdSkills(a,{hd:false,fighter:true});
 const knowsCover=(a,mastery=false)=>a?.job==='warrior'||a?.retainedSkills?.includes('cover')||mastery&&g.DQ3JobMastery?.hasRank(a,'warrior',1);

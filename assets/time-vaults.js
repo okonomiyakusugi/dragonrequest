@@ -208,6 +208,16 @@ function memoryTransition(s){
 }
 function memoryTalk(r,x,y,q){
  const d=memoryRoom(r),i=d?.actors.findIndex(a=>same(a.at,x,y));
+ // This optional testimony never advances the existing three-witness memory.
+ if(d?.id==='mu'&&same([4,8],x,y)&&memoryAccess(q,d)){
+   return {memory:d.id,id:'mu-ancestral-guard',advance:false,pages:[
+     ['＊「アトランチスの　へいが','　たみの　むらを　おそった。'],
+     ['　わしらは　こどもや','　としよりを　まもりながら','　ここまで　にげてきたのだ。'],
+     ['　ルビスさまが　あたらしい','　やすらぎのちへ　みちびくと','　きいた。'],
+     ['　だが　わしは　ムーに　のこる。','　ここにも　まだ','　まもるべき　ひとが　おる。']
+   ]};
+ }
+
  if(d?.id==='atlantis'){
   const stage=memoryStage(q,d),e=stage<3&&evacuees.find(a=>same(stage>=2?a.after:a.before,x,y));
   if(e)return {memory:d.id,id:e.id+'-'+stage,advance:false,pages:stage>=2?e.safe:e.pages};
@@ -243,6 +253,9 @@ function installMemories(data){
    // entire architecture, use the night palette for the darkness.
    data.rooms[d.room]={...palace,id:d.room,name:d.title,outer:false,pad:0,image:'./assets/r113-atlas-night.png',properties:palace.properties.slice(),tileIDs:palace.tileIDs.slice()};
    data.rooms[atlantisPast]={...palace,id:atlantisPast,name:'しずむまえの　アトランチス',outer:false,pad:0,properties:palace.properties.slice(),tileIDs:palace.tileIDs.slice()};
+   // Historical memory deliberately has no active research-room staircase.
+   const pastRows=data.rooms[atlantisPast].tileIDs;
+   if(pastRows[26])pastRows[26]=pastRows[26].slice(0,40)+'08'+pastRows[26].slice(42);
    data.actors[atlantisPast]=pastActors.map(a=>({id:a.id,sprite:a.sprite,x:a.at[0],y:a.at[1],dir:'down',turn:true,wander:false,interval:128,zone:'chapter'}));
    data.actors[d.room]=d.actors.map((a,i)=>({id:'red-memory-'+d.id+'-'+i,sprite:a.sprite,x:a.at[0],y:a.at[1],dir:'down',turn:false,wander:false,interval:128,zone:'chapter'}));
    data.actors[d.room].push({id:guardianId(d),sprite:'rift-field-memory-'+d.id,x:d.guardian[0],y:d.guardian[1],dir:'down',turn:false,wander:false,interval:128,zone:'chapter'});
@@ -258,6 +271,7 @@ function installMemories(data){
   data.rooms[d.room]={id:d.room,name:d.title,type:19,w:17,h:15,outer:false,pad:0,outside:23,image:'./assets/rift-r20-atlas.png',properties:Array.from({length:32},(_,i)=>[8,9].includes(i)?0:128),tileIDs:encode(rows)};
   data.actors[d.room]=d.actors.map((a,i)=>({id:'red-memory-'+d.id+'-'+i,sprite:a.sprite,x:a.at[0],y:a.at[1],dir:'down',turn:false,wander:false,interval:128,zone:'chapter'}));
   data.actors[d.room].push({id:guardianId(d),sprite:'rift-field-memory-'+d.id,x:8,y:5,dir:'down',turn:false,wander:false,interval:128,zone:'chapter'});
+  if(d.id==='mu')data.actors[d.room].push({id:'mu-ancestral-guard',sprite:'r1actor4',x:4,y:8,dir:'down',turn:false,wander:false,interval:128,zone:'chapter'});
  }
 }
 

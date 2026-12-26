@@ -248,7 +248,7 @@ function paintYamatoStone(c,x,y){const rows=yamatoStoneCache??(yamatoStoneCache=
  // Atlantis can leave the surface only after the shadow is defeated and its
 // witness has spoken. An old save without the new flag can still make that
 // visit and trigger the event; an old clear is never invalidated.
-const atlantisSite=muSites.find(t=>t.id==='atlantis'),atlantisSky='muSkyAtlantis',
+const atlantisSite=muSites.find(t=>t.id==='atlantis'),atlantisSky='muSkyAtlantis',atlantisArena='muArenaAtlantis',
  atlantisSkyStart=[14,27],atlantisSkyExit=[14,28],atlantisWitness=[14,7],atlantisRamiaPark=[166,191];
 Object.assign(atlantisSite,{entry:atlantisSkyStart.slice(),exit:atlantisSkyExit.slice(),speaker:atlantisWitness.slice(),bossAt:[14,13]});
 const atlantisRaised=q=>muState(q).muAtlantisRaised===true;
@@ -323,7 +323,7 @@ function paintTimeDoor(c,px,py){
 function drawTimeDoor(c,r,x,y,q,px,py){
  return q?.riftTimeKeyGranted===true&&lockedTimeDoor(r,x,y,q)&&paintTimeDoor(c,px,py);
 }
-const isRoom=r=>[first,second,continent,city,castleFloor,capital,shrine,last,atlantisSky].includes(r)||!!get(r)||r===arrival||!!muSite(r)||yamatoRooms.includes(r)||!!relayFloor(r)||!!watchFloor(r)||r===watchDream;
+const isRoom=r=>[first,second,continent,city,castleFloor,capital,shrine,last,atlantisSky,atlantisArena].includes(r)||!!get(r)||r===arrival||!!muSite(r)||yamatoRooms.includes(r)||!!relayFloor(r)||!!watchFloor(r)||r===watchDream;
 const find=(layout,ch)=>{for(let y=0;y<layout.length;y++){const x=layout[y].indexOf(ch);if(x>=0)return [x,y];}return null;};
 for(const d of defs){d.entry=find(d.layout,'S');d.bossAt=find(d.layout,'B');}
 const exitAt=[12,19],upperStair=[12,2],landStart=arrivalStart,landExit=arrivalMarker,landShrine=[167,190],landShrineReturn=[167,191],capitalExit=[9,21],capitalStart=[9,20],capitalReturn=[172,220],capitalKing=[9,4],shrineExit=[12,19],shrineStart=[12,18],wall=[12,13],keeper=[10,16],finalGate=[12,1],finalStart=[12,16],finalExit=[12,17],finalActor=[12,5],finalEntrance=[12,2];
@@ -506,6 +506,16 @@ function install(data){
  // in the later memory of its fall. Only population, lighting and exit vary.
  const sky=data.rooms[atlantisSky];
  data.rooms[atlantisSite.room]={...sky,id:atlantisSite.room,name:atlantisSite.title,properties:sky.properties.slice(),tileIDs:sky.tileIDs.slice()};
+ // Local research arena: native room geometry, isolated from modern events.
+ const arenaBase=data.rooms.r135;
+ if(arenaBase){
+   for(const k of [atlantisSky,atlantisSite.room]){
+     const r=data.rooms[k],rows=r.tileIDs.slice();
+     rows[26]=rows[26].slice(0,40)+'0a'+rows[26].slice(42);r.tileIDs=rows;
+   }
+   data.rooms[atlantisArena]={...arenaBase,id:atlantisArena,name:'まものの　けんきゅうじょ',outer:false,tileIDs:arenaBase.tileIDs.slice(),properties:arenaBase.properties.slice()};
+   data.actors[atlantisArena]=(data.actors.r135||[]).filter(n=>!n.phase).map(n=>({...n,id:atlantisArena+'actor'+n.slot,sprite:n.slot>=6?'r9actor4':n.sprite,message:null,phase:null,turn:false,wander:false}));
+ }
  data.actors[atlantisSite.room]=[actor('mu-witness-atlantis','kingActor4',atlantisWitness),actor('atlantis-ground-sage','r9actor4',[19,9]),actor('atlantis-ground-citizen','kingActor6',[9,18]),actor('mu-midboss-8','rift-field-mid-8',atlantisSite.bossAt)];
 
 
@@ -590,6 +600,8 @@ const stair=(room,pos,dir='up')=>({room,pos,dir,layer:'lower',aboard:false,stair
 const adjacent=(d,p)=>{const [x,y]=p;for(const [dx,dy] of [[0,-1],[0,1],[-1,0],[1,0]])if(d.layout[y+dy]?.[x+dx]==='.')return [x+dx,y+dy];return null;};
 function transition(s){
  if(!ready(s.quest)||s.checkpoint||!s.rotoTitle)return null;
+ if((s.room===atlantisSky||s.room===atlantisSite.room)&&at(s,[20,26]))return stair(atlantisArena,[9,15]);
+ if(s.room===atlantisArena&&at(s,[9,16]))return stair(atlantisRaised(s.quest)?atlantisSky:atlantisSite.room,[20,27],'down');
  if(s.room===first){if(at(s,exitAt))return go('ancientDarkSanctum',[11,4],'down');if(at(s,upperStair))return stair(second,[12,18]);}
  if(s.room===second){if(at(s,exitAt))return stair(first,[12,3],'down');if(at(s,upperStair))return go(arrival,[8,12]);}
  if(s.room==='r25'&&s.quest.muSueGateOpened&&at(s,sueGate))return go(arrival,[4,12],'right');
@@ -909,7 +921,7 @@ function encounter(id,entries,boss=false,index=0){
 }
 const spawn=id=>memoryFind(id)?encounter(id,[memoryFind(id)],true,0):muFind(id)?encounter(id,[midArt.find(m=>m.key===id)],true,muPlan.findIndex(m=>'mu-midboss-'+m.series===id)):id===finalFight?encounter(id,[{...finis,key:id}],true,10):findFight(id)?encounter(id,[{...findFight(id).boss,key:id}],true,findFight(id).index):null;
 function roll(s,rng=Math.random,forced=false){
- if(!isRoom(s.room)||([city,castleFloor,capital,shrine,last,arrival,atlantisSky].includes(s.room)||!!muSite(s.room)||yamatoRooms.includes(s.room)||!!relayFloor(s.room)||!!watchFloor(s.room)||s.room===watchDream)||!ready(s.quest)||!forced&&rng()>=1/15)return null;
+ if(!isRoom(s.room)||([city,castleFloor,capital,shrine,last,arrival,atlantisSky,atlantisArena].includes(s.room)||!!muSite(s.room)||yamatoRooms.includes(s.room)||!!relayFloor(s.room)||!!watchFloor(s.room)||s.room===watchDream)||!ready(s.quest)||!forced&&rng()>=1/15)return null;
  // Through the time corridors the worlds mingle; on ancient Mu the early eras
  // predominate. Named realms themselves never borrow another realm's foes.
  const local=get(s.room),pool=s.room===continent?defs.slice(0,5):s.room===first?defs.slice(0,6):defs;

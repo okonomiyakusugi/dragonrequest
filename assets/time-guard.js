@@ -55,7 +55,7 @@ function action({actor,rng=Math.random}){
  return {type:'attack'};
 }
 function wrap(rules={}){
- return {...rules,enemyAction:q=>action(q)??rules.enemyAction?.(q),enemyActionCount:(actor,rng)=>own(actor)?1:rules.enemyActionCount?.(actor,rng)};
+ return {...rules,enemyAction:q=>action(q)??rules.enemyAction?.(q),enemyActionCount:(actor,rng,turn)=>own(actor)?1:rules.enemyActionCount?.(actor,rng,turn)};
 }
 globalThis.DQ3TimeGuard=Object.freeze({name,names,key,portrait,scope,encounter,replace,action,wrap});
 })();
