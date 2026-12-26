@@ -33,7 +33,10 @@ function draw(ctx,ui,party){
  ui.window(x,y,w,64);
  members.forEach((u,i)=>{
    const tx=x+(n%2?16:8)+step*i;
-   if(tx>x+8&&ui.separator){ctx.fillStyle='#000';ctx.fillRect(tx-8,y,8,8);ui.separator(tx-8,y);}
+   if(tx>x+8&&ui.separator){
+     ctx.fillStyle='#000';ctx.fillRect(tx-8,y,8,8);
+     if(ui.linkMarked?.(u.id)&&ui.linkMarker)ui.linkMarker(tx-8,y);else ui.separator(tx-8,y);
+   }
    ctx.fillStyle='#000';ctx.fillRect(tx,y,32,8);ui.text(name(u.name),tx,y);
    ui.text('H'+digits(u.hp,wide?4:3),tx,y+16);
    ui.text('M'+digits(u.mp,3),tx,y+32);

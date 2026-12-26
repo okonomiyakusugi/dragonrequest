@@ -9,7 +9,10 @@ const facing=(a,b)=>{const [dx,dy]=delta(b.room||a.room,a,b);return dx>0?'right'
 const down=a=>a&&((Number.isFinite(a.hp)&&a.hp<=0)||a.condition==='dead'||a.status==='dead');
 const jobSprite=a=>a&&g.DQ3Allstars?.isMember(a.id)&&sprites['allstar:'+a.id]?'allstar:'+a.id:(g.DQ3Allstars?.secretArt(a?.id)||(!a||a.id==='hero'||a.job==='hero'||a.job==='vocation-hero'?'hero':'party:'+(g.DQ3JobMastery?.sprite(a.job)||a.job)+':'+(a.sex==='female'?'female':'male')));
 const outfitKey='bikini:';
-const spriteFor=a=>down(a)?'coffin':a?.equipment?.includes('しんぴのビキニ')?outfitKey+jobSprite(a):jobSprite(a);
+// The FC version uses the ordinary four-legged town cat for the equipped
+// plush suit. Use the existing native western-shrine cat poses, not a new NPC
+// type or a temporary transformation; owning the item alone changes nothing.
+const spriteFor=a=>down(a)?'coffin':a?.equipment?.includes('ぬいぐるみ')?'r34actor4':a?.equipment?.includes('しんぴのビキニ')?outfitKey+jobSprite(a):jobSprite(a);
 // Native 16x16 coffin poses; the horizontal counterpart mirrors the side art.
 const coffinPalette=['#ffd1c7','#ffffff','#00882c'];
 const coffinPoses={

@@ -318,6 +318,7 @@
   const tower=globalThis.DQ3FirstKandata;
   if(tower?.boundary(room,x,y,dir,q))return true;
   if(nativeTowerFall(room,x,y,dir,q))return true;
+  if(globalThis.DQ3SamanaoQuest?.edge(room,x,y,dir,q))return true;
   if(room==='r236'&&y>=7&&y<=8&&(x===-1&&dir==='left'||x===14&&dir==='right'))return true;
   if(!(room==='r1'&&q?.crownKing&&y>=48)&&(globalThis.DQ3Reeve?.boundary(room,x,y,dir)||out(room,x,y,dir)||globalThis.DQ3OpenPerimeter?.edge(room,x,y,dir,q,tile)))return true;
   const stair=townStairs[room+':'+x+','+y]||shrineWarp[room+':'+x+','+y];
@@ -326,6 +327,7 @@
   if(room==='r160'&&(y===14||y===15)&&(x===8||x===9)&&!(q.f60b6&2))return false;
   const t=tile(room,x,y,q);
   if(arpRooms.has(room)&&[7,8].includes(m.properties[t&31]&15))return false;
+  if(['r98','r99','r100'].includes(room)&&(m.properties[t&31]&15)===7)return false;
   if(tower?.chamber.has(room)&&(m.properties[t&31]&15)===7)return false;
   // Rev0A Garuna 2F tile 06 is the yellow gridded courtyard (property 00),
   // not a hole. Only the actual pit/sky tiles use the directional drop table.

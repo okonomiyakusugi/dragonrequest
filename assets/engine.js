@@ -497,6 +497,7 @@
       const purple=globalThis.DQ3PurpleOrb?.placement(s.room,s.quest);
       let base=phaseResidents(s.room,actorRows[s.room]||[]).filter(v=>!purple?.hideSlots?.includes(v.slot)&&!(s.room==='r23'&&((v.slot===8&&s.quest.orochiInjured)||(s.quest.orochiRevealed&&[0,4,5,8].includes(v.slot)))));
       base=globalThis.DQ3NativeResidentPhases?.rows(s.room,actorRows[s.room]||[],base,s.quest.overworldNight===true)||base;
+      base=globalThis.DQ3SamanaoQuest?.residents(s.room,s.quest,base,actorRows[s.room]||[])||base;
       base=globalThis.DQ3TimeVaults?.evacuationRows(s.room,s.quest,base)||base;
       if(s.room==='r14'&&regionalNight()&&s.quest.baharataStage>=5){
         // Before rescue the FC villagers intentionally share the day layout.
@@ -924,6 +925,7 @@
          ?{id:'entrance',name:'そとへ　でた',room:s.room,pos:[s.x,s.y],dir:'down'}:null;
       }
       if(worldLayer(id))s.escapeAnchor=null;
+      if(s.room==='r6'&&id!==s.room&&s.quest.samanaoFuneralHeard)s.quest.samanaoFuneralDone=true;
       if(id==='surface'&&s.room==='r141')s.quest.f60b7&=127;
       if(s.room==='r8'&&id!=='r8')s.quest.f60c4=(s.quest.f60c4||0)&128;
       if(id==='surface'&&globalThis.DQ3MerchantQuest?.phases.some(a=>a.room===s.room)){
@@ -1360,7 +1362,7 @@
          for(const a of rows)if(a.hp>0&&a.condition!=='dead'){a.hp=a.maxHp;a.mp=a.maxMp;}
          applyFieldParty(rows);
         };
-        const morning=()=>{s.quest.fieldClock=0;s.quest.overworldNight=false;if(bookshop)s.quest.bookshop=bookshop.restock(s.quest.bookshop,opt.bookRandom);resetResidents();};
+        const morning=()=>{if(s.room==='r6'&&s.quest.samanaoFuneralHeard)s.quest.samanaoFuneralDone=true;s.quest.fieldClock=0;s.quest.overworldNight=false;if(bookshop)s.quest.bookshop=bookshop.restock(s.quest.bookshop,opt.bookRandom);resetResidents();};
         // FC Tedon: the innkeeper is gone in daylight; only an empty message box remains.
         const done=s.room==='r21'?()=>say('tedon-inn-dawn',close,[{lines:[''],blink:false}]):()=>say('npc:540',close,pages(540));
         if(opt.fastTransitions){pay();heal();morning();done();return;}
@@ -2623,6 +2625,7 @@
       orgoWalkStep();
       }
       if(fieldHazard())return;
+      if(samanaoArrest(false))return;
       if(lakeSpringStep())return;
       if(id===ancient?.village&&Math.abs(x-20)+Math.abs(y-17)<=2&&firstSpellScene())return;
       if(id==='r8'&&globalThis.DQ3Endgame?.statueAdvance)s.quest.f60c4=globalThis.DQ3Endgame.statueAdvance(s.quest,s);
@@ -2918,7 +2921,7 @@
       if(lowerAllowance!=null)return lowerAllowance;
       if(globalThis.DQ3MerchantQuest?.phases.some(p=>s.room===p.room&&x===p.x+1&&y===p.y&&s.dir==='right'))return true;
       if(s.room==='r156'&&x===0&&y===22&&s.quest.ghostReturn)return true;
-      if(globalThis.DQ3GreenSilver?.edge(s.room,x,y)||globalThis.DQ3SamanaoQuest?.edge?.(s.room,x,y))return true;
+      if(globalThis.DQ3GreenSilver?.edge(s.room,x,y)||globalThis.DQ3SamanaoQuest?.edge?.(s.room,x,y,s.dir,s.quest))return true;
       if(globalThis.DQ3Baramos?.allowsBoundary(s.room,x,y))return true;
       if(campaign?.rooms[s.room])return campaign.allows(s.room,x,y,s.quest,s.dir);
       if(s.room==='surface'&&ext)return x>=0&&y>=0&&x<256&&y<256&&ext.canEnter(x,y,fieldTile('surface',x,y));
@@ -3029,6 +3032,7 @@
         if(!forced)iceGateNotice(gate);return;
       }
       if(!forced){
+        if(s.room==='r96'&&x===3&&y===1&&!(s.quest.f60cd&32)){blocked();return;}
         // Edinbear has a two-tile entrance. The guard steps into whichever
         // lane a visible traveler attempts to enter, then turns them away.
         if(s.room==='r2'&&dir==='up'&&s.y===37&&[13,14].includes(x)&&y===36&&!fieldInvisible()){
@@ -4603,7 +4607,7 @@
     const travelSky=()=>worldLayer(s.room)||((townOpenSky.has(s.room)||room().outer===true)&&
       !roofAt(s.x,s.y)&&!luidaInside()&&!indoor());
     const remakeFieldTravel=()=>!comparisonOnly||!!debugSession;
-    const travelSeals=new Set(['r56','r95','r96','r195','r197','r207','r208']);
+    const travelSeals=new Set(['r56','r96','r195','r197','r207','r208']);
     const endingTravelRooms=new Set(['r8','r107','r200','r201','r202','r203','r204']);
     const primordialRoom=(id=s.room)=>!!ancient?.isRoom(id)&&!rift?.isRoom(id)&&!globalThis.DQ3TimeVaults?.memorySpace(id);
     const primordialNoMagic=(id=s.room)=>primordialRoom(id)&&!s.quest.nizelphaBest;
@@ -4735,8 +4739,9 @@
        }
        if(r.ok&&r.stepEffect?.type==='time'){
         const c=spellContext();
-        const urban=['town','registration','upstairs','home','castle','king','r9','r1','r10','r14','r15','r21','r23','r97','r98','r113','r6'].includes(s.room);
+        const urban=['town','registration','upstairs','home','castle','king','r9','r1','r10','r14','r15','r21','r23','r97','r98','r113','r6','r95'].includes(s.room);
         if((c.outdoors||urban||['r60','r237'].includes(s.room))&&!airborne()&&!(['r12','r122'].includes(s.room)&&((s.quest.f60b7&128)||(assaram&&assaram.stage!=='done')))){
+         if(s.room==='r6'&&s.quest.samanaoFuneralHeard)s.quest.samanaoFuneralDone=true;
          s.quest.fieldClock=s.quest.overworldNight?61:151;
          s.quest.overworldNight=s.quest.fieldClock>=120;
          if(['town','registration','upstairs','home','castle','king'].includes(s.room))setScene('town',[0,30],'right');
@@ -7032,8 +7037,47 @@
       ];
       return null;
     }
+    // Native FC Rev0A message records 362 and 363: the fake king arrests
+    // visitors one square in front of the throne, even when invisible.
+    // Also handle existing saved positions that predate the step trigger.
+    function samanaoArrest(talking){
+      const rule=globalThis.DQ3SamanaoQuest;
+      if(!rule?.arrest(s.quest,s,talking))return false;
+      clearFieldInvisibility(true);
+      staffForm=null;
+      const repeated=!!(s.quest.f60b9&1);
+      s.quest.f60b9|=1;
+      const {room,pos,dir,door}=rule.prison;
+      const closeCell=()=>{
+        // Close only the arrested party's own cell, preserving all other
+        // previously unlocked doors, equipment, party, money and items.
+        s.quest.fieldDoors=(s.quest.fieldDoors||[]).filter(e=>!(e[0]===room&&e[2]===door[0]&&e[3]===door[1]));
+      };
+      const finishEscort=()=>{closeCell();fieldPartyVisual?.reset?.(s,displayParty());say('samanao-prison',null,[rule.prisonSpeech[1]]);};
+      const enterCell=()=>say('samanao-enter-cell',()=>{
+        closeCell();
+        // During the escort the royal guard opens the cell and relocks it
+        // after the party walks inside. Original last-key door at [3,9].
+        const original=s.quest.fieldDoors||[];
+        s.quest.fieldDoors=[...original,['r96',96,...door,8]];
+        if(opt.fastTransitions){setScene(room,pos,dir);finishEscort();}
+        else auto([pos],finishEscort,'samanao-escort');
+      },[rule.prisonSpeech[0]]);
+      const basementEscort=()=>say('samanao-escort-basement',()=>{
+        if(opt.fastTransitions){setScene(room,[2,9],'down');enterCell();}
+        else auto([[2,1],[2,9]],enterCell,'samanao-escort');
+      },[rule.escortSpeech[1]]);
+      const descend=()=>{sound('stairs');beginScreenCut('map',()=>setScene(room,[3,1],'left'),basementEscort);};
+      say('samanao-arrest',()=>say('samanao-escort',()=>{
+        clearInputs();
+        if(opt.fastTransitions)descend();
+        else auto([[14,21],[3,21],[3,2]],descend,'samanao-escort');
+      },[rule.escortSpeech[0]]),repeated?rule.arrestRepeat:rule.arrestSpeech);
+      return true;
+    }
     function talk(){
       const towards=D[s.dir];
+      if(samanaoArrest(true))return;
       // Invisible actors cannot start ordinary resident conversations or
       // counter services. Automatic step-triggered story scenes use their
       // own handlers and are unaffected. The finite step timer prevents
@@ -7050,6 +7094,7 @@
           ||(counter||prisonBars?speakers.find(n=>(n.cellX??n.x)===x+dx&&(n.cellY??n.y)===y+dy&&(!prisonBars||n.slot===0||n.slot===2)):null);
         const bed=knownInns[s.room],innAt=bed&&s.x===bed[0]&&(s.y===bed[1]||s.room==='r9'&&s.y===17)&&s.dir===bed[2];
         if(n||innAt||globalThis.DQ3FieldShop?.lookup(s.room,s.x,s.y,x,y)){
+          if(s.room==='r6'&&n&&[3,4,5,6,7,8,9].includes(n.slot))s.quest.samanaoFuneralHeard=true;
           say('invisible-talk',null,[['＊「だれかの　こえが　するが','　　すがたが　みえぬ……。']]);return;
         }
       }
@@ -7300,7 +7345,7 @@
         say('npc:'+id,()=>kingLater('ladatorm'),script[id]||[['このくにの　おうじゃ。']]);return;
       }
       if(s.room==='r2'&&s.y===37&&[13,14].includes(s.x)&&s.dir==='up'&&residents?.view(residentVisible).some(a=>a.slot===1&&a.x===s.x&&a.y===36)&&dialogue(879))return;
-      if(s.room==='r96'&&s.x===2&&s.y===4&&s.dir==='up'&&dialogue(1596))return;
+      if(s.room==='r96'&&!(s.quest.f60cd&32)&&s.x===2&&s.y===4&&s.dir==='up'&&dialogue(1596))return;
       if(s.room==='mysteryShrine'&&x===2&&y===1&&openChurch(true))return;
       if(s.room==='ice01'&&x===19&&y===8||s.room==='ice04'&&x===15&&y===5){iceGateNotice(ice.gates[s.room]);return;}
       if(s.room===ice?.dream.id&&x===ice.dream.actor.x&&y===ice.dream.actor.y&&s.rotoTitle&&!s.checkpoint&&s.quest.elfDreamForged&&s.quest.trialBest){
@@ -7419,6 +7464,15 @@
       const n=speakers.find(n=>(n.cellX??n.x)===x&&(n.cellY??n.y)===y)
         ||speakers.find(n=>n.walk?.x===x&&n.walk?.y===y&&Math.abs(n.x-x)+Math.abs(n.y-y)<=0.55)
         ||(counter||prisonBars?speakers.find(n=>(n.cellX??n.x)===x+dx&&(n.cellY??n.y)===y+dy&&(!prisonBars||n.slot===0||n.slot===2)):null);
+      if(s.room==='r96'&&n?.slot===2&&!(s.quest.f60cd&32)&&dialogue(1596))return;
+      if(s.room==='r97'&&n?.slot===6&&(s.quest.f60cd&32)){
+        s.revivalOrigin='samanao';
+        say('npc:1736',()=>kingLater('samanao',null,true),postEventSpeech[1736]);return;
+      }
+      if(s.room==='r6'&&n&&[3,4,5,6,7,8,9].includes(n.slot)&&!s.quest.samanaoFuneralDone&&!(s.quest.f60cd&32)){
+        s.quest.samanaoFuneralHeard=true;
+        if(n.slot===5){say('npc:866',null,script[866]);return;}
+      }
       if(n?.id==='jipang-yayoi'){
         say('jipang-yayoi',null,s.quest.orochiRevealed?[
           ['やよい「ありがとうございます。','　　これで　ふるさとで','　　くらしていけますわ。']
@@ -8107,6 +8161,7 @@
           if(shoutReuse>0&&!flight&&!s.aboard)shoutReuse--;
           if(drift){s.quest.boat={room:'surface',x:s.x,y:s.y,dir:s.dir};if(olivia&&++olivia.i>=olivia.push.length){olivia=null;s.goal='ふねは　おしもどされた';clearInputs();}}
           else if(flight){if(land)toggleFlight();}
+          else if(forced&&sequence?.tag==='samanao-escort')fieldPartyVisual?.step?.(s,displayParty());
           else if(!forced){
             const countRepel=worldLayer(s.room)&&s.repelSteps>0;
             const countSneak=extraFieldOn()&&!s.aboard&&s.sneakSteps>0;

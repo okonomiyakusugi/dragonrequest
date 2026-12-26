@@ -14,7 +14,7 @@ const PLACES=Object.freeze({
 });
 function restore(q){
  const byte=k=>Number.isInteger(q?.[k])?q[k]&255:0;
- return {f6098:byte('f6098'),f609d:byte('f609d'),f60a5:byte('f60a5'),f60b6:byte('f60b6'),f60b7:byte('f60b7'),f60b9:byte('f60b9'),f60cb:byte('f60cb'),f60cd:byte('f60cd'),samanaoBattle:q?.samanaoBattle===TROLL?TROLL:null};
+ return {f6098:byte('f6098'),f609d:byte('f609d'),f60a5:byte('f60a5'),f60b6:byte('f60b6'),f60b7:byte('f60b7'),f60b9:byte('f60b9'),f60cb:byte('f60cb'),f60cd:byte('f60cd'),samanaoBattle:q?.samanaoBattle===TROLL?TROLL:null,samanaoFuneralHeard:q?.samanaoFuneralHeard===true,samanaoFuneralDone:q?.samanaoFuneralDone===true||!!(byte('f60cd')&TROLL_FLAG)};
 }
 function reenter(q){return {...q,...restore(q),samanaoBattle:null};}
 function edits(room,q){
@@ -23,6 +23,76 @@ function edits(room,q){
  // flag, distinct from the battle flag, controls availability on re-entry.
  if(room==='r98'&&(f.f60cd&TROLL_FLAG))return [[13,3,(f.f60a5&2)?31:15]];
  return [];
+}
+// Native records 362/363 recovered from the user's FC Rev0A data.
+const arrestSpeech=Object.freeze([
+ ['＊「うぬらは　どこから','　　はいってきたのじゃ？','　　あやしい　やつめ！'],
+ ['＊「このものらを','　　ろうに　ぶちこんで　おけい！']
+]);
+const arrestRepeat=Object.freeze([['＊「どうやって　ろうからでた！？','　　しかし　かえってくるとは','　　ばかなやつめ！']]);
+const escortSpeech=Object.freeze([['＊「さあ　くるんだっ！'],['＊「さあ　こっちだ！']]);
+const prisonSpeech=Object.freeze([['＊「はいるんだ！'],['＊「おとなしく　しているんだぞ！']]);
+const prison=Object.freeze({room:'r96',pos:Object.freeze([8,9]),dir:'right',door:Object.freeze([3,9])});
+function arrest(q,s,talking=false){
+ if(s.room!=='r97'||s.night||q?.overworldNight||(q?.f60cd&TROLL_FLAG))return false;
+ if(s.x===14&&s.y===13)return true;
+ if(!talking)return false;
+ const d={up:[0,-1],right:[1,0],down:[0,1],left:[-1,0]}[s.dir];
+ return !!d&&s.x+d[0]===14&&s.y+d[1]===11;
+}
+// Phase-dependent residents; use the preserved native portraits and lines.
+// The fake king only occupies the throne by day and is replaced by the
+// rescued king when the boss flag is set. A sleeping fake king must never
+// reappear after victory.
+const row=(room,slot,x,y,sprite,dir,extra={})=>({id:room+'restored-'+slot,slot,x,y,sprite,dir,turn:false,wander:false,zone:'chapter',...extra});
+function residents(room,q,base,source){
+ const flags=restore(q),won=!!(flags.f60cd&TROLL_FLAG),night=q?.overworldNight===true;
+ if(room==='r98'&&won)return base.filter(a=>a.slot!==1);
+ if(room==='r95'&&won)return base.filter(a=>a.slot!==0);
+ if(room==='r96'){
+  if(won)return base.filter(a=>a.slot===3); // the unidentified corpse remains
+  return base.map(a=>a.slot===2?{...a,dir:'up',turn:false,wander:false}:a);
+ }
+ if(room==='r97'){
+  if(won){
+   // Preserve the daytime identity and position of the restored king for
+   // the save/experience service; sleeping impostor uses no slot.
+   const king=source.find(a=>a.slot===6&&a.phase==null);
+   const populated=base.filter(a=>a.slot!==6);
+   if(king)populated.push(king);
+   return populated;
+  }
+  // A seated king has no ordinary dialogue: interaction is the arrest cut;
+  // bedroom gate remains guarded day and night.
+  return base;
+ }
+ if(room==='r6'){
+  // The captured day table was clipped after slot 11. The additional
+  // positions below are visible on the FC town map. Text is from the
+  // native records; the exact slot order after the funeral is not assumed.
+  const funeral=!(won||flags.samanaoFuneralDone);
+  const speech=(...pages)=>({nativePhaseLines:pages});
+  const townRows=[
+   row(room,12,14,18,'r6actor5','down',{turn:true,...speech(['＊「ここは　サマンオサのまち　です。'])}),
+   row(room,13,25,21,'r1actor7','left',{turn:true,...(won?speech(['＊「おかげで　ろうやにいたものたちも','　　だしてもらえました。','　　ありがとうございました。']):speech(['＊「おおくのひとたちが　まいにち','　　しけいに　なっているんです。'],['＊「むかしは　おやさしい　おうさま','　　だったのに……。']))}),
+   row(room,14,18,38,'r6actor5','up',{turn:true,...speech(['＊「わたしは　サイモンのむすこ。','　　ゆくえしれずになった　おやじを','　　さがして　たびをしている。'],['＊「うわさでは　どこかの　ろうやに','　　いれられたと　きいたのだが……。'])})
+  ];
+  // The priest attends the burial first, then opens the church again.
+  if(!night)townRows.push(row(room,16,12,4,'r6actor7','down',{nativeService:['church']}));
+  if(!funeral){
+   // The native item shop (stock 37) reopens when the mourners return.
+   if(!night)townRows.push(row(room,4,31,23,'r6actor4','left',{nativeService:['shop',37,'item']}));
+   else townRows.push(row(room,4,31,23,'r6actor4','left',speech(['＊「もう　みせじまいだ。','　　あしたに　してくんなっ。'])));
+   townRows.push(row(room,7,29,15,'r6actor9','down',night?
+    speech(['＊「とうちゃん……。','　　むにゃむにゃ……。']):
+    won?speech(['＊「ありがとうございました。','　　おっとも　じょうぶつ','　　できることでしょう。うっうっ。']):
+    speech(['＊「どんな　なぐさめの　ことばも','　　いまのわたしには　かなしいだけ。','　　うっうっ……。'])));
+   if(won)townRows.push(row(room,15,22,4,'r96actor5','down',speech(['＊「まあ　あなたさまは！','　　わたしは　ろうやに　とじこめられ','　　ていた　おどりこです。'],['＊「ありがとうございました。'])));
+   return [...base.filter(a=>![3,4,5,6,7,8,9,10].includes(a.slot)),...townRows];
+  }
+  return [...base,...townRows];
+ }
+ return base;
 }
 const OLIVIA=Object.freeze({
   room:'surface',trigger:Object.freeze([86,72]),startFrom:Object.freeze([87,72]),
@@ -49,7 +119,7 @@ function action(q,e){
  if(e.kind==='battleFinish'&&flags.samanaoBattle===TROLL&&e.battleId===TROLL){
   flags.samanaoBattle=null;
   if(e.outcome!=='victory')return out(null);
-  flags.f60cd|=TROLL_FLAG;
+  flags.f60cd|=TROLL_FLAG;flags.samanaoFuneralDone=true;
   return out(42,{dawn:true,terrain:true,bossTrollVictory:true});
  }
  if(e.room===PLACES.greenlad.room&&([{x:4,y:4,dir:'right'},{x:6,y:4,dir:'left'},{x:5,y:3,dir:'down'},{x:5,y:5,dir:'up'}].some(v=>e.x===v.x&&e.y===v.y&&e.dir===v.dir))){
@@ -105,30 +175,32 @@ function action(q,e){
  }
  return null;
 }
-// Only original walk-off triggers of the top castle roof. Do not create
-// shortcuts through the guarded central approach.
+// Japanese FC Rev0A, bank E $BC70–$BCBE: room 100 ($BE72) uses
+// records 09–0C; room 98 ($BE73) uses records 0D–10 in $BDB8.
+// Direction indexes 0/1/2/3 are up/right/down/left. The native tile's
+// property 7 marks open sky, including the same property outside the map.
+// Roof tile 1E has property 0 and must remain traversable. Room 99 is not
+// in the native fall table; its enclosing walls do not permit falling.
 const roofFalls=Object.freeze({
- '-1,1':['r98',20,3,'left'],'-1,4':['r98',20,3,'left'],
- '1,6':['r98',25,8,'down'],'4,6':['r98',25,8,'down'],
- '1,-1':['r6',6,29,'up'],'4,-1':['r6',6,29,'up'],
- '6,1':['r6',7,30,'right'],'6,4':['r6',7,30,'right'],
+ r100:Object.freeze({up:['r6',6,29],right:['r6',7,30],down:['r98',25,8],left:['r98',20,3]}),
+ r98:Object.freeze({up:['r6',5,29],right:['r6',7,31],down:['r6',6,32],left:['r6',4,31]})
 });
-const secondRoofFalls=Object.freeze({
- '0,7':['r6',4,31,'left'],'-1,7':['r6',4,31,'left'],
- '28,7':['r6',7,31,'right'],'29,7':['r6',7,31,'right'],
- '8,0':['r6',5,29,'up'],'8,-1':['r6',5,29,'up'],
- '8,26':['r6',6,32,'down'],'8,27':['r6',6,32,'down'],
- '20,26':['r6',6,32,'down'],'20,27':['r6',6,32,'down'],
-});
-function edge(room,x,y){
- const arr=room==='r100'?roofFalls:room==='r98'?secondRoofFalls:null;
- const row=arr?.[x+','+y];
- return row?{room:row[0],pos:row.slice(1,3),dir:row[3],stair:true,fall:true,frames:105}:null;
+const roofDirections={up:[0,-1],right:[1,0],down:[0,1],left:[-1,0]};
+function edge(room,x,y,dir,q){
+ const row=roofFalls[room]?.[dir],d=roofDirections[dir];
+ const m=globalThis.DQ3_CHAPTER_DATA?.rooms?.[room];
+ if(!row||!d||!m||!Number.isInteger(x)||!Number.isInteger(y))return null;
+ const px=x-d[0],py=y-d[1];
+ if(px<0||py<0||px>=m.w||py>=m.h||x< -1||y< -1||x>m.w||y>m.h)return null;
+ const rawAt=(a,b)=>globalThis.DQ3Campaign?.tile(room,a,b,q)??(a<0||b<0||a>=m.w||b>=m.h?m.outside:parseInt(m.tileIDs[b].slice(a*2,a*2+2),16));
+ const from=m.properties[rawAt(px,py)&31],to=m.properties[rawAt(x,y)&31];
+ // An earlier build allowed walking onto sky cells. If a player is
+ // already on such a cell, the next outward step may also recover them
+ // by applying the same native destination; never enter from a wall.
+ if((from&128)||(to&15)!==7)return null;
+ return {room:row[0],pos:row.slice(1),dir,cut:'giagaDrop',fall:true};
 }
-function transition(s){
- const out=s&&edge(s.room,s.x,s.y);
- return out&&out.dir===s.dir?out:null;
-}
-const api=Object.freeze({MIRROR,STAFF,BONE,LOVE,TROLL,TROLL_FLAG,PLACES,OLIVIA,restore,reenter,edits,edge,transition,action});
+function transition(s){return s?edge(s.room,s.x,s.y,s.dir,s.quest):null;}
+const api=Object.freeze({MIRROR,STAFF,BONE,LOVE,TROLL,TROLL_FLAG,PLACES,OLIVIA,restore,reenter,edits,edge,transition,action,arrest,arrestSpeech,arrestRepeat,escortSpeech,prisonSpeech,prison,residents});
 globalThis.DQ3SamanaoQuest=api;if(typeof module!=='undefined')module.exports=api;
 })();
