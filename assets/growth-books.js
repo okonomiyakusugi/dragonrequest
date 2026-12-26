@@ -13,13 +13,29 @@ const effects=Object.freeze(Object.fromEntries([
  ['オルマイのしょ',ZERO.map(()=>5)]
 ].map(([name,rates])=>[name,Object.freeze(rates)])));
 const rare='オルマイのしょ',rareClaim='growth-book:omni';
+// SFC personality books adapted to the existing cumulative growth system.
+// They are distinct found items, not additional pachisi lottery prizes.
+const remakeBooks=Object.freeze({
+ 'ちからのひみつ':Object.freeze([15,-10,0,-15,-10,0,0]),
+ 'あたまがさえるほん':Object.freeze([0,10,-10,20,-5,0,0]),
+ 'ずるっこのほん':Object.freeze([-5,5,-5,10,0,0,0]),
+ 'かなしいものがたり':Object.freeze([-5,-5,0,5,8,0,0]),
+ 'ユーモアのほん':Object.freeze([0,10,-3,8,5,0,0]),
+ 'おてんばじてん':Object.freeze([5,5,-10,-5,-5,0,0]),
+ 'まけたらあかん':Object.freeze([-3,3,3,-3,-3,0,0]),
+ 'かいうんのほん':Object.freeze([-5,0,-5,0,15,0,0]),
+ 'あまえんぼうじてん':Object.freeze([-3,0,-5,3,0,0,0]),
+ 'やさしくなれるほん':Object.freeze([3,-3,3,5,-3,0,0]),
+ 'しゅくじょへのみち':Object.freeze([0,-10,-3,5,20,0,0]),
+ 'ごうけつのひけつ':Object.freeze([20,-15,0,-10,-15,0,0])
+});
 const ordinary=Object.freeze(Object.keys(effects).filter(i=>i!==rare));
 const clamp=n=>Number.isSafeInteger(n)?Math.min(cap,Math.max(-cap,n)):0;
 const restore=row=>Array.isArray(row)?ZERO.map((_,i)=>clamp(row[i])):ZERO;
 const rates=(record,id)=>record&&Object.hasOwn(record,id)?restore(record[id]):ZERO;
 // The postgame wish uses the remake's existing cumulative growth-book system.
 const privateBook=[5,5,0,-5,10,0,0];
-const lookup=name=>name==='エッチなほん'?privateBook:Object.hasOwn(effects,name)?effects[name]:null;
+const lookup=name=>name==='エッチなほん'?privateBook:Object.hasOwn(effects,name)?effects[name]:Object.hasOwn(remakeBooks,name)?remakeBooks[name]:null;
 function restoreRecord(raw,ids){
  const out=Object.create(null);
  for(const id of ids){const row=rates(raw,id);if(row.some(Boolean))out[id]=row;}
