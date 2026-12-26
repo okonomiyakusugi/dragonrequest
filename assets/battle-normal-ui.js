@@ -834,7 +834,7 @@ function create(cfg={}){
    if(phase==='command'||phase==='target'||phase==='runMenu'||itemView()||spellView()||skillView()){
      const title=Array.from(who(v.shownPlayer)).slice(0,4).join('');
      const commandsNow=commands(v);
-     const sublistOverlaps=spellView()||['items','itemAction','itemGroup'].includes(phase);
+     const sublistOverlaps=['items','itemAction','itemGroup'].includes(phase);
      if(!sublistOverlaps){
        win(32,144,64,16+16*commandsNow.length);
        uiCtx.fillStyle='#000';uiCtx.fillRect(40,144,8+8*Array.from(title).length,8);gfx.drawTile(uiCtx,120,40,144);f(title,48,144);
@@ -850,8 +850,11 @@ function create(cfg={}){
        if(point){uiCtx.fillStyle='#000';uiCtx.fillRect(104,144,16,8);f('→',112,144);if(age%32<16)gfx.drawTile(uiCtx,114,104,header?144:160+target*16);}
      };
      if(phase==='target')drawGroups(groups,true);
+     // The FC spell book overlays, rather than replaces, these two frames.
+     if(spellView())drawGroups(groups);
      if(phase==='runMenu'){win(96,144,80,32);f('にげる',112,160);if(age%32<16)gfx.drawTile(uiCtx,114,104,160);return v;}
-     // Spells and skills share identical one-line cells, cursor, and page tab.
+     // Skills retain the expanded MP/partner layout. Spells use the native
+     // overlapping frame, including the same selectable page tab.
      function drawAbilityList(rows,selected,header,showTarget=false,isLinkRow=null){
        const first=pageStart(selected), local=selected-first;
        const colX=i=>72+Math.floor(i/SPELL_ROWS)*88,rowY=i=>160+(i%SPELL_ROWS)*16;
@@ -897,7 +900,33 @@ function create(cfg={}){
        return v;
      }
      if(spellView()){
-       drawAbilityList(choiceSpells.map(row=>row.label??row.name),spellRow,spellHeader,phase==='spellTarget');
+       const names=choiceSpells.map(row=>cellName(row.label??row.name)),first=pageStart(spellRow),local=spellRow-first;
+       const page=names.slice(first,first+SPELL_PAGE);
+       // FC: x=64..191, aligned with the command/group frames at y=144.
+       // Both columns have their own cursor lane. Retain the native minimum
+       // width for each, but grow only as required by added longer names.
+       const capacity=labels=>Math.max(6,...labels.map(label=>Array.from(label).length));
+       const leftCapacity=capacity(page.slice(0,SPELL_ROWS)),rightCapacity=capacity(page.slice(SPELL_ROWS));
+       const colX=i=>80+(i>=SPELL_ROWS?(leftCapacity+1)*8:0);
+       const rowY=i=>160+(i%SPELL_ROWS)*16;
+       const width=(leftCapacity+rightCapacity+4)*8;
+       win(64,144,width,80);
+       page.forEach((label,i)=>f(label,colX(i),rowY(i)));
+       if(!spellHeader&&(age%32<16||phase==='spellTarget')&&names[spellRow]!=null)gfx.drawTile(uiCtx,114,colX(local)-8,rowY(local));
+       if(names.length>SPELL_PAGE){
+         uiCtx.fillStyle='#000';uiCtx.fillRect(72,144,24,8);f('→',80,144);
+         if(spellHeader&&age%32<16)gfx.drawTile(uiCtx,114,72,144);
+       }
+       // Keep the added cost independently of the native frame in the
+       // unused bottom margin. Comparison mode has no added text here.
+       const cost=v.abilityCost;
+       if(cost&&(skills||hd||fighterEnabled)){
+         const amount=japaneseDigits(cost.mp[0]);
+         const detail='MP　'+(cost.all?'ぜんぶ　':'')+amount;
+         const x=224-Array.from(detail).length*8;
+         f(detail,x,232);
+         if(cost.hint&&Array.from(cost.hint).length<=Math.floor((x-40)/8))f(cost.hint,32,232);
+       }
        if(noSpellMp){win(104,192,120,32);f('MPが　たりない！',112,208);}
        if(phase==='spellTarget'){
          const rows=spellTargets(v);

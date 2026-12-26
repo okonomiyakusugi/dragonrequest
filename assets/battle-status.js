@@ -24,7 +24,7 @@ function enrich(party,source=[],hp=null,mp=null){
      condition:actualHp===0?'dead':a.condition??a.status??meta.condition??meta.status??null};
  });
 }
-const danger=members=>members.some(a=>a.condition==='dead'||a.hp===0||Number.isFinite(a.maxHp)&&a.hp<Math.floor(a.maxHp/4));
+const danger=members=>members.some(a=>a.condition==='dead'||a.status==='dead'||a.hp<=0||Number.isFinite(a.hp)&&Number.isFinite(a.maxHp)&&a.maxHp>0&&a.hp*4<=a.maxHp);
 function draw(ctx,ui,party){
  const members=party.slice(0,4), n=members.length;
  if(!n)return false;

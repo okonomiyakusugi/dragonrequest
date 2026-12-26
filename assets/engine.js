@@ -146,7 +146,7 @@
       if(typeof src!=='string'||!src)return null;
       const cached=bitmaps.get(src);
       if(cached)return cached;
-      const rec={state:'loading',image:null,dispose:null};
+      const rec={state:'loading',image:null,dispose:null,src};
       bitmaps.set(src,rec);
       let i;
       try{i=new Image();}catch{rec.state='failed';return rec;}
@@ -992,6 +992,15 @@
       if(id==='town')bitmap(phasedBackground(maps.town?.interiorImage,id));
       opt.onScene?.(id);emit();return true;
     };
+    // A field command's own message keeps its original windows behind it.
+    // The scope is synchronous: walking triggers and newly started cutscenes
+    // cannot inherit it from a previously dismissed conversation.
+    let fieldCommandOrigin=null;
+    function withFieldCommand(origin,fn){
+      const previous=fieldCommandOrigin;
+      fieldCommandOrigin=origin;
+      try{return fn();}finally{fieldCommandOrigin=previous;}
+    }
     function say(id,after,fallback){
       const got=text.events?.[id]||text[id];
       let pages=Array.isArray(got)?got:got?.pages;
@@ -999,8 +1008,12 @@
       if(!pages?.length){after?.();return;}
       pages=pages.map(p=>typeof p==='string'?{lines:p.split('\n')}:Array.isArray(p)?{lines:p}:p);
       const name=guild?.snapshot().hero?.name;
+      // The opening narration waits for the player's confirmation before the mother speaks.
+      if(id==='story')pages=pages.map(p=>({...p,wait:true,auto:false,blink:true,nextMark:true,confirmClose:true}));
       if(name&&name!=='ああああ')pages=pages.map(p=>!p.exactName&&p.lines?.some(row=>row.includes('ああああ'))?{...p,rows:undefined,lines:p.lines.map(row=>row.replaceAll('ああああ',name))}:p);
-      dlg={pages,after,age:0,choice:0,readyAge:null,holdAtReady:false,...(id==='story'?{nativeStory:storyPlan(pages[0].lines,name||'ああああ')}:{})};if(!pages[0].carry)mainReveal?.clear();
+      const introName=name||'ああああ';
+      const introCarry=id==='wake'?storyPlan((text.events.story[0].lines||[]).map(line=>line.replaceAll('ああああ',introName)),introName):null;
+      dlg={pages,after,age:0,choice:0,readyAge:null,holdAtReady:false,fieldCommand:fieldCommandOrigin?.room===s.room&&!fieldPanel&&!sequence&&!screenCut&&!innCut&&!restCut&&!chapterCut&&!lateCut?fieldCommandOrigin:null,...(id==='story'?{nativeStory:storyPlan(pages[0].lines,introName)}:introCarry?{introCarry}:{})};if(!pages[0].carry)mainReveal?.clear();
       s.mode='dialog';s.event=id;s.page=0;s.referenceFrame=pages[0].frame??null;
       syncMain();emit();
     }
@@ -1038,9 +1051,9 @@
       });
       return {writes,end:(writes.at(-1)?.age||1)+146};
     }
-    const openingAuto=(ev,page)=>ev==='motherWelcome'&&page===1?Math.max(100,(dlg?.readyAge??40)+60):ev?.startsWith('assaram:')?(dlg?.pages[page]?.autoAt||0):ev==='story'?(dlg?.nativeStory?.end??172):ev==='wake'&&page===0?253:0;
+    const openingAuto=(ev,page)=>ev==='motherWelcome'&&page===1?Math.max(100,(dlg?.readyAge??40)+60):ev?.startsWith('assaram:')?(dlg?.pages[page]?.autoAt||0):ev==='wake'&&page===0?253:0;
     const autoDialogue=p=>p.auto===true||p.wait===false&&p.auto!==false;
-    const readyDialogue=()=>mainReveal?.done()??visibleChars()>=maxChars(dlg.pages[s.page]);
+    const readyDialogue=()=>s.event==='story'&&dlg?.nativeStory?(opt.fastText||dlg.age>=(dlg.nativeStory.writes.at(-1)?.age||1)):(mainReveal?.done()??visibleChars()>=maxChars(dlg.pages[s.page]));
     const manualDialogue=p=>!p.choice&&!openingAuto(s.event,s.page)&&!autoDialogue(p);
     const heldConfirm=()=>[...held].some(isDialogueButton);
     // Native Baharata: a continuous hold scrolls ~2f after a middle page,
@@ -1079,9 +1092,9 @@
       }
       if(manual&&(p.confirmClose||typeof dlg.after==='function'&&['npc:1708','npc:1709','npc:1718','npc:1725','npc:1726','npc:1699','npc:1734','npc:1738','kingSaved'].includes(s.event))||s.event==='npc:1466'&&s.room==='town'&&aliahanNight())sound('dialogue-confirm');
       const frozen=['motherWelcome','npc:1466'].includes(s.event)?{dlg,event:s.event,page:s.page,referenceFrame:s.referenceFrame}:null;
-      const done=dlg.after;dlg=null;
+      const done=dlg.after,origin=dlg.fieldCommand;dlg=null;
       s.mode='walk';s.event=null;s.page=-1;s.referenceFrame=null;
-      done?.(answer);
+      withFieldCommand(origin,()=>done?.(answer));
       // The original leaves the finished page on screen until blackout.
       if(restCut&&frozen){dlg=frozen.dlg;s.event=frozen.event;s.page=frozen.page;s.referenceFrame=frozen.referenceFrame;}
       if(!dlg)mainReveal?.clear();emit();
@@ -7863,16 +7876,16 @@
           s.mode='walk';sound('confirm');
           const royal=s.quest.crownKing&&crownCommands[menu];
           if(royal)say('crownCommand:'+royal[0],null,[royal.slice(1)]);
-          else if(menu===0)talk();
+          else if(menu===0)withFieldCommand({room:s.room},talk);
           else if(menu===1)openFieldPanel('spell');
           else if(menu===2)openFieldPanel('status');
           else if(menu===3)openFieldPanel('items');
           else if(menu===4)openFieldPanel('equip');
-          else if(menu===5){if(!comparisonOnly&&globalThis.DQ3WorldTree?.atGrowthPoint(s)&&typeof unlockGrowthAtWorldTree==='function'&&unlockGrowthAtWorldTree())return;if(!watchDreamSearch()&&!worldTreeZenithSearch()&&!worldTreeLeafSearch()&&!worldMapChest()&&!tedonCoffinSearch()&&!hiddenSearch()&&!pachisiTreasure()&&!openRomariaSlot()&&!isisPrayerSearch()&&!doQuest('search')){
+          else if(menu===5)withFieldCommand({room:s.room},()=>{if(!comparisonOnly&&globalThis.DQ3WorldTree?.atGrowthPoint(s)&&typeof unlockGrowthAtWorldTree==='function'&&unlockGrowthAtWorldTree())return;if(!watchDreamSearch()&&!worldTreeZenithSearch()&&!worldTreeLeafSearch()&&!worldMapChest()&&!tedonCoffinSearch()&&!hiddenSearch()&&!pachisiTreasure()&&!openRomariaSlot()&&!isisPrayerSearch()&&!doQuest('search')){
            const script=campaign?.data.messages||{};
            const lines=[...(script[327]||[['ああああは　あしもとを　しらべた。']]),...(script[326]||[['しかし　なにも　みつからなかった！']])];
            say('emptySearch',null,lines);
-          }}
+          }});
           emit();
         }
         return;
@@ -8185,34 +8198,41 @@
     }
     function message(){
       const p=dlg.pages[s.page],show=visibleChars();
-      // Both opening black-screen messages share the centered FC window.
-      // Once the room is revealed, ordinary dialogue uses the bottom window.
-      const messageY=(s.event==='story'||s.event==='wake'&&s.page===0)?80:144;
-      const textY=messageY+16;
+      // FC narration and the mother's wake-up call share the normal lower
+      // four-row dialogue window. Start the call below the completed narration;
+      // when its third line begins, scroll both completed narration rows away.
+      const messageY=144,textY=messageY+16;
       windowBox(48,messageY,160,80);
-      if(s.event==='story'&&dlg.nativeStory){
-        for(const w of dlg.nativeStory.writes){
-          if(!opt.fastText&&dlg.age<w.age)break;
-          const x=56+w.x*8,y=textY+w.row*16;
+      const drawStory=(plan,scroll=0,completed=false)=>{
+        for(const w of plan.writes){
+          if(!completed&&!opt.fastText&&dlg.age<w.age)break;
+          if(w.row<scroll)continue;
+          const x=56+w.x*8,y=textY+(w.row-scroll)*16;
           if(w.accent)drawTile(w.accent==='\u3099'?106:107,x,y-8);
           else if(w.ch==='゛'||w.ch==='゜')drawTile(w.ch==='゛'?108:109,x,y);
           else nativeText(w.ch,x,y);
         }
-      }else if(p.rows?.length&&gfx.drawTile){
-        for(let row=0;row<p.rows.length;row++){
-          const hex=p.rows[row];
-          if(!hex)continue;
-          for(let x=0;x<18;x++){
-            if(row*18+x>=show)continue;
-            const a=parseInt(hex.slice(x*2,x*2+2),16),b=parseInt(hex.slice(36+x*2,38+x*2),16);
-            if(Number.isFinite(a))drawTile(a,56+x*8,textY-8+row*16);
-            if(Number.isFinite(b)&&b!==115)drawTile(b,56+x*8,textY+row*16);
+      };
+      const visible=p.rows?.length&&gfx.drawTile?null:(mainReveal?.lines()??(p.lines||[]).map((line,i)=>Array.from(line).slice(0,Math.max(0,show-i*18)).join('')));
+      const drawPage=(offset=0,clip=false)=>{
+        if(p.rows?.length&&gfx.drawTile){
+          for(let row=0;row<p.rows.length;row++){
+            const r=row+offset,hex=p.rows[row];
+            if(!hex||clip&&(r<0||r>3))continue;
+            for(let x=0;x<18;x++){
+              if(row*18+x>=show)continue;
+              const a=parseInt(hex.slice(x*2,x*2+2),16),b=parseInt(hex.slice(36+x*2,38+x*2),16);
+              if(Number.isFinite(a))drawTile(a,56+x*8,textY-8+r*16);
+              if(Number.isFinite(b)&&b!==115)drawTile(b,56+x*8,textY+r*16);
+            }
           }
-        }
-      } else {
-        const visible=mainReveal?.lines()??(p.lines||[]).map((line,i)=>Array.from(line).slice(0,Math.max(0,show-i*18)).join(''));
-        visible.forEach((line,i)=>nativeText(line,56,textY+i*16));
-      }
+        }else visible.forEach((line,i)=>{const r=i+offset;if(!clip||r>=0&&r<4)nativeText(line,56,textY+r*16);});
+      };
+      if(s.event==='story'&&dlg.nativeStory)drawStory(dlg.nativeStory);
+      else if(s.event==='wake'&&s.page===0&&dlg.introCarry){
+        const scroll=(visible?!!visible[2]?.length:show>36)?2:0;
+        drawStory(dlg.introCarry,scroll,true);drawPage(2-scroll,true);
+      }else drawPage();
       if(p.choice&&(mainReveal?.done()??show>=maxChars(p))){
         windowBox(160,48,48,48);
         nativeText('はい',176,64);nativeText('いいえ',176,80);
@@ -8304,7 +8324,8 @@
       if(fieldPanel?.kind==='medalVendor'){fieldPanel.api.draw(c,fieldPaint());return;}
       if(['arena','romaria-slot','endor-poker','endor-counter','kazave-seeds','pachisi','shinryu-wishes','cycle-hints'].includes(fieldPanel?.kind)){fieldPanel.api.draw();return;}
       if(['settings','bookshop'].includes(fieldPanel?.kind)){fieldPanel.api.draw(fieldPaint());return;}
-      if(s.mode!=='menu'&&!fieldPanel&&!s.event?.startsWith('isisPrayer:')&&!crownCommandNotice())return;
+      const retained=dlg?.fieldCommand?.room===s.room&&!sequence&&!screenCut&&!innCut&&!restCut&&!chapterCut&&!lateCut&&!shop&&!itemPanel;
+      if(s.mode!=='menu'&&!fieldPanel&&!retained&&!s.event?.startsWith('isisPrayer:')&&!crownCommandNotice())return;
       if(['nativeShop','church','dama','vault'].includes(fieldPanel?.kind)){
        const v=fieldPanel.api.view(),h=fieldPaint();
        if(fieldPanel.kind==='church'){
@@ -8338,6 +8359,45 @@
       c.fillStyle='#08aefc';c.fillRect(x+4,y+5,8,10);
       c.fillStyle='#fcc488';c.fillRect(x+5,y+2,6,6);
     }
+    // FC background palette entries shared with the window ink are exact
+    // white by day and #3cabff by night (measured on surface and native
+    // town atlases). Other map colors, including blue water and sprites,
+    // must not change. Cache the rendered atlas, not a per-frame readback.
+    const dangerTerrainCache=new Map();
+    function dangerTerrainImage(rec,ink){
+      const img=rec?.image,src=rec?.src||'';
+      if(!img||!ink||!(/^(?:surface|lower|town|castle|king|upstairs|registration|r\d+)$/.test(s.room)))return img;
+      const key=src+'\0'+ink;
+      if(dangerTerrainCache.has(key))return dangerTerrainCache.get(key);
+      try{
+        const w=img.naturalWidth||img.width,h=img.naturalHeight||img.height;
+        if(!w||!h)return img;
+        const off=document.createElement('canvas');if(!off||off===canvas)return img;
+        off.width=w;off.height=h;
+        const target=off.getContext('2d');if(!target)return img;
+        target.drawImage(img,0,0);
+        const pixels=target.getImageData(0,0,w,h),d=pixels.data;
+        const night=/-(?:night|midnight|predawn)\.png/.test(src);
+        const from=night?[60,171,255]:[255,255,255],to=[1,3,5].map(i=>parseInt(ink.slice(i,i+2),16));
+        let changed=false;
+        for(let i=0;i<d.length;i+=4){
+          if(!d[i+3]||d[i]!==from[0]||d[i+1]!==from[1]||d[i+2]!==from[2])continue;
+          // Surface tile 24 is an independently white tile: its white
+          // stays white even in the native midnight atlas.
+          if(/surface-atlas/.test(src)&&!night){const j=i/4,x=j%w,y=Math.floor(j/w);if(x<16&&y>=48&&y<64)continue;}
+          d[i]=to[0];d[i+1]=to[1];d[i+2]=to[2];changed=true;
+        }
+        if(changed)target.putImageData(pixels,0,0);
+        const result=changed?off:img;
+        if(dangerTerrainCache.size>=12)dangerTerrainCache.delete(dangerTerrainCache.keys().next().value);
+        dangerTerrainCache.set(key,result);return result;
+      }catch{return img;}
+    }
+    function fieldConditionInk(rows){
+      const dead=rows.some(r=>globalThis.DQ3PartyField?.down(r));
+      const danger=globalThis.DQ3_BATTLE_STATUS?.danger?.(rows);
+      return addonDanger&&danger?'#f84c48':dead?'#f7b400':danger?'#2bf403':null;
+    }
     function draw(){
       syncPanel();
       if(screenCut?.kind==='atlantisRise'||screenCut?.kind==='atlantisFall'){
@@ -8352,6 +8412,7 @@
       }
       if(battle){battle.draw(c,gfx);if(effect)transitionFx.paint(c,effect);return;}
       const sceneLook=introVisual();
+      const frameParty=fieldParty(),conditionInk=fieldConditionInk(frameParty);
       const palette=sceneLook.world?paletteBitmap(visibleBase(),true):null;
       const terrain=palette?.usable;
       if(terrain&&terrain.state!=='ready'){
@@ -8368,8 +8429,8 @@
         const px=s.x*16+dx,py=s.y*16+dy;
         const camx=px-128,camy=py-112;
         const motherBlend=s.room==='town'&&sequence?.tag==='mother'&&sequence.index===4&&sequence.hold>16;
-        const interior=motherBlend?paletteBitmap(maps.town?.interiorImage,true).usable?.image:null;
-        const bg=terrain?.image;
+        const interior=motherBlend?dangerTerrainImage(paletteBitmap(maps.town?.interiorImage,true).usable,conditionInk):null;
+        const bg=dangerTerrainImage(terrain,conditionInk);
         const bx=-camx-(room().pad||0),by=-camy-(room().pad||0);
         if(interior&&motherBlend){
           c.drawImage(interior,bx,by);
@@ -8414,7 +8475,7 @@
         if(!campaign?.rooms[s.room]){
          const changes=[...(rift?.edits(s.room,s.quest)||[]),...(globalThis.DQ3FieldKeys?.edits(s.room,s.quest)||[]),...(globalThis.DQ3Treasure?.edits(s.room,s.quest)||[])];
          if(changes.length){
-          const atlas=paletteBitmap(nativeData()?.image,true).usable?.image;
+          const atlas=dangerTerrainImage(paletteBitmap(nativeData()?.image,true).usable,conditionInk);
           if(atlas)for(const [x,y,raw] of changes)if(globalThis.DQ3Interiors?.shouldDraw(roofView(),x,y)!==false)c.drawImage(atlas,0,(raw&31)*16,16,16,x*16-camx,y*16-camy,16,16);
          }
         }
@@ -8451,6 +8512,20 @@
             c.fillStyle='#ffffff';c.fillRect(x-1,y-1,3,3);
           }
         }
+        // The FC banquet reference temporarily darkens the throne-room
+        // background and shifts its red carpet toward orange while Zoma
+        // speaks. Keep actors and UI on their ordinary palettes; this is
+        // independent of the party's HP and has no flashing or saved flag.
+        if(dlg&&s.event==='quest:1656'&&['king','r71'].includes(s.room)){
+          const image=c.getImageData(0,0,256,240),data=image.data;
+          for(let i=0;i<data.length;i+=4){
+            const r=data[i],g=data[i+1],b=data[i+2],warm=r>g*1.25&&r>b*1.25;
+            data[i]=r*(warm?.82:.81);
+            data[i+1]=g*(warm?.80:.81);
+            data[i+2]=b*(warm?(r>190?.20:.50):.90);
+          }
+          c.putImageData(image,0,0);
+        }
         const people=npcs().filter(n=>campaign?.actorOnDisplayPlane?.(s.room,n,s.quest,s)!==false).map(n=>({...n,key:n.sprite||n.id||n.type}));
         // The future is glimpsed through original-size sprites, not a close-up of a hand.
         if(abyssEpilogueScene==='ishi'&&s.page>=1)people.push({key:'allstar:allstar-11-0',x:7,y:7,dir:'down',phase:0});
@@ -8465,7 +8540,7 @@
         if(haunted)people.push({key:'ghostShip',x:haunted[0],y:haunted[1],dir:'down'});
         const boat=liveBoat();
         if((!s.aboard||walk?.boatExit)&&boat?.room===s.room)people.push({key:'ship',x:boat.x,y:boat.y,dir:boat.dir});
-        const roster=displayParty(),lead=roster[0];
+        const roster=globalThis.DQ3PartyField?.order(frameParty)||frameParty,lead=roster[0];
         const hideFallParty=screenCut?.kind==='najimi-fall'&&screenCut.age>=17&&s.room!=='surface';
         const heroLook=s.flags.travelClothes&&gfx.heroTravel?'heroTravel':'hero';
         const leadSprite=globalThis.DQ3PartyField?.spriteFor(lead);
@@ -8534,9 +8609,7 @@
         }
         c.fillStyle='#000';c.fillRect(0,0,8,240);
       }
-      const statusRows=(dlg||s.mode==='menu'||fieldPanel)?fieldParty():[];
-      const fieldDeath=statusRows.some(r=>globalThis.DQ3PartyField?.down(r));
-      fieldInk=addonDanger&&globalThis.DQ3_BATTLE_STATUS?.danger?.(statusRows)?'#f84c48':fieldDeath?'#f7b400':nativeColorNight()?'#3cabff':null;
+      fieldInk=conditionInk||(nativeColorNight()?'#3cabff':null);
       drawMenus();drawItems();drawGuild();drawRegistration();if(shop)shop.draw(c,gfx,{lines:panelLines(shop.state()),revealChoices:panelDone()});
       if(dlg&&sceneLook.text){
         if(s.event==='dark-dream-duel')ice?.drawDuel(c,s.page,dlg.age);
