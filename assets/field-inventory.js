@@ -256,7 +256,7 @@ function strongestHeld(p){
 }
 function create(cfg={}){
  let party=[],mode='closed',operation='items',ownerIndex=0,row=0,act=0,recipient=0,category=0,notice=null,resumeNotice=null;
- let proposed=null,parts=new Set(),partIndex=0,typed=null, externalNotice=false,noticeMode=null,bagRow=0,bagBack='owner',bagGiveBack='bag';
+ let proposed=null,parts=new Set(),partIndex=0,typed=null, externalNotice=false,noticeMode=null,bagRow=0,bagBack='owner',bagGiveBack='bag',recipientBack=0;
  const bagEnabled=()=>operation==='items'&&typeof cfg.getReserve==='function'&&typeof cfg.onReserveMove==='function';
  const bag=()=>bagEnabled()?cfg.getReserve():[];
  const bagOption={id:'reserve',name:'ふくろ'};
@@ -304,12 +304,12 @@ function create(cfg={}){
  };
  function view(){
    return {mode,operation,owner:owner()?.id??null,ownerIndex,row,action:act,recipient,category,
-    items:[...(owner()?.items||[])],...(bagEnabled()?{bag:bag().map(r=>({...r})),bagRow,ownerChoices:recipients(true),recipientChoices:recipients(mode==='recipient')}:{}),equipment:[...(owner()?.equipment||[])],equippedSlots:[...(owner()?.equippedSlots||[])],
+    items:[...(owner()?.items||[])],...(bagEnabled()?{bag:bag().map(r=>({...r})),bagRow,ownerChoices:recipients(),recipientChoices:recipients(mode==='recipient'&&recipient===party.length)}:{}),equipment:[...(owner()?.equipment||[])],equippedSlots:[...(owner()?.equippedSlots||[])],
     party:party.map(x=>({id:x.id,name:x.name||x.id})),choices:operation==='equip'?choices():[],notice:notice?[...notice]:null,transferPreview:transferPreview(),values:status(),...(cfg.equipmentExtras===true&&operation==='equip'?{preview:preview(),...(['equipConfirm','equipParts'].includes(mode)?{proposal:proposalRows(),proposalValues:status(chosenProposal()),partIndex,yesNo:mode==='equipConfirm'}: {})}: {})};
  }
  function commit(next){const output=next.map(clean);if(cfg.onCommit?.(output)===false)return false;party=output;return true;}
  function open(which='items'){
-  fresh();operation=which==='equip'?'equip':'items';ownerIndex=row=act=recipient=category=bagRow=0;bagBack='owner';
+  fresh();operation=which==='equip'?'equip':'items';ownerIndex=row=act=recipient=category=bagRow=recipientBack=0;bagBack='owner';
   proposed=null;notice=null;typed=null;externalNotice=false;mode='owner';return view();
  }
  function close(back=false){
@@ -419,11 +419,19 @@ function create(cfg={}){
   const delta=k==='up'?-1:k==='down'?1:0,clip=(n,count)=>Math.max(0,Math.min(Math.max(0,count-1),n+delta));
   if(bagEnabled()){
    if(k==='right'&&['owner','item'].includes(mode)){bagBack=mode;mode='bag';bagRow=Math.max(0,Math.min(bagRow,bag().length-1));return view();}
+   if(mode==='recipient'){
+    if(k==='right'&&recipient<party.length){recipientBack=recipient;recipient=party.length;return view();}
+    if((k==='left'||k==='up')&&recipient===party.length){recipient=recipientBack;return view();}
+    if(k==='down'&&recipient===party.length)return view();
+   }
    if((k==='left'||k==='b')&&mode==='bagTarget'){mode='bagAction';return view();}
    if((k==='left'||k==='b')&&mode==='bagRecipient'){mode=bagGiveBack;return view();}
    if((k==='left'||k==='b')&&mode==='bagAction'){mode='bag';return view();}
    if(mode==='bag'&&(k==='left'||k==='right')){
     const count=Math.max(1,Math.ceil(bag().length/BAG_PAGE));
+    // Left at the first page returns to the native person/item list. On
+    // subsequent pages it retains its existing previous-page operation.
+    if(k==='left'&&bagRow<BAG_PAGE){mode=bagBack;return view();}
     if(count>1)bagRow=((Math.floor(bagRow/BAG_PAGE)+(k==='right'?1:-1)+count)%count)*BAG_PAGE;
     return view();
    }
@@ -450,10 +458,10 @@ function create(cfg={}){
    return close();
   }
   if(delta){
-   if(mode==='owner')ownerIndex=clip(ownerIndex,recipients(bagEnabled()).length);
+   if(mode==='owner')ownerIndex=clip(ownerIndex,party.length);
    else if(mode==='item')row=clip(row,owner().items.length);
    else if(mode==='action'||mode==='bagAction')act=clip(act,mode==='bagAction'?2:actions.length);
-   else if(mode==='recipient'||mode==='target'||mode==='bagRecipient'||mode==='bagTarget')recipient=clip(recipient,recipients(mode==='recipient').length);
+   else if(mode==='recipient'||mode==='target'||mode==='bagRecipient'||mode==='bagTarget')recipient=clip(recipient,party.length);
    else if(mode==='bag'){
     const first=Math.floor(bagRow/BAG_PAGE)*BAG_PAGE;
     bagRow=Math.min(Math.max(first,Math.min(bag().length-1,first+BAG_PAGE-1)),Math.max(first,bagRow+delta));
@@ -465,7 +473,6 @@ function create(cfg={}){
   }
   if(k!=='a')return view();
   if(mode==='owner'){
-   if(bagEnabled()&&ownerIndex===party.length){confirm();bagBack='owner';mode='bag';bagRow=0;return view();}
    if(!owner())return close();
    if(operation==='equip'){
     if(owner().stats?.hp===0||owner().status==='dead'){confirm(true);return inform([owner().name+'は　しんでいるので','そうびできない。'],()=>{mode='owner';return view();});}
@@ -576,12 +583,12 @@ function create(cfg={}){
     if(realMode==='equip')itemList(choices(),row,categories[category]);
    }
   }else{
-   person(80,48,'どうぐ',ownerIndex,false,bagEnabled());
+   person(80,48,'どうぐ',ownerIndex);
    if(['item','action','recipient','target'].includes(realMode))itemList(owner().items.map((item,slot)=>({item,slot})),Math.min(row,owner().items.length-1));
    if(['action','recipient','target'].includes(realMode)){
     box(32,96,48,64,'どうする');actions.forEach((name,i)=>text(name,48,112+16*i));cursor(40,112+16*act);
    }
-   if(realMode==='recipient'||realMode==='target')person(32,16,'だれに',recipient,true,realMode==='recipient');
+   if(realMode==='recipient'||realMode==='target')person(32,16,'だれに',recipient,true,realMode==='recipient'&&recipient===party.length);
    if(realMode==='recipient')drawTransfer(transferPreview(),{box,text});
   }
   if(notice&&!externalNotice){box(48,144,160,80);(typed?.lines()||notice).slice(0,4).forEach((s,i)=>text(s,56,160+i*16));}
