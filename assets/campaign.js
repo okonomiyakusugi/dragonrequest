@@ -425,6 +425,7 @@
    if(room==='r6'&&x===5&&y===31)return {...enter(97,[14,30],'up'),mapEntry:true};
    if(room==='r97'&&x===14&&y===6)return enter(98,[14,11],'right',true);
    if(room==='r97'&&x===25&&y===2)return enter(98,[25,3],'right',true);
+   if(room==='r98'&&x===25&&y===3)return enter(97,[25,2],'left',true);
    if(room==='r98'&&x===14&&y===11)return enter(97,[14,6],'left',true);
    if(room==='r55'&&x===53&&y===39)return field(228,168);
    if(room==='r190'&&x===35&&y===25)return enter(191,[16,16],dir,true);

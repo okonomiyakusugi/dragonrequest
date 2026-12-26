@@ -14,9 +14,9 @@ const PLACES=Object.freeze({
 });
 function restore(q){
  const byte=k=>Number.isInteger(q?.[k])?q[k]&255:0;
- return {f6098:byte('f6098'),f609d:byte('f609d'),f60a5:byte('f60a5'),f60b6:byte('f60b6'),f60b7:byte('f60b7'),f60b9:byte('f60b9'),f60cb:byte('f60cb'),f60cd:byte('f60cd'),samanaoGraveStair:q?.samanaoGraveStair===true&&!!(byte('f60b7')&2),samanaoBattle:q?.samanaoBattle===TROLL?TROLL:null,samanaoFuneralHeard:q?.samanaoFuneralHeard===true||!!(byte('f60ca')&16),samanaoFuneralDone:q?.samanaoFuneralDone===true||!!(byte('f60ca')&8)||!!(byte('f60cd')&TROLL_FLAG)};
+ return {f6098:byte('f6098'),f609d:byte('f609d'),f60a5:byte('f60a5'),f60b6:byte('f60b6'),f60b7:byte('f60b7'),f60b9:byte('f60b9'),f60cb:byte('f60cb'),f60cd:byte('f60cd'),samanaoGraveStair:q?.samanaoGraveStair===true&&!!(byte('f60b7')&2),samanaoMirrorRevealed:q?.samanaoMirrorRevealed===true,samanaoVictoryPending:q?.samanaoVictoryPending===true,samanaoBattle:q?.samanaoBattle===TROLL?TROLL:null,samanaoFuneralHeard:q?.samanaoFuneralHeard===true||!!(byte('f60ca')&16),samanaoFuneralDone:q?.samanaoFuneralDone===true||!!(byte('f60ca')&8)||!!(byte('f60cd')&TROLL_FLAG)};
 }
-function reenter(q){return {...q,...restore(q),samanaoBattle:null};}
+function reenter(q){return {...q,...restore(q),samanaoMirrorRevealed:false,samanaoVictoryPending:false,samanaoBattle:null};}
 function edits(room,q){
  const f=restore(q);
  // The original chest replaces a floor after the dawn scene; its acquisition
@@ -33,6 +33,12 @@ const arrestSpeech=Object.freeze([
 const arrestRepeat=Object.freeze([['＊「どうやって　ろうからでた！？','　　しかし　かえってくるとは','　　ばかなやつめ！']]);
 const escortSpeech=Object.freeze([['＊「さあ　くるんだっ！'],['＊「さあ　こっちだ！']]);
 const prisonSpeech=Object.freeze([['＊「はいるんだ！'],['＊「おとなしく　しているんだぞ！']]);
+// Native records 426/427, dispatched by bank5 $BE8F–$BEB9.
+// The mirror's special success path does not print generic item-use text.
+const mirrorSpeech=Object.freeze([
+ [['なんと　カガミには','ねむっている　ばけもののすがたが','うつしだされている！']],
+ [['＊「みーたーなあ？'],['＊「けけけけけっ！','いきてかえすわけには','いかぬぞえ。']]
+]);
 const prison=Object.freeze({room:'r96',pos:Object.freeze([8,9]),dir:'right',door:Object.freeze([3,9])});
 function arrest(q,s,talking=false){
  if(s.room!=='r97'||s.night||q?.overworldNight||(q?.f60cd&TROLL_FLAG))return false;
@@ -53,7 +59,7 @@ const artByRoom={
  r6:{5:'r6actor5',7:'r6actor4',8:'r6actor6',11:'r97actor8',13:'r6actor10',20:'r6actor7',25:'r6actor9',28:'r6actor8',45:'r1actor8night'},
  r93:{4:'r93actor4'},r94:{4:'r94actor5night',7:'r94actor4'},
  r95:{3:'r96actor5',32:'r95actor4'},r96:{2:'r96actor6',3:'r96actor5',9:'r96actor4',10:'r96actor8',56:'r96actor7'},
- r97:{0:'r97actor6',2:'r97actor4',6:'r97actor7',9:'r97actor5',11:'r97actor8',43:'nativePhase97_7'},r98:{32:'nativePhase98_1'},r99:{},r100:{}
+ r97:{0:'r97actor6',2:'r97actor4',6:'r97actor7',9:'r97actor5',11:'r97actor8',43:'nativePhase97_8'},r98:{32:'r95actor4night'},r99:{},r100:{}
 };
 const nativeRoomVariants={r6:[6,249],r93:[93,246],r94:[94,94],r95:[95,248],r96:[96,247],r97:[97,244],r98:[98,245],r99:[99,99],r100:[100,100]};
 const question=(id,yes,no)=>({nativePhaseMessage:id,nativePhaseLines:nativeSpeech[id],nativePhaseQuestion:{yesId:yes,noId:no,yes:nativeSpeech[yes],no:nativeSpeech[no]}});
@@ -71,13 +77,20 @@ function dialogue(room,group,code){
  if(group===1&&code===0x8b)return {nativePhaseMessage:867,nativePhaseLines:nativeSpeech[867],nativeRole:'samanaoPrisonGuard',turnOnTalk:false};
  if(group===1&&code===0xb3)return {nativePhaseMessage:1735,nativeRole:'samanaoTrueKing'};
  let id=group===0&&code>=0x50?code+688:group===1&&code<0x68?code+944:group===2&&code>=0x26?code+977:null;
- if(group===1&&code===0x8c)id=1599;
+ if(group===1&&code===0x8c)return {nativePhaseMessage:1599,nativePhaseLines:nativeSpeech[1599],nativeRole:'samanaoGateGuard'};
  if(group===3&&code===0xd6)id=1595;
  return id==null?{}:{nativePhaseMessage:id,nativePhaseLines:nativeSpeech[id]};
 }
 function residents(room,q,base,source){
  const variants=nativeRoomVariants[room];if(!variants)return base;
  const flags=restore(q),won=!!(flags.f60cd&TROLL_FLAG),night=q?.overworldNight===true;
+ // The native sleeper and true imprisoned king use global sprite32.
+ // Mirror transformation replaces the bedroom actor with global23
+ // (identical to the preserved Ghost Ship field actor).
+ if(room==='r98'&&flags.samanaoVictoryPending)return [];
+ if(room==='r98'&&!won&&flags.samanaoMirrorRevealed)return [{
+  id:'samanao-mirror-monster',slot:1,x:13,y:5,sprite:'r156actor5',dir:'down',turn:false,wander:false,turnOnTalk:false,zone:'chapter'
+ }];
  const variant=room==='r6'&&!won&&flags.samanaoFuneralDone?243:variants[won?1:0];
  const rows=nativeProfiles[variant]?.[night?'night':'day']||[];
  const bounds=globalThis.DQ3_CHAPTER_DATA?.rooms?.[room];
@@ -92,7 +105,6 @@ function residents(room,q,base,source){
   const sprite=night&&room==='r94'&&art===7?'r94actor4night':baseSprite;
   const sleep=(room==='r98'&&art===32)||art===43||art===45;
   const info=dialogue(room,group,code);
-  if(room==='r97'&&art===43&&y===15)return [{id,slot,x,y,sprite:'nativePhase97_8',dir,turn:false,wander:false,sleeping:true,zone:'chapter',...info}];
   return [{id,slot,x,y,sprite,dir,turn:!fixed&&!sleep,wander:!fixed&&!sleep,sleeping:sleep,turnOnTalk:art<32,zone:'chapter',...info}];
  });
 }
@@ -118,18 +130,32 @@ function action(q,e){
  }
 
  if(use(MIRROR)&&at(PLACES.throne)&&!(flags.f60cd&TROLL_FLAG)&&!flags.samanaoBattle){
-  return out(339,{substitute:MIRROR,after:'startBossTroll'});
+  return out(426,{displayLines:mirrorSpeech[0],after:'samanaoMirrorReveal'});
  }
- if(e.kind==='startBossTroll'&&at(PLACES.throne)&&!(flags.f60cd&TROLL_FLAG)&&!flags.samanaoBattle){
+ if(['samanaoMirrorReveal','samanaoMirrorTransform','samanaoMirrorSpeak'].includes(e.kind)&&at(PLACES.throne)&&!(flags.f60cd&TROLL_FLAG)&&!flags.samanaoBattle&&items.includes(MIRROR)){
+  if(e.kind==='samanaoMirrorReveal')return out(null,{mirrorReveal:true,after:'samanaoMirrorTransform'});
+  if(e.kind==='samanaoMirrorTransform'){
+   flags.samanaoMirrorRevealed=true;
+   return out(null,{resetActors:true,...(e.mirrorAnimating?{}:{after:'samanaoMirrorSpeak'})});
+  }
+  if(flags.samanaoMirrorRevealed)return out(427,{displayLines:mirrorSpeech[1],after:'startBossTroll'});
+ }
+ if(e.kind==='startBossTroll'&&at(PLACES.throne)&&!(flags.f60cd&TROLL_FLAG)&&!flags.samanaoBattle&&flags.samanaoMirrorRevealed){
   if(!items.includes(MIRROR))return null;
   flags.samanaoBattle=TROLL;
   return out(null,{battleId:TROLL});
  }
  if(e.kind==='battleFinish'&&flags.samanaoBattle===TROLL&&e.battleId===TROLL){
-  flags.samanaoBattle=null;
-  if(e.outcome!=='victory')return out(null);
-  flags.f60cd|=TROLL_FLAG;flags.samanaoFuneralDone=true;
-  return out(42,{dawn:true,terrain:true,bossTrollVictory:true});
+  flags.samanaoBattle=null;flags.samanaoMirrorRevealed=false;
+  if(e.outcome!=='victory')return out(null,{resetActors:true});
+  // Bank1 $BEF0: victory narrative 42 then 41; only after these
+  // records does the native clock become $3C (60) and the castle reload.
+  flags.samanaoVictoryPending=true;
+  return out([42,41],{displayLines:[['にせのおうさまは　いなくなった！'],['すぐさま　ほんものの　おうさまが','ろうやから　たすけだされ……。'],['そして　よが　あけた。']],resetActors:true,after:'samanaoDawn'});
+ }
+ if(e.kind==='samanaoDawn'&&flags.samanaoVictoryPending&&!(flags.f60cd&TROLL_FLAG)){
+  flags.samanaoVictoryPending=false;flags.f60cd|=TROLL_FLAG;flags.samanaoFuneralDone=true;
+  return out(null,{dawn:true,fieldClock:60,terrain:true,bossTrollVictory:true,resetActors:true});
  }
  if(e.room===PLACES.greenlad.room&&([{x:4,y:4,dir:'right'},{x:6,y:4,dir:'left'},{x:5,y:3,dir:'down'},{x:5,y:5,dir:'up'}].some(v=>e.x===v.x&&e.y===v.y&&e.dir===v.dir))){
   const hand=items.indexOf(STAFF);
