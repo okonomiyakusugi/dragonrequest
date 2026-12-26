@@ -8,8 +8,12 @@ const timeKey='ときのかぎ';
  // wide thresholds become matching native walls; the chamber remains accessible.
 const gateWallTiles=new Map();
 const timeGates={1:{at:[16,9],walls:[[15,9],[17,9]]},2:{at:[11,8],walls:[[10,8],[12,8]]},4:{at:[18,9],walls:[[17,9],[19,9]]},5:{at:[21,3],walls:[]},6:{at:[21,5],walls:[]},7:{at:[12,9],walls:[[4,9],[20,9]]},8:{at:[12,6],walls:[]},9:{at:[10,9],walls:[]},10:{at:[18,10],walls:[]},11:{at:[11,6],walls:[[2,6],[3,6],[4,6],[5,6],[17,6],[18,6],[19,6],[20,6]]}};
+for(const d of defs)if(Array.isArray(d.gateAt))timeGates[d.n]={at:d.gateAt.slice(),walls:(d.gateWalls||[]).map(p=>p.slice())};
 const full=(1<<defs.length)-1;
-const raObsidian='こくようせき',raBlank='こくようのかがみ',raMirror='ラーのかがみ';
+const raObsidian='こくようせき',raBlank='こくようのかがみ',raMirrorLabel='ラーのかがみ',raMirror=raMirrorLabel+'\u2060';
+// The invisible suffix is an inventory identity, not a second visible item name.
+// The older v427 stage-4 books are reconciled once at the cave.
+const raVisibleName=s=>typeof s==='string'?s.replaceAll(raMirror,raMirrorLabel):s;
 const raStage=q=>Math.max(0,Math.min(5,Number.isInteger(q?.muMirrorStage)?q.muMirrorStage:0));
 const raAdvance=(q,from)=>{if(!ready(q)||raStage(q)!==from||from<0||from>=5)return false;q.muMirrorStage=from+1;return true;};
 const all=q=>defs.length===10&&(q?.riftWins&full)===full&&(raStage(q)===5||Number.isInteger(q?.finisBest)&&q.finisBest>0);
@@ -84,12 +88,35 @@ const watchBoundary=(r,x,y)=>r===watchRooms.r60&&y===40&&[14,15].includes(x);
 const watchGuards=Object.freeze([
  {room:watchRooms.r60,id:'mu-watch-captain',at:[18,34],sprite:'r1actor4',pages:[['＊「ここは　ムーのみはりのとう。','　うみの　むこうから　くるふねを','　みはっているのだ。'],['　けいほうが　なれば　みやこに','　しらせを　おくるのだ。']]},
  {room:watchRooms.r214,id:'mu-watch-sentry',at:[24,14],sprite:'r1actor4',pages:[['＊「うみは　ひろい。','　なのに　われらは　たたかうために','　その　うみを　わたるのか……。」']]},
- {room:watchRooms.r216,id:'mu-watch-chief',at:[9,7],sprite:'r1actor4',pages:[['＊「そらと　うみを　みはるのが','　われらの　つとめだ。'],['　だが　ここは　たみを','　にがすための　ばしょでもある。'],['　みやこと　このとうの　ちかは','　とおいむかしから','　みちで　つながっているのだ。」']]},
+ {room:watchRooms.r216,id:'mu-watch-chief',at:[9,7],sprite:'r1actor4',pages:[['＊「そらと　うみを　みはるのが','　われらの　つとめだ。'],['　だが　ここは　たみを','　にがすための　ばしょでもある。'],['　みやこと　このとうの　ちかは','　とおいむかしから','　みちで　つながっているのだ。'],['　そこの　かいだんは　ひなんぐち。','　すぐ　いりぐちへ　おりられる。」']]},
  {room:watchRooms.r237,id:'mu-watch-rest',at:[5,4],sprite:'r237actor4',pages:[['＊「みはりの　へいは','　ここで　からだを　やすめる。'],['　いくさに　いくためではなく','　たみを　まもるために　ね。」']]}
 ]);
 landSites.push({id:'watchtower',name:'みはりのとう',anchor:watchAt,cells:[[165,217],[165,218]],entrances:[watchAt],type:'tower',added:true});
 const siteNames={'mu-mine':'オリハルこうざん','mu-port':'トリトンの　みなと','atlantis':'アトランチス','eluna':'エルナの　さと','vestor':'ヴェストの　みなと','pharao':'ファラオの　くに','seld':'セルドの　とりで','arya':'アーリアの　いち','yamato':'ヤマトの　さと','orin':'オリンの　みなと','samanao':'いにしえの　サマンオサ','inti':'インティの　しんでん','elea':'エレアの　くに','bering-shrine':'きたの　ほこら','aegean-palace':'うみの　おうこく'};
 const muSites=landSites.filter(t=>!['mu-capital','mu-time','mu-arrival'].includes(t.id)).map(t=>({...t,room:'muSite-'+t.id,title:siteNames[t.id]||t.name,mid:muPlan.find(d=>d.site===t.id),returnAt:nearestPlain(t.entrances[0][0],t.entrances[0][1]+1),entry:[8,12],exit:[8,13],speaker:[5,8],bossAt:[8,3]}));
+// Small separate exploration floors keep inhabited squares safe and all
+// witness events in their original towns. The previous shadow position is
+// now a clearly marked staircase. Bosses retain their original series IDs.
+// Every dungeon borrows an intact map decoded from the supplied FC data.
+ // Only the unrelated stair/chest/door tiles are neutralized. No generated corridors.
+const muDungeonPlans={
+ 'mu-mine':{name:'オリハルこうざん　おく',native:'r57',floor:7,walk:[7,23],exit:[9,3],entry:[9,4],bossAt:[34,2],cache:[37,14]},
+ 'bering-shrine':{name:'きたのほこら　ちか',native:'r233',floor:19,walk:[19,18,26],exit:[22,20],entry:[22,21],bossAt:[16,8],cache:[22,4]},
+ 'aegean-palace':{name:'うみのおうこく　ちか',native:'r84',floor:8,walk:[4,8,30],exit:[29,31],entry:[28,31],bossAt:[10,5],cache:[11,18]},
+ 'eluna':{name:'エルナのもり　おく',native:'r165',floor:19,walk:[6,17,18,19],exit:[7,31],entry:[7,30],bossAt:[21,18],cache:[17,19]},
+ 'arya':{name:'アーリアの　こどうぐぐら',native:'r232',floor:19,walk:[19,18,26],exit:[17,23],entry:[17,22],bossAt:[27,10],cache:[8,4]},
+ 'seld':{name:'セルドのとりで　ちか',native:'r95',floor:8,walk:[4,8,30],exit:[23,1],entry:[23,2],bossAt:[7,27],cache:[7,29]},
+ 'pharao':{name:'ファラオのくに　ちか',native:'r210',floor:19,walk:[19,12,13,23,26],exit:[15,24],entry:[15,23],bossAt:[4,5],cache:[25,5]}
+};
+const muDungeons=Object.entries(muDungeonPlans).map(([site,plan])=>{
+ const t=muSites.find(d=>d.id===site),room='muDungeon-'+site;
+ const d={...plan,site,room,town:t.room,mid:t.mid,stair:t.bossAt.slice(),returnAt:[8,4]};
+ t.dungeon=room;return d;
+});
+const muDungeon=r=>muDungeons.find(d=>d.room===r);
+const explorationDungeonEscape=r=>{const d=muDungeon(r);return d?{room:d.town,pos:d.returnAt.slice(),dir:'down',layer:'lower'}:null;};
+const watchShortcut={room:watchRooms.r216,at:[8,6],to:watchRooms.r60,pos:[15,39]};
+const relayShortcut={room:relayRooms.r88,at:[12,6],to:relayRooms.r3,pos:[10,55]};
 const relaySite=muSites.find(t=>t.id==='necro-relay');
 const watchSite=muSites.find(t=>t.id==='watchtower');
 Object.assign(watchSite,{entry:[15,39],exit:[15,40],speaker:[18,34]});
@@ -116,7 +143,7 @@ const localVoices=Object.freeze({
   ['merchant','r51actor6',[4,11],['＊「そらのくにへ　おくる　にもつが','　みな　ぶきに　かわってしまった。'],['＊「ひとが　すむ　ちでは','　ぶきより　たべものが　ひつようだ。']],
   ['sailor','r51actor8',[12,11],['＊「とおい　エルナのさとに','　ムーの　ひとが　のがれたそうだ。'],['＊「うみを　わたるのは','　ひとと　ひとを　つなぐためだ。']]],
  'pharao':[
-  ['scribe','r51actor6',[4,11],['＊「まことを　うつす　かがみを','　おうは　もとめておられる。'],['＊「ひがしの　アナトリアには','　くろい　いしを　みがく　わざが','　あるそうじゃ。」']],
+  ['scribe','r51actor6',[4,11],['＊「ときの　むこうの　まことを','　うつす　かがみを','　おうは　もとめておられる。'],['＊「ひがしの　アナトリアには','　くろい　いしを　みがく　わざが','　あるそうじゃ。」']],
   ['priestess','r51actor8',[12,11],['＊「あかい　とびらの　しるしは','　このしろの　しょにも　ある。','　ほんだなを　しらべてみては？'],['＊「とびらを　ひらくものは','　とざす　せきにんも　おうべきね。']]],
  'seld':[
   ['soldier','r1actor4',[4,11],['＊「ムーの　へいには','　このとりでを　わたさぬぞ。'],['＊「たみの　いのりが　もどった。','　もう　われらは　とりでを','　ぶきだけでは　まもらぬ。']],
@@ -137,7 +164,7 @@ const localVoices=Object.freeze({
   ['scholar','r51actor6',[4,11],['＊「いしは　ひとよりも　ながく','　この　ちに　のこる。'],['＊「いくさの　あやまちを','　いしに　きざみ　のこそう。']],
   ['artisan','r51actor8',[12,11],['＊「ときを　ものに　ふうじる','　わざを　しらべているものが','　ダーマへ　むかったそうよ。'],['＊「ひとの　まなびを　のこすなら','　その　わざも　すてたものでは','　ないのかも　しれないね。」']]],
  'bering-shrine':[
-  ['keeper','r51actor5',[4,11],['＊「ふるい　まつりの　ぞうを','　まものに　うばわれてしまった。'],['＊「あのぞうを　わざわいの','　どうぐに　しては　なるまい。']],
+  ['keeper','r51actor5',[4,11],['＊「ふるい　まつりの　ぞうを','　まものに　うばわれてしまった。'],['＊「ぞうは　とびらを　ひらく。','　だが　どのときへ　ゆくかは','　べつの　しるしが　ひつようじゃ。」']],
   ['pilgrim','r51actor8',[12,11],['＊「りくのはしの　むこうにも','　われらと　おなじように','　くらす　ひとが　いるのよ。'],['＊「また　あの　みちを','　わたれるように　なったわ！」']]],
  'aegean-palace':[
   ['jeweler','r51actor6',[4,11],['＊「おうごんの　うでわは','　こころの　ちからを　たかめる。','　かぎりを　しらぬ　ものには……。'],['＊「ちからを　めあてに','　たみに　くるしみを　あたえるな。']],
@@ -326,7 +353,7 @@ const restoreRewards=q=>{
  return q.riftRewardsV2===true?mask:mask&256?(mask&~256)|4096:mask;
 };
 const timeDoorMask=q=>ready(q)?((Number.isInteger(q?.riftTimeDoors)&&q.riftTimeDoors>=0?q.riftTimeDoors:0)|(Number.isInteger(q?.riftWins)&&q.riftWins>=0?q.riftWins:0))&full:0;
-const restore=q=>({...muState(q),muMirrorStage:ready(q)?raStage(q):0,riftTimeDoors:timeDoorMask(q),riftTimeKeyGranted:ready(q)&&q?.riftTimeKeyGranted===true,riftRewardsV2:true,riftRewardsV3:true,riftRewards:restoreRewards(q),muChests:ready(q)&&Array.isArray(q?.muChests)?[0,1].map(i=>[1,2].includes(q.muChests[i])?q.muChests[i]:0):[0,0],riftWall:ready(q)&&q?.riftWall===true,riftWins:ready(q)&&Number.isInteger(q?.riftWins)?q.riftWins&full:0,finisBest:ready(q)&&all(q)&&Number.isInteger(q?.finisBest)&&q.finisBest>0?Math.min(65535,q.finisBest):0,finisWish:ready(q)&&all(q)&&q?.finisBest>0&&q?.finisWish===true});
+const restore=q=>({...muState(q),muMirrorStage:ready(q)?raStage(q):0,muMirrorTagged:ready(q)&&raStage(q)>=4&&q?.muMirrorTagged===true,riftTimeDoors:timeDoorMask(q),riftTimeKeyGranted:ready(q)&&q?.riftTimeKeyGranted===true,riftRewardsV2:true,riftRewardsV3:true,riftRewards:restoreRewards(q),muChests:ready(q)&&Array.isArray(q?.muChests)?[0,1].map(i=>[1,2].includes(q.muChests[i])?q.muChests[i]:0):[0,0],riftWall:ready(q)&&q?.riftWall===true,riftWins:ready(q)&&Number.isInteger(q?.riftWins)?q.riftWins&full:0,finisBest:ready(q)&&all(q)&&Number.isInteger(q?.finisBest)&&q.finisBest>0?Math.min(65535,q.finisBest):0,finisWish:ready(q)&&all(q)&&q?.finisBest>0&&q?.finisWish===true});
 const won=(q,d)=>!!(restore(q).riftWins&d.bit);
 const pendingRewards=q=>rewardDefs.filter(r=>won(q,defs.find(d=>d.n===r.n))&&!(restore(q).riftRewards&r.bit));
 const claimReward=(q,r)=>{if(!pendingRewards(q).includes(r))return false;q.riftRewards=restore(q).riftRewards|r.bit;q.riftRewardsV2=true;q.riftRewardsV3=true;return true;};
@@ -345,7 +372,7 @@ function paintTimeDoor(c,px,py){
 function drawTimeDoor(c,r,x,y,q,px,py){
  return q?.riftTimeKeyGranted===true&&lockedTimeDoor(r,x,y,q)&&paintTimeDoor(c,px,py);
 }
-const isRoom=r=>[first,second,continent,city,castleFloor,capital,shrine,last,atlantisSky,atlantisArena].includes(r)||!!get(r)||r===arrival||!!muSite(r)||yamatoRooms.includes(r)||!!relayFloor(r)||!!watchFloor(r)||!!raCaveFloor(r)||r===watchDream;
+const isRoom=r=>[first,second,continent,city,castleFloor,capital,shrine,last,atlantisSky,atlantisArena].includes(r)||!!get(r)||r===arrival||!!muSite(r)||!!muDungeon(r)||yamatoRooms.includes(r)||!!relayFloor(r)||!!watchFloor(r)||!!raCaveFloor(r)||r===watchDream;
 const find=(layout,ch)=>{for(let y=0;y<layout.length;y++){const x=layout[y].indexOf(ch);if(x>=0)return [x,y];}return null;};
 for(const d of defs){d.entry=find(d.layout,'S');d.bossAt=find(d.layout,'B');}
 const exitAt=[12,19],upperStair=[12,2],landStart=arrivalStart,landExit=arrivalMarker,landShrine=[167,190],landShrineReturn=[167,191],capitalExit=[9,21],capitalStart=[9,20],capitalReturn=[172,220],capitalKing=[9,4],shrineExit=[12,19],shrineStart=[12,18],wall=[12,13],keeper=[10,16],finalGate=[12,1],finalStart=[12,16],finalExit=[12,17],finalActor=[12,5],finalEntrance=[12,2];
@@ -424,11 +451,30 @@ function install(data){
      if(t?.id==='yamato')g[3][8]=10;
      room(id,title,g,[8,9,10],'./assets/rift-r20-atlas.png');
    }
-   data.actors[id]=t?[actor('mu-witness-'+t.id,'r9actor4',t.speaker),...(t.mid&&t.id!=='yamato'?[actor('mu-midboss-'+t.mid.series,'rift-field-mid-'+t.mid.series,t.bossAt)]:[])]:[actor('mu-arrival-elder','r9actor4',arrivalSpeaker)];
+   data.actors[id]=t?[actor('mu-witness-'+t.id,'r9actor4',t.speaker),...(t.mid&&!t.dungeon&&t.id!=='yamato'?[actor('mu-midboss-'+t.mid.series,'rift-field-mid-'+t.mid.series,t.bossAt)]:[])]:[actor('mu-arrival-elder','r9actor4',arrivalSpeaker)];
    if(t&&localVoices[t.id])data.actors[id].push(...localVoices[t.id].map(a=>actor('mu-local-'+t.id+'-'+a[0],a[1],a[2])));
  }
  localHall(arrival,'ときの　ほこら',null);
  for(const t of muSites)if(!['necro-relay','watchtower','atlantis','ra-cave'].includes(t.id))localHall(t.room,t.title,t);
+ // Clone original FC map geography, with one live return staircase.
+ // Retain original atlas and roof bits; old stairs, treasure and hazards become
+ // ordinary matching floor so the original events cannot leak into this era.
+ for(const d of muDungeons){
+   const src=data.rooms[d.native],g=src.tileIDs.map(row=>row.match(/../g).map(v=>parseInt(v,16)));
+   const portals=data.portals[d.native]||[];
+   for(let y=0;y<src.h;y++)for(let x=0;x<src.w;x++){
+     const v=g[y][x],tile=v&31,prop=src.properties[tile]&15;
+     if(x===d.exit[0]&&y===d.exit[1])continue;
+     if(portals.some(p=>p.at[0]===x&&p.at[1]===y)||[1,3,7,8,9,10].includes(prop)&&d.walk.includes(tile)||[1,3,10].includes(prop))g[y][x]=(v&224)|d.floor;
+   }
+   const stair=g[d.exit[1]][d.exit[0]]&31;
+   // A place-specific ancient clone has no original traps, doors or portals.
+   const properties=src.properties.map((v,i)=>d.walk.includes(i)||i===stair?0:0x80);
+   data.rooms[d.room]={...src,id:d.room,name:d.name,properties,tileIDs:ids(g)};
+   data.actors[d.room]=[actor('mu-midboss-'+d.mid.series,'rift-field-mid-'+d.mid.series,d.bossAt)];
+   const t=data.rooms[d.town],[x,y]=d.stair,row=t.tileIDs[y];
+   t.tileIDs[y]=row.slice(0,x*2)+'0a'+row.slice(x*2+2);
+ }
  // The actual Pharaoh and the obsidian workshop, with normal field actors.
  data.actors['muSite-pharao'].find(a=>a.id==='mu-witness-pharao').sprite='kingActor4';
  // Preserve native three-floor geography, but no modern chest claims or encounters.
@@ -458,6 +504,11 @@ function install(data){
   data.rooms[id]={...src,id,name:watchNames[native],properties:src.properties.slice(),tileIDs:ids(rows)};
   data.actors[id]=watchGuards.filter(g=>g.room===id).map(g=>actor(g.id,g.sprite,g.at));
  }
+ // Emergency evacuation stairs lead out only; do not bypass an upper
+ // floor on the first ascent. The real native cliff exits are unchanged.
+ const shortcutTile=(d,from)=>{const r=data.rooms[d.room],[x,y]=d.at,[sx,sy]=from,row=r.tileIDs[y],tile=r.tileIDs[sy].slice(sx*2,sx*2+2);
+   r.tileIDs[y]=row.slice(0,x*2)+tile+row.slice(x*2+2);};
+ shortcutTile(watchShortcut,[6,13]);
  // A non-interactive echo of the later tower; never fire its modern key quest.
  const future=data.rooms.r216;
  data.rooms[watchDream]={...future,id:watchDream,name:'とおい　ひの　ゆめ',properties:future.properties.slice(),tileIDs:future.tileIDs.slice()};
@@ -481,6 +532,7 @@ function install(data){
  }
  data.actors[relayRooms.r3]=[actor('mu-witness-necro-relay','r9actor4',relaySite.speaker),actor('mu-relay-refugee','r23actor9',[7,6]),actor('mu-relay-guard','r23actor4',[11,6]),actor('mu-relay-family','r51actor8',[9,6])];
  data.actors[relayRooms.r88]=[actor('mu-relay-gatekeeper','r51actor6',[8,3]),actor('mu-relay-practitioner','r23actor4',[7,5]),actor('mu-relay-traveler','r23actor9',[9,5])];
+ shortcutTile(relayShortcut,[10,13]);
  // A modest early sanctuary, not the later monumental temple. Its central
  // passage leads to the stone and to the priest who preserves its teaching.
  const dharma=muSites.find(t=>t.id==='dharma');
@@ -612,7 +664,7 @@ function install(data){
   // Paved, walkable central approach and a distinct boss dais, with no
   // extra barriers or new coordinates. Mask the upper throne chamber.
   for(let y=Math.max(1,by-1);y<=Math.min(r.length-2,by+2);y++)for(let x=bx-2;x<=bx+2;x++)if(r[y][x]===f)r[y][x]=trim;
-  const threshold={1:9,2:7,4:9,5:7,6:5,7:10,8:6,9:9,10:10,11:7}[d.n];
+  const threshold=d.roofThreshold??{1:9,2:7,4:9,5:7,6:5,7:10,8:6,9:9,10:10,11:7}[d.n];
   for(let y=0;y<=threshold;y++)for(let x=1;x<width-1;x++)if(r[y][x]!==23)r[y][x]|=32;
   room(d.room,d.title,r,[f,s,trim],theme==='trial'?'./assets/trial-atlas.png':['r113','r239'].includes(theme)?'./assets/rift-'+theme+'-atlas.png':data.rooms[theme].image);data.actors[d.room]=[actor(d.fight,'rift-field-'+d.n,d.bossAt)];
  }
@@ -649,6 +701,11 @@ function transition(s){
   if([172,173].includes(s.x)&&s.y===219)return go(city,[24,42]);
   const t=muSites.find(t=>(t.id!=='atlantis'||!atlantisRaised(s.quest))&&t.entrances.some(p=>at(s,p)));if(t)return go(t.room,t.entry,t.id==='ra-cave'?'left':'up');
  }
+ const localDungeon=muDungeons.find(d=>d.town===s.room&&at(s,d.stair));
+ if(localDungeon)return stair(localDungeon.room,localDungeon.entry.slice());
+ const dungeon=muDungeon(s.room);
+ if(dungeon&&at(s,dungeon.exit))return stair(dungeon.town,dungeon.returnAt.slice(),'down');
+ for(const d of [watchShortcut,relayShortcut])if(s.room===d.room&&at(s,d.at))return stair(d.to,d.pos.slice(),'down');
  const raFloor=raCaveFloor(s.room);
  if(raFloor){
    if(raFloor==='r55'&&at(s,raCaveExit))return go(continent,raSite.returnAt,'down','map-out');
@@ -700,7 +757,7 @@ function transition(s){
  if(s.room===shrine){
   if(at(s,shrineExit))return go(continent,landShrineReturn,'down');
   if(s.quest.riftWall){
-   for(const d of defs)if(at(s,d.at)&&realmAccessible(s.quest,d))return go(d.room,adjacent(d,d.entry),'up');
+   for(const d of defs)if(at(s,d.at)&&realmAccessible(s.quest,d)){const p=adjacent(d,d.entry);if(!p)return null;const dx=p[0]-d.entry[0],dy=p[1]-d.entry[1];return go(d.room,p,dx>0?'right':dx<0?'left':dy>0?'down':'up');}
    if(at(s,finalGate)&&all(s.quest))return go(last,finalStart);
   }
  }
@@ -718,7 +775,7 @@ const timeChests=[
 ];
 const chestState=(q,i)=>restore(q).muChests[i];
 const markChest=(q,i,value)=>{const statuses=restore(q).muChests;statuses[i]=value;q.muChests=statuses;};
-const edits=(r,q)=>r===raCaveRooms.r191?[[...raCaveChest,raStage(q)===5?0x32:0x3e]]:get(r)&&q?.riftTimeKeyGranted!==true&&!gateOpen(q,get(r))?[[...timeGates[get(r).n].at,gateWallTiles.get(r)|(timeGates[get(r).n].at[1]<={1:9,2:7,4:9,5:7,6:5,7:10,8:6,9:9,10:10,11:7}[get(r).n]?32:0)]]:r===continent&&atlantisRaised(q)?islandEdits:r===shrine?[...(q?.riftWall===true?[[wall[0],wall[1],8]]:[]),...defs.filter(d=>!q?.riftWall||!muVisible(q,d)).map(d=>[...d.at,27])]:
+const edits=(r,q)=>r===raCaveRooms.r191?[[...raCaveChest,raStage(q)===5?0x32:0x3e]]:get(r)&&q?.riftTimeKeyGranted!==true&&!gateOpen(q,get(r))?[[...timeGates[get(r).n].at,gateWallTiles.get(r)|(timeGates[get(r).n].at[1]<=(get(r).roofThreshold??{1:9,2:7,4:9,5:7,6:5,7:10,8:6,9:9,10:10,11:7}[get(r).n])?32:0)]]:r===continent&&atlantisRaised(q)?islandEdits:r===shrine?[...(q?.riftWall===true?[[wall[0],wall[1],8]]:[]),...defs.filter(d=>!q?.riftWall||!muVisible(q,d)).map(d=>[...d.at,27])]:
  ready(q)&&[castleFloor,'castle'].includes(r)?timeChests.map((v,i)=>[...v.at,chestState(q,i)===2?31:15]):[];
 
 function skyCloud(c,x,y){
@@ -967,7 +1024,9 @@ function roll(s,rng=Math.random,forced=false){
  if(!isRoom(s.room)||([city,castleFloor,capital,shrine,last,arrival,atlantisSky,atlantisArena].includes(s.room)||!!muSite(s.room)&&!raCaveFloor(s.room)||yamatoRooms.includes(s.room)||!!relayFloor(s.room)||!!watchFloor(s.room)||s.room===watchDream)||!ready(s.quest)||!forced&&rng()>=1/15)return null;
  // Through the time corridors the worlds mingle; on ancient Mu the early eras
  // predominate. Named realms themselves never borrow another realm's foes.
- const local=get(s.room),pool=s.room===continent?defs.slice(0,5):s.room===first?defs.slice(0,6):defs;
+ const dungeon=muDungeon(s.room);
+ if(dungeon&&((muState(s.quest).muMidbossWins&muBit(dungeon.mid.series))||[dungeon.entry,dungeon.bossAt].some(p=>Math.abs(s.x-p[0])+Math.abs(s.y-p[1])<=2)))return null;
+ const local=get(s.room),pool=dungeon?defs.filter(d=>d.n===dungeon.mid.series):s.room===continent?defs.slice(0,5):s.room===first?defs.slice(0,6):defs;
  const d=local??pool[Math.min(pool.length-1,Math.floor(rng()*pool.length))];if(!d?.foes?.length)return null;
  if(local&&[d.entry,d.bossAt].some(p=>Math.abs(s.x-p[0])+Math.abs(s.y-p[1])<=2))return null;
  if(!local&&[first,second].includes(s.room)&&[exitAt,upperStair].some(p=>Math.abs(s.x-p[0])+Math.abs(s.y-p[1])<=2))return null;
@@ -1108,5 +1167,5 @@ const rules={shadowSummonProfile:actor=>shadowSummonData[actor.id.split(':')[0]]
  return a;
 }};
 function finish(q,id,outcome,turn){if(!ready(q)||outcome!=='victory')return false;const d=findFight(id);if(d){if(!realmAccessible(q,d))return false;q.riftWins=restore(q).riftWins|d.bit;return true;}if(id===finalFight&&all(q)&&Number.isInteger(turn)&&turn>0){q.finisBest=Math.min(65535,turn);return true;}return false;}
-globalThis.DQ3RiftRealms=Object.freeze({raStage,raAdvance,raObsidian,raBlank,raMirror,raCaveRooms,raCaveFloor,raCaveChest,raCaveSearch,raBlocked,realmAccessible,muTimeReady,bracelet,sueGate,sueLanding,arrivalSueGate,muRegister,muBraceletEquipped,muDestinations,muEraRoom,muTravelList,atlantisRaised,atlantisRaise,atlantisRura,atlantisSky,atlantisSkyStart,atlantisSkyExit,atlantisWitness,atlantisRamiaPark,islandCells,onAtlantis,atlantisLand,drawAtlantisSky,paintAtlantisRise,paintAtlantisFall,riseFrames,yamatoResearch,yamatoCave1,yamatoCave2,yamatoTown,yamatoBoss,yamatoPortalAt,yamatoWon,yamatoHearts,yamatoDew,yamatoWarrior,yamatoDewUsed,yamatoWarriorRejoined,installYamatoSprite,yamatoStonePixels,paintYamatoStone,relayRooms,relayFloor,relayBoundary,watchRooms,watchFloor,watchBoundary,watchGuards,watchDream,watchStone,watchBoss,muPlan,muState,muBit,muVisible,muCanFight,muVictory,muWitness,muReport,muHint,muFind,muSites,muSite,localVoices,localVoice,localArtifacts,localInspect,arrival,arrivalSpeaker,arrivalStart,ramiaPark,landSites,plain,defs,first,second,continent,city,castleFloor,capital,capitalKing,rewardDefs,pendingRewards,claimReward,timeChests,chestState,markChest,shrine,last,finalFight,ball,exitAt,upperStair,landStart,landShrine,shrineStart,keeper,wall,timeKey,timeGates,timeDoorMask,gateAt,gateOpen,openTimeDoor,lockedTimeDoor,drawTimeDoor,paintTimeDoor,finalGate,finalStart,finalActor,all,ready,restore,won,isRoom,get,findFight,install,transition,blockedGate,edits,facingWall,drawLand,names,portrait,fieldSprite,memoryFind,memoryArt,spawn,roll,rules,signaturePatterns,historicalMoves,tacticalBosses,weaknessFactor,armorDamage,strikeWeakness,armored,finish,supportsSpells:true,supportsItems:true,create:q=>globalThis.DQ3_NORMAL_BATTLE.create({...q,allowSpectacle:false})});
+globalThis.DQ3RiftRealms=Object.freeze({raStage,raAdvance,raObsidian,raBlank,raMirror,raMirrorLabel,raVisibleName,raCaveRooms,raCaveFloor,raCaveChest,raCaveSearch,raBlocked,realmAccessible,muTimeReady,bracelet,sueGate,sueLanding,arrivalSueGate,muRegister,muBraceletEquipped,muDestinations,muEraRoom,muTravelList,atlantisRaised,atlantisRaise,atlantisRura,atlantisSky,atlantisSkyStart,atlantisSkyExit,atlantisWitness,atlantisRamiaPark,islandCells,onAtlantis,atlantisLand,drawAtlantisSky,paintAtlantisRise,paintAtlantisFall,riseFrames,yamatoResearch,yamatoCave1,yamatoCave2,yamatoTown,yamatoBoss,yamatoPortalAt,yamatoWon,yamatoHearts,yamatoDew,yamatoWarrior,yamatoDewUsed,yamatoWarriorRejoined,installYamatoSprite,yamatoStonePixels,paintYamatoStone,relayRooms,relayFloor,relayBoundary,watchRooms,watchFloor,watchBoundary,watchGuards,watchDream,watchStone,watchBoss,muPlan,muDungeons,muDungeon,explorationDungeonEscape,watchShortcut,relayShortcut,muState,muBit,muVisible,muCanFight,muVictory,muWitness,muReport,muHint,muFind,muSites,muSite,localVoices,localVoice,localArtifacts,localInspect,arrival,arrivalSpeaker,arrivalStart,ramiaPark,landSites,plain,defs,first,second,continent,city,castleFloor,capital,capitalKing,rewardDefs,pendingRewards,claimReward,timeChests,chestState,markChest,shrine,last,finalFight,ball,exitAt,upperStair,landStart,landShrine,shrineStart,keeper,wall,timeKey,timeGates,timeDoorMask,gateAt,gateOpen,openTimeDoor,lockedTimeDoor,drawTimeDoor,paintTimeDoor,finalGate,finalStart,finalActor,all,ready,restore,won,isRoom,get,findFight,install,transition,blockedGate,edits,facingWall,drawLand,names,portrait,fieldSprite,memoryFind,memoryArt,spawn,roll,rules,signaturePatterns,historicalMoves,tacticalBosses,weaknessFactor,armorDamage,strikeWeakness,armored,finish,supportsSpells:true,supportsItems:true,create:q=>globalThis.DQ3_NORMAL_BATTLE.create({...q,allowSpectacle:false})});
 })();

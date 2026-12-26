@@ -916,7 +916,7 @@
         s.prisonOrtegaKeyOpened=false;
       readyPalette.clear();
       wallSoundAt=null;wallSoundNext=-1;
-      if(id!==s.room)fieldGlow=null;
+      if(id!==s.room){fieldGlow=null;const loot=globalThis.DQ3ExplorationLoot;if(loot?.inRoom(id))bitmap(loot.chestAtlas);}
       if(arenaVisit&&id!==s.room){arenaVisit=null;if(fieldPanel?.kind==='arena')fieldPanel=null;}
       floorFlash=null;floorWipeAt=null;
       if(id!=='r26'&&id!=='r142')mayraForgeDelay=false;
@@ -969,7 +969,10 @@
       const reached=returnCatalog.find(d=>d.maps.includes(id))?.id;
       if(reached&&Array.isArray(s.visited)&&!s.visited.includes(reached))s.visited.push(reached);
       if(id==='zenithKeep'&&!s.visited.includes('zenith'))s.visited.push('zenith');
-      if(!s.checkpoint&&!comparisonOnly)rift?.muRegister(s.quest,id);
+      if(!s.checkpoint&&!comparisonOnly){
+        rift?.muRegister(s.quest,id);
+        if(!abyssEpilogueScene)globalThis.DQ3WorldMap?.visit(s.quest,id);
+      }
       if(!['r12','r122'].includes(id)||!s.quest.overworldNight)assaram=null;
       if(assaram?.split&&s.room==='r122'&&id==='r12'&&assaram.stage==='inside')assaram.backtrack=true;
       const arrivedRegistration=id==='registration'&&s.room!=='registration';
@@ -979,7 +982,7 @@
         clearFieldInvisibility(true);s.tramana=null;s.repelSteps=0;
       }
       s.room=id;[s.x,s.y]=pair(pos||room().spawn||room().start,[8,7]);s.dir=dir;
-      if(worldLayer(id)&&!comparisonOnly&&!s.checkpoint)globalThis.DQ3WorldMap?.survey(s.quest,id,s.x,s.y);
+      if((worldLayer(id)||globalThis.DQ3WorldMap?.extra(id))&&!comparisonOnly&&!s.checkpoint&&!abyssEpilogueScene)globalThis.DQ3WorldMap?.survey(s.quest,id,s.x,s.y);
       if(id!=='registration')travelerOffer=null;
       else if(arrivedRegistration)chooseTraveler();
 
@@ -1015,6 +1018,7 @@
       if(!pages?.length)pages=fallback;
       if(!pages?.length){after?.();return;}
       pages=pages.map(p=>typeof p==='string'?{lines:p.split('\n')}:Array.isArray(p)?{lines:p}:p);
+      pages=pages.map(p=>p.lines?.some(l=>typeof l==='string'&&l.includes('\u2060'))?{...p,rows:undefined,lines:p.lines.map(l=>typeof l==='string'?l.replaceAll('ラーのかがみ\u2060','ラーのかがみ'):l)}:p);
       const name=guild?.snapshot().hero?.name;
       // The opening narration waits for the player's confirmation before the mother speaks.
       if(id==='story')pages=pages.map(p=>({...p,wait:true,auto:false,blink:true,nextMark:true,confirmClose:true}));
@@ -1677,7 +1681,15 @@
             const d=rift.muFind(story);
             if(rift.muVictory(s.quest,d.series,r.outcome)){
               say('mu-midboss-win',null,[
-                ['やみの　かげが　きえた！','ときのほこらに　ひかりが','ひとつ　ともった。'],
+                ...(d.series===2?[
+                  ['やみの　かげが　きえた！','まつりの　ぞうが','あらわれた。'],
+                  ['ぞうを　もとの　ばしょに　もどすと','ときのほこらに　ひかりが','ひとつ　ともった。'],
+                  ...(rift.raStage(s.quest)<3?[
+                    ['だが　ひかりは　まだ','ただしい　ときを　しめさない。']
+                  ]:[
+                    ['かがみの　ひかりと　ひとつになり','ときの　みちが　ひらいた！']
+                  ])
+                ]:[['やみの　かげが　きえた！','ときのほこらに　ひかりが','ひとつ　ともった。']]),
                 d.series===11?['＊「わしは　もう　せかいを','　　あらそう　ことは　せぬ。」']:d.series===6?['とじこめられた　こころが','ひかりとなって　かえってゆく。','ヤマトのさとへ　もどろう。']:['このちの　ひとびとから','はなしを　きいてみよう。']
               ]);
             }
@@ -2104,19 +2116,31 @@
           say('ra-pharaoh-offer',yes=>{
             report();if(!yes||rift.raStage(q)!==2)return;
             if(!itemExchange(rift.raBlank,null)){say('ra-pharaoh-missing',null,[['かがみを　もってきておくれ。']]);return;}
-            rift.raAdvance(q,2);say('ra-pharaoh-blessing',null,[
+            rift.raAdvance(q,2);say('ra-pharaoh-blessing',()=>{
+              beginScreenCut('raMirrorLight',()=>{},()=>say('ra-pharaoh-sent',null,[
+                ['かがみは　ひかりに　つつまれ','すがたを　けした！'],
+                ['＊「おお……　ときのほこらの','　　とびらと　ひびきあった！'],
+                ['　　あのかがみは　とおい　ときの','　　みずべを　うつしておった。'],
+                ['　　そこで　だれかが　まことを','　　もとめて　いるのじゃろう。'],
+                ...(!(mu.muMidbossWins&rift.muBit(2))?[
+                  ['　　きたの　りくのはしの　ほこらに','　　とびらを　ひらく　ぞうがある。'],
+                  ['　　ぞうを　まものから　とりもどせ。','　　かがみの　ひかりが　あわせて','　　ただしい　ときを　しめそう。」']
+                ]:[
+                  ['　　ぞうが　とびらを　ひらき','　　かがみが　ただしい　ときを','　　しめすのじゃ。'],
+                  ['　　ときのほこらへ　いくがよい。」']
+                ])
+              ]));
+            },[
               ['ファラオは　かがみを　かかげた。','たいようの　ひかりが','かがみに　やどってゆく。'],
               ['＊「これを　ラーのかがみと　よぼう。','　　まことの　すがたを　うつす','　　かがみと　なるじゃろう。'],
-              ['　　わしは　これを　まつり','　　のちのよまで　つたえよう。'],
-              ['かがみの　ひかりが','ときのほこらへ　とどいた！'],
-              ...(!(mu.muMidbossWins&rift.muBit(2))?[['＊「きたの　りくのはしに　ある','　　ほこらの　やみも　はらえば','　　ひかりは　みちを　ひらこう。」']]:[])
+              ['　　この　ひかりが','　　ひとを　すくいますように……。」']
             ]);
           },[['＊「おお　みごとな　かがみじゃ。','　　わしは　まことの　すがたを','　　うつす　ものを　もとめておる。'],{lines:['かがみを　ささげますか？'],choice:true}]);return true;
         }
         say('ra-pharaoh-hint',report,stage<3?[
           ['＊「やみは　はらわれた。','　　そなたの　たすけに　かんしゃする。'],
           ['　　アナトリアの　しょくにんに','　　かがみを　つくってもらい','　　わしのもとへ　もってきてくれ。']
-        ]:[['＊「あの　かがみが　とおい　よで','　　ひとを　すくう　ことを','　　わしは　ねがっておる。」']]);return true;
+        ]:[['＊「かがみは　ここには　ない。','　　とおい　ときに　わたったのだ。'],['　　そこで　ひとを　すくう　ことを','　　わしは　ねがっておる。」']]);return true;
       }
       const voice=rift.localVoice?.(s.room,x,y,q);
       if(voice){residents?.face(voice.id,s.dir);say(voice.id,null,voice.pages);return true;}
@@ -2124,10 +2148,16 @@
         if(here([19,9])){say('atlantis-ground-sage',null,[['＊「そらへ　うかぶ　わざを','　もうすぐ　てにいれられる。'],['　めにみえぬ　ちいさな　ものが','　みずから　ふえ　このしまを','　おおっておる。'],['　ひとの　ねがいに　こたえると','　いう　ふるい　つたえが','　まことだったとはな。'],['　けれど　いつまでも　そらに','　うかんで　いられるのか……。']]);return true;}
         if(here([9,18])){say('atlantis-ground-citizen',null,[['＊「おうさまは　ムーに','　まけたくないと　おっしゃる。'],['　でも　わたしは　うみのそばで','　しずかに　くらしたいのよ。」']]);return true;}
       }
+      const dungeon=rift.muDungeon?.(s.room);
+      if(dungeon&&here(dungeon.bossAt)){
+        if(rift.muVisible(q,rift.defs.find(t=>t.n===dungeon.mid.series))){say('mu-shadow-cleared',null,[['やみの　かげは　もういない。']]);return true;}
+        if(!rift.muCanFight(q,dungeon.mid.series)){say('mu-shadow-before-commission',null,[['つよい　やみが　たちこめる。','まず　ムーの　おうと　はなそう。']]);return true;}
+        challengeMid(dungeon.mid);return true;
+      }
       const local=rift.muSite(s.room);
       if(local){
         const d=local.mid;
-        if(d&&local.id!=='yamato'&&here(local.bossAt)){
+        if(d&&!local.dungeon&&local.id!=='yamato'&&here(local.bossAt)){
           if(rift.muVisible(q,rift.defs.find(t=>t.n===d.series))){say('mu-shadow-cleared',null,[['やみの　かげは　もういない。']]);return true;}
           if(!rift.muCanFight(q,d.series)){say('mu-shadow-before-commission',null,[['つよい　やみが　たちこめる。','まず　ムーの　おうと　はなそう。']]);return true;}
           challengeMid(d);return true;
@@ -2202,6 +2232,15 @@
                 ['　　けんきゅうじょの　ひとに','　　はなしを　きいてみてくれ。']
               ])
             ]:[]),
+            ...(n===2?[
+              ['　　とびらが　ひらいても','　　どのときへ　つながるかは','　　まだ　わからぬ。'],
+              ...(rift.raStage(q)<3?[
+                ['　　ファラオのくにでは　ときを','　　うつす　かがみを　さがして','　　いるという。']
+              ]:[
+                ['　　ファラオの　かがみは','　　すでに　ときを　こえたそうだ。'],
+                rift.raStage(q)===5?['　　これで　ときの　つながりも','　　ととのったのじゃな。']:['　　ぞうと　かがみの　ひかりが','　　ただしい　みちを　ひらこう。']
+              ])
+            ]:[]),
             ...(n===7?[
               ['　　いしばんにも　ときと','　　ばしょを　よびだす　じゅもんを','　　ふうじておる。'],
               ['　　かけらを　あわせれば','　　むかしの　ちへ　みちが','　　ひらくという。'],
@@ -2224,8 +2263,38 @@
       }
       if(s.room===rift.shrine&&[[4,6],[12,7],[20,6]].some(here)){
         const i=[[4,6],[12,7],[20,6]].findIndex(here),d=rift.defs.find(d=>d.n===mu.muLastDoor);
+        if(i===2&&rift.raStage(q)===3&&(q.riftWins&rift.muBit(2))){
+          say('ra-research-prince',null,[
+            ['＊「ときの　むこうで','　　ローレシアの　おうじが','　　そなたを　まっておる。'],
+            ['　　もういちど　あのとびらを','　　くぐってみるがよい。」']
+          ]);return true;
+        }
+        if(i===2&&rift.raStage(q)===4){
+          say('ra-research-return',null,[
+            ['＊「かがみの　ひかりに','　　たからばこが　うつっておる。'],
+            ['　　そなたが　かつて　てにした','　　かがみは　まだ　あるべき','　　ばしょに　とどいておらぬ。'],
+            ['　　ときの　つながりが','　　とぎれた　ままでは','　　あたらしい　とびらも　ひらけぬ。'],
+            ['　　サマンオサの　みなみの','　　どうくつへ　ゆくがよい。」']
+          ]);return true;
+        }
         say('mu-research-report',null,[
           i===0?['＊「たびのとびらを　しらべ','　　ときのとびらが　ひらいた。']:i===1?['＊「とびらを　とざす　すべも','　　しらべねば　なるまい。']:['＊「やみは　ときの　さけめから','　　しのびこんで　くるのだ。'],
+          ...(i===1?[
+            ['　　ときのとびらは　まことの','　　ときと　ときを　つなぐ。'],
+            ['　　ひとも　ものも　そのまま','　　むこうへ　わたれるのじゃ。'],
+            ['　　あかい　とびらの　なかには','　　すぎた　ひとの　きおくを','　　うつす　ものも　ある。'],
+            ['　　きおくの　なかを　たどっても','　　すぎた　れきしは　かえられぬ。']
+          ]:[]),
+          ...(i===2?[
+            ...(rift.raStage(q)<3?[
+              ['　　とびらを　ひらく　ぞうと','　　ただしい　ときを　うつす','　　かがみが　ひつようなのじゃ。']
+            ]:rift.raStage(q)===3?[
+              ['　　ファラオの　かがみが','　　とおい　ときへ　わたった。'],
+              ['　　かがみを　もとめた　ひとの','　　いのりが　きこえるようじゃ。']
+            ]:rift.raStage(q)===5?[
+              ['　　かがみが　あるべき　ときに','　　とどいた。　ときの　つながりが','　　ふたたび　ととのったぞ。']
+            ]:[])
+          ]:[]),
           ...(i===0?[
             ['　　たびのとびらの　じゅつを','　　ふくろの　なかだけに','　　こめてみたのじゃ。'],
             ['　　ちいさな　くちの　むこうに','　　おりたたんだ　くうかんが','　　ひろがっておる。'],
@@ -2308,8 +2377,12 @@
               if(rift.raStage(q)!==3)return;
               const receipt=grantEventAward(rift.raMirror);
               if(!receipt){say('ra-prince-full',null,[['もちものが　いっぱいだ。','あきを　つくって　また　こよう。']]);return;}
-              rift.raAdvance(q,3);say('ra-prince-received',null,[receipt,
-                ['おうじ「このかがみの　おかげで','　　ぼくたちは　なかまを','　　とりもどすことが　できた。'],
+              rift.raAdvance(q,3);q.muMirrorTagged=true;say('ra-prince-received',null,[receipt,
+                ['おうじ「むかし　みずべで','　　このかがみを　みつけたんだ。'],
+                ['　　たいようの　ひかりを　うけ','　　まるで　ぼくらを　まっていた。'],
+                ['　　このかがみの　おかげで','　　ぼくたちは　なかまを','　　とりもどすことが　できた。'],
+                ['　　ときおり　このかがみに','　　きみに　よくにた　ひとが','　　うつっていたんだ。'],
+                ['　　もう　ぼくたちには','　　このかがみは　いらない。'],
                 ['　　こんどは　きみの　ときへ','　　このかがみを　とどけてくれ。」'],
                 ['ゆうしゃは　かつて　かがみを','てにいれた　どうくつを','おもいだした……。'],
                 ['サマンオサの　みなみの','あの　どうくつへ……。']]);
@@ -2713,7 +2786,7 @@
       if(id==='r8'&&globalThis.DQ3Endgame?.statueAdvance)s.quest.f60c4=globalThis.DQ3Endgame.statueAdvance(s.quest,s);
       if(id==='r56'&&x===5&&y===2&&s.quest.f60c5===128&&!s.quest.lateEscaped&&doQuest('escapeCave'))return;
       const chapter=chapterTransition(s);
-      if(rift?.raBlocked(s)&&!chapter){say('ra-door-sealed',null,rift.raStage(s.quest)<3?[['とびらは　ひかりを　もとめている。'],['ファラオの　くにに','かがみを　とどけよう。']]:[['ラーのかがみを','あるべき　ときに　とどけよう。']]);return;}
+      if(rift?.raBlocked(s)&&!chapter){say('ra-door-sealed',null,rift.raStage(s.quest)<3?[['とびらは　ひかりを　もとめている。'],['ファラオの　くにに','かがみを　とどけよう。']]:[['とびらの　ひかりが　ゆらいでいる。'],['かがみを　あるべき　ときへ','とどけねば　みちは　ひらかぬ。']]);return;}
       if(rift?.blockedGate(s)&&!chapter){say('rift-sealed',null,rift.raStage(s.quest)<5&&(s.quest.riftWins&rift.muBit(2))?[['ラーのかがみを','あるべき　ときに　とどけよう。']]:[['とびらは　まだ　ひらかない。','１０のせかいの　ひかりが　ひつようだ。']]);return;}
       if(trials?.sealed(s)&&!chapter){
         const left=trials.defs.filter(d=>!trials.done(s.quest,d)).length;
@@ -3118,7 +3191,8 @@
         if(!forced)iceGateNotice(gate);return;
       }
       if(!forced){
-        if(s.room==='r96'&&x===3&&y===1&&!(s.quest.f60cd&32)){blocked();return;}
+        // Samanao jail: the guard itself blocks the southern prison wing.
+        // Do not seal the upper landing for visitors who just came downstairs.
         // Edinbear has a two-tile entrance. The guard steps into whichever
         // lane a visible traveler attempts to enter, then turns them away.
         if(s.room==='r2'&&dir==='up'&&s.y===37&&[13,14].includes(x)&&y===36&&!fieldInvisible()){
@@ -3826,9 +3900,9 @@
     const compactReceiptText=lines=>lines.join('').replace(/[\s　]/gu,'');
     const itemAnnounced=(text,item)=>['をてにいれた','をうけとった','をみつけた','をもらった','をふくろにいれた'].some(end=>text.includes(compactReceiptText([item])+end));
     const eventItemReceipt=(item,carrier)=>{
-      const line=item+'を　てにいれた！';
-      return {lines:carrier==='reserve'?[item+'を','ふくろに　いれた。']:
-        [...(carrier?[carrier+'は']:[]),...(Array.from(line).length>20?[item+'を','てにいれた！']:[line])],
+      const label=String(item).replaceAll('ラーのかがみ\u2060','ラーのかがみ'),line=label+'を　てにいれた！';
+      return {lines:carrier==='reserve'?[label+'を','ふくろに　いれた。']:
+        [...(carrier?[carrier+'は']:[]),...(Array.from(line).length>20?[label+'を','てにいれた！']:[line])],
         cue:itemReceiptCue,blink:true};
     };
     // The active formation is only a view of the owned inventory. A trial,
@@ -4190,6 +4264,8 @@
     }
     function mapAnchor(){
       if(worldLayer(s.room))return {key:s.room,pos:[s.x,s.y]};
+      const api=globalThis.DQ3WorldMap,dungeon=rift?.muDungeon?.(s.room),loc=api?.location(dungeon?.town||rift?.muSites?.find(t=>t.id===dungeon?.site)?.room||s.room);
+      if(loc)return {key:loc.key,pos:loc.d?loc.d.marker.slice():[s.x,s.y]};
       if(ancient?.isRoom(s.room)||rift?.isRoom(s.room)||globalThis.DQ3TimeVaults?.memorySpace(s.room)||hidden?.isRoom(s.room))return null;
       const aliases={home:'town',upstairs:'town',registration:'town',castle:'town',king:'town',r74:'r1',r79:'r2',r97:'r6'};
       const alias=aliases[s.room]||s.room;
@@ -4203,19 +4279,20 @@
       return null;
     }
     function openWorldMap(name,shortcut=false){
-      const api=globalThis.DQ3WorldMap,key=api.region(name),anchor=mapAnchor();
+      const api=globalThis.DQ3WorldMap,anchor=mapAnchor(),key=anchor&&api.names[anchor.key]===name?anchor.key:api.region(name);
       if(!anchor||key!==anchor.key){fieldNotice(['このばしょでは　ちずは','つかえない。']);return 'submenu';}
       for(const d of returnCatalog.filter(d=>d.room===key&&s.visited.includes(d.id)))api.survey(s.quest,key,...d.marker);
       api.survey(s.quest,key,...anchor.pos);
-      const origin=fieldPanel,rows=()=>knownReturnDestinations(true).filter(d=>d.region===key&&Array.isArray(d.marker));
+      const origin=fieldPanel,rows=()=>api.extra(key)?api.knownLandmarks(s.quest,key):knownReturnDestinations(true).filter(d=>d.region===key&&Array.isArray(d.marker));
       let choices=rows(),index=api.nearestLandmark(choices,anchor.pos);
+      if(api.extra(key))for(const d of choices)api.survey(s.quest,key,...d.marker);
       const select=()=>choices[index]||null;
       const back=()=>{sound('cancel');fieldPanel=origin;if(!origin)s.mode='walk';emit();};
       const cast=()=>{
         const selected=select();if(!selected)return;
         const spell=globalThis.DQ3FieldSpells,context=spellContext();
-        const d=context.returnDestinations.find(v=>v.id===selected.id&&v.region===key);
-        if(!d||context.returnBlockedText||!context.canReturn&&!context.blockedReturnSpends){fieldNotice([context.returnBlockedText||'ここからは　ルーラできない。']);return;}
+        const d=context.returnDestinations.find(v=>v.id===selected.id&&(api.extra(key)||v.region===key));
+        if(!d||context.returnBlockedText||!context.canReturn&&!context.blockedReturnSpends){fieldNotice([context.returnBlockedText||(key==='ancientField'&&primordialNoMagic()?'このせかいでは　まだ　ルーラできない。':'ここからは　ルーラできない。')]);return;}
         const candidates=fieldParty().filter(a=>spell.list(a).some(v=>v.id==='rura'));
         const caster=candidates.find(a=>!spell.whyUnavailable(a)&&a.mp>=spell.mpCost(spell.catalog.rura,context,a));
         if(!caster){fieldNotice(candidates.length?(spell.whyUnavailable(candidates[0])||['MPが　たりない！']):['ルーラを　おぼえている','ものが　いない。']);return;}
@@ -4291,7 +4368,7 @@
         });
         return true;
       }
-      if(name===rift?.raMirror&&!comparisonOnly&&!s.checkpoint&&rift.ready(s.quest)&&rift.raCaveSearch(s)){
+      if((name===rift?.raMirror||name===rift?.raMirrorLabel&&rift.raStage(s.quest)===4&&!s.quest.muMirrorTagged)&&!comparisonOnly&&!s.checkpoint&&rift.ready(s.quest)&&rift.raCaveSearch(s)){
         if(!hasFieldItem(name))return false;
         closeFieldPanel(false);return raCavePlace();
       }
@@ -4583,7 +4660,10 @@
       }),...zenith];
       const ancientEra=rift?.muEraRoom(s.room),other=rift?.muTravelList(s.quest,!crossAge)||[];
       const cross=crossAge&&rift?.muBraceletEquipped(fieldParty());
-      return ancientEra?[...other,...(cross?modern:[])]:[...modern,...(cross?other:[])];
+      const primordial=crossAge&&s.quest.nizelphaBest&&!s.checkpoint?
+        (globalThis.DQ3WorldMap?.knownLandmarks(s.quest,'ancientField')||[]).map(d=>({id:d.id,name:d.name,room:d.room,pos:d.pos.slice(),marker:d.marker.slice(),dir:'up',region:'primordial'})):[];
+      if(primordialRoom())return [...primordial,...modern,...(cross?other:[])];
+      return ancientEra?[...other,...(cross?[...modern,...primordial]:[])]:[...modern,...(cross?[...other,...primordial]:[])];
     }
     function returnDestination(d,region){
       if(d.id==='rubiss'&&ancient?.released(s.quest))return [{...d,room:'r239',pos:ancient.rubissLanding,dir:'up',anchor:{id:'entrance',name:'そとへ　でた',room:'lower',pos:d.marker,dir:'down'}}];
@@ -4730,16 +4810,33 @@
       return {canReturn:!returnBlockedText&&(remakeFieldTravel()||travelSky())&&!s.quest.crownKing,
         returnDestinations:knownReturnDestinations(),returnBlockedText};
     }
+    // Added dungeon floor IDs use the actual route table, never the old modern
+    // layer's stale escapeAnchor. These targets stand beside, not on, the entrance.
+    function extendedEscape(roomId=s.room){
+      const out=(room,pos,dir='down')=>({id:'entrance',name:'そとへ　でた',room,pos:pos.slice(),dir,layer:'lower'});
+      const R=rift,P=globalThis.DQ3ThirdTrials;if(!R||!P)return null;
+      const d=R.muDungeon?.(roomId);if(d)return out(d.town||R.muSites.find(t=>t.id===d.site)?.room,d.returnAt);
+      const trial=P.find(roomId);if(trial){return out(trial.site,[trial.gate[0]-1,trial.gate[1]],'left');}
+      if(roomId===P.finalRoom)return out(ancient.shrine,[P.finalGate[0]-1,P.finalGate[1]],'left');
+      const t=R.get(roomId);if(t)return out(R.shrine,[t.at[0],t.at[1]+1]);
+      if(roomId===R.last)return out(R.shrine,[12,2]);
+      if([R.first,R.second].includes(roomId))return out(P.finalRoom,[11,4]);
+      if([R.yamatoCave1,R.yamatoCave2,R.yamatoResearch].includes(roomId))return out(R.yamatoTown,[8,4]);
+      const siteId=R.raCaveFloor(roomId)?'ra-cave':R.watchFloor(roomId)?'watchtower':R.relayFloor(roomId)?'necro-relay':null;
+      const site=R.muSites.find(a=>a.id===siteId);
+      if(site)return out(R.continent,site.returnAt);
+      return null;
+    }
     function spellContext(){
       const openSky=travelSky()&&!airborne()&&!s.quest.crownKing;
       const travel={...wingContext(),returnDestinations:knownReturnDestinations(true)};
       if(primordialNoMagic()||s.aboard){travel.returnBlockedText=sealedReturn(true);travel.canReturn=!travel.returnBlockedText&&(remakeFieldTravel()||travelSky());}
-      const dungeon=globalThis.DQ3WorldTree?.isRoom(s.room)||abyss?.isRoom(s.room)||hidden?.isDungeon(s.room)||[...newEscapeEntrances,'r45','r62','r228','r229','r230','r231','r46','r163','r164','r165','r47','r48','r52','r59','r60','r151','r152','r159','r160','r161','r162','r178','r187','r188','r189','r190','r191','r168','r169','r170','r219','r220','r221','r222','r232','r233','r235','r236','r238','r207','r208','r209','r210','r211','r212','r213','r214','r215','r216','r237','r8','r57','r167','r64','r239','r240','r241','r242','r200','r201','r202','r203'].includes(s.room);
+      const extension=extendedEscape(),dungeon=!!extension||globalThis.DQ3WorldTree?.isRoom(s.room)||abyss?.isRoom(s.room)||hidden?.isDungeon(s.room)||[...newEscapeEntrances,'r45','r62','r228','r229','r230','r231','r46','r163','r164','r165','r47','r48','r52','r59','r60','r151','r152','r159','r160','r161','r162','r178','r187','r188','r189','r190','r191','r168','r169','r170','r219','r220','r221','r222','r232','r233','r235','r236','r238','r207','r208','r209','r210','r211','r212','r213','r214','r215','r216','r237','r8','r57','r167','r64','r239','r240','r241','r242','r200','r201','r202','r203'].includes(s.room);
       const sealing=['r197','r195','r56'].includes(s.room);
       const escapeBlocked=sealing||globalThis.DQ3TimeVaults?.isRoom(s.room)||['r204','r7','r146','r147','r83'].includes(s.room)||worldLayer(s.room)&&!s.aboard;
       return {room:s.room,x:s.x,y:s.y,surface:s.room==='surface',outdoors:openSky,
         aboard:s.aboard,...travel,freeRura:remakeFieldTravel(),
-        escapeDestination:dungeon&&!escapeBlocked?s.escapeAnchor:null,blockedReturnSpends:dungeon||escapeBlocked&&!worldLayer(s.room),
+        escapeDestination:dungeon&&!escapeBlocked?(extension||s.escapeAnchor):null,blockedReturnSpends:dungeon||escapeBlocked&&!worldLayer(s.room),
         canEscape:escapeBlocked?false:undefined,escapeBlockedText:sealing?'しかし　じゅもんは　かきけされた！':undefined,
         effects:{repel:true,door:true,curse:true,time:true,chest:true,hazard:true,invisible:true}};
     }
@@ -4749,9 +4846,9 @@
         // Return magic carries the party to land and relocates an owned vessel.
         s.aboard=false;
         const region=d.region??(s.layer==='lower'?'lower':'surface');
-        s.layer=region==='lower'||region==='ancient'?'lower':'upper';
+        s.layer=region==='lower'||region==='ancient'||region==='primordial'?'lower':'upper';
         if(region==='ancient'){if(s.quest.muRamiaCalled)s.quest.muRamiaPark=d.id==='ancient-atlantis'&&rift.atlantisRaised?.(s.quest)?(rift.atlantisRamiaPark||[166,191]).slice():d.park.slice();}
-        else bringOwnedShip(d,region);
+        else if(region!=='primordial')bringOwnedShip(d,region);
         // The Dragon Queen's plateau has no land or sea route off it.
         // Bring an already hatched Ramia, never grant access before hatching.
         if(region==='surface'&&d.id==='dragon-queen'&&(s.quest.ramia?.f60b9&64)&&s.quest.ramia.hatch===-1)
@@ -6272,9 +6369,18 @@
     function raCavePlace(){
       if(!comparisonOnly&&!s.checkpoint&&rift?.ready(s.quest)&&rift.raCaveSearch(s)){
         const q=s.quest,stage=rift.raStage(q);
+        // Existing v427 stage-4 books had indistinguishable copies. Convert
+        // exactly one carried copy once; never substitute a normal mirror in
+        // a new book, even when the real reward is at Luida or in the vault.
+        if(stage===4&&!q.muMirrorTagged){
+          if(hasFieldItem(rift.raMirror)||hasFieldItem(rift.raMirrorLabel)&&itemExchange(rift.raMirrorLabel,rift.raMirror))q.muMirrorTagged=true;
+        }
         if(stage===5){say('ra-cave-complete',null,[['たからばこの　なかには','ラーのかがみが　おさめられている。']]);return true;}
         if(stage!==4||!hasFieldItem(rift.raMirror)){
-          say('ra-cave-empty',null,[['たからばこは　からっぽだ。'],['ここには　まだ','なにも　はいっていない。']]);return true;
+          say('ra-cave-empty',null,stage===4?[
+            ['たからばこは　からっぽだ。'],
+            ['おうじから　たくされた','ラーのかがみを　もってこよう。']
+          ]:[['たからばこは　からっぽだ。'],['ここには　まだ','なにも　はいっていない。']]);return true;
         }
         say('ra-cave-place',yes=>{
           if(!yes||rift.raStage(q)!==4)return;
@@ -6292,6 +6398,14 @@
     }
     function hiddenSearch(){
       if(raCavePlace())return true;
+      const explore=globalThis.DQ3ExplorationLoot,prize=!comparisonOnly&&!s.checkpoint&&explore?.search(s);
+      if(prize){
+        if(explore.claimed(s.quest,prize)){say('exploration-empty',null,[['たからばこは　からっぽだ。']]);return true;}
+        const receipt=grantEventAward(prize.item);
+        if(!receipt){say('exploration-full',null,[['もちものが　いっぱいだ。','あきを　つくって　おいで。']]);return true;}
+        explore.claim(s.quest,prize);
+        say('exploration-treasure',null,[['たからばこを　あけた！'],receipt]);return true;
+      }
       if(ortegaFamilyArchive())return true;
       const ticketSpot=!comparisonOnly&&!s.checkpoint&&!debugSession?globalThis.DQ3Pachisi?.ticketFind(s):null;
       if(ticketSpot){
@@ -6899,7 +7013,10 @@
           '　　あの　わざわいを　わすれぬよう',
           '　　このかぎを　まもって',
           '　　きたのじゃ。'
-        ],...(globalThis.DQ3TimeVaults?.sandReceived(q)?[
+        ],...(globalThis.DQ3TimeVaults?.sandHinted(q)?[
+          ['　　かぎは　ひなんの　みちを','　　ひらくために　たくされた。'],
+          ['　　すなも　いっしょに','　　あのはこへ　おさめたと','　　きいておる。']
+        ]:[]),...(globalThis.DQ3TimeVaults?.sandReceived(q)?[
           ['　　そのみやこの　なは','　　アトランチスと　いった。'],
           ['　　みやこを　うしなった　ものは','　　ちじょうへ　にげのびた。','　　わしも　その　すえなのじゃ。'],
           ['　　ときのすなを　しまが','　　しずんだ　きおくのなかで','　　つかってみるがよい。'],
@@ -8332,7 +8449,7 @@
           }
           if(sequence?.escort)samanaoEscort?.actors.forEach(a=>{a.x+=a.dx||0;a.y+=a.dy||0;a.dx=a.dy=0;});
           const prev=[s.x,s.y],{forced,flight,land,olivia:drift}=walk;s.x=walk.x;s.y=walk.y;walk=null;rockMove=null;
-          if(worldLayer(s.room)&&!comparisonOnly&&!s.checkpoint)globalThis.DQ3WorldMap?.survey(s.quest,s.room,s.x,s.y);
+          if((worldLayer(s.room)||globalThis.DQ3WorldMap?.extra(s.room))&&!comparisonOnly&&!s.checkpoint&&!abyssEpilogueScene)globalThis.DQ3WorldMap?.survey(s.quest,s.room,s.x,s.y);
           if(shoutReuse>0&&!flight&&!s.aboard)shoutReuse--;
           if(drift){s.quest.boat={room:'surface',x:s.x,y:s.y,dir:s.dir};if(olivia&&++olivia.i>=olivia.push.length){olivia=null;s.goal='ふねは　おしもどされた';clearInputs();}}
           else if(flight){if(land)toggleFlight();}
@@ -8397,7 +8514,7 @@
     function drawTile(n,x,y){gfx.drawTile?.(fieldInk?fieldTintCtx:c,n,x,y);}
     function nativeText(line,x,y,separateVoicing=false){
       let offset=0;
-      for(const ch of String(line)){
+      for(const ch of String(line).replaceAll('ラーのかがみ\u2060','ラーのかがみ')){
         const alphabet=String(gfx.alphabet||text.fontAlphabet||'');
         // Native マーリン uses the same CHR mask for リ and り.
         const alias=k=>k==='リ'?'り':k==='ヘ'?'へ':k;
@@ -8667,7 +8784,10 @@
           if(bg){c.globalAlpha=(38-sequence.hold)/22;c.drawImage(bg,bx,by);c.globalAlpha=1;}
         } else if(bg&&!luidaInside()&&!campaign?.rooms[s.room]&&roofView()?.zone&&nativeData()?.image)
           globalThis.DQ3Interiors?.paint(c,bg,roofView(),camx,camy,nativeTile);
-        else if(bg&&campaign?.rooms[s.room])campaign.draw(c,bg,s.room,camx,camy,s.quest,s);
+        else if(bg&&campaign?.rooms[s.room]){
+          const loot=globalThis.DQ3ExplorationLoot,chip=loot?.inRoom(s.room)?bitmap(loot.chestAtlas)?.image:null;
+          campaign.draw(c,bg,s.room,camx,camy,s.quest,s,chip);
+        }
         else if(bg&&roadShrine?.rooms[s.room])roadShrine.draw(c,bg,camx,camy,s.room,pachisiClaims(),nativeColorNight());
         else if(bg&&worldLayer(s.room)){
           const grid=s.room==='lower'?lowerWorld:ext?.surface;
@@ -8814,6 +8934,16 @@
             else if(n.key.startsWith('ramia:'))globalThis.DQ3RamiaArt?.draw(c,n.key.slice(6),n.dir||'down',n.phase??phase,x,y);
             else if(n.key==='ghostShip')globalThis.DQ3Boat?.draw(c,'down',phase,x,y,['','#d8dcfa','#f6f6ff','#6a5293']);
             else sprite(n.key,n.dir||'down',n.sleeping?0:n.phase??phase,x,y);
+          }
+        }
+        if(screenCut?.kind==='raMirrorLight'&&s.room==='muSite-pharao'){
+          const age=screenCut.age,end=transitionFx.arrival('raMirrorLight',reducedMotion);
+          if(age<end){
+            const x=5*16-camx+8,y=8*16-camy-3-Math.floor(age/12);
+            const size=Math.max(1,5-Math.floor(Math.max(0,age-14)/6));
+            c.fillStyle='#f7b400';c.fillRect(x-size,y-size,size*2+1,size*2+1);
+            c.fillStyle='#000000';if(size>1)c.fillRect(x-size+1,y-size+1,size*2-1,size*2-1);
+            c.fillStyle='#ffffff';c.fillRect(x-size-2,y,2*size+5,1);c.fillRect(x,y-size-2,1,2*size+5);
           }
         }
         // Points of hope are tiny native-palette lights: the visions do not alter

@@ -3,7 +3,7 @@
  const MAX=999999, TOKEN_RATE=20;
  const prizes=Object.freeze([
   {item:'まほうのせいすい',price:30},{item:'いのりのゆびわ',price:500},
-  {item:'ほほえみのつえ',price:1000},{item:'ラーのかがみ',price:2500},
+  {item:'ほほえみのつえ',price:1000},{item:'まよけのすず',price:2500},
   {item:'ほしふるうでわ',price:4000},{item:'はぐメタのたて',price:50000}
  ].map(Object.freeze));
  const normalize=v=>Number.isSafeInteger(v)?Math.max(0,Math.min(MAX,v)):0;
