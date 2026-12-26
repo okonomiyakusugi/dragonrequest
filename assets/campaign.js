@@ -406,7 +406,7 @@
      if(room==='r1'&&edge.room==='surface'&&s.quest?.crownKing)return null;
      return edge;
    }
-   if(room==='r6'&&x===28&&y===6)return null;
+   if(room==='r6'&&x===28&&y===6)return globalThis.DQ3SamanaoQuest?.transition(s)||null;
    const warp=shrineWarp[room+':'+x+','+y];
    if(dir&&warp?.[0].includes(dir[0]))return {...enter(warp[1],warp[2],'down',true),cut:'travelDoor',frames:744};
    const verifiedStair=townStairs[room+':'+x+','+y];

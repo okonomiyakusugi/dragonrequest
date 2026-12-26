@@ -24,7 +24,7 @@
     const transitionFx=globalThis.DQ3TransitionFX;
     const fxEnabled=!!transitionFx&&(opt.presentationEffects??!opt.manualTick)&&!opt.fastTransitions;
     const reducedMotion=opt.reducedMotion??globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches??false;
-    let screenCut=null;
+    let screenCut=null,samanaoEscort=null;
     const reserve=globalThis.DQ3ReserveBag, medals=globalThis.DQ3MonsterMedals;
     let addonBag=opt.reserveBag===true&&!!reserve,addonDanger=opt.dangerRed===true;
     const canSettings=opt.settingsEnabled===true&&opt.comparisonOnly!==true;
@@ -169,6 +169,7 @@
     const regionalNight=(id=s.room)=>s.quest.overworldNight===true&&regionalNightRooms.has(id);
     let surfaceDawnPending=false;
     const surfacePhase=()=>{
+      if(screenCut?.kind==='ranarutaField')return transitionFx.ranarutaFieldPhase(screenCut.ranarutaStart,screenCut.age);
       const n=s.quest.fieldClock??(s.quest.overworldNight?151:0);
       return n===0&&surfaceDawnPending?'predawn':n<=60?'normal':n<=120?'bright':n<=150?'night':n<=180?'midnight':'predawn';
     };
@@ -925,7 +926,12 @@
          ?{id:'entrance',name:'そとへ　でた',room:s.room,pos:[s.x,s.y],dir:'down'}:null;
       }
       if(worldLayer(id))s.escapeAnchor=null;
-      if(s.room==='r6'&&id!==s.room&&s.quest.samanaoFuneralHeard)s.quest.samanaoFuneralDone=true;
+      if(s.room==='r6'&&id!==s.room&&s.quest.samanaoFuneralHeard){s.quest.samanaoFuneralDone=true;s.quest.f60ca=(s.quest.f60ca||0)|8;}
+      // The native exit exposes the staircase on arrival and remembers
+      // the escape, but map reload removes the visible staircase again.
+      if(id==='r6'&&s.room==='r95'&&s.x===23&&s.y===1&&pos?.[0]===28&&pos?.[1]===6){
+        s.quest.f60b7=(s.quest.f60b7||0)|2;s.quest.samanaoGraveStair=true;
+      }else if(id==='r6'||s.room==='r6')s.quest.samanaoGraveStair=false;
       if(id==='surface'&&s.room==='r141')s.quest.f60b7&=127;
       if(s.room==='r8'&&id!=='r8')s.quest.f60c4=(s.quest.f60c4||0)&128;
       if(id==='surface'&&globalThis.DQ3MerchantQuest?.phases.some(a=>a.room===s.room)){
@@ -1111,6 +1117,20 @@
     }
     function nextAuto(){
       if(!sequence||walk||dlg)return;
+      if(sequence.escort){
+        const q=sequence,i=q.index++;
+        if(i>=q.length){const done=q.after;sequence=null;s.mode='walk';done?.();emit();return;}
+        samanaoEscort?.actors.forEach((a,j)=>{
+          const command=q.guards[j]?.[i],move=D[command];
+          [a.dx,a.dy]=move||[0,0];
+          if(move)a.dir=command;
+          else if(command?.startsWith('@'))a.dir=command.slice(1);
+        });
+        const move=q.hero[i];
+        if(D[move])requestStep(move,true);
+        else {if(move?.startsWith('@'))s.dir=move.slice(1);walk={x:s.x,y:s.y,n:0,forced:true,escortWait:true};}
+        return;
+      }
       if(sequence.hd){
         const q=sequence;
         if(q.hold>0){q.hold--;return;}
@@ -1189,12 +1209,12 @@
       if(!battleDef){doQuest('battleFinish',{battleId:id,outcome:'unavailable'});s.goal='この戦闘は準備中です。';emit();return false;}
       return startBattle(battleDef,id);
     }
-    function beginScreenCut(kind,arrive,after,defeatMusic=false){
+    function beginScreenCut(kind,arrive,after,defeatMusic=false,extra=null){
       if(!fxEnabled||screenCut){arrive();after?.();return;}
       let old=null;
       if(!reducedMotion&&kind!=='gaiaEruption'){try{old=document.createElement('canvas');old.width=256;old.height=240;old.getContext('2d').drawImage(canvas,0,0);}catch{old=null;}}
       const mapCue=transitionFx.mapCues?.[kind];
-      screenCut={kind,arrive,after,defeatMusic,age:0,old,music:defeatMusic?[reducedMotion?4:86,'castle']:mapCue?[reducedMotion?1:mapCue[1],mapCue[2]]:null};inputs.length=0;emit();
+      screenCut={kind,arrive,after,defeatMusic,age:0,old,...(extra||{}),music:defeatMusic?[reducedMotion?4:86,'castle']:mapCue?[reducedMotion?1:mapCue[1],mapCue[2]]:null};inputs.length=0;emit();
     }
     const crossMap=(id,pos,dir,silent=false,stairs=false)=>{
       bitmap(phasedBackground(source(id),id));
@@ -1362,7 +1382,7 @@
          for(const a of rows)if(a.hp>0&&a.condition!=='dead'){a.hp=a.maxHp;a.mp=a.maxMp;}
          applyFieldParty(rows);
         };
-        const morning=()=>{if(s.room==='r6'&&s.quest.samanaoFuneralHeard)s.quest.samanaoFuneralDone=true;s.quest.fieldClock=0;s.quest.overworldNight=false;if(bookshop)s.quest.bookshop=bookshop.restock(s.quest.bookshop,opt.bookRandom);resetResidents();};
+        const morning=()=>{if(s.room==='r6'&&s.quest.samanaoFuneralHeard){s.quest.samanaoFuneralDone=true;s.quest.f60ca=(s.quest.f60ca||0)|8;}s.quest.fieldClock=0;s.quest.overworldNight=false;if(bookshop)s.quest.bookshop=bookshop.restock(s.quest.bookshop,opt.bookRandom);resetResidents();};
         // FC Tedon: the innkeeper is gone in daylight; only an empty message box remains.
         const done=s.room==='r21'?()=>say('tedon-inn-dawn',close,[{lines:[''],blink:false}]):()=>say('npc:540',close,pages(540));
         if(opt.fastTransitions){pay();heal();morning();done();return;}
@@ -2858,7 +2878,10 @@
       if(hiddenGuest)fixed.push({id:hiddenGuest.guest.id,sprite:fieldPartyVisual?.spriteFor?.({...hiddenGuest.guest,hp:1})||globalThis.DQ3PartyField?.spriteFor({...hiddenGuest.guest,hp:1})||hiddenGuest.guest.art,x:hiddenGuest.at[0],y:hiddenGuest.at[1],dir:'down',solid:true,phase:(frame>>4)&1});
       const replaced=globalThis.DQ3_NPC_DATA?.replaces?.[s.room]||[];
       const departing=s.room==='r178'&&chapterCut?.actor==='baharata-kandar';
-      return [...fixed.filter(n=>!replaced.includes(n.sprite)),...known.filter(n=>!departing||![4,7,8].includes(n.slot))]
+      const escorts=samanaoEscort?.room===s.room?samanaoEscort.actors:[];
+      const staged=escorts.map(a=>({...a,x:a.x+(a.dx||0)*(walk?.n||0)/16,y:a.y+(a.dy||0)*(walk?.n||0)/16,
+        phase:(a.dx||a.dy)?Math.floor((walk?.n||0)/8)%2:0,talkable:false,solid:false}));
+      return [...fixed.filter(n=>!replaced.includes(n.sprite)),...known.filter(n=>(!departing||![4,7,8].includes(n.slot))&&!escorts.some(a=>a.slot===n.slot)),...staged]
         .filter(n=>!globalThis.DQ3Interiors||globalThis.DQ3Interiors.visible(roofView(),n));
     }
     function nativeData(code=s.room){
@@ -3316,7 +3339,7 @@
       expectedBookRaw=book.raw;++bookSession;
       if(d.rotoTitle===true)s.rotoTitle=true;
       else delete s.rotoTitle;
-      screenCut=null;fieldEncounterGrace=0;s.lastLevelUps=[];
+      screenCut=null;samanaoEscort=null;fieldEncounterGrace=0;s.lastLevelUps=[];
       endingPlayer?.release();endingPlayer=null;
       dlg=walk=sequence=townCut=battle=registration=shop=stairsCut=restCut=sealCut=itemPanel=fieldPanel=chapterCut=rescuePose=rockMove=innCut=lateCut=olivia=boatTransit=null;mainReveal?.clear();panelReveal?.clear();clearInputs();
       discoveredJobs=new Set();
@@ -3456,6 +3479,7 @@
       const goodbye=(yes,recorded)=>{
        if(yes&&afterRecord){afterRecord();return;}
        if(yes&&continueJourney){continueJourney();return;}
+       if(yes&&origin==='samanao'){say('npc:1736',null,globalThis.DQ3SamanaoQuest.nativeSpeech[1736]);return;}
        say(yes?'npc:1712':'npc:1713',!yes&&recorded?quitRecordedJourney:null,[
         special(yes?'kingGo':'kingPause',yes?['＊「では　ゆくがよい！','ああああよ！']:['＊「では　しばし　やすむがよい！','また　あおう！　ああああよ！'],
           {carry:true,blink:yes,wait:yes,autoFrames:80})
@@ -4741,14 +4765,29 @@
         const c=spellContext();
         const urban=['town','registration','upstairs','home','castle','king','r9','r1','r10','r14','r15','r21','r23','r97','r98','r113','r6','r95'].includes(s.room);
         if((c.outdoors||urban||['r60','r237'].includes(s.room))&&!airborne()&&!(['r12','r122'].includes(s.room)&&((s.quest.f60b7&128)||(assaram&&assaram.stage!=='done')))){
-         if(s.room==='r6'&&s.quest.samanaoFuneralHeard)s.quest.samanaoFuneralDone=true;
-         s.quest.fieldClock=s.quest.overworldNight?61:151;
-         s.quest.overworldNight=s.quest.fieldClock>=120;
-         if(['town','registration','upstairs','home','castle','king'].includes(s.room))setScene('town',[0,30],'right');
-         else if(s.room==='r9')setScene('r9',[0,8],'right');
-         else if(['r60','r237'].includes(s.room))setScene('r60',[14,39],'up');
-         else if(urban&&s.fieldArrival?.pos?.length===2)setScene(s.fieldArrival.room,s.fieldArrival.pos,s.fieldArrival.dir);
-         else {resetResidents();emit();}
+         // The original spell's field palette cycles and urban fade are
+         // deliberately distinct. Freeze input and keep party coordinates
+         // until the native clock change / town reload is committed.
+         const start=transitionFx.ranarutaStart(s.quest.fieldClock??(s.quest.overworldNight?151:0));
+         const finish=()=>{
+          if(s.room==='r6'){s.quest.samanaoGraveStair=false;if(s.quest.samanaoFuneralHeard){s.quest.samanaoFuneralDone=true;s.quest.f60ca=(s.quest.f60ca||0)|8;}}
+          s.quest.fieldClock=s.quest.overworldNight?61:151;
+          s.quest.overworldNight=s.quest.fieldClock>=120;
+          if(['town','registration','upstairs','home','castle','king'].includes(s.room))setScene('town',[0,30],'right');
+          else if(s.room==='r9')setScene('r9',[0,8],'right');
+          else if(['r60','r237'].includes(s.room))setScene('r60',[14,39],'up');
+          else if(urban&&s.fieldArrival?.pos?.length===2)setScene(s.fieldArrival.room,s.fieldArrival.pos,s.fieldArrival.dir);
+          else {resetResidents();emit();}
+         };
+         const fieldPalette=!urban&&c.outdoors&&['surface',ancient?.field,rift?.continent].includes(s.room);
+         if(fxEnabled)draw();
+         if(fieldPalette&&!reducedMotion&&fxEnabled){
+          for(const p of transitionFx.ranarutaPalettes){
+           const url='./assets/surface-atlas'+(p==='normal'?'':'-'+p)+'.png'+(s.room==='surface'?'?v=1.0.279':'');
+           bitmap(url);
+          }
+          beginScreenCut('ranarutaField',finish,null,false,{ranarutaStart:start,duration:transitionFx.ranarutaFieldFrames(start)});
+         }else beginScreenCut('ranarutaTown',finish);
         }else fieldNotice(['しかし　なにも　おこらなかった！']);
        }
        if(r.ok&&r.stepEffect?.type==='chest'){
@@ -6685,11 +6724,6 @@
           {...shared,7:1170,9:1174,10:1165,11:1167,12:1166,13:1168,14:1169,15:1172,16:1173,17:1175,18:1171,19:'jipang-priest-victory',20:1167,21:'jipang-herb-post',22:1163};
         return messages[slot]??null;
       }
-      if(s.quest.f60cd&32){
-        if(s.room==='r6')return ({1:1188,11:1189})[slot]??null;
-        if(s.room==='r97')return ({0:1192,2:1187,3:1188,4:1188,6:1736,7:1190,8:1192,10:1191,11:1192,12:1192})[slot]??null;
-        if(s.room==='r93'&&slot===0)return 1188;
-      }
       if(s.quest.f60c5&128){
         if(s.room==='r104'&&slot===0)return 1660;
         if(s.room==='r40'&&slot===1)return 1661;
@@ -6815,7 +6849,7 @@
       }
       if(s.room==='r6'&&id==='r6actor11'){
         const won=!!(q.f60cd&32);
-        const source=won?postEventSpeech[1189]:globalThis.DQ3NativeNpcDialogue?.lines(1181);
+        const source=globalThis.DQ3SamanaoQuest.nativeSpeech[won?1189:1181];
         if(!source?.length)return null;
         if(!won)return [...source,['　　そのむかしも　このくには','　　よそのくにの　ぐんぜいに','　　くるしんだ　そうじゃ。']];
         const pages=[
@@ -7053,26 +7087,50 @@
         // previously unlocked doors, equipment, party, money and items.
         s.quest.fieldDoors=(s.quest.fieldDoors||[]).filter(e=>!(e[0]===room&&e[2]===door[0]&&e[3]===door[1]));
       };
-      const finishEscort=()=>{closeCell();fieldPartyVisual?.reset?.(s,displayParty());say('samanao-prison',null,[rule.prisonSpeech[1]]);};
+      const guard=(slot,x,y,dir,sprite)=>({id:'samanao-escort-'+slot,slot,x,y,dir,sprite,dx:0,dy:0});
+      const initEscort=(room,actors)=>{samanaoEscort={room,actors};};
+      const escort=(hero,guards,after)=>{
+        if(opt.fastTransitions){after?.();return;}
+        sequence={tag:'samanao-escort',escort:true,index:0,hero,guards,length:Math.max(hero.length,...guards.map(r=>r.length)),after};
+        s.mode='sequence';clearInputs();emit();
+      };
+      const wait=n=>Array(n).fill(null);
+      const finishEscort=()=>{
+        closeCell();
+        const done=()=>{samanaoEscort=null;fieldPartyVisual?.reset?.(s,displayParty());say('samanao-prison',null,[rule.prisonSpeech[1]]);};
+        if(opt.fastTransitions)done();else escort(wait(7),[dirs(['up',7])],done);
+      };
       const enterCell=()=>say('samanao-enter-cell',()=>{
         closeCell();
-        // During the escort the royal guard opens the cell and relocks it
-        // after the party walks inside. Original last-key door at [3,9].
         const original=s.quest.fieldDoors||[];
         s.quest.fieldDoors=[...original,['r96',96,...door,8]];
         if(opt.fastTransitions){setScene(room,pos,dir);finishEscort();}
-        else auto([pos],finishEscort,'samanao-escort');
+        else escort([...dirs(['right',6]),...wait(7)],[['@up',...wait(7)]],finishEscort);
       },[rule.prisonSpeech[0]]);
       const basementEscort=()=>say('samanao-escort-basement',()=>{
         if(opt.fastTransitions){setScene(room,[2,9],'down');enterCell();}
-        else auto([[2,1],[2,9]],enterCell,'samanao-escort');
+        else escort([...dirs(['left',1],['down',8]),null],[[...dirs(['down',9]),null]],enterCell);
       },[rule.escortSpeech[1]]);
-      const descend=()=>{sound('stairs');beginScreenCut('map',()=>setScene(room,[3,1],'left'),basementEscort);};
-      say('samanao-arrest',()=>say('samanao-escort',()=>{
-        clearInputs();
-        if(opt.fastTransitions)descend();
-        else auto([[14,21],[3,21],[3,2]],descend,'samanao-escort');
-      },[rule.escortSpeech[0]]),repeated?rule.arrestRepeat:rule.arrestSpeech);
+      const descend=()=>{
+        sound('stairs');
+        beginScreenCut('map',()=>{
+          if(!opt.fastTransitions)initEscort(room,[guard(2,2,3,'up','r96actor6')]);
+          setScene(room,[3,1],'left');
+        },()=>opt.fastTransitions?basementEscort():escort(wait(4),[[...dirs(['up',2]),'@right',null]],basementEscort));
+      };
+      const castleEscort=()=>say('samanao-escort',()=>{
+        if(opt.fastTransitions){descend();return;}
+        const down=21-s.y;
+        const hero=[...dirs(['down',down]),...wait(2),...dirs(['left',s.x-3]),...wait(2),...dirs(['up',19])];
+        const left=['@down',...dirs(['down',7]),'@left',...wait(3),...dirs(['left',9]),'@up',...wait(3),...dirs(['up',18])];
+        const right=['@down',...dirs(['down',9],['left',13],['up',20])];
+        escort(hero,[left,right],descend);
+      },[rule.escortSpeech[0]]);
+      say('samanao-arrest',()=>{
+        if(opt.fastTransitions){castleEscort();return;}
+        initEscort('r97',[guard(11,13,12,'right','r97actor4'),guard(12,15,12,'left','r97actor4')]);
+        escort(wait(1),[['down'],['down']],castleEscort);
+      },repeated?rule.arrestRepeat:rule.arrestSpeech);
       return true;
     }
     function talk(){
@@ -7088,13 +7146,13 @@
         const [dx,dy]=towards,x=s.x+dx,y=s.y+dy;
         const raw=room().tileIDs?.[y]?.slice(x*2,(x+1)*2),counter=raw&&((parseInt(raw,16)&31)===14);
         const prisonBars=s.room==='r69'&&dx===0&&y===5&&(x===3||x===8)&&nativeTile(x,y)===0x40;
+      const samanaoBars=['r95','r96'].includes(s.room)&&((nativeData()?.properties?.[nativeTile(x,y)&31]||0)&15)===13;
         const speakers=npcs().filter(n=>n.talkable!==false);
         const n=speakers.find(n=>(n.cellX??n.x)===x&&(n.cellY??n.y)===y)
           ||speakers.find(n=>n.walk?.x===x&&n.walk?.y===y&&Math.abs(n.x-x)+Math.abs(n.y-y)<=0.55)
-          ||(counter||prisonBars?speakers.find(n=>(n.cellX??n.x)===x+dx&&(n.cellY??n.y)===y+dy&&(!prisonBars||n.slot===0||n.slot===2)):null);
+          ||(counter||prisonBars||samanaoBars?speakers.find(n=>(n.cellX??n.x)===x+dx&&(n.cellY??n.y)===y+dy&&(!prisonBars||n.slot===0||n.slot===2)):null);
         const bed=knownInns[s.room],innAt=bed&&s.x===bed[0]&&(s.y===bed[1]||s.room==='r9'&&s.y===17)&&s.dir===bed[2];
         if(n||innAt||globalThis.DQ3FieldShop?.lookup(s.room,s.x,s.y,x,y)){
-          if(s.room==='r6'&&n&&[3,4,5,6,7,8,9].includes(n.slot))s.quest.samanaoFuneralHeard=true;
           say('invisible-talk',null,[['＊「だれかの　こえが　するが','　　すがたが　みえぬ……。']]);return;
         }
       }
@@ -7345,7 +7403,6 @@
         say('npc:'+id,()=>kingLater('ladatorm'),script[id]||[['このくにの　おうじゃ。']]);return;
       }
       if(s.room==='r2'&&s.y===37&&[13,14].includes(s.x)&&s.dir==='up'&&residents?.view(residentVisible).some(a=>a.slot===1&&a.x===s.x&&a.y===36)&&dialogue(879))return;
-      if(s.room==='r96'&&!(s.quest.f60cd&32)&&s.x===2&&s.y===4&&s.dir==='up'&&dialogue(1596))return;
       if(s.room==='mysteryShrine'&&x===2&&y===1&&openChurch(true))return;
       if(s.room==='ice01'&&x===19&&y===8||s.room==='ice04'&&x===15&&y===5){iceGateNotice(ice.gates[s.room]);return;}
       if(s.room===ice?.dream.id&&x===ice.dream.actor.x&&y===ice.dream.actor.y&&s.rotoTitle&&!s.checkpoint&&s.quest.elfDreamForged&&s.quest.trialBest){
@@ -7447,6 +7504,7 @@
       const counter=raw&&((parseInt(raw,16)&31)===14);
       // Rev0A: only the two live 0x40 jail bars allow the adjacent aligned cell to speak.
       const prisonBars=s.room==='r69'&&dx===0&&y===5&&(x===3||x===8)&&nativeTile(x,y)===0x40;
+      const samanaoBars=['r95','r96'].includes(s.room)&&((nativeData()?.properties?.[nativeTile(x,y)&31]||0)&15)===13;
       const links=globalThis.DQ3_NPC_DATA?.links||{};
       const exact=s.room==='castle'?({'12,28':links.castle?.['11'],'17,28':links.castle?.['12']})[x+','+y]:
         s.room==='king'&&x===11&&y===5?links.king?.['6']:
@@ -7463,15 +7521,18 @@
       const speakers=npcs().filter(n=>n.talkable!==false);
       const n=speakers.find(n=>(n.cellX??n.x)===x&&(n.cellY??n.y)===y)
         ||speakers.find(n=>n.walk?.x===x&&n.walk?.y===y&&Math.abs(n.x-x)+Math.abs(n.y-y)<=0.55)
-        ||(counter||prisonBars?speakers.find(n=>(n.cellX??n.x)===x+dx&&(n.cellY??n.y)===y+dy&&(!prisonBars||n.slot===0||n.slot===2)):null);
-      if(s.room==='r96'&&n?.slot===2&&!(s.quest.f60cd&32)&&dialogue(1596))return;
-      if(s.room==='r97'&&n?.slot===6&&(s.quest.f60cd&32)){
-        s.revivalOrigin='samanao';
-        say('npc:1736',()=>kingLater('samanao',null,true),postEventSpeech[1736]);return;
+        ||(counter||prisonBars||samanaoBars?speakers.find(n=>(n.cellX??n.x)===x+dx&&(n.cellY??n.y)===y+dy&&(!prisonBars||n.slot===0||n.slot===2)):null);
+      if(n?.nativeRole==='samanaoPrisonGuard'){
+        const id=(samanaoBars||s.dir==='up'&&s.x===2&&s.y===4)?1596:867;
+        say('npc:'+id,null,globalThis.DQ3SamanaoQuest.nativeSpeech[id]);return;
       }
-      if(s.room==='r6'&&n&&[3,4,5,6,7,8,9].includes(n.slot)&&!s.quest.samanaoFuneralDone&&!(s.quest.f60cd&32)){
-        s.quest.samanaoFuneralHeard=true;
-        if(n.slot===5){say('npc:866',null,script[866]);return;}
+      if(n?.nativeRole==='samanaoTrueKing'){
+        s.revivalOrigin='samanao';
+        const name=fieldParty().find(a=>a.id==='hero')?.name||'ああああ';
+        say('npc:1735',()=>kingLater('samanao',null,true),globalThis.DQ3SamanaoQuest.nativeSpeech[1735].map(p=>p.map(l=>l.replaceAll('{F5}',name))));return;
+      }
+      if(s.room==='r6'&&n&&[3,4,6,7,8,9].includes(n.slot)&&!s.quest.samanaoFuneralDone&&!(s.quest.f60cd&32)){
+        s.quest.samanaoFuneralHeard=true;s.quest.f60ca=(s.quest.f60ca||0)|16;
       }
       if(n?.id==='jipang-yayoi'){
         say('jipang-yayoi',null,s.quest.orochiRevealed?[
@@ -7710,7 +7771,7 @@
           if(pages?.length){
             const question=n.nativePhaseQuestion;
             say(n.nativePhaseMessage!=null?'npc:'+n.nativePhaseMessage:'native-phase:'+n.id,
-              question?yes=>say('native-phase-answer:'+n.id,null,yes?question.yes:question.no):null,
+              question?yes=>say(question.yesId!=null?'npc:'+(yes?question.yesId:question.noId):'native-phase-answer:'+n.id,null,yes?question.yes:question.no):null,
               question?pages.map((lines,i)=>({lines,choice:i===pages.length-1})):pages);return;
           }
         }
@@ -7760,7 +7821,7 @@
         }
         // Additional Rev0A questions. Sleeping Noaniels stays on the sleep-only route.
         const awakeNoaniels=(s.quest.f60b7&4)!==0;
-        const localBranch=awakeNoaniels&&s.room==='r11'&&n.slot===9?1424:awakeNoaniels&&s.room==='r120'&&n.slot===0?1425:s.room==='r97'&&n.slot===0?1431:null;
+        const localBranch=awakeNoaniels&&s.room==='r11'&&n.slot===9?1424:awakeNoaniels&&s.room==='r120'&&n.slot===0?1425:null;
         if(localBranch&&script[localBranch]?.length){
           const answers={
             1424:[[1437,['＊「だったら　いいけどさ。']],[1450,['＊「ふーん。あたしって　そんなに','　　みりょく　ないのかなあ…。']]],
@@ -7771,7 +7832,7 @@
             script[localBranch].map((lines,i,all)=>({lines,choice:i===all.length-1})));return;
         }
         // FC Rev0A daytime island hint and back-door guard responses.
-        const dayBranch=s.room==='town'&&!aliahanNight()&&n.id==='town-12'?1432:s.room==='r97'&&!s.quest.overworldNight&&n.id==='r97actor8'?1434:null;
+        const dayBranch=s.room==='town'&&!aliahanNight()&&n.id==='town-12'?1432:null;
         if(dayBranch&&script[dayBranch]?.length){
           const answers={
             1432:[[1445,['＊「あの　しまに　そびえるのが','　　ナジミのとう　じゃ。']],[1458,['＊「そとにでれば','　　すぐに　みられるはずじゃ。']]],
@@ -7800,10 +7861,6 @@
               ['＊「いそがば　まわれ！','　　これが　しんじつじゃ。','　　ふあっふあっふあっ。']:
               ['＊「それは　ざんねんじゃのう。']]);
           },pages);return;
-        }
-        if(s.room==='r93'&&!regionalNight()&&n.slot===0){
-          const pages=script[1593].map((lines,i,all)=>({lines,choice:i===all.length-1}));
-          say('npc:1593',()=>say('npc:1594',null,script[1594]),pages);return;
         }
         if(s.room==='r22'||s.room==='r137'){
           const nativeLine=id=>script[id]||globalThis.DQ3NativeNpcDialogue?.lines(id);
@@ -8029,8 +8086,9 @@
         if(q.kind==='travelDoor'&&q.age===transitionFx.travelDoorCueAt(reducedMotion)||q.kind==='heartDoor'&&q.age===(reducedMotion?1:14))sound('travel-door');
         if(q.kind==='gaiaEruption'&&q.age===globalThis.DQ3GaiaEruption?.soundAt)sound('gaia-eruption');
         if(q.kind==='battle'&&q.age===transitionFx.battleMusicAt(reducedMotion)||q.music&&q.age===q.music[0])emit();
-        if(q.age===transitionFx.arrival(q.kind,reducedMotion))q.arrive();
-        if(q.age>=transitionFx.frames(q.kind,reducedMotion)){screenCut=null;q.after?.();emit();}
+        const arriveAt=q.duration??transitionFx.arrival(q.kind,reducedMotion),endAt=q.duration??transitionFx.frames(q.kind,reducedMotion);
+        if(q.age===arriveAt)q.arrive();
+        if(q.age>=endAt){screenCut=null;q.after?.();emit();}
         return;
       }
       const panelView=syncPanel();revealWithSpeech(panelReveal,((s.quest.f60b7||0)&32)===0);
@@ -8156,12 +8214,13 @@
             if(q.tag==='mother'&&q.index===4)q.hold=38;
             if(q.tag==='wakeWalk'&&q.index===q.hd.length){q.actor.phase=0;q.hold=14;}
           }
+          if(sequence?.escort)samanaoEscort?.actors.forEach(a=>{a.x+=a.dx||0;a.y+=a.dy||0;a.dx=a.dy=0;});
           const prev=[s.x,s.y],{forced,flight,land,olivia:drift}=walk;s.x=walk.x;s.y=walk.y;walk=null;rockMove=null;
           if(worldLayer(s.room)&&!comparisonOnly&&!s.checkpoint)globalThis.DQ3WorldMap?.survey(s.quest,s.room,s.x,s.y);
           if(shoutReuse>0&&!flight&&!s.aboard)shoutReuse--;
           if(drift){s.quest.boat={room:'surface',x:s.x,y:s.y,dir:s.dir};if(olivia&&++olivia.i>=olivia.push.length){olivia=null;s.goal='ふねは　おしもどされた';clearInputs();}}
           else if(flight){if(land)toggleFlight();}
-          else if(forced&&sequence?.tag==='samanao-escort')fieldPartyVisual?.step?.(s,displayParty());
+          else if(forced&&sequence?.tag==='samanao-escort'){if(s.x!==prev[0]||s.y!==prev[1])fieldPartyVisual?.step?.(s,displayParty());}
           else if(!forced){
             const countRepel=worldLayer(s.room)&&s.repelSteps>0;
             const countSneak=extraFieldOn()&&!s.aboard&&s.sneakSteps>0;
@@ -8603,7 +8662,7 @@
         const leadKey=s.quest.crownKing?'r74actor5':disguise((lead?.id!=='hero'||leadSprite!=='hero')&&leadSprite||
           heroLook);
         if(!abyssEpilogueScene&&!hideFallParty&&!airborne()&&!s.aboard&&!boatTransit&&roster.length>1&&!fieldInvisible()){
-          const tail=fieldPartyVisual?.view?.(s,(walk?.n||0)/16,roster)||[];
+          const tail=fieldPartyVisual?.view?.(s,walk?.escortWait?0:(walk?.n||0)/16,roster)||[];
           people.push(...tail.filter(v=>(!globalThis.DQ3Interiors||globalThis.DQ3Interiors.visible(roofView(),v))&&(!campaign?.usesPlayerDisplayPlane?.(s.room)||campaign.actorOnDisplayPlane(s.room,v,s.quest,s)!==false)).map(v=>({...v,key:disguise(v.id==='hero'&&v.sprite==='hero'?heroLook:v.sprite),phase:!walk&&s.mode==='walk'?Math.floor(frame/16)&1:v.phase})));
         }
         if(boatTransit&&!fieldInvisible())people.push(...boatTransitActors().map(v=>({...v,key:disguise(v.id==='hero'&&v.sprite==='hero'?heroLook:v.sprite)})));

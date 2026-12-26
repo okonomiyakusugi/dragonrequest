@@ -24,8 +24,19 @@ const localMap=Object.freeze({
 const localRoute=(from,to)=>{const key='local-'+String(from).replace(/^r/,'')+'-'+String(to).replace(/^r/,'');return Object.hasOwn(localMap,key)?key:null;};
 const mapCues=Object.freeze({...localMap,gaiaEruption:[1954,1,'silent'],'aliahan-in':[90,85,'town'],'aliahan-out':[77,72,'field'],'romaria-in':[96,91,'r1'],'romaria-out':[91,86,'field']});
 const gaiaEnd=()=>g.DQ3GaiaEruption?.end??1954;
-const arrival=(kind,reduced)=>kind==='shoalRise'?(reduced?5:32):kind==='orochiDawn'?(reduced?5:24):kind==='heartDoor'?(reduced?5:40):['atlantisRise','atlantisFall'].includes(kind)?(reduced?5:150):kind==='noanielsWake'?(reduced?5:24):kind==='gaiaEruption'?gaiaEnd():reduced?5:kind==='travelDoor'?386:kind==='all-fled'?62:kind==='defeat'?91:kind==='aliahan-castle'?104:kind==='najimi-fall'?116:mapCues[kind]?.[0]??(kind==='giagaDrop'?43:kind==='battle'?115:kind==='map-in'?93:76);
-const frames=(kind,reduced)=>kind==='shoalRise'?(reduced?7:48):kind==='orochiDawn'?(reduced?8:45):kind==='heartDoor'?(reduced?7:82):['atlantisRise','atlantisFall'].includes(kind)?(reduced?7:152):localMap[kind]&&!reduced?localMap[kind][4]:kind==='noanielsWake'?(reduced?7:48):kind==='gaiaEruption'?gaiaEnd():kind==='travelDoor'&&!reduced?810:kind==='all-fled'&&!reduced?71:kind==='defeat'&&!reduced?107:kind==='najimi-fall'&&!reduced?130:kind==='aliahan-castle'&&!reduced?104:kind==='giagaDrop'&&!reduced?103:arrival(kind,reduced)+(reduced?1:9);
+// Rev0A bank C $9590–$964D sets the destination clock and cycles
+// the seven background palettes in 3-frame steps (41-X or 45-X).
+// Palette 1 and 3 have their own native-color atlases.
+const ranarutaPalettes=Object.freeze(['normal','ranaruta-morning','bright','ranaruta-evening','night','midnight','predawn']);
+const ranarutaStart=clock=>Math.max(0,Math.min(6,Math.floor((Number(clock)||0)/30)));
+const ranarutaFieldFrames=start=>3*((start<4?41:45)-start);
+const ranarutaFieldPhase=(start,age)=>ranarutaPalettes[(start+Math.floor(Math.max(0,Math.min(ranarutaFieldFrames(start)-1,age-1))/3))%7];
+// Town path ($965A–$9783): step through the original 3-frame palette
+// progression, conceal the map reload, then gradually reveal the new map.
+// The exact reload latency depends on the room; use a short black hold.
+
+const arrival=(kind,reduced)=>kind==='ranarutaTown'?(reduced?5:90):kind==='ranarutaField'?123:kind==='shoalRise'?(reduced?5:32):kind==='orochiDawn'?(reduced?5:24):kind==='heartDoor'?(reduced?5:40):['atlantisRise','atlantisFall'].includes(kind)?(reduced?5:150):kind==='noanielsWake'?(reduced?5:24):kind==='gaiaEruption'?gaiaEnd():reduced?5:kind==='travelDoor'?386:kind==='all-fled'?62:kind==='defeat'?91:kind==='aliahan-castle'?104:kind==='najimi-fall'?116:mapCues[kind]?.[0]??(kind==='giagaDrop'?43:kind==='battle'?115:kind==='map-in'?93:76);
+const frames=(kind,reduced)=>kind==='ranarutaTown'?(reduced?8:171):kind==='ranarutaField'?123:kind==='shoalRise'?(reduced?7:48):kind==='orochiDawn'?(reduced?8:45):kind==='heartDoor'?(reduced?7:82):['atlantisRise','atlantisFall'].includes(kind)?(reduced?7:152):localMap[kind]&&!reduced?localMap[kind][4]:kind==='noanielsWake'?(reduced?7:48):kind==='gaiaEruption'?gaiaEnd():kind==='travelDoor'&&!reduced?810:kind==='all-fled'&&!reduced?71:kind==='defeat'&&!reduced?107:kind==='najimi-fall'&&!reduced?130:kind==='aliahan-castle'&&!reduced?104:kind==='giagaDrop'&&!reduced?103:arrival(kind,reduced)+(reduced?1:9);
 function plan(kind,t,reduced=false){
  const a=Math.max(0,Math.floor(t)),n=arrival(kind,reduced);
  // Noaniels: a single gentle palette wash on the powder reveal. The
@@ -33,6 +44,13 @@ function plan(kind,t,reduced=false){
  // short presentation is an authored transition, not a captured raster trace.
  // The ancient heart door does not use the long native ripple: a single
  // steady red wash gives way to darkness, then fades at the destination.
+ if(kind==='ranarutaField')return {scene:'new',dark:0};
+ if(kind==='ranarutaTown'){
+  if(reduced)return {scene:a<n?'blank':'new',dark:a<n?1:0,done:a>=8};
+  if(a<81)return {scene:'old',dark:Math.min(1,Math.floor(a/3)/26)};
+  if(a<n)return {scene:'blank',dark:1};
+  return {scene:'new',dark:Math.max(0,1-Math.floor((a-n)/3)/26),done:a>=171};
+ }
  if(kind==='shoalRise')return {scene:'new',dark:0,done:a>=frames(kind,reduced)};
  if(kind==='heartDoor'){
   if(reduced)return {scene:a<n?'blank':'new',dark:a<n?1:0,done:a>=7};
@@ -139,5 +157,5 @@ function paint(c,p){
 }
 const battleMusicAt=reduced=>reduced?1:36;
 const travelDoorCueAt=reduced=>reduced?1:84;
-const api=Object.freeze({plan,paintOld,paint,arrival,frames,rows,battleMusicAt,travelDoorCueAt,mapCues,localRoute});g.DQ3TransitionFX=api;if(typeof module!=='undefined')module.exports=api;
+const api=Object.freeze({plan,paintOld,paint,arrival,frames,rows,battleMusicAt,travelDoorCueAt,mapCues,localRoute,ranarutaPalettes,ranarutaStart,ranarutaFieldFrames,ranarutaFieldPhase});g.DQ3TransitionFX=api;if(typeof module!=='undefined')module.exports=api;
 })(globalThis);
