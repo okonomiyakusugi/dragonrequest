@@ -111,11 +111,14 @@ function residents(room,q,base,source){
 const OLIVIA=Object.freeze({
   room:'surface',trigger:Object.freeze([86,72]),startFrom:Object.freeze([87,72]),
   push:Object.freeze([[87,72],[88,72],[89,72],[90,72],[91,72]].map(Object.freeze)),
-  framesPerTile:16,choiceStart:87,choiceEnd:90,clearedMask:0x40
+  framesPerTile:16,clearedMask:0x40
 });
 const inOlivia=(e)=>e.room==='surface'&&e.aboard===true&&!e.airborne;
 const atOlivia=(e)=>inOlivia(e)&&e.x===86&&e.y===72;
-const canUseLove=(e)=>inOlivia(e)&&e.oliviaPush===true&&e.y===72&&e.x>=87&&e.x<=90;
+// This remake deliberately locks menus during the forced drift. Use
+// the pendant on the immediate eastern approach, facing the cape.
+const reunionWater=e=>inOlivia(e)&&e.y===72&&e.x===87;
+const canUseLove=e=>reunionWater(e)&&e.dir==='left'&&!e.oliviaPush;
 function action(q,e){
  if(!e||typeof e.kind!=='string')return null;
  const flags={...q,...restore(q)}, items=Array.isArray(e.items)?e.items.slice():[];
@@ -178,10 +181,10 @@ function action(q,e){
  if(e.kind==='armOliviaPush'&&atOlivia(e)&&!(flags.f60b6&64))
   return out(null,{oliviaPush:OLIVIA});
  if(use(LOVE)){
-  if(!canUseLove(e)||flags.f60b6&64)return out([339,256],{substitute:LOVE});
+  if(!canUseLove(e)||flags.f60b6&64)return out([339,257],{substitute:LOVE});
   return out([339,264],{substitute:LOVE,stopOliviaPush:true,after:'oliviaReunion'});
  }
- if(e.kind==='oliviaReunion'&&inOlivia(e)&&e.y===72&&e.x>=87&&e.x<=90&&items.includes(LOVE)&&!(flags.f60b6&64)){
+ if(e.kind==='oliviaReunion'&&reunionWater(e)&&items.includes(LOVE)&&!(flags.f60b6&64)){
   flags.f60b6|=64;return out([267,265],{oliviaCleared:true,fieldCue:'olivia-reunion'});
  }
  const capacity=Math.min(8,Math.max(0,e.capacity??8));
