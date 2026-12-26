@@ -332,7 +332,8 @@
       ['ホビット','r47actor4'],['おんなのひと','r12actor5'],
       ['おどりこ','r12actor8'],['おじいさん','r141actor4'],
       ['しょうにん','r94actor4'],['あらくれ','r12actor9'],
-      ['まもの','r12actor11'],['スライム','field-rescue-slime']
+      // r12actor11 is a sleeping actor, not a walking disguise.
+      ['まもの','r4actor4'],['スライム','field-rescue-slime']
     ]);
     const staffDuration=32; // Browser tuning until exact FC expiry is measured.
     let staffForm=null;
@@ -4440,7 +4441,9 @@
         const draw=Number((opt.fieldRandom??Math.random)());
         const form=variants[Math.max(0,Math.min(variants.length-1,Math.floor((Number.isFinite(draw)?draw:0)*variants.length)))];
         const intro=campaign?.data.messages[339]?.map(lines=>lines.map(line=>line.replaceAll('ああああ',actor?.name||'ああああ').replaceAll('{F4}',name)));
-        fieldNotice([...(intro||[[name+'を　つかった！']]),['みんなは　'+form[0]+'の','すがたに　なった！']],null,'fc-spell-cast');
+        // Rev0A message 339 is the ordinary item-use text. The graphic
+        // conveys the result, without a separate form-name announcement.
+        fieldNotice(intro||[[name+'を　つかった！']],null,'fc-spell-cast');
         staffForm={form,steps:staffDuration};emit();return true;
       }
       if(doQuest('use',{owner,item:name,itemIndex:payload.slot})){closeFieldPanel(false);return true;}
@@ -8461,7 +8464,8 @@
             const countRepel=worldLayer(s.room)&&s.repelSteps>0;
             const countSneak=extraFieldOn()&&!s.aboard&&s.sneakSteps>0;
             if(s.remuolSteps>0){s.remuolSteps--;if(!s.remuolSteps){s.remuolFade=true;s.edinInvisible=false;sound('fc-spell-cast');}}
-            if(staffForm&&--staffForm.steps<=0)staffForm=null;
+            const staffExpired=!!staffForm&&--staffForm.steps<=0;
+            if(staffExpired)staffForm=null;
             fieldPartyVisual?.step?.(s,displayParty());
             if(s.complete&&!s.aboard&&!primordialNoMagic()){
               const party=fieldParty(),phases={},previous=s.medalBikiniSteps||{};let healed=false;
@@ -8487,6 +8491,8 @@
             if(countRepel&&s.repelSteps>0)s.repelSteps--;
             if(countSneak&&s.sneakSteps>0)s.sneakSteps--;
             if(s.remuolFade&&s.mode==='walk'){s.remuolFade=false;const used=s.remuolSource==='herb'?'きえさりそう':'レムオル';s.remuolSource=null;fieldNotice([used+'の　ききめが　なくなった！']);}
+            // Rev0A message 431; do not overwrite a map transition or another event.
+            else if(staffExpired&&s.mode==='walk'&&!screenCut&&!walk&&!dlg&&!sequence)fieldNotice(['へんげのつえの　こうかが','なくなった。']);
           }
           emit();
         }
